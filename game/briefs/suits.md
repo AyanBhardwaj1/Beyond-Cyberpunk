@@ -1,10 +1,19 @@
 # Suits: twenty ways to be Reid Calloway
 
+**What counts now (from build 18 on).** The first eight suits and their looks are in `suits_new.md`, which goes before the table below wherever the two differ: Blackline, Mantle, Curfew, Pilot Light, Eavesdrop, Portcullis, Overcast, Kiln. Tideline stays. The other suits of the table are hidden.
+- **First gate, before triangles and size:** name, outline, two colours and sign are our own. No upright ears, no arches along a hem, no animal on the chest, no colours of a known hero. Somebody of the team who does not know the suit is shown the black outline and the coloured front; if they name a known hero, head and cape are drawn anew.
+- **Limits:** 18,000 triangles near, 2,500 far, 700 KB, 12 moving parts, 0.3 ms of script and 1 kB of garbage a frame.
+- **Three ways to get around** (`fly` in `list.js`): `cape` line and glide, `wings` launch, glide and beats of light, `thrust` free flight. Other code asks `W.hero.suit.fly` and never for a suit's name.
+- **Everything that is finished can be worn from the start.** Nothing has to be earned.
+- **How he fights is chosen by the player** (`W.style`), not by the suit. A suit brings its way around, its power and its weakness.
+- **Looking at a suit in the loadout:** `W.suits.try(id, finish)`, back with `try(null)`; `W.suits.tried` is what he shows. Wearing it is `set(id)`.
+- **New shared parts:** `wings` (up to five blades a side), `cape` (up to five boards), `flames` (nozzles), `lean` (an open wing turns its face a little towards the camera), `smoke`, `marks`.
+
 The founder wants an abundance of suits: 20, diverse, really good, each with its own combat style and abilities, in the mood of a dark city at night: capes, armour, gadgets, stealth. Same man in all of them: same face, build and voice.
 
 **All twenty are ours.** No copy or near copy of any suit from a comic, film, show or game, also not with small changes: no bat, bird, spider, cat, crescent, letter or skull emblems, no upright ears, no scalloped cape, no red with green and yellow, no black with a red emblem, no all-white hooded cloak, no gold and red armour. Test for each: fill the outline black; if somebody could name a known hero, change shape and colour until they cannot.
 
-**Off, do not build or polish any more: 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 20 as they stand in this table.** Their new names, outlines, backs and moves are in `suits_new.md`, not yet released for building. 1 gets a new dark suit from the hero suit artist. Valid as written: 2, 3, 12, 14, 19.
+**Off, do not build or polish any more: 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 20 as they stand in this table.** Their new names, outlines, backs and moves are in `suits_new.md`, not yet released for building (after build 17, two at a time). 1 gets a new dark suit from the hero suit artist. Valid as written: 2, 3, 12, 14, 19.
 
 | # | Suit | Look (shape, colours) | Moves | Fights | Own ability |
 |---|---|---|---|---|---|

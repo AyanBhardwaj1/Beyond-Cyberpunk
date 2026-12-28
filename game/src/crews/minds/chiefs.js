@@ -13,7 +13,7 @@ class Chief extends Mind {
   turn() {} play() {}
   // a part is another mind in the same body: its clocks run here
   borrow(Part, kind) { const S = this.S, p = new Part(this.a, kind, S.kindOf(kind), this.level, S); p.group = this.group; p.nerve = 0; p.yield = () => {}; p.born?.(); return p; }
-  tick(p, dt) { p.t += dt; p.stT += dt; if (p.open > 0) p.open -= dt; if (p.wait > 0) p.wait -= dt; p.shown = this.shown; p.live(dt); }
+  tick(p, dt) { p.t += dt; if (p.open > 0) p.open -= dt; if (p.wait > 0) p.wait -= dt; p.shown = this.shown; p.live(dt); }
   // the last blow does not put them down. It makes them stop
   struck(from, o, dx, dz) { if (this.ended) return false; const r = this.meets(from, o, dx, dz); if (r !== undefined) return r; if ((o.damage ?? 0)*(o.scale ?? 1)*(o.beat ? 1.5 : 1) >= this.a.hp) { this.over(); return true; } return undefined; }
   meets() { return undefined; }

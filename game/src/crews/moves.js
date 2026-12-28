@@ -21,7 +21,7 @@ export const MOVES = {
   crew_blare:    m('barker', .90, .30, { active: .2, recover: .8, reach: 5.0, arc: .6, range: [0, 5.4], step: 0, damage: 4, push: 12, lift: 2, stun: .6, kind: 'heavy', parry: 'no', own: true }),
   crew_patch:    m('stoker', .5, .1, { reach: 1, damage: 5, push: 1.5, stun: .22, parry: 'no', own: true }),
   // ---- professionals
-  crew_charge:   m('breacher', 1.15, .30, { active: 1.4, recover: .7, reach: 1.45, arc: 1.2, range: [5, 17], step: 0, damage: 22, push: 13, lift: 4, stun: .9, kind: 'heavy', parry: 'no', own: true }),
+  crew_charge:   m('breacher', 1.15, .30, { air: false, active: 1.4, recover: .7, reach: 1.45, arc: 1.2, range: [5, 17], step: 0, damage: 22, push: 13, lift: 4, stun: .9, kind: 'heavy', parry: 'no', own: true }),
   crew_elbow:    m('breacher', .82, .24, { reach: 1.8, range: [0, 2.8], step: 1.0, damage: 12, push: 8, stun: .5 }),
   crew_dart:     m('longeye', 1.75, .40, { ray: true, active: .06, recover: .8, reach: 60, arc: .05, range: [8, 60], step: 0, damage: 17, push: 7, lift: 2, stun: .7, kind: 'heavy', parry: 'yes', own: true }),
   crew_butt:     m('longeye', .66, .2, { reach: 1.75, range: [0, 2.6], step: .8, damage: 8, push: 8, stun: .45 }),

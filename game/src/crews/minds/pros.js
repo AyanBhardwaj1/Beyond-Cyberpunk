@@ -27,6 +27,11 @@ export class Breacher extends Mind {
   struck(from, o, dx, dz) { const a = this.a, r = a.act; if (r?.name === 'crew_charge' && r.left < 0 && !this.front(dx, dz, -.35)) { a.act = null; a.v[0] *= .5; a.v[2] *= .5; this.S.C.react(a, 'tripped', .5, r.dx, r.dz, -1); this.open = 2; } if (this.open > 0) { if (o.damage) this.S.boost(o, 1.6); return undefined; }
     // the plate in front: light blows ring on it, he feels a third of them and does not stop for any
     if (!idle(o) || !o.damage || a.act?.react || !this.front(dx, dz, -.1)) return undefined; const S = this.S; a.hp = Math.max(1, a.hp-o.damage*.33); if (o.kind !== 'light' && !a.act) { a.v[0] += dx*2.4; a.v[2] += dz*2.4; } V0[0] = a.p[0]-dx*.35; V0[1] = a.p[1]+1.25; V0[2] = a.p[2]-dz*.35; S.W.fx?.spark?.('parry', V0, [-dx, .3, -dz], 'choir'); S.W.emit('clang', { p: [V0[0], V0[1], V0[2]], force: .35, actor: a }); S.W.ai.brain.spot(a); return false; }
+  // the plate takes most of a bolt and all of a dart. The big shot, into the run, takes the legs away
+  tooled(from, o, dx, dz) {
+    const a = this.a, r = a.act, S = this.S, big = o.by === 'charge'; if (r?.name === 'crew_charge' && r.left < 0 && big) { a.act = null; a.v[0] *= .5; a.v[2] *= .5; S.C.react(a, 'tripped', .5, r.dx, r.dz, -1); this.open = 2.2; S.boost(o, 1.4); return undefined; }
+    if (this.open > 0 || big || a.act?.react || !this.front(dx, dz, -.1)) return undefined; if (o.by === 'dart') { this.ping(dx, dz, 1.3, .12); return false; } a.hp = Math.max(1, a.hp-(o.damage ?? 0)*(o.by === 'beam' ? .55 : .35)); if (o.by !== 'beam' || this.row()%4 === 1) this.ping(dx, dz, 1.3, .25); return false;
+  }
   place(o) { return between(this, o); }
   carry(P) { if (this.guard > 0 && !(this.a.dead)) { const r = this.a.act, k = r?.name === 'crew_charge' ? r.left > 0 ? .4+2*(1-r.left/r.wind) : 3 : .25; P.put('ram', this.place(M), 0, HEAT, k); } }
   signs(L) { const r = this.a.act; if (r?.name !== 'crew_charge') return; if (r.left > 0) L.lane(this.a.p, Math.atan2(r.dx, r.dz), 15, .75, NO, Math.min(1, r.t*4), 1-r.left/r.wind); }

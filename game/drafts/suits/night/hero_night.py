@@ -10,8 +10,11 @@ from suit_flesh import *
 from suit_lib import corners, flip
 from scipy.spatial import ConvexHull, HalfspaceIntersection
 SUIT, KNIT, PLATE, EDGE, UNDER, GLOW, GLASS, SCAR, PATCH, SOLE, BLADE, CORE, HOT, DIM = range(14)
-PAL = [mat('matt suit', (.0105, .0102, .0100), .88), mat('knit suit', (.0070, .0068, .0066), .92), {**mat('armour', (.0215, .0208, .0200), .60), 'kind': 'gloss'}, {**mat('worn edge', (.088, .083, .076), .38, .6), 'kind': 'gloss'}, {**mat('armour below', (.0120, .0116, .0112), .70), 'kind': 'gloss'}, mat('amber seam', (1, .42, .08), .4, 0, (5.0, 1.55, .17)),
+PAL = [mat('matt suit', (.0105, .0102, .0100), .88), mat('knit suit', (.0070, .0068, .0066), .92), {**mat('armour', (.0215, .0208, .0200), .60), 'kind': 'gloss'}, {**mat('worn edge', (.030, .028, .026), .50, .35), 'kind': 'gloss'}, {**mat('armour below', (.0120, .0116, .0112), .70), 'kind': 'gloss'}, mat('amber seam', (1, .42, .08), .4, 0, (5.0, 1.55, .17)),
        mat('black glass', (.004, .004, .005), .07), mat('scratch metal', (.36, .335, .30), .48, .25), {**mat('repair', (.135, .118, .094), .50, .55), 'kind': 'gloss'}, mat('sole', (.012, .012, .012), .9), mat('blade light', (.30, .11, .02), .3, 0, (.88, .24, .018)), mat('blade core', (1, .60, .22), .3, 0, (9., 3.4, .55)), mat('blade light root', (.30, .11, .02), .3, 0, (2.1, .68, .07)), mat('blade light end', (.20, .06, .01), .3, 0, (.36, .085, .006))]
+def slim(p):                                                   # a narrower waist than the bare body has: up to 9 % from the sides, 4 % from front and back, all of it between y 1.05 and 1.24
+    p = np.array(p, float); k = np.exp(-((p[..., 1]-1.142)/.052)**2)*(np.abs(p[..., 0]) < .24); p[..., 0] *= 1+.090*k; p[..., 2] = -.02+(p[..., 2]+.02)*(1+.04*k); return p
+BODY, SOFT = (lambda p: sf.BODY(slim(p))), (lambda p: sf.SOFT(slim(p)))
 FORMP = lambda p: np.minimum(SOFT(p)-.0045, BODY(p)-.0020); s1 = lambda q: [(*p[:2], 1) for p in q]; HP = lambda v: HO+np.asarray(v, float)*HS
 
 # ---------------------------------------------------------------- hard parts: blocks with chamfered edges
@@ -70,7 +73,7 @@ def under(F):                                                  # the knitted und
         m = np.full(len(c), SUIT)
         for q in (Li('FA', 90, .0), Li('SN', 90, .0), Tr(60, 1.11)): m[lab == near(q)] = KNIT
         return m
-    garment(F, 'under', KIT, (V(0, .100, -.215), V(.58, 1.660, .205)), .0052, 1100, [], S_, colour, open_=lambda p: (np.abs(p[:, 1]-.115) < 8e-4) | (np.abs(p[:, 1]-1.640) < 8e-4), fine=.06)
+    garment(F, 'under', KIT, (V(0, .100, -.215), V(.58, 1.660, .205)), .0052, 1000, [], S_, colour, open_=lambda p: (np.abs(p[:, 1]-.115) < 8e-4) | (np.abs(p[:, 1]-1.640) < 8e-4), fine=.06)
 def ribbed(p):                                                 # ribs of the knit: round the limb at elbow and knee, round the waist
     q = X3(p); e, k = length(q-E), length(q-K); r = np.zeros(p.shape[:-1])
     for d, j, a, b in ((e, E, 'UA', 'FA'), (k, K, 'TH', 'SN')): u = np.where((q-j)@FR[b].z > 0, (q-j)@FR[b].z, np.minimum((q-j)@FR[a].z, 0)); r = np.maximum(r, bump(d, .075)*(.5+.5*np.cos(2*np.pi*u/.0125)))
@@ -80,33 +83,37 @@ def armour(F):
     bw = F.body_w; dress(FORMP)
     plate(F, 'keel', trunk([(-10, 1.505), (10, 1.505), (13, 1.430), (7, 1.318), (-7, 1.318), (-13, 1.430)], .0200), mirror=False)
     plate(F, 'pec', trunk([(15, 1.512), (38, 1.528), (57, 1.490), (62, 1.420), (50, 1.362), (13, 1.334), (17, 1.430)], .0210), r=.009); plate(F, 'pec2', trunk([(24, 1.494), (40, 1.502), (52, 1.474), (54, 1.440), (24, 1.442)], .0275), r=.004)
-    for i in range(5): y, k = 1.316-.0505*i, 1-.09*i; plate(F, f'rib{i}', trunk([(4, y-.006), (30*k, y+.012), (48*k, y+.004), (50*k, y-.034), (30*k, y-.030), (4, y-.048)], .0120), r=.005, m=PLATE if i % 2 == 0 else UNDER)
-    plate(F, 'flank', trunk([(64, 1.375), (86, 1.385), (97, 1.310), (88, 1.205), (68, 1.180), (58, 1.250)], .0120), r=.006); plate(F, 'flank2', trunk([(70, 1.335), (84, 1.340), (88, 1.290), (72, 1.270)], .0170), m=UNDER, r=.003)
-    plate(F, 'groin', trunk([(-17, 1.040), (17, 1.040), (25, 1.000), (9, .918), (-9, .918), (-25, 1.000)], .0130), mirror=False, r=.006); plate(F, 'hip', trunk([(31, 1.040), (72, 1.062), (100, 1.045), (104, .985), (72, .945), (36, .968)], .0170), r=.008); plate(F, 'hip2', trunk([(110, 1.048), (150, 1.040), (152, .985), (112, .985)], .0130), r=.006); plate(F, 'seat', trunk([(106, .972), (150, .974), (160, .930), (146, .888), (116, .892), (102, .930)], .0110), r=.007, m=UNDER)
+    for i in range(5): y, k = 1.316-.0505*i, 1-.09*i; plate(F, f'rib{i}', trunk([(4, y-.006), (30*k, y+.012), (48*k, y+.004), (50*k, y-.034), (30*k, y-.030), (4, y-.048)], .0085), r=.004, m=PLATE if i % 2 == 0 else UNDER)
+    plate(F, 'flank', trunk([(64, 1.375), (86, 1.385), (97, 1.310), (88, 1.205), (68, 1.180), (58, 1.250)], .0085), r=.005); plate(F, 'flank2', trunk([(70, 1.335), (84, 1.340), (88, 1.290), (72, 1.270)], .0125), m=UNDER, r=.003)
+    low_ = lambda q: [(a, min(y, HIPTOP)) for a, y in q]
+    plate(F, 'groin', trunk(low_([(-17, 1.040), (17, 1.040), (25, 1.000), (9, .918), (-9, .918), (-25, 1.000)]), .0090), mirror=False, r=.006); plate(F, 'hip', trunk(low_([(31, 1.040), (72, 1.062), (100, 1.045), (104, .985), (72, .950), (40, .974)]), .0095), r=.005); plate(F, 'hip2', trunk([(110, 1.048), (150, 1.040), (152, .985), (112, .985)], .0085), r=.005); plate(F, 'seat', trunk([(106, .972), (150, .974), (160, .930), (146, .888), (116, .892), (102, .930)], .0075), r=.005, m=UNDER)
     plate(F, 'back', trunk([(166, 1.512), (134, 1.520), (113, 1.450), (112, 1.372), (140, 1.318), (166, 1.345)], .0200), r=.009); plate(F, 'lat', trunk([(164, 1.330), (141, 1.302), (108, 1.355), (102, 1.270), (118, 1.175), (163, 1.190)], .0125), r=.006, m=UNDER)
-    for i, y in enumerate((1.172, 1.120)): plate(F, f'waist{i}', trunk([(44+4*i, y), (74, y+.010), (112, y+.006), (126-4*i, y-.010), (120-4*i, y-.058), (76, y-.050), (50+4*i, y-.046)], .0150-.0035*i), r=.006, m=PLATE if i == 0 else UNDER)
+    for i, y in enumerate((1.172, 1.120)): plate(F, f'waist{i}', trunk([(44+4*i, y), (74, y+.010), (112, y+.006), (126-4*i, y-.010), (120-4*i, y-.058), (76, y-.050), (50+4*i, y-.046)], .0080-.0020*i), r=.004, m=PLATE if i == 0 else UNDER)
     for i in range(9): y = 1.500-.052*i; plate(F, f'spine{i}', trunk([(-192.5, y), (-167.5, y), (-170, y-.044), (-190, y-.044)], .0230 if i < 4 else .0150), mirror=False, r=.005, m=PLATE, gap=.02)
     # shoulders: three plates that slide over each other; forearm, thigh, knee, shin
     def slide(p):                                              # under the collar they stay with the chest, further out they go with the shoulder
         r = np.zeros((len(p), F.body_w(p[:1]).shape[1])); k = step_(np.abs(p[:, 0]), .115, .190); r[:, F.B['chest']] = 1-k; r[:, F.B['shoulderL']] = k; return r
-    a = np.linspace(0, 1, 7); C = np.stack([np.interp(a, [0, .5, 1], [.098, .185, .235]), np.interp(a, [0, .5, 1], [1.530, 1.505, 1.455]), np.full(7, -.020)], 1)      # the shoulders: three broad blades from under the collar over the shoulder and down, stepped like a shut fan
-    for j, (r_, lift, wd, end) in enumerate(((76, .008, .062, .62), (-76, .008, .066, .66), (40, .015, .070, .86), (-40, .015, .072, .88), (0, .025, .080, 1.))):
-        k = np.linspace(0, end, 7); c = np.stack([np.interp(k, a, C[:, i]) for i in range(3)], 1); D = np.stack([np.interp(k, [0, .45, .75, 1], [.10, .30, .80, 1.25]), np.ones(7), np.zeros(7)], 1); g = np.radians(r_)*np.interp(k, [0, 1], [.80, 1.05]); D = np.stack([D[:, 0], D[:, 1]*np.cos(g), D[:, 1]*np.sin(g)], 1); Q = march(FORMP, c, D, 0)+unit(D)*(lift*np.interp(np.linspace(0, 1, 7), [0, .45], [.45, 1]))[:, None]; Q[1:-1] = Q[1:-1]*.5+(Q[:-2]+Q[2:])*.25; plank(F, f'shoulder{j}', Q, D, np.linspace(wd*.72, wd, 7), .011, slide, PLATE if j > 1 else UNDER, slant=(0, -.016 if r_ < 0 else .016), b=.0032)
-    d = (1, 0, .05); plate(F, 'sh2', limb(UA, d, .06, [(-.086, .058), (.082, .058), (.088, .092), (.056, .128), (-.060, .128), (-.092, .092)], .0230, FORMP), {'armL': 1}, r=.008); plate(F, 'sh3', limb(UA, d, .06, [(-.066, .110), (.064, .110), (.070, .146), (.042, .186), (-.044, .186), (-.070, .146)], .0165, FORMP), {'armL': 1}, r=.007)
-    plate(F, 'sh4', limb(UA, d, .05, [(-.050, .168), (.050, .168), (.052, .200), (.026, .232), (-.028, .232), (-.052, .200)], .0110, FORMP), {'armL': 1}, r=.006, m=UNDER); plate(F, 'uparm', limb(UA, (-.55, 0, 1), .05, [(-.026, .120), (.026, .120), (.030, .175), (.018, .222), (-.018, .222), (-.030, .175)], .0095), {'armL': 1}, r=.005, m=UNDER); plate(F, 'tricep', limb(UA, (-.45, 0, -1), .05, [(-.028, .110), (.028, .110), (.032, .180), (.018, .228), (-.018, .228), (-.032, .180)], .0100), {'armL': 1}, r=.005, m=UNDER)
+    a = np.linspace(0, 1, 7); C = np.stack([np.interp(a, [0, .5, 1], [.098, .172, .200]), np.interp(a, [0, .5, 1], [1.525, 1.490, 1.440]), np.full(7, -.020)], 1)      # the shoulders: slim blades from under the collar that follow the muscle over the shoulder and down
+    for j, (r_, lift, wd, end) in enumerate(((72, .0025, .042, .46), (-72, .0025, .044, .48), (38, .0050, .046, .60), (-38, .0050, .048, .62), (0, .0080, .050, .68))):
+        k = np.linspace(0, end, 7); c = np.stack([np.interp(k, a, C[:, i]) for i in range(3)], 1); g = np.radians(r_)*np.interp(k, [0, 1], [.80, 1.0]); u = np.radians(np.interp(k, [0, .45, .75, 1], [6, 24, 52, 78])); D = np.stack([np.sin(u), np.cos(u)*np.cos(g), np.sin(g)*np.interp(k, [0, 1], [1, .85])], 1); Q = march(FORMP, c, D, 0)+unit(D)*(lift*np.interp(np.linspace(0, 1, 7), [0, .45, .7, 1], [.60, 1, .8, -.5]))[:, None]; Q[1:-1] = Q[1:-1]*.5+(Q[:-2]+Q[2:])*.25; plank(F, f'shoulder{j}', Q, D, np.linspace(wd*.80, wd, 7), .0075, slide, PLATE if j > 1 else UNDER, slant=(0, -.012 if r_ < 0 else .012), b=.0024)
+    d = (1, 0, .05); plate(F, 'sh2', limb(UA, d, .06, [(-.086, .058), (.082, .058), (.088, .092), (.056, .128), (-.060, .128), (-.092, .092)], .0105, FORMP), {'armL': 1}, r=.005); plate(F, 'sh3', limb(UA, d, .06, [(-.066, .110), (.064, .110), (.070, .146), (.042, .186), (-.044, .186), (-.070, .146)], .0085, FORMP), {'armL': 1}, r=.005)
+    plate(F, 'sh4', limb(UA, d, .05, [(-.050, .168), (.050, .168), (.052, .200), (.026, .232), (-.028, .232), (-.052, .200)], .0065, FORMP), {'armL': 1}, r=.006, m=UNDER); plate(F, 'uparm', limb(UA, (-.55, 0, 1), .05, [(-.026, .120), (.026, .120), (.030, .175), (.018, .222), (-.018, .222), (-.030, .175)], .0095), {'armL': 1}, r=.005, m=UNDER); plate(F, 'tricep', limb(UA, (-.45, 0, -1), .05, [(-.028, .110), (.028, .110), (.032, .180), (.018, .228), (-.018, .228), (-.032, .180)], .0100), {'armL': 1}, r=.005, m=UNDER)
     d = (1, 0, .1); plate(F, 'gaunt', limb(FA, d, .045, [(-.082, .064), (-.050, .034), (.050, .034), (.082, .064), (.074, .180), (.050, .256), (-.050, .256), (-.074, .180)], .0160), {'foreL': 1}, r=.008); plate(F, 'gaunt2', limb(FA, d, .045, [(-.030, .040), (-.008, .028), (-.006, .230), (-.024, .246)], .0245), {'foreL': 1}, r=.004); plate(F, 'gaunt2', limb(FA, d, .045, [(.008, .028), (.030, .040), (.024, .200), (.006, .214)], .0245), {'foreL': 1}, r=.004)
     plate(F, 'gauntin', limb(FA, (-1, 0, -.1), .045, [(-.040, .070), (.040, .070), (.034, .235), (-.034, .235)], .0100), {'foreL': 1}, r=.005, m=UNDER)
-    d = (.55, 0, 1); plate(F, 'thigh', limb(TH, d, .08, [(-.066, .105), (.020, .066), (.094, .092), (.104, .200), (.070, .330), (.010, .352), (-.040, .310), (-.072, .200)], .0170), {'legL': 1}, r=.009); plate(F, 'thigh2', limb(TH, d, .08, [(-.030, .135), (.020, .110), (.066, .128), (.070, .200), (.044, .286), (.008, .298), (-.022, .260)], .0235), {'legL': 1}, r=.004); plate(F, 'ham', limb(TH, (-.1, 0, -1), .08, [(-.080, .130), (-.010, .098), (.078, .124), (.090, .230), (.062, .350), (-.052, .350), (-.088, .235)], .0150), {'legL': 1}, r=.009); plate(F, 'ham2', limb(TH, (-.1, 0, -1), .08, [(-.044, .160), (-.006, .138), (.046, .158), (.052, .232), (.030, .318), (-.024, .318), (-.050, .232)], .0215), {'legL': 1}, r=.004, m=UNDER)
-    d = (.05, 0, 1); plate(F, 'kneeT', limb(SN, d, .05, [(-.036, -.082), (.036, -.082), (.044, -.040), (-.044, -.040)], .0150), {'legL': 1}, r=.006, m=UNDER); plate(F, 'knee', limb(SN, d, .05, [(-.040, -.044), (0, -.060), (.040, -.044), (.048, .004), (.024, .044), (-.024, .044), (-.048, .004)], .0250), {'kneeL': 1}, r=.010)
+    d = (.55, 0, 1); plate(F, 'thigh', limb(TH, d, .08, [(-.040, .120), (.018, .084), (.074, .106), (.082, .200), (.054, .304), (.012, .322), (-.022, .286), (-.046, .200)], .0090), {'legL': 1}, r=.005); plate(F, 'thigh2', limb(TH, d, .08, [(-.014, .146), (.018, .126), (.050, .140), (.054, .200), (.034, .268), (.010, .278), (-.008, .250)], .0130), {'legL': 1}, r=.003); plate(F, 'ham', limb(TH, (-.1, 0, -1), .08, [(-.058, .150), (-.008, .124), (.056, .146), (.064, .230), (.044, .322), (-.038, .322), (-.064, .234)], .0080), {'legL': 1}, r=.005)
+    d = (.05, 0, 1); plate(F, 'kneeT', limb(SN, d, .05, [(-.036, -.082), (.036, -.082), (.044, -.040), (-.044, -.040)], .0100), {'legL': 1}, r=.006, m=UNDER); plate(F, 'knee', limb(SN, d, .05, [(-.040, -.044), (0, -.060), (.040, -.044), (.048, .004), (.024, .044), (-.024, .044), (-.048, .004)], .0175), {'kneeL': 1}, r=.008)
     plate(F, 'shin', limb(SN, d, .05, [(-.056, .062), (-.024, .046), (.024, .046), (.056, .062), (.064, .165), (.044, .310), (-.044, .310), (-.064, .165)], .0170), {'shinL': 1}, r=.008); plate(F, 'shin2', limb(SN, d, .05, [(-.018, .066), (.018, .066), (.024, .165), (.012, .290), (-.012, .290), (-.024, .165)], .0250), {'shinL': 1}, r=.005); plate(F, 'calf', limb(SN, (.05, 0, -1), .05, [(-.056, .085), (0, .066), (.056, .085), (.062, .180), (.036, .300), (-.036, .300), (-.062, .180)], .0140), {'shinL': 1}, r=.008); plate(F, 'calf2', limb(SN, (.05, 0, -1), .05, [(-.026, .098), (.026, .098), (.032, .178), (.016, .262), (-.016, .262), (-.032, .178)], .0205), {'shinL': 1}, r=.004, m=UNDER)
     for j, a, b, r, q, w in ((E, 'UA', 'FA', .030, V(1, 0, .15), 'elbowL'), (K, 'TH', 'SN', .036, V(1, 0, .05), 'kneeL')): o = unit(q); p = j+o*(.040 if w == 'elbowL' else .050); F.put(*sf.turned(p, o, [(r*.45, .008), (r*.75, .011), (r*1.02, .004), (r*1.04, -.012)], 8), UNDER, w, True, name='hinge'); F.put(*sf.turned(p, o, [(r*.28, .0135), (r*.30, .009)], 8), EDGE, w, True, name='hinge')
 
+SEAM = GLOW                                                    # colour of the lines between the plates
 def seams(F):                                                  # thin light in the gaps between the plates
     def line(q, w=.0034, f=None, wt=None, mirror=True, up=.0030):
-        P = np.array(spline(q, 3, False)); P = P if f is None else f(P); N = normals(FORMP, P, .004); F.ribbon(P+N*up, N, np.full(len(P), w), .0012, GLOW, wt or F.body_w, mirror, True, 'light')
+        P = np.array(spline(q, 3, False)); P = P if f is None else f(P); N = normals(FORMP, P, .004); F.ribbon(P+N*up, N, np.full(len(P), w), .0012, SEAM, wt or F.body_w, mirror, True, 'light')
     t = lambda q: hs.round_(np.array(hs.tdeg(q))); line([(12, 1.522), (15.5, 1.430), (9.5, 1.326), (30, 1.340), (54, 1.350)], f=t); line([(65, 1.420), (60, 1.360), (54, 1.250), (62, 1.172), (92, 1.196)], f=t); line([(28, 1.000), (52, .948), (72, .930)], f=t, w=.0028); line([(166, 1.355), (140, 1.312), (112, 1.363)], f=t); line([(166, 1.160), (120, 1.150), (100, 1.176)], f=t, w=.0028)
     L = lambda b, q, base: (lambda P: base.hit(P, flesh.ARM if b in ('UA', 'FA') else flesh.LEG, .16)); fr = lambda B, d, R: hs.Frame(B.a, B.b, d, R)
-    line([(.090, .066), (.082, .180), (.058, .258)], f=L('FA', 0, fr(FA, (1, 0, .1), .045)), wt={'foreL': 1}); line([(.108, .100), (.116, .200), (.080, .335)], f=L('TH', 0, fr(TH, (.55, 0, 1), .08)), wt={'legL': 1}); line([(.066, .070), (.072, .165), (.051, .312)], f=L('SN', 0, fr(SN, (.05, 0, 1), .05)), wt={'shinL': 1})
+    line([(.090, .066), (.082, .180), (.058, .258)], f=L('FA', 0, fr(FA, (1, 0, .1), .045)), wt={'foreL': 1}); line([(.088, .108), (.096, .200), (.066, .310)], f=L('TH', 0, fr(TH, (.55, 0, 1), .08)), wt={'legL': 1}); line([(.066, .070), (.072, .165), (.051, .312)], f=L('SN', 0, fr(SN, (.05, 0, 1), .05)), wt={'shinL': 1})
+HIPTOP = 9.                                                    # upper edge of the hip plates at most here (hero_kit: 1.005, a belt goes above them)
+HEADCUT = ((-.050, .052, .10), (-.066, -.108, .08), .0082)      # the cut in the helmet: from, to, half its width
 def scars(F):                                                  # scratches across plates, and two places that were mended with a riveted patch
     from mathutils.bvhtree import BVHTree; from mathutils import Vector
     b = np.cumsum([0]+[len(q[0]) for q in F.buf]); T_ = BVHTree.FromPolygons(np.concatenate([q[0] for q in F.buf]).tolist(), np.concatenate([q[1]+k for q, k in zip(F.buf, b)]).tolist()); W_ = np.concatenate([q[4] for q in F.buf]); P_ = cKDTree(np.concatenate([q[0] for q in F.buf]))
@@ -118,10 +125,10 @@ def scars(F):                                                  # scratches acros
     front = (0, 0, -1)
     def gash(a, b_, d, w, n=14): tear(a, b_, d, w, n, KNIT, .0016); tear(V(*a)*.94+V(*b_)*.06, V(*a)*.08+V(*b_)*.92, d, w*.50, n, SCAR, .0026, .35)      # a deep cut: dark, with bright torn metal along one lip
     gash((.150, 1.500, 0), (.020, 1.285, 0), front, .0100); gash((.104, 1.462, 0), (.044, 1.360, 0), front, .0050, 8)      # 1: across the left half of the chest
-    c, d = HP((-.050, .052, .10)), unit(V(-.55, .15, 1)); gash(c, HP((-.066, -.108, .08)), -d, .0082, 14)                   # 2: over brow and face plate, right side
+    gash(HP(HEADCUT[0]), HP(HEADCUT[1]), -unit(V(-.55, .15, 1)), HEADCUT[2], 14)                   # 2: over brow and face plate, right side
     # 3: a plate of other metal bolted over a hole, right thigh in front; and one on the left upper arm
-    for B, d, R_, q, g, base, w, side in ((TH, (.55, 0, 1), .08, [(-.018, .170), (.062, .150), (.070, .262), (.040, .300), (-.022, .278)], .0262, None, {'legL': 1}, 1), (UA, (1, 0, .35), .06, [(-.036, .066), (.044, .062), (.046, .116), (-.030, .112)], .0275, FORMP, {'armL': 1}, 0)):
-        i = len(F.buf); f = limb(B, d, R_, q, g, base); plate(F, 'patch', f, w, PATCH, .0024, True, SCAR); o = np.array(q).mean(0); P = f.outline[1](o+(np.array(q)-o)*.80); N = normals(f.outline[3], P, .003); [F.put(*sf.turned(a+n_*g, n_, [(.0030, .0026), (.0050, .0004)], 6), SCAR, w, True, name='rivet') for a, n_ in zip(P, N)]
+    for B, d, R_, q, g, base, w, side in ((TH, (.55, 0, 1), .08, [(-.018, .176), (.050, .158), (.056, .250), (.034, .280), (-.018, .262)], .0155, None, {'legL': 1}, 1), (UA, (1, 0, .35), .06, [(-.036, .066), (.044, .062), (.046, .116), (-.030, .112)], .0150, FORMP, {'armL': 1}, 0)):
+        i = len(F.buf); f = limb(B, d, R_, q, g, base); plate(F, 'patch', f, w, PATCH, .0024, True, SCAR); o = np.array(q).mean(0); P = f.outline[1](o+(np.array(q)-o)*.80); N = normals(f.outline[3], P, .003); [F.put(*sf.turned(a+n_*g, n_, [(.0030, .0026), (.0050, .0004)], 6), SCAR, w, True, name='rivet') for a, n_ in list(zip(P, N))[::2 if len(P) > 7 else 1]]
         F.buf[i:] = F.buf[i+side::2]
 
 # ---------------------------------------------------------------- head: low wedge, closed; all in the space of the head (eye line 0)
@@ -149,40 +156,52 @@ def helmet(F):
             for _ in range(3): r[1:-1] = np.maximum(r[1:-1], (r[1:-1]*2+r[:-2]+r[2:])/4)
             k = np.linspace(0, 1, n); r = r+lift*np.interp(k, [0, .25, 1], [0, 1, 1])*HS; Q = HP(O)+D*r[:, None]; plank(F, 'crest', Q, normals_of(Q, D), np.interp(k, [0, .30, .62, 1], [wd*.60, wd, wd, wd*.66])*HS, np.interp(k, [0, .2, 1], [.0020, .0070, .0070]), w, slant=(-.006*s if G_[0][0] else 0, .010*(s if G_[0][0] else 1)), b=.0022, mirror=False)
 def normals_of(Q, D): T_ = unit(np.gradient(Q, axis=0)); return unit(D-T_*(T_*D).sum(1)[:, None])
-def collar(F):                                                 # three plates with room between them: the head can turn. Open in front, where the chin is
+def collar(F):                                                 # a low harness of three plates with room between them: the head can turn. Open in front, 52 degrees to each side
     O = V(0, 0, -.022)
-    for a0, a1, lo, hi, sl, both_ in ((27, 126, (1.538, 1.556, 1.560), (1.606, 1.660, 1.682), (.022, -.006), True), (137, 223, (1.560, 1.550, 1.560), (1.688, 1.712, 1.688), (0, 0), False)):
+    for a0, a1, lo, hi, sl, both_ in ((52, 126, (1.545, 1.556, 1.560), (1.604, 1.632, 1.646), (.020, -.006), True), (137, 223, (1.560, 1.550, 1.560), (1.650, 1.666, 1.650), (0, 0), False)):
         k = np.linspace(0, 1, 6); a = np.radians(a0+(a1-a0)*k); l, h_ = np.interp(k, [0, .5, 1], lo), np.interp(k, [0, .5, 1], hi); r = .1165+.012*np.abs(np.sin(a))+.012*np.clip(-np.cos(a), 0, 1); d = np.stack([np.sin(a), 0*a, np.cos(a)], 1); plank(F, 'collar', O+d*r[:, None]+V(0, 1, 0)*((l+h_)/2)[:, None], d+V(0, .20, 0)-V(0, .30, 0)*np.clip(-np.cos(a), 0, 1)[:, None], h_-l, .0090, F.body_w, PLATE, slant=sl, b=.0032, mirror=both_, facet=True)
         r = r+.0085; plank(F, 'collarstep', (O+d*r[:, None]+V(0, 1, 0)*(l*.72+h_*.28)[:, None])[(0 if both_ else 0):], d+V(0, .20, 0)-V(0, .30, 0)*np.clip(-np.cos(a), 0, 1)[:, None], (h_-l)*.42, .0060, F.body_w, UNDER, slant=(sl[0]*.4, sl[1]*.4), b=.0022, mirror=both_, facet=True)
 
 # ---------------------------------------------------------------- wings
-SPREAD = [(38, 2.10), (25, 2.55), (12.5, 1.95), (0, 2.42), (-12.5, 1.70), (-25, 1.95)]      # angle and length open, from the top: long and short in turn
-def shut(i): a = np.radians(3.0+.8*i); return V(.054+.0088*i, 1.524-.024*i, -.150-.0112*(5-i)), unit(V(np.sin(a), -np.cos(a), .100)), unit(V(.22, .10, -1)), .455-.034*(i % 2)-.006*i      # place of the root, direction, where its back looks, length
+SPREAD = [(36, 2.20), (24, 2.20), (12, 2.20), (0, 2.20), (-12, 2.20), (-24, 2.20)]      # angle and length open, from the top: a fan of straight slats, all the same, all the same distance apart
+NUMBER = None                                                  # colour of the call number on the lids of the pack; None: no number, and a dark handle
+def shut(i): y = 1.510-.022*i; return V(.066, y, -.151+.08*(1.510-y)-.0068*(5-i)-(.0060 if i == 0 else 0)), unit(V(0, -1, .08)), unit(V(0, -.08, -1)), .300-.024*i      # place of the root, direction, where its back looks, length. Shut they are one flat pack: 1 is the lid, the others lie straight under it
 def spread(i): a = np.radians(SPREAD[i][0]); return shut(i)[0], unit(V(np.cos(a), np.sin(a), -.13)), V(0, 0, -1)
 def turn(i):                                                   # from shut to open: one turn about one axis through the root of the blade. Left side; right side: axis (x, -y, -z), same angle
     p, d, u, _ = shut(i); q, e, g = spread(i); M = frame(e, g)@frame(d, u).T; a = np.arccos(np.clip((np.trace(M)-1)/2, -1, 1)); x = V(M[2, 1]-M[1, 2], M[0, 2]-M[2, 0], M[1, 0]-M[0, 1]); return unit(x), float(a)
 def moves(): return {f'blade{s_}{i+1}': dict(axis=[round(float(c), 5) for c in turn(i)[0]*(V(1, 1, 1) if s_ == 'L' else V(1, -1, -1))], open=round(turn(i)[1], 5), slide=0) for s_ in 'LR' for i in range(6)}
 def frame(d, u): u = unit(u-d*(d@u)); return np.stack([np.cross(d, u), u, d], 1)
-def light(F, p, d, L_, b, w0=.050, w1=.112, n=4):              # one blade of light: panes cut aslant with thin gaps between them, brighter at the root, dying away to the end, bright lines along both edges and a fine one inside
-    x = unit(np.cross(d, V(0, 0, 1))); w = lambda u: np.interp(u/L_, [0, .20, 1], [w0, w1, w1*.84])/2; e = np.array([0, .16, .38, .66, 1.])*L_; g = .012
+def light(F, p, d, L_, b, w0=.046, w1=.060, n=4):              # one slat of light: narrow, the same width all along, panes with thin gaps between them, brighter at the root, dying away to the square end, bright lines along both edges and a fine one inside
+    x = unit(np.cross(d, V(0, 0, 1))); w = lambda u: np.interp(u/L_, [0, .20, 1], [w0, w1, w1])/2; e = np.array([0, .16, .38, .66, 1.])*L_; g = .012
     def quad(q, m, z):
         q = np.array(q)+V(0, 0, z); f = np.sign(np.cross(q[1]-q[0], q[2]-q[0])[2])
         for o in (1, -1): F.put(q+V(0, 0, o*(.0012-z*.5)), np.array([(0, 1, 2), (0, 2, 3)] if f == o else [(0, 2, 1), (0, 3, 2)]), np.tile(V(0, 0, o), (4, 1)), m, b, True, False, 'blade')
-    at = lambda u, y: p+d*(u+.72*y*w(np.clip(u, 0, L_)))+x*y*w(np.clip(u, 0, L_))
+    at = lambda u, y: p+d*(u+.72*(1-u/L_)*y*w(np.clip(u, 0, L_)))+x*y*w(np.clip(u, 0, L_))
     for i, m in enumerate((HOT, BLADE, BLADE, DIM)):
         a, c = e[i]+(g if i else 0), e[i+1]; quad([at(a, -.86), at(c, -.86), at(c, .86), at(a, .86)], m, 0)
         for y0, y1 in ((-1, -.90), (.90, 1)) if i < 3 else ((.90, 1),): quad([at(a, y0), at(c, y0), at(c, y1), at(a, y1)], CORE, 0)
         quad([at(a+.02, .20), at(c-.02, .20), at(c-.02, .20+.045), at(a+.02, .20+.045)], CORE if i == 0 else HOT, -.0015)
+def digit(F, c, r, up, n, h, lines, w):                        # one figure of the call number out of straight strokes, h high, around c: r points to the right for somebody who reads it
+    s = .0092; a, b = .0410-s, h*.5-s; g = s*1.22; box = dict(t=(-a-s, a+s, b-s, b+s), m=(-a+g, a-g, -s, s), b=(-a-s, a+s, -b-s, -b+s), tr=(a-s, a+s, g, b+s), br=(a-s, a+s, -b-s, -g), tl=(-a-s, -a+s, -s, b+s), bl=(-a-s, -a+s, -b+g, -g), r=(a-s, a+s, -b-s, b+s), c=(-s, s, -b-s, b+s))
+    for k in lines: x0, x1, y0, y1 = box[k]; v = np.array([c+r*x+up*y for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]); t = np.array([(0, 1, 2), (0, 2, 3)]); N = np.tile(n, (4, 1)); F.put(v, orient(v, t, N), N, NUMBER, w, False, False, 'mark')
 def wings(F, open_):
-    """Six thick blades a side, one bone each. Shut they lie on the back like a closed fan, each a step under the last, with the spine free between the two packs. Open the metal stands out hard and light shoots out of it, straight to the end."""
+    """Six blades a side, one bone each. Shut they are a flat rescue pack: a lid on each side of the spine with two straps across it, five shorter blades straight under it, a handle to grab him by between the shoulders. Open the metal stands out hard and light shoots out of it, straight to the end."""
     for i, (deg, Ln) in enumerate(SPREAD):
-        p, d, u, L_ = shut(i); k = np.array([0, .12, .80, 1]); q, e, g = spread(i); M = frame(e, g)@frame(d, u).T; w_ = f'bladeL{i+1}'; n0 = len(F.buf)
-        plank(F, 'wing', p+np.outer(k*L_, d), u, [.034, .046, .050, .042], .0100, w_, PLATE if i % 2 == 0 else UNDER, slant=(0, -.020), b=.0026, spine=.0045, mirror=False); F.put(*sf.turned(p+d*.012+u*.0085, u, [(.0090, .0080), (.0125, -.004)], 6), UNDER, w_, name='pivot')
+        p, d, u, L_ = shut(i); q, e, g = spread(i); M = frame(e, g)@frame(d, u).T; w_ = f'bladeL{i+1}'; n0 = len(F.buf)
+        if i: k = np.array([0, .12, .85, 1]); plank(F, 'wing', p+np.outer(k*L_, d), u, [.050, .078, .078, .066], .0056, w_, UNDER, slant=(0, 0), b=.0014, mirror=False)
+        else:
+            k = np.array([0, .09, .91, 1]); plank(F, 'wing', p+np.outer(k*L_, d), u, [.082, .102, .102, .086], .0150, w_, PLATE, slant=(0, 0), b=.0040, mirror=False)
+            for x in (-.0470, .0470): plank(F, 'wing', p+np.outer(np.array([.04, .96])*L_, d)-u*.0190+V(x, 0, 0), V(np.sign(x), 0, 0), .0360, .0040, w_, UNDER, slant=(0, 0), b=.0010, mirror=False)      # the sides of the lid
+            for y, h in ((.26, .0170), (.74, .0170)): c = p+d*L_*y+u*.0146; plank(F, 'wing', np.array([c+V(x, 0, 0) for x in (-.0500, .0500)]), u, h, .0036, w_, UNDER, slant=(0, 0), b=.0010, mirror=False); c = c+u*.0030+V(.012, 0, 0); plank(F, 'wing', np.array([c+V(x, 0, 0) for x in (-.0110, .0110)]), u, .0225, .0044, w_, PATCH, slant=(0, 0), b=.0012, mirror=False)
         for b in F.buf[n0:]:
             if open_: b[0][:] = (b[0]-p)@M.T+q; b[2][:] = b[2]@M.T
         for b in list(F.buf[n0:]): W_ = np.zeros_like(b[4]); W_[:, F.swap] = b[4]; m = V(-1, 1, 1); F.buf.append((b[0]*m, b[1][:, ::-1], b[2]*m, b[3], W_, b[5], b[6]))
         if open_: light(F, q+M@u*.004+e*(L_-.09), e, Ln/np.sqrt(1-.13**2)-L_, w_)
-    hard(F, 'mount', [(.036, 1.520, -.112), (.120, 1.510, -.108), (.128, 1.360, -.110), (.038, 1.345, -.115), (.042, 1.512, -.152), (.106, 1.490, -.150), (.104, 1.380, -.146), (.044, 1.374, -.150)], 'chest', UNDER, bevel=0)
+    H = np.array([(-.0520, 1.500, -.150), (-.0500, 1.530, -.178), (-.0400, 1.546, -.188), (.0400, 1.546, -.188), (.0500, 1.530, -.178), (.0520, 1.500, -.150)]); plank(F, 'wing', H, np.array([(-.5, .1, -1), (-.4, .4, -1), (0, .7, -1), (0, .7, -1), (.4, .4, -1), (.5, .1, -1)]), .0150, .0110, 'chest', KNIT if NUMBER is None else SCAR, e=EDGE if NUMBER is None else SCAR, slant=(0, 0), b=.0028, mirror=False)
+    if NUMBER is not None and not open_:
+        p, d, u, L_ = shut(0)
+        for x, w_, k in ((1, 'bladeL1', ('tl', 'm', 'r')), (-1, 'bladeR1', ('c',))): digit(F, (p+d*L_*.50+u*.0162)*V(x, 1, 1), V(-1, 0, 0), -d, u, .118, k, w_)      # 41, one figure on each lid, as large as the room between the straps
+    hard(F, 'mount', [(.036, 1.520, -.112), (.120, 1.510, -.108), (.128, 1.360, -.110), (.038, 1.345, -.115), (.042, 1.512, -.146), (.106, 1.490, -.144), (.104, 1.380, -.134), (.044, 1.374, -.134)], 'chest', UNDER, bevel=0)
 
 # ---------------------------------------------------------------- hands and feet
 def hands(F):                                                  # hard knuckles, a plate on every finger, two blades on the back of the hand
@@ -200,18 +219,19 @@ def cuffs(F):                                                  # wrist and ankle
 def feet(F):                                                   # three blades over the instep, one round the heel, blocks of tread round the edge of the sole
     B_ = lambda p: BOOT(p)-.0050
     for i, (z0, y0, wd, sp) in enumerate(((.150, .018, .044, .038), (.118, .030, .040, .036), (.088, .045, .040, .034), (.056, .064, .042, .032))):
-        k = np.linspace(-1, 1, 7); D = np.stack([k*1.05, np.ones(7), np.full(7, .55)], 1); c = np.stack([np.interp(z0, [-.03, .02, .14], [.130, .1335, .146])+k*.012, np.full(7, y0-.02), np.full(7, z0-.01)], 1); plank(F, 'instep', march(B_, c, D, .0015+.0022*i, .10), D, wd, .0060, F.body_w, PLATE if i % 2 == 0 else UNDER, slant=(.005, -.005), b=.0018, under=False)
+        k = np.linspace(-1, 1, 5); D = np.stack([k*1.05, np.ones(5), np.full(5, .55)], 1); c = np.stack([np.interp(z0, [-.03, .02, .14], [.130, .1335, .146])+k*.012, np.full(5, y0-.02), np.full(5, z0-.01)], 1); plank(F, 'instep', march(B_, c, D, .0015+.0022*i, .10), D, wd, .0060, F.body_w, PLATE if i % 2 == 0 else UNDER, slant=(.005, -.005), b=.0018, under=False)
     for sx, a0, a1 in ((1, 62, 118), (-1, -62, -112)):
         g = np.radians(np.linspace(a0, a1, 5)); D = np.stack([np.sin(g), np.full(5, .12), np.cos(g)], 1); c = np.stack([np.full(5, .131), np.linspace(.052, .066, 5), np.interp(np.arange(5), [0, 4], [.040, -.030])], 1); plank(F, 'bootside', march(B_, c, D, .0008, .10), D, np.linspace(.026, .044, 5), .0055, F.body_w, UNDER, slant=(.006, .004), b=.0016, under=False)
     g = np.radians(np.linspace(-58, 58, 7)); D = np.stack([np.sin(g), np.zeros(7), -np.cos(g)], 1); plank(F, 'heel', march(B_, np.tile(V(.130, .062, -.030), (7, 1)), D, .0010, .10), D, .044, .0060, F.body_w, b=.0018, under=False)
     from skimage import measure
-    gx, gz = np.arange(.05, .26, .002), np.arange(-.17, .25, .002); X, Z = np.meshgrid(gx, gz, indexing='ij'); c = max(measure.find_contours(BOOT(np.stack([X, np.full(X.shape, .020), Z], -1)), .0030), key=len); q = np.stack([np.interp(c[:, 0], np.arange(len(gx)), gx), np.interp(c[:, 1], np.arange(len(gz)), gz)], 1); u = np.concatenate([[0], np.cumsum(length(np.diff(q, axis=0)))]); at = lambda s_: np.stack([np.interp(s_ % u[-1], u, q[:, i]) for i in (0, 1)], -1); n = 11; mid = q.mean(0)
+    gx, gz = np.arange(.05, .26, .002), np.arange(-.17, .25, .002); X, Z = np.meshgrid(gx, gz, indexing='ij'); c = max(measure.find_contours(BOOT(np.stack([X, np.full(X.shape, .020), Z], -1)), .0030), key=len); q = np.stack([np.interp(c[:, 0], np.arange(len(gx)), gx), np.interp(c[:, 1], np.arange(len(gz)), gz)], 1); u = np.concatenate([[0], np.cumsum(length(np.diff(q, axis=0)))]); at = lambda s_: np.stack([np.interp(s_ % u[-1], u, q[:, i]) for i in (0, 1)], -1); n = 9; mid = q.mean(0)
     for i in range(n):
         a, b = at((i+.16)/n*u[-1]), at((i+.84)/n*u[-1]); m = unit(V(b[1]-a[1], a[0]-b[0])); m = m*np.sign(m@((a+b)/2-mid)); hard(F, 'lug', [(p[0]+m[0]*o, y, p[1]+m[1]*o) for p in (a, b) for o, y in ((.001, .0005), (.0085, .0005), (.0100, .0125), (.001, .0190))], F.body_w, SOLE, SOLE, bevel=0)
 
+TRIMBY = lambda q: True                                        # the parts under which cloth may be taken out (hero_kit: only those that are in the same file)
 def trim(F):                                                   # cloth that lies well under plates is never seen: out with it. One ring of triangles stays at every edge
     from mathutils.bvhtree import BVHTree; from mathutils import Vector
-    S_ = [q for q in F.buf if q[6] not in ('under', 'glove', 'boot', 'light', 'scar', 'sole', 'midsole', 'lug', 'wing', 'blade', 'pivot', 'mount', 'collar', 'collarstep', 'crest', 'skull', 'side') and not q[6].startswith('shoulder')]; b = np.cumsum([0]+[len(q[0]) for q in S_]); T_ = BVHTree.FromPolygons(np.concatenate([q[0] for q in S_]).tolist(), np.concatenate([q[1]+k for q, k in zip(S_, b)]).tolist()); cut_ = 0
+    S_ = [q for q in F.buf if q[6] not in ('under', 'glove', 'boot', 'light', 'scar', 'sole', 'midsole', 'lug', 'wing', 'blade', 'pivot', 'mount', 'collar', 'collarstep', 'crest', 'skull', 'side') and not q[6].startswith('shoulder') and TRIMBY(q)]; b = np.cumsum([0]+[len(q[0]) for q in S_]); T_ = BVHTree.FromPolygons(np.concatenate([q[0] for q in S_]).tolist(), np.concatenate([q[1]+k for q, k in zip(S_, b)]).tolist()); cut_ = 0
     for i, q in enumerate(F.buf):
         if q[6] not in ('under', 'boot'): continue
         v, t, n = q[0], q[1], q[2]; hid = np.array([T_.ray_cast(Vector(a+c*.0008), Vector(c), .028)[0] is not None for a, c in zip(v, n)]); u, inv = np.unique(np.round(v, 5), axis=0, return_inverse=True); inv = inv.ravel(); H_ = np.ones(len(u), bool); np.logical_and.at(H_, inv, hid); x = X3(u); c = np.min([length(x-j)-r for j, r in ((E, .060), (K, .075), (SH, .100), (flesh.H, .090), (A, .06))], 0); H_ &= c > 0      # nothing goes where he bends
@@ -222,7 +242,7 @@ def share(F):                                                  # a chamfer borro
     n0 = n1 = 0
     for i, q in enumerate(F.buf):
         n0 += len(q[0])
-        if q[6] in ('under', 'glove', 'boot', 'scar', 'light', 'slit', 'blade', 'slot') or not np.ndim(q[3]): n1 += len(q[0]); continue
+        if q[6] in ('under', 'glove', 'boot', 'scar', 'light', 'slit', 'blade', 'slot', 'cowl', 'skin', 'recess') or not np.ndim(q[3]): n1 += len(q[0]); continue
         v, t, n, m, w = q[0], q[1].copy(), q[2].copy(), q[3], q[4]; col = m[t[:, 2]]; e = np.where(col == EDGE)[0]; u, inv = np.unique(np.round(v, 5), axis=0, return_inverse=True); inv = inv.ravel(); other = {}
         for a in np.where(m != EDGE)[0]: other.setdefault(inv[a], a)
         own = set()
@@ -241,14 +261,14 @@ def bent(F):                                                   # poses.json: the
         for b in F.bones[48:]: j = F.J[b]; M = np.eye(4); M[:3, :3] = np.array([[1, 0, 0], [0, c, -d], [0, d, c]]); M[:3, 3] = j-M[:3, :3]@j; X[F.B[b]] = X[3]@M
         P[k] = np.round(X.transpose(0, 2, 1).reshape(-1), 5).tolist()
     json.dump(P, open(f'{OUT}/poses.json', 'w'))
-def cloth(F): under(F); say('under-suit'); sf.gloves(F, SUIT, UNDER, None, tris=620); sf.boots(F, SUIT, UNDER, UNDER, SOLE, UNDER, None, top=.170, tris=420, n=22, bars=False)
+def cloth(F): under(F); say('under-suit'); sf.gloves(F, SUIT, UNDER, None, tris=460); sf.boots(F, SUIT, UNDER, UNDER, SOLE, UNDER, None, top=.170, tris=420, n=22, bars=False)
 def build(open_=False, keep=False):
     """keep: the cloth of the last run; everything hard anew (seconds instead of minutes)."""
     import pickle
-    F = sf.figure('halflight_night'+('_open' if open_ else '')+'_wip', PAL, [(f'blade{s}{i+1}', 'chest', shut(i)[0]*V(1 if s == 'L' else -1, 1, 1)) for s in 'LR' for i in range(6)]); c = f'{CACHE}/night_cloth.pkl'; dress(FORMP)
+    F = sf.figure('halflight_night'+('_open' if open_ else '')+'_wip', PAL, [(f'blade{s}{i+1}', 'chest', shut(i)[0]*V(1 if s == 'L' else -1, 1, 1)) for s in 'LR' for i in range(6)]); F.swap = [F.B[n[:5]+'RL'['LR'.index(n[5])]+n[6:]] if n.startswith('blade') else F.swap[i] for i, n in enumerate(F.bones)]; c = f'{CACHE}/night_cloth.pkl'; dress(FORMP)      # suit_flesh.figure pairs left and right by the last letter only; the blades carry it in the middle
     if keep and os.path.exists(c): F.buf, F.extra = pickle.load(open(c, 'rb'))
     else: cloth(F); pickle.dump((F.buf, F.extra), open(c, 'wb'))
     armour(F); say('armour'); seams(F); hands(F); cuffs(F); feet(F); helmet(F); collar(F); wings(F, open_); scars(F); trim(F); say('head, hands, feet, wings, scars'); return F
-BOOT = sf.BOOT
+BOOT = sf.BOOT; WHOLE = ('under', 'glove', 'boot', 'scar', 'light', 'slit', 'slot', 'blade', 'wing')      # parts from which `unseen` takes nothing
 if __name__ == '__main__':
-    for i, o in enumerate((False, True) if 'both' in sys.argv else ('open' in sys.argv,)): F = build(o, i > 0 or 'keep' in sys.argv); sf.unseen(F, ('under', 'glove', 'boot', 'scar', 'light', 'slit', 'slot', 'blade', 'wing')); share(F); sf.save(F, far=2150, skip=('scar', 'rivet', 'slot'), finishes=[('Wip', {})], moves=moves()); os.environ.get('POSES') and (sf.poses(F, os.environ['POSES']), bent(F))
+    for i, o in enumerate((False, True) if 'both' in sys.argv else ('open' in sys.argv,)): F = build(o, i > 0 or 'keep' in sys.argv); sf.unseen(F, WHOLE); share(F); sf.save(F, far=2150, skip=('scar', 'rivet', 'slot'), finishes=[('Wip', {})], moves=moves()); os.environ.get('POSES') and (sf.poses(F, os.environ['POSES']), bent(F))

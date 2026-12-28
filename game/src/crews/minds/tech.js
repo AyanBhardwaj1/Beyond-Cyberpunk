@@ -1,11 +1,13 @@
 // Freelancers: clever people who sell what they build to whoever asks, and tonight somebody asked for you.
-import { Mind, idle, clamp, wrap, len, YES, NO, NONE } from './base.js';
+import { Mind, idle, pose, clamp, wrap, len, YES, NO, NONE } from './base.js';
 const C0 = [0, 0, 0], X0 = [0, 0, 0], AMBER = [6, 3.2, .7], BLUE = [1.2, 5, 7], FULL = 8, STEP = [1, 1, 1, 2, 2];
 export class Hive extends Mind {
   born() { this.n = FULL; this.x = 0; this.guard = 0; }                             // n: motes that still circle him, x: how far the next one is printed
   options() { return NONE; }
   // while they circle him, one of them is always in the way. Hit with rhythm and two of them break, hit wildly they only dance aside
   struck(from, o, dx, dz) { if (this.n <= 0 || from !== this.S.H || !o.damage || o.over || o.effect === 'pin' || this.open > 0) return undefined; const S = this.S, a = this.a, k = idle(o) ? 0 : Math.min(this.n, 2); if (!k) this.where(this.n-1, X0); for (let i = 0; i < k; i++) { this.n--; this.where(this.n, X0); S.W.fx?.spark?.('parry', X0, [-dx, .5, -dz], 'choir'); } a.hp = Math.max(1, a.hp-o.damage*(o.beat ? .3 : .08)); from.v[0] -= dx*2.4; from.v[2] -= dz*2.4; if (!S.W.freeze) S.W.freeze = .03; S.W.emit('clang', { p: [X0[0], X0[1], X0[2]], force: .3, actor: a }); S.W.ai.brain.spot(a); return false; }
+  // whatever flies at him meets a mote first: one for a bolt, three for the big shot, one for every second touch of a beam. A dart is small enough to pass between them, he is not
+  tooled(from, o, dx, dz) { if (this.n <= 0 || this.open > 0 || o.by === 'dart') return undefined; if (o.by === 'beam' && this.row()%2) return false; for (let i = o.by === 'charge' ? Math.min(3, this.n) : 1; i > 0; i--) { this.n--; this.where(this.n, X0); this.S.W.fx?.spark?.('parry', X0, [-dx, .5, -dz], 'choir'); } this.S.W.emit('clang', { p: [X0[0], X0[1], X0[2]], force: .3, actor: this.a }); this.S.W.ai.brain.spot(this.a); return false; }
   live(dt) {
     const a = this.a, S = this.S, H = S.H; if (this.gesturing(dt, 5)) { if (this.st === 'send' && a.act && a.act.phase >= .9) { this.set('sent'); this.send(); } if (this.st === 'print') { if (this.n >= FULL || (a.act && a.act.t > 7)) { if (a.act) this.end(); this.set(''); this.wait = .8; } else if ((this.x += dt/.72) > 1) { this.x = 0; this.n++; S.W.emit('crew_print', { p: a.p }); } } return; }
     if (this.st === 'print') { this.set(this.n > 2 ? '' : 'again'); this.wait = 1.2; } if (!this.fighting || !this.free) return; const d = this.far();
@@ -18,9 +20,10 @@ export class Hive extends Mind {
   send(t = 1.05) { const S = this.S, secs = S.beats(t); for (let i = 0; i < this.guard; i++) { this.where(this.n-1, X0); if (S.shots.fire(this.a, 'crew_mote', { form: 'mote', p: X0, secs: secs+i*60/S.C.beat().bpm, keep: .42, arc: .35, home: .22, light: i ? BLUE : BLUE, back: 'owner', scale: 1.1 })) this.n--; } }
   move() { if (this.far() < 5.5) return this.S.flee(this.a, this.n > 0 ? 3.6 : 4.6); return false; }
   burst(e) { const a = this.a; if (!e?.p || len(e.p[0]-a.p[0], e.p[2]-a.p[2]) > (e.r ?? 5)+1.4) return; const k = Math.min(this.n, 5); for (let i = 0; i < k; i++) { this.where(i, X0); this.S.W.fx?.spark?.('light', [X0[0], X0[1], X0[2]], [0, 1, 0], 'choir'); } this.n -= k; }
-  where(i, o) { const a = this.a, t = this.t*.9+i*2.4, r = .95+.28*Math.sin(i*1.7+this.t*.5), k = this.a.mode === 'fight' ? 1 : .8; o[0] = a.p[0]+Math.sin(t)*r*k; o[1] = a.p[1]+1.55+.42*Math.sin(i*2.1)+.07*Math.sin(this.t*2.3+i); o[2] = a.p[2]+Math.cos(t)*r*k; return o; }
-  carry(P) { const a = this.a; if (!a.dead) for (let i = 0; i < this.n; i++) { this.where(i, X0); P.at('mote', X0[0], X0[1], X0[2], this.t*.9+i*2.4+1.4, .12, .1*Math.sin(this.t*3+i), 1, AMBER, .8+.5*Math.sin(this.t*4+i)); }
-    if (a.body) { this.joint('chest', C0); this.axis('chest', 2, X0); const y = Math.atan2(X0[0], X0[2]), p = Math.asin(clamp(-X0[1], -1, 1)); P.at('hivepack', C0[0]-X0[0]*.20, C0[1]+.02-X0[1]*.2, C0[2]-X0[2]*.20, y, p, 0, .92, AMBER, this.st === 'print' ? 2+2*Math.abs(Math.sin(this.t*9)) : 1.1); } }
+  where(i, o) { const a = this.a, T = this.T.t, t = T*.9+i*2.4, r = .95+.28*Math.sin(i*1.7+T*.5), k = a.mode === 'fight' ? 1 : .8; o[0] = a.p[0]+Math.sin(t)*r*k; o[1] = a.p[1]+1.55+.42*Math.sin(i*2.1)+.07*Math.sin(T*2.3+i); o[2] = a.p[2]+Math.cos(t)*r*k; return o; }
+  carry(P) { const a = this.a; if (!a.dead) for (let i = 0; i < this.n; i++) this.mote(P, i); if (a.body) this.pack(P); }
+  mote(P, i) { const N = P.N, t = this.T.t; this.where(i, X0); N[0] = X0[0]; N[1] = X0[1]; N[2] = X0[2]; N[3] = t*.9+i*2.4+1.4; N[4] = .12; N[5] = .1*Math.sin(t*3+i); N[6] = 1; N[7] = .8+.5*Math.sin(t*4+i); P.set('mote', AMBER); }
+  pack(P) { const N = P.N; this.joint('chest', C0); this.axis('chest', 2, X0); N[0] = C0[0]-X0[0]*.20; N[1] = C0[1]+.02-X0[1]*.2; N[2] = C0[2]-X0[2]*.20; N[3] = Math.atan2(X0[0], X0[2]); N[4] = Math.asin(clamp(-X0[1], -1, 1)); N[5] = 0; N[6] = .92; N[7] = this.st === 'print' ? 2+2*Math.abs(Math.sin(this.T.t*9)) : 1.1; P.set('hivepack', AMBER); }
 }
 // plates on the floor that talk to each other
 const ARC = [.30, .75, 1], VOLT = [1, 3.6, 7], G0 = [0, 0, 0], H0 = [0, 0, 0], REACH = 7.5;
@@ -69,7 +72,7 @@ export class Downdraft extends Mind {
   born() { this.air = false; this.y = 0; this.n = 0; this.w = 1; }
   options() { return NONE; }
   // in the air combat leaves him to me: an act of his own that is no blow
-  fly() { const a = this.a; a.act = { name: 'hover', clip: 'crew_hover', phase: 0, react: false, move: null, mirror: false, t: 0, left: 0, wind: 1, blend: 0, blendT: 0, posed: false, still: false }; this.S.C.pose.start(a, a.act, .3); a.state = 'air'; a.grounded = false; }
+  fly() { const a = this.a; a.act = pose('hover', 'crew_hover', 1); this.S.C.pose.start(a, a.act, .3); a.state = 'air'; a.grounded = false; }
   live(dt) {
     const a = this.a, S = this.S, H = S.H, r = a.act; if (this.air && r?.react) { this.air = false; this.open = 2.5; this.wait = 3; }
     if (!this.air) { if (this.fighting && this.free && this.wait <= 0) { this.air = true; this.fly(); S.say(a, ['Up we go.', 'You cannot hit what you cannot reach.']); this.wait = 1.6; } return; }

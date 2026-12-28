@@ -36,22 +36,23 @@ def hidden(P, T, B, all_=False):
     return o
 
 
-WEIGHT = np.ones(16); WEIGHT[[9, 5]] = 9; WEIGHT[[8, 11, 12]] = 3; WEIGHT[[2, 4]] = .6      # eyes and lamps are what a player reads
-def lean(P, T, M, B, most):
+WEIGHT = np.ones(16); WEIGHT[[9, 5]] = 9; WEIGHT[[8, 11, 12]] = 3; WEIGHT[[2, 4]] = .6; WEIGHT[0] = 3      # eyes and lamps are what a player reads; the coral panels carry thin slats
+FARW = WEIGHT.copy(); FARW[0] = 1; FARW[11] = 14
+def lean(P, T, M, B, most, W=WEIGHT):
     """P corners (welded by place and bone), T triangles, M paint and B bone of each triangle -> the same with at most `most` triangles"""
     P = P.copy(); T = T.copy(); alive = np.ones(len(T), bool); of = [set() for _ in P]
     for f, t in enumerate(T):
         for v in t: of[v].add(f)
     a, b, c = (P[T[:, i]] for i in range(3)); N = np.cross(b-a, c-a); L = np.linalg.norm(N, axis=1); N = N/np.maximum(L, 1e-14)[:, None]; Q = np.zeros((len(P), 4, 4)); edge = {}
     for f, t in enumerate(T):
-        q = quad(N[f], -N[f]@P[t[0]], L[f]/2*WEIGHT[M[f]])
+        q = quad(N[f], -N[f]@P[t[0]], L[f]/2*W[M[f]])
         for v in t: Q[v] += q
         for i in range(3): e = tuple(sorted((int(t[i]), int(t[(i+1) % 3])))); edge.setdefault(e, []).append(f)
     for (u, v), fs in edge.items():          # open edges and borders between paints hold their line
         if len(fs) == 2 and M[fs[0]] == M[fs[1]]: continue
         for f in fs:
             d = P[v]-P[u]; l2 = d@d; m = np.cross(d, N[f]); k = np.linalg.norm(m)
-            if k > 1e-12: m = m/k; q = quad(m, -m@P[u], l2*(1.2 if len(fs) == 2 else .8)*WEIGHT[M[f]]); Q[u] += q; Q[v] += q
+            if k > 1e-12: m = m/k; q = quad(m, -m@P[u], l2*(1.2 if len(fs) == 2 else .8)*W[M[f]]); Q[u] += q; Q[v] += q
     stamp = np.zeros(len(P), int); heap = []; gone = np.zeros(len(P), bool); n = len(T)
     def push(u, v): e, x = best(Q[u]+Q[v], P[u], P[v]); heapq.heappush(heap, (e+1e-12*float((P[u]-P[v])@(P[u]-P[v])), u, v, int(stamp[u]), int(stamp[v]), tuple(x)))
     for u, v in edge: push(u, v)
@@ -100,7 +101,7 @@ def make(name, src, out, far):
             i = r == k; q = W[F0[i]].reshape(-1, 3); d = np.sort(q.max(0)-q.min(0)); eye = M0[i].max() == 9
             if d[1]*d[2] < small*small and not eye: keep[i] = False
         F0, M0, B0 = F0[keep], M0[keep], B0[keep]
-    print(f"  {name} {'far' if far else 'near'}: {gone.sum()} never seen, {len(F0)} left to thin out", flush=True); D = np.where(print_)[0]; kept = len(D) if not far else 0; P1, F1, M1, B1 = lean(W, F0, M0, B0, most-kept)
+    print(f"  {name} {'far' if far else 'near'}: {gone.sum()} never seen, {len(F0)} left to thin out", flush=True); D = np.where(print_)[0]; kept = len(D) if not far else 0; P1, F1, M1, B1 = lean(W, F0, M0, B0, most-kept, FARW if far else WEIGHT)
     # shade, wear: from the nearest place of the full model on the same bone
     solid = np.where(~print_)[0]; tree = {b: (BVHTree.FromPolygons(P.tolist(), T[solid[fb[solid] == b]].tolist()), solid[fb[solid] == b]) for b in np.unique(fb[solid])}
     a, b, c = (P1[F1[:, i]] for i in range(3)); fn = np.cross(b-a, c-a); ar = np.linalg.norm(fn, axis=1); fn /= np.maximum(ar, 1e-14)[:, None]; mid = (a+b+c)/3; of = {}

@@ -148,7 +148,7 @@ def garment(F, name, f, box, step, tris, borders, seams, colour, mirror=True, pu
     return C
 
 # ---------------------------------------------------------------- gloves and boots
-def gloves(F, m, band=None, pad=None, tris=1750, step=.0022):
+def gloves(F, m, band=None, pad=None, tris=1750, step=.0022, pads=330):
     """Thin cloth to the fingertips with a seam along the back of every finger, a firm band round the wrist, a soft guard over the knuckles."""
     z = FR['FA'].z; s = lambda p: (p-W)@z; core = lambda p: np.minimum(flesh.HAND(p)-.0013, np.maximum(BODY(p)-.0040, np.abs(s(p)+.022)-.017)); f = lambda p: np.maximum(core(p), -s(p)-.039); Ls = []
     for i, (P, rad) in enumerate(list(bones.FINGERS)+[bones.THUMB]):
@@ -157,11 +157,11 @@ def gloves(F, m, band=None, pad=None, tris=1750, step=.0022):
         Ls.append((f'finger{i}', *path(bones.h_(q*flesh.HAND_SIZE), f)))
     edge = lambda p: s(p)+.0052; garment(F, 'glove', f, (W-V(.11, .20, .11), W+V(.18, .07, .14)), step, tris, [('wrist', edge, lambda p: np.abs(edge(p)) < .012)] if band is not None else [], Ls, lambda c, l, near: np.where((s(c) < -.0052) & (band is not None), m if band is None else band, m), bend=False, middle=False)
     if pad is not None:
-        k = [bones.h_(np.asarray(P[0])*V(1, 1, .97)*flesh.HAND_SIZE) for P, _ in bones.FINGERS]; g = lambda p: np.min([length((p-c)@flesh.HM/V(.0125, .030, .0165))-1 for c in k], 0)*.0125; o = lambda p: -((p-W)@flesh.HY)-.002; F.add('knuckles', both(both(lambda p: flesh.HAND(p)-.0040, g, .003), o, .002), pad, (W-V(.10, .15, .10), W+V(.16, .05, .13)), .0022, 330, F.body_w, mirror=True, hard=False)
+        k = [bones.h_(np.asarray(P[0])*V(1, 1, .97)*flesh.HAND_SIZE) for P, _ in bones.FINGERS]; g = lambda p: np.min([length((p-c)@flesh.HM/V(.0125, .030, .0165))-1 for c in k], 0)*.0125; o = lambda p: -((p-W)@flesh.HY)-.002; F.add('knuckles', both(both(lambda p: flesh.HAND(p)-.0040, g, .003), o, .002), pad, (W-V(.10, .15, .10), W+V(.16, .05, .13)), .0022, pads, F.body_w, mirror=True, hard=False)
 def boot():                                                    # over the bare foot: a round toe box and a firm heel, no room for toes to show
     a, t = A, T; f = union(cone(a+V(0, .080, .002), a+V(.001, -.030, -.012), .0420, .0395), ellipsoid(a+V(-.001, -.050, -.034), (.0345, .040, .0380)), cone(a+V(.003, -.026, .022), t+V(-.004, .010, -.030), .0355, .0315), ellipsoid(t+V(.001, .001, .005), (.0465, .0300, .0600)), k=.030); return lambda p: np.maximum(f(p), .004-p[..., 1])
 BOOT = boot()
-def boots(F, up, rand, tongue, sole, mid, lace, top=.158, tris=1050, **k):
+def boots(F, up, rand, tongue, sole, mid, lace, top=.158, tris=1050, cord=7, **tread):
     """A mid boot: upper with rubber rand, tongue, laces and pull tab; under it a light midsole and an outsole with lugs, hollow under the arch, heel a little higher."""
     U = lambda p: BOOT(p)-.0036; rim = lambda p: p[..., 1]-(top+.10*np.abs(p[..., 2]+.022)); roll = lambda p: U(p)-.0032*bump(rim(p)+.010, .008); f = lambda p: np.maximum(np.maximum(roll(p), rim(p)), .012-p[..., 1]); z = lambda p: p[..., 2]
     line = lambda p: p[..., 1]-(.0350+.021*step_(z(p), .118, .185)+.018*step_(-z(p), .050, .100)); cx = lambda p: np.interp(z(p), [-.03, .02, .14], [.130, .1335, .146]); wide = lambda p: np.interp(z(p), [0, .03, .100], [.024, .0215, .0165]); x_ = lambda p: np.abs(p[..., 0]-cx(p))-wide(p)
@@ -170,11 +170,11 @@ def boots(F, up, rand, tongue, sole, mid, lace, top=.158, tris=1050, **k):
     garment(F, 'boot', f, (V(.02, -.01, -.16), V(.27, top+.03, .26)), .0036, tris, [('rand', line, ok(line)), ('tongue', ton, lambda p: ok(ton)(p) & front(p)), ('tab', tab, lambda p: ok(tab)(p) & (z(p) < -.03))], [], colour, bend=False, middle=False)
     for i, (z0, y0) in enumerate(((.098, .06), (.076, .08), (.054, .095), (.034, .11), (.018, .13)) if lace is not None else ()):      # laces, from eyelet to eyelet
         for s in ((1, -1) if i else (1,)):
-            c0 = float(cx(V(0, 0, z0))); k = np.linspace(-1, 1, 7); P = np.stack([c0+k*(.0245 if z0 < .04 else .0215), np.full(7, y0), z0-.0065*s*k*(i > 0)], 1); up_ = unit(V(0, 1, .55)); P = P+up_*.09
+            c0 = float(cx(V(0, 0, z0))); k = np.linspace(-1, 1, cord); P = np.stack([c0+k*(.0245 if z0 < .04 else .0215), np.full(cord, y0), z0-.0065*s*k*(i > 0)], 1); up_ = unit(V(0, 1, .55)); P = P+up_*.09
             for _ in range(60): P = P-up_*np.maximum(roll(P), 1e-5)[:, None]*.8
             N = normals(roll, P, .004); F.ribbon(P+N*(.0010+.0008*(s < 0)), N, np.full(len(P), .0046), .0020, lace, F.body_w, True, False, 'lace')
-    soles(F, sole, mid, **k)
-def soles(F, sole, mid, n=38, bars=True):
+    soles(F, sole, mid, **tread)
+def soles(F, sole, mid, n=38, bars=12):
     """Midsole and tread from the outline of the boot: even edges, a raised arch, cross bars underneath."""
     from skimage import measure
     from human import bevel_box
@@ -182,7 +182,7 @@ def soles(F, sole, mid, n=38, bars=True):
     T_ = np.roll(q, -1, 0)-np.roll(q, 1, 0); m = unit(np.stack([T_[:, 1], -T_[:, 0]], 1)); m *= np.sign((m*(q-q.mean(0))).sum()); z = q[:, 1]; arch = lambda z: .0060*bump(z-.020, .032); top = .0240+.0085*step_(-z, .010, .040)+.0065*step_(z, .15, .20); ring = lambda off, y: np.stack([q[:, 0]+m[:, 0]*off, np.broadcast_to(y, n), z+m[:, 1]*off], 1)
     F.put(*rings([ring(-.0010, top+.0004), ring(.0044, top), ring(.0056, top-.0022), ring(.0050, .0100+arch(z))]), mid, F.body_w, True, name='midsole'); F.put(*rings([ring(.0052, .0104+arch(z)), ring(.0066, .0098+arch(z)), ring(.0060, .0052+arch(z)), ring(.0030, .0044+arch(z))]), sole, F.body_w, True, name='sole')
     b = ring(.0030, .0044+arch(z)); o = np.argsort(z); from scipy.spatial import Delaunay; tri = Delaunay(b[:, [0, 2]]).simplices; from figure import poly; sd = poly(b[:, [0, 2]]); tri = tri[sd(b[:, [0, 2]][tri].mean(1)) < 0]; dn = np.tile(V(0, -1, 0), (n, 1)); F.put(b, orient(b, tri, dn), dn, sole, F.body_w, True, name='sole')
-    for z0 in ([-.098, -.080, -.062, -.044]+[.066+.0165*i for i in range(8)])*bars:      # the bars
+    for z0 in {12: [-.098, -.080, -.062, -.044]+[.066+.0165*i for i in range(8)], 7: [-.095, -.070, -.045, .070, .100, .130, .160]}.get(int(bars), []):      # the bars
         x = np.arange(.06, .25, .001); k = sd(np.stack([x, np.full(len(x), z0)], 1)) < -.0035
         if k.sum() > 12: x0, x1 = x[k].min(), x[k].max(); y = .0044+float(arch(z0)); v, t, N = bevel_box(((x0+x1)/2, y-.0017, z0), ((x1-x0)/2, .0022, .0050), .0012); up = N[:, 1] < .9; F.put(v, t[up[t].all(1)], N, sole, F.body_w, True, name='sole')
 
@@ -191,6 +191,18 @@ def ride(P, N, f, g, least=.0012, calm=3):                     # lift a line g o
     P = P+N*g; up = np.maximum(least-f(P), 0)
     for _ in range(calm): up[1:-1] = np.maximum(up[1:-1], (up[:-2]+2*up[1:-1]+up[2:])/4)
     return P+N*up[:, None]
+def unseen(F, leave=()):                                                 # faces of hard parts that look into something close in every direction are left out, except on the parts named in `leave`
+    from mathutils.bvhtree import BVHTree; from mathutils import Vector
+    b = np.cumsum([0]+[len(q[0]) for q in F.buf]); T_ = BVHTree.FromPolygons(np.concatenate([q[0] for q in F.buf]).tolist(), np.concatenate([q[1]+k for q, k in zip(F.buf, b)]).tolist()); k = np.arange(26)+.5; z = 1-k/26; a = k*2.39996; S_ = np.stack([np.cos(a)*np.sqrt(1-z*z), np.sin(a)*np.sqrt(1-z*z), z], 1); cut_ = 0
+    for i, q in enumerate(F.buf):
+        if q[6] in leave: continue
+        v, t = q[0], q[1]; A_ = v[t]; g = unit(np.cross(A_[:, 1]-A_[:, 0], A_[:, 2]-A_[:, 0])); keep = np.ones(len(t), bool)
+        for j in range(len(t)):
+            x = unit(np.cross(g[j], V(.31, .92, .22))); D = S_@np.stack([x, np.cross(g[j], x), g[j]]); keep[j] = any(T_.ray_cast(Vector(p+g[j]*.0006), Vector(d), .14)[0] is None for p in [A_[j].mean(0)]+[A_[j].mean(0)*.35+A_[j][c]*.65 for c in range(3)] for d in D)
+        t = t[keep]; cut_ += int((~keep).sum())
+        if len(t): k_ = np.unique(t); m = np.full(len(v), -1); m[k_] = np.arange(len(k_)); F.buf[i] = (v[k_], m[t], q[2][k_], q[3][k_] if np.ndim(q[3]) else q[3], q[4][k_], q[5], q[6])
+        else: F.buf[i] = None
+    F.buf[:] = [q for q in F.buf if q]; say('faces nobody sees taken out:', cut_)
 def save(F, **k):
     """suit_lib.save, then the three bytes of the cloth at every point that came from a garment."""
     F.covers = []; sl.save(F, **k); path_ = f'{OUT}/{F.id}.bin'; raw = bytearray(open(path_, 'rb').read()); a = np.frombuffer(raw, VTX, int(np.frombuffer(raw, '<u4', 1)[0]), 16)

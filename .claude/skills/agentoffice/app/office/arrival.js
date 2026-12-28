@@ -11,7 +11,7 @@ import { seating } from './seating.js';
 import { deskOf, feedOf, busy, summary, headline } from './status.js';
 import * as known from './status.js';
 import { ageWords } from './work.js';
-import { calm, prefs } from './prefs.js';
+import { calm, phone, prefs } from './prefs.js';
 import { el, btn } from './ui.js';
 
 const PAVER = [.285, .254, .222];      // the wide paving a little darker than it was baked: it lies in the full evening sun
@@ -119,11 +119,11 @@ export async function loadArrival(G, L, base, app, { small = false } = {}) {
 
   // ---------------- somebody at the front desk
   let host = null, hiring = null, hostName = 'Front desk', hostPr = null; const gone = { v: false };
-  async function hire() { const P = await L.json(base+'people/people.json'), st = app.status, real = Object.keys(st.agents).find(id => st.agents[id].job === 'frontdesk'), who = real ? CAST[real] : persona('reception', { job: 'frontdesk' }), look = P.people[who.look] ? who.look : ['juniper', 'iris', 'noor', ...Object.keys(P.people)].find(k => P.people[k]), b = await L.bin(`${base}people/${look}.bin`, 0); if (gone.v) return; const p = P.people[look], far = p.far ? await L.bytes(base+'people/far.bin', 314664).catch(() => null) : null; if (gone.v) return; const mesh = personMesh(G, b, p, far); await mesh.ready; if (gone.v) { mesh.free?.(); return; } hostPr = peopleProgram(G, HROOM); hostName = who.name;
+  async function hire() { const P = await L.json(base+'people/people.json'), st = app.status, real = Object.keys(st.agents).find(id => st.agents[id].job === 'frontdesk'), who = real ? CAST[real] : persona('reception', { job: 'frontdesk' }), look = P.people[who.look] ? who.look : ['juniper', 'iris', 'noor', ...Object.keys(P.people)].find(k => P.people[k]), b = await L.bin(`${base}people/${look}.bin`, 0); if (gone.v) return; const p = P.people[look], mesh = personMesh(G, b, p); await mesh.ready; if (gone.v) { mesh.free?.(); return; } hostPr = peopleProgram(G, HROOM); hostName = who.name;
     const d = meta.desk, sh = shOf(capture([d.seat[0], 1.25, d.seat[2]], 16, true, round), FACES); host = new Person({ id: real ?? 'reception', ...p, look, palette: dressed(p.palette, who.look === look ? who.shade ?? 0 : 2, 5), desk: d, mesh, sh }, P, 3); host.idle = false; }
 
   // ---------------- people close by on the plaza, after the front desk is there
-  const blocks = meta.collide.concat(out.street.blocks), guests = createPassers(G, L, base, { gm: lm.ground, gr: meta.ground, env, blocks, small, light: p => shOf(capture(p, 16, true, round), FACES) });
+  const blocks = meta.collide.concat(out.street.blocks), guests = createPassers(G, L, base, { gm: lm.ground, gr: meta.ground, env, blocks, many: phone() ? 4 : small ? 8 : 12, light: p => shOf(capture(p, 16, true, round), FACES) });
 
   // ---------------- what the page shows here: a way straight up, and the words of the front desk
   let style = document.getElementById('arrivalcss'); if (!style) { style = el('style'); style.id = 'arrivalcss'; style.textContent = CSS; document.head.append(style); }
@@ -135,7 +135,7 @@ export async function loadArrival(G, L, base, app, { small = false } = {}) {
     // behind the title: slowly along the pool, the tower in front
     title: t => ({ p: [8.2+Math.sin(t*.05)*1.6, 1.72, -57+Math.sin(t*.037)*.6], yaw: -.05+.05*Math.sin(t*.06), pitch: .34+.03*Math.sin(t*.045), fov: 1.18 }),
     // Everything that fills a buffer or draws into another picture, once ahead of every picture: in between it would make some graphics chips write everything out and read it in again. lite: a small computer. tier: 0 to 2, how much is left out
-    before({ vp, eye, time, lite = false, tier = 0 }, mid = false) { ready = !mid; lookout(vp, eye); out.folk = tier < 2; guests.most = tier > 1 ? 1 : tier || lite ? 8 : 12; if (see.out) { guests.before(mid); out.before(eye, time); } sortGlass(eye); },
+    before({ vp, eye, time, lite = false, tier = 0 }, mid = false) { ready = !mid; lookout(vp, eye); out.folk = tier < 2; guests.most = tier > 1 ? 0 : (lite ? 8 : 12)-(tier ? 4 : 0); if (see.out) { guests.before(mid); out.before(eye, time); } sortGlass(eye); },
     draw(o) { const { vp, eye, time, persons, extra } = o; if (!ready) S.before(o, true); ready = false; gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); drawStatic(vp, eye, 1);
       if (see.near) { G.use(pr.cube, still); G.set(pr.cube, BAR); gl.bindVertexArray(box.vao); gl.drawElementsInstanced(gl.TRIANGLES, box.count, gl.UNSIGNED_INT, 0, bars.length); }
       if (see.out) { out.drawFar(vp, eye); guests.drawShadows(vp, eye); out.drawNear(vp, eye, time); guests.draw(vp, eye);

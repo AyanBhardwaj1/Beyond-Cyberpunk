@@ -13,6 +13,12 @@ export class Answer extends Mind {
     // turned aside, and back it comes
     this.joint('handL', H0, .08); S.W.fx?.spark?.('parry', H0, [-dx, .2, -dz], 'choir'); S.W.emit('clang', { p: [H0[0], H0[1], H0[2]], force: .2, actor: a }); from.v[0] -= dx*2; from.v[2] -= dz*2; a.v[0] = dx*.6; a.v[2] = dz*.6; a.lastMove = ''; if (S.C.attack(a, 'crew_answer')) { this.swings++; S.took(); if (this.level > 3 && S.rand() < .5) this.told = true; } return false;
   }
+  // bolts are questions as well: two are turned aside with the palm, the third one comes back, slow enough to be answered. The big shot is taken with both hands, and then there is none left. Nobody argues with a beam: a step aside
+  tooled(from, o, dx, dz) {
+    const S = this.S, a = this.a; if (o.by === 'beam') { if (!this.nimble || !this.slip(dx, dz)) return undefined; return false; } if (!this.ready || a.act?.move || !this.front(dx, dz, .1)) return undefined;
+    if (o.by === 'charge') { a.hp = Math.max(1, a.hp-(o.damage ?? 0)*.5); a.v[0] = dx*5; a.v[2] = dz*5; this.open = 1.6; this.guard = 0; this.n = 0; S.C.stagger(a, .7, dx, dz, 'mid', .7); this.ping(dx, dz, 1.2, .6); return true; }
+    this.ping(dx, dz, 1.35, .2); if (o.by === 'dart' || this.row()%3 || from !== S.H || S.busy() >= S.most(this.level)) return false; this.joint('handL', H0, .1); if (S.shots.fire(a, 'crew_mote', { form: '', p: H0, secs: S.beats(.95), home: .25, light: PALM, back: 'owner', scale: 1.5, keep: .3 })) { S.took(); S.say(a, ['Yours, I think.', 'You dropped this.']); } return false;
+  }
   parried(H, m, perfect) { this.open = perfect ? 3.4 : 2.4; this.guard = 0; this.n = 0; this.S.say(this.a, ['Yes. Like that.', 'There you are.', 'Good. Now speak.']); return false; }
   signs(L) { if (this.guard < .1 || this.a.act) return; this.joint('handL', H0, .09); L.dot(H0[0], H0[1], H0[2], .34, PALM, .8*this.guard); }
 }

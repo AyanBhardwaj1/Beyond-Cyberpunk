@@ -3,7 +3,7 @@ import { Mind, held, clamp, wrap, len, YES, NO, NONE } from './base.js';
 const H0 = [0, 0, 0], T0 = [0, 0, 0], A0 = [0, 0, 0], B0 = [0, 0, 0], EDGE = [.5, 2.2, 3];
 export class Veil extends Mind {
   born() { this.x = .5; }                                                            // x: how light it is where they stand
-  poise() { return this.a.blind > 0 ? 0 : this.x > .72 ? 2 : 1; }      // in the dark you catch their sleeve. Under a lamp you catch them, twice
+  poise() { return this.a.blind > 0 ? 0 : this.x > .72 ? 2 : this.x > .35 || this.shown > 2 ? 1 : .5; }      // in the dark not even the first wild blow finds them. In half light it catches a sleeve, under a lamp it catches them, twice
   slipped() { this.fade = Math.max(this.fade, .75); }
   options(a) { const l = super.options(a); if (l === NONE || this.level < 3) return l; return this.S.veils ??= [...l, { name: 'crew_veiltwin', min: 0, max: 3, windup: .72 }]; }
   live(dt) {
@@ -11,6 +11,11 @@ export class Veil extends Mind {
     // gone in the dark, a smear in the half light, only a person under a lamp
     const want = seen ? 0 : swing ? .35 : a.mode === 'calm' ? .55*(1-this.x) : clamp(1.02-this.x*1.15, 0, .94)*(this.far() < 2 ? .7 : 1); this.fade += (want-this.fade)*Math.min(1, dt*(want > this.fade ? 1.8 : 9)); a.faded = this.fade; if (act?.move && !this.glint && act.left < act.move.swing+.12) { this.glint = true; S.W.emit('crew_glint', { p: a.p, actor: a }); } else if (!act) this.glint = false;
     const g = this.group; if (this.free && this.fighting && a.hp < a.maxHp*.35 && this.x < .6 && this.far() > 3 && g && g.left < 2 && S.rand() < dt*.5) { this.yield('run', null); a.faded = this.fade = 1; }      // the last one is simply not there any more
+  }
+  // light is what they put out for a living, and here it comes flying. It always finds them, and afterwards everybody sees them. Only a dart, which is dark itself, goes past them where there is no lamp
+  tooled(from, o, dx, dz) {
+    const a = this.a, S = this.S; if (o.by === 'dart') { if (this.x > .6 || !this.nimble || !this.slip(dx, dz)) return undefined; return false; }
+    this.shown = Math.max(this.shown, o.by === 'beam' ? 4 : 2.6); if (o.by !== 'beam' || a.blind > 0 || a.act?.react) return undefined; S.C.cancel(a); a.blind = a.stun = 1.1; a.hp = Math.max(1, a.hp-(o.damage ?? 0)); S.C.react(a, 'dazzled', 1.1, dx, dz); S.say(a, ['Put it out. Put it out!', 'Too bright.'], 2); return true;
   }
   // after a cut they are somewhere else
   move() { const n = this.a.n; if (n.role === 'back' && this.far() < 5.5) return this.S.flee(this.a, 5.4); return false; }

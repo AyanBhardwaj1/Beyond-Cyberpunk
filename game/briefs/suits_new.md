@@ -1,175 +1,78 @@
-# Fourteen suits, designed anew
+# The first eight suits, built from one kit
 
-On paper only: no model, no code, no picture. Written by the suits engineer `a9d5317656dd16470`. The rule is in `suits.md`: a stranger who sees one of these must have nobody to name.
+## What makes the caped night heroes work (looked up 28 December, words only)
+1. **One read from far away.** Black shape first, detail second: points on the head, wide shoulders, narrow waist, a cape or a wing. If the outline alone does not say who it is, no detail helps.
+2. **Proportions.** Shoulders about three heads wide, waist half of that, long legs. Drawn versions push it further than filmed ones; the future one is lean, an athlete and not a tank.
+3. **The cowl frames the jaw.** Either the cheeks are cut so that only mouth and chin show, the lower edge running from the cheekbone to under the ear, or the whole face is closed. Nothing in between.
+4. **The points belong to the skull.** They grow out of the brow and side planes in one line and are never set on. Their length and lean are what changes most from one version to the next.
+5. **Eyes.** Narrow, slanted down to the nose, deep under a heavy brow, no pupils: pale lenses in the drawn ones, dark sockets in the filmed ones.
+6. **The neck.** Early film cowls were one piece with the shoulders and he could not turn his head. The later ones part cowl and collar and hide the gap. Ours turn.
+7. **The cape falls from the shoulders, not from the neck**, closes round him when he stands and makes him a column; it opens only when he moves. Lengths from knee to ground.
+8. **The hem** is a row of points, and each point is the end of a rib (theirs is an even row of arches, ours never). The same ribs carry the open wing: that is why hem and glide look like one idea.
+9. **Armour ends where he bends.** Plates on chest, shoulders, forearms, shins; weave at neck, armpits, belly sides, inside of elbows, hips, back of the knees. Many small plates on a mesh, not one shell.
+10. **Hardly any colour.** Greys and mixed blacks, not one flat black, or he vanishes in the night picture. One accent, under a tenth of the surface.
+11. **The sign** sits high on the breastbone, a third of the chest wide or right across it, never in the middle of the belly. It is the brightest or the only coloured thing on the front.
+12. **The belt** is the one horizontal line. Pouches, not decoration. The future one has a plain thin one.
+13. **Forearms** have three fins pointing back, the same line as the points on the head.
+14. **The future one**: no cape, closed face, one smooth skin, thin wings that are not there until they open, flames under the boots, a single red. It says a lot by leaving things out.
+15. **Glider and flyer differ.** A glider is cloth and ribs, heavy at the shoulders, and hangs below its wing. A flyer is smooth, its weight at hips and boots, light comes out of it, and it lies on its thrust.
 
-**What goes and what stays.** The old names, and the shapes and powers named below, are not used any more. Ids and file names stay (`ashen`, `ironwake`, ...), saved games depend on them; only what a player reads and sees changes. All fourteen rows are `wip: true` in `src/suits/list.js` today, so no player sees the old ones.
-**Not in here:** 1 Blackline, whose new dark suit is with the hero suit artist. 2 Mantle, 3 Tideline, 12 Plumbline, 14 First Night and 19 Portcullis stay as they are.
+Lines 4, 6, 9, 10, 14 rest partly on what the search showed (evolution overviews, interviews with film costume makers); the others are general knowledge of these films, series and comics. The pages themselves could not be opened from here, only the search results.
 
-**One idea for all of them:** the camera is always behind him, so what he carries on his back is a tool of the ward, and it shows the player how the suit is doing (panes left, bell swung, lever thrown).
+**What we never take:** the animal, its emblem, its name, or one version's whole combination. Not allowed for us, for example: all black with two tall upright points, a red winged sign and red wings under the arms; grey suit with black cowl, black cape and yellow belt; white hood with white cape; red and gold armour with a round light in the chest.
+**First gate, before triangles and size (main, 28 December):** our suits are our own designs. Mood yes: night, gothic, dark armour, big wings and capes, high tech. Copies no: no outline, emblem, colour scheme, cowl, cape edge or gadget taken from a known hero, film, series, game or comic, also not with small changes. So: no pair of points on a head, upright or laid back; no arched or pointed lower edge on a cape or wing; no animal; no black suit with red sign and red wings; no grey with a yellow belt; no red and gold flying armour with a light in the chest; no row of three points on the forearm.
+Each suit has four things of its own: name, outline, two colours, sign. **Test:** the black outline and the coloured front are shown to somebody in the team who does not know the suit. If they name a known hero, head and cape are drawn anew.
+**Our own sign:** the bar of light, in another shape for every suit (table).
 
-| no | id | old name | **new name** | from | what is new |
-|---|---|---|---|---|---|
-| 4 | `ashen` | Ashen | **Curfew** | lamps | name |
-| 5 | `ironwake` | Ironwake | **Drawbar** | repair yards | name, hands, back |
-| 6 | `nightglass` | Nightglass | **Glazier** | lamps, market | name, shape, power |
-| 7 | `stormcoat` | Stormcoat | **Turnout** | rescue service, trams | name, power, cut of the coat |
-| 8 | `longwatch` | Longwatch | **Roll Call** | rescue service | name, shape, weapon |
-| 9 | `quickstep` | Quickstep | **Headway** | trams | name, shape |
-| 10 | `bellringer` | Bellringer | **Tenor** | bell foundry | name, shape |
-| 11 | `vesper` | Vesper | **Fair Measure** | market | name, shape, weapon |
-| 13 | `soot` | Soot | **Offbeat** | lamps, the Choir's beat | name, shape, power |
-| 15 | `daybreak` | Daybreak | **Morning Shift** | lamps, Lantern Night | name, shape, way of flying |
-| 16 | `lattice` | Lattice | **Trestle** | repair yards, market | name, shape, power |
-| 17 | `rime` | Rime | **Towpath** | canals | name, shape, power |
-| 18 | `loom` | Loom | **Selvedge** | market | name, shape, power |
-| 20 | `murmur` | Murmur | **Fortyfold** | Tenfold, rescue service | name, shape, power |
+## Rules added on 28 December, after looks from outside (they win over anything older in this file)
+- **Heads:** never a bare jaw under a dark cowl with two slanted glowing eyes. Closed, or open in a way of its own. No points.
+- **One thing glows** on a suit, and it means something: it shows how much light he has left (`lamp` in the suit's file: which palette entries dim; for Curfew the hand of the gauge). Every other line is matt.
+- **Thrusters:** four nozzles that swivel, two at the shoulder blades, two at the hips. Never from hands or soles, no fist on the ground when he lands. A ray comes out of a plate on the outside of the forearm, never out of a palm. Not used on any suit: `gauntlets_saw_palm`, `boots_thrust`, `jetpack`.
+- **Look from outside before a build:** outline from front, side and behind plus the coloured front, without a name, to somebody who does not know the suit (`kit/outline.py`). Questions: whom does it remind you of and through what, weak resemblances, what can he do. Whatever is named strongly is redrawn.
+- What had to go, so that nobody brings it back: yellow lining, white cloak, blue-grey with a belt buckle, muscle plates on the chest (Mantle); white dome with a dark band, a band of light all round, a yellow crack like lightning (Kiln); violet, and a clock for a face (Curfew); glowing lines all over the body, long and short curved blades (Blackline).
+- Three sizes in one file: near at most 18,000 triangles, middle 9,000 (`node game/tools/lod.mjs suits <id>` after every new model), far 2,500.
 
-## The cards
+## The eight
+| | id | Name | Gets around | Head | Body | Cape or wings | Glows | Colours | Own power |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | blackline | **Blackline** | wings | rescue helmet with a lamp, breathing mask, level visor | thin plates, matt copper seams, scratches, repairs | twelve straight slats of light, six a side, out of a flat pack with the number 41 and a handle | one thread from the visor over his right cheek to a small lamp on the breastbone | black, copper; amber light | **Fan** |
+| 2 | mantle | **Mantle** | cape | closed helmet with one level band, dark | layered shoulders, plain level plates, no belt | five stiff boards, inside cork and slate by turns, cut off level in steps, longest on his left; a cork stripe along the hem, 10 cm, also outside, so that one knows him from behind at night | the upright bar on the chest | grey-green slate, cork | **Bulwark** |
+| 3 | curfew | **Curfew** | wings | a gauge for a face: ring open from bottom right to bottom, one hand that stands at full at the bottom right, last sixth of the ring in olive | plain plates, light shoulders | two broad window shutters, six panels a side, square ends, upper corners sloped | ring and hand | warm asphalt, olive; pale radium green | **Lights out** |
+| 4 | pilot | **Pilot Light** | thrusters | closed heat shield, blank, one small upright slot low on his left side | light, narrow hips | none, four slim nozzles | the slot, a gas flame | dark gas blue, steel | **Overburn** |
+| 5 | eavesdrop | **Eavesdrop** | cape | smooth round shell without a face; one large listening disc on his left, turned to the front | plain dark plates | two tails, cut off straight at the same slant | the ring in the disc | Bakelite brown, dull brass; cold white light | **Listen** |
+| 6 | portcullis | **Portcullis** | cape | closed, flat on top, bars over the face | heavy | five boards to the ground, level hem, square teeth | one of the three bars | dark iron, stone | **Gate** |
+| 7 | overcast | **Overcast** | wings | deep hood with a cap, slanting rim, one slit off the middle | layered, slim | long, narrow, three jointed panels a side | the slit | storm grey, bone only in the lining | **Whiteout** |
+| 8 | kiln | **Kiln** | thrusters | dark oven dome, slot lit on his right side only, crack mended with porcelain; level collar, higher on his left | heavy, two porcelain bars across the belly | none, back plates and four heavy nozzles | the slot | charcoal, porcelain; orange light | **Open door** |
 
-### 4 Curfew
-- **Name:** from *couvre-feu*, cover the fire: the bell that told people to put their embers out. It fits a grey suit with ember pins that ring.
-- **Outline:** a narrow waist under a square collar that stands as high as his cheeks, and two coat tails down to the calf.
-- **Colours:** ash grey, copper.
-- **On his back:** the coat itself, two layers of tails split down the middle, copper along every edge. The model stays as it is.
-- **The move nobody else has:** a pin that rings where he is not, and dazzles whoever comes to look.
-- **Must not resemble:** a knight or an undead with cinders in the armour (Dark Souls). No glow in the cracks, no sword, no crown, no smoke.
+The one gadget each suit changes (`gear` in list.js, words from the gadget engineer): blackline laser round; mantle and First Night none (the usual blaster); curfew launcher flash; pilot blaster scatter; eavesdrop blaster hush; portcullis launcher net; overcast blaster frost; kiln laser round.
 
-### 5 Drawbar
-- **Name:** the bar that couples one car to the next.
-- **Outline:** broad and low, an open pipe cage round the head, and arms that end in flat square plates, like the feet of a jack.
-- **Colours:** rust orange, gunmetal.
-- **On his back:** one coupling bar, thick as an arm, folded up along the spine, with a ring at its lower end. The two gas bottles go: with the round helmet they look like a diver.
-- **The move nobody else has:** he couples himself to a crate, runs with it in tow and brakes. It overtakes him and goes through the row in front.
-- **Must not resemble:** the loader in Aliens (no claws, no pincers), the divers of BioShock (no bottles, no porthole, no drill).
+Names looked up on 28 December (search results only, no trademark check): Curfew, Overcast, Eavesdrop, Pilot Light, Kiln: no hero or suit of that name found. Tideline stays as it is.
+Order: Blackline in 18.1; the new Mantle and the nine of the next table in 18.2; Kiln, Curfew, Pilot Light, Eavesdrop, Portcullis, Overcast and the new Tideline in 19; then Stormcoat and Soot, which makes twenty.
 
-### 6 Glazier
-- **Name:** whoever puts the glass back into the lamps.
-- **Outline:** slim legs under a square rack that is wider than his shoulders, from the hips to a hand above his head, with the sky showing through it.
-- **Colours:** putty, pale sea-glass green.
-- **On his back:** the glazier's carrying frame with three clear panes. One gone is one gap: the player counts them without a display.
-- **The move nobody else has:** he stands a pane in the street, it stops exactly one blow or shot, and then he runs through it himself with all the shards going before him.
-- **Must not resemble:** Mirror Master. So no mirrors, no doubles of himself and no stepping through glass to somewhere else: the mirror images and the three reflections of the old suit go. No hood, no tabard.
+## The nine that came in 18.2
+All open from the start. Those with `fly: 'line'` have no wings and no cape: they run, climb, swing, and leap about 13 m from the ground on a held jump (Murmur 19 m, carried by the swarm). Nobody may be without a leap: without one, First Night could not finish missions one, five and nine.
 
-### 7 Turnout
-- **Name:** two things at once, a rescue crew going out and the place where a tram line divides.
-- **Outline:** a straight box from the shoulders to the knee, no waist, wide sleeves, and one short lever with a round weight that leans over the left or the right shoulder.
-- **Colours:** indigo, pale yellow (two broad bands round the coat).
-- **On his back:** the points lever. Its weight lies left or right, and that is where the next thing will go.
-- **The move nobody else has:** he sets the points. Whoever charges him, and whatever is thrown at him, is sent past him to the side the lever shows, into somebody else.
-- **Must not resemble:** Storm (no lightning, no wind, no rain, no rods), Accelerator (he does not reflect by standing still, he has to choose the side in time). No lines of light on the ground.
+| id | Gets around | Blaster | What is his own |
+|---|---|---|---|
+| ashen | coat (cape) | hush | a short glide on his coat tails, unseen he hits nearly twice as hard, ember pins |
+| ironwake | line | heavy | a leap that shakes the street, heavy hands, tears cover loose |
+| nightglass | line | scatter | short cheap dashes that leave his image standing, three reflections |
+| longwatch | line | hush | a line up to 120 m, pins and nets from afar, marks five |
+| quickstep | line | scatter | on wheels, rides rails and kerbs, hits harder the faster he comes |
+| plumbline | line | heavy | walks on walls, weights on chains, turns the down of a small room |
+| firstnight | line | usual | a short rope that costs no light, whatever lies around is a weapon |
+| rime | line | frost | skates on his own ice, cold that adds up to ice, freezes the rain |
+| murmur | line | scatter | a swarm that carries him, strikes with him and takes a shape |
 
-### 8 Roll Call
-- **Name:** after a collapse the crew calls every name until all have answered.
-- **Outline:** a helmet whose brim runs down behind him to the shoulder blades like a small roof, over a short jacket and narrow trousers.
-- **Colours:** bone, tar brown.
-- **On his back:** a square tally board at the belt, no larger than a tea tray, with five round brass tallies. Each one thrown leaves an empty hook.
-- **The move nobody else has:** he throws the five tallies at five people, calls the numbers, and each one answers in the order he called: down, held, held, down, down.
-- **Must not resemble:** Deadshot and Boba Fett (no single lens, no rifle, no rocket on the back), Captain America (the tallies are as small as a palm and do not bounce back). He throws from the hand, with a short sling stick.
+They are older than the kit: 14,400 to 29,000 triangles near, up to 3,400 far, no middle version. Above the numbers below, accepted for 18.2, to be brought down later.
 
-### 9 Headway
-- **Name:** the time between one tram and the next.
-- **Outline:** a lean runner with a smooth round cap, and over the right shoulder a crook with two small wheels on top, a hand higher than his head.
-- **Colours:** tram cream, bottle green.
-- **On his back:** a hanger arm like the ones the trams of the ward hang from, folded down on the ground, up when he looks for a beam.
-- **The move nobody else has:** he hooks into the tram beam from below and is carried along under it like a tram, legs free to kick.
-- **Must not resemble:** RoboCop (no visor band, a clear pane and two eyes), Iron Man (no dark red with gold), the Flash (no lightning, no wings at the ears).
-
-### 10 Tenor
-- **Name:** the heaviest bell of a ring, the one the others count by.
-- **Outline:** a straight wooden beam across the shoulders, wider than they are, a bell hanging free below it, and round ear cups that make the head broad.
-- **Colours:** bell bronze, coal blue.
-- **On his back:** the bell. Every blow on the beat swings it higher, until it stands mouth up over his head; one blow off the beat and it falls back.
-- **The move nobody else has:** from that standing bell he lets it go once, over his head, and the whole street staggers.
-- **Must not resemble:** Quasimodo (he stands upright and there is air between back and bell), the divers of BioShock (no closed round helmet), Persona's and Dark Souls II's bell bearers (the bell is never on a stick and never a hammer).
-
-### 11 Fair Measure
-- **Name:** what a market weigher owes everybody.
-- **Outline:** upright and narrow as a post, a split apron to the knee, and one thin bar standing out behind the left hip with a pear-shaped weight on its end.
-- **Colours:** leather tan, tin.
-- **On his back:** seven weights down the spine, from large at the neck to small at the waist.
-- **The move nobody else has:** he slides the weight along the bar. Close to the hand he fences, quick and light; out at the tip the same bar breaks a guard.
-- **Must not resemble:** the Penguin and every gentleman with a cane, a top hat or an umbrella; Zorro (no cape, no mask, no rapier hilt). No tailcoat.
-
-### 13 Offbeat
-- **Name:** the Choir strikes on the beat. He lives in between.
-- **Outline:** eight slats all round him from the shoulders to the thigh, each as wide as the next, so that both sides of him are stepped like a closed shutter.
-- **Colours:** bitumen brown, pale blue.
-- **On his back:** the slats. They open a finger wide on every beat and close again: the player can read the time on him.
-- **The move nobody else has:** the lamps of the street dip on the beat, and in the dip he takes ten real steps that nobody sees. In this suit the blows between the beats are the strong ones.
-- **Must not resemble:** Smoke of Mortal Kombat (no smoke, no vanishing, no stepping out somewhere else), Batman (no cape, no points), Blackout. He really walks the way, and a wall still stops him.
-- **To settle:** the dip must be soft and less than three times a second, with a switch to turn it off, for people who cannot bear flicker. Whether the lamps of a street can dip for nothing is a question for the lighting person; if not, only his slats do. The crew's Lampshy also strikes between the beats: he has it from them.
-
-### 15 Morning Shift
-- **Name:** somebody takes over from the night. The pair to First Night, and the last suit he earns.
-- **Outline:** on the ground a short coat with a flat round drum high between the shoulders; in the air a man hanging upright under a paper lantern as tall as he is.
-- **Colours:** eggshell, marigold.
-- **On his back:** the lantern, folded flat like a concertina, lit from the lamp of Tenfold. It opens above him when he leaves the ground.
-- **The move nobody else has:** he lets it go. It rises by itself, stands over the street like a small sun and wakes every lamp below it, and until it is back he has to walk.
-- **Must not resemble:** Destiny 2 (no wings of fire, no burning sword), Green Lantern (no ring, no green, nothing built out of light), any angel. No hood: an all-white hooded coat is ruled out anyway.
-- **To settle:** with the story writer, because of the lamp of Tenfold.
-
-### 16 Trestle
-- **Name:** what holds up a table in the market and a tram in the yard.
-- **Outline:** a narrow board on his back that begins at the hollows of his knees and ends two hands above his head.
-- **Colours:** larch brown, worn sky blue.
-- **On his back:** the board in three leaves with cross battens, a hand and a half wide, so that his arms, hips and legs stay visible.
-- **The move nobody else has:** the seesaw. He lays the board over a crate, comes down on the near end, and whoever stands on the far end goes up.
-- **Also:** folded out it is a bridge of eight metres, a ramp, a door in front of him. One board, never two at a time.
-- **Must not resemble:** Green Lantern (nothing out of light, nothing out of nothing), Gangplank (no pirate, and that is why it is not called Gangway), a ladder carrier (no rungs with gaps).
-
-### 17 Towpath
-- **Name:** the path along the canal from which the boats were pulled.
-- **Outline:** wide wading trousers up to the chest, bare arms, and a large ring low on his back, from the belt to the hollows of the knees, with his legs showing through it.
-- **Colours:** wet stone grey, mint.
-- **On his back:** the life ring from the quay, cork under cloth, on a rope.
-- **The move nobody else has:** he lays the ring out wide around himself and one of them. While it lies there nobody comes in and nobody gets out: one against one in the middle of a crowd.
-- **Also:** thrown on the canal it carries him, and it brings back whoever fell in.
-- **Must not resemble:** Mr. Freeze, Sub-Zero, Iceman (no ice, no cold, no slide), Captain America (soft, with a hole, always on its rope, never bouncing), Aquaman (the water does not obey him). Not red and white.
-
-### 18 Selvedge
-- **Name:** the woven edge that keeps a cloth from coming apart.
-- **Outline:** a thick roll across the small of his back, as wide as his elbows, with fringes hanging to the knee at both ends.
-- **Colours:** ochre, dark plum, in broad stripes.
-- **On his back:** a rolled market awning, stripes and all.
-- **The move nobody else has:** he throws the awning over three of them at once. Under it they cannot see, and they hit each other.
-- **Also:** stretched between two walls it throws him up again, and so does every awning of the market.
-- **Must not resemble:** Spider-Man (no threads, no nets, no red with blue: the finish Madder goes), Doctor Strange and Spawn (the cloth has no will of its own and never hangs from his shoulders), a matador (no red cloth, no bull's pass).
-
-### 20 Fortyfold
-- **Name:** the answer to Tenfold. Forty people were counting behind the frame on nine; he carries a lamp for each.
-- **Outline:** a slim figure in a short jacket, and four garlands from shoulder to shoulder, each hanging lower than the last, the lowest at the hollows of his knees.
-- **Colours:** dusk violet, candle white.
-- **On his back:** the garlands, forty small rescue lamps, like the lights over a market. When they are out, only the cords are left.
-- **The move nobody else has:** the net. They spread out under whoever falls, friend or foe, and nobody hits the ground. He throws people off roofs in this suit, and they are caught.
-- **Also:** three people held by lamps are three people out of the fight. The lamps hold, they light, they never sting.
-- **Must not resemble:** Yokai and the microbots of Big Hero 6 (the old "hand, wall, wave" goes completely, a swarm never takes a shape), Tron (no lines of light on the suit), the crew's Motekeeper (his drones hit, these do not).
-- **To settle:** with the story writer. Forty dead people are not an ornament, and if it does not feel right it gets another reason.
-
-## How the names were checked
-One web search per name at least, for heroes, villains, comics and games; three results are linked, the nearest ones to the name or to the idea. I read titles and summaries, not the pages themselves. That is no check of trademarks: before a wide release somebody has to look there as well, for Mantle too.
-
-| name | figure of that name found | three results looked at |
-|---|---|---|
-| Curfew | none (3 searches) | [Marvel characters, C](https://www.wikipedia.org/wiki/Crule), [DC characters, C](https://www.wikipedia.org/wiki/Cerdian), [a web comic page "Out Past Curfew"](https://supervillainous.spiderforest.com/comic/out-past-curfew/) |
-| Drawbar | none (2) | [Micromasters](https://tfwiki.duckdns.org/index.php/Micromaster), [GoBots characters](https://en.wikipedia.org/wiki/List_of_GoBots_characters), [Barricade](https://villains.fandom.com/wiki/Barricade_(Aligned)) |
-| Glazier | none; Mirror Master is the nearest power | [Mirror Master](https://www.wikiwand.com/en/articles/Mirror_Master), [Mirror Man](https://www.wikipedia.com/wiki/Mirror_Man_(comics)), [Mister Glass](https://www.writeups.org/unbreakable-samuel-jackson-mister-glass/) |
-| Turnout | none | [Transformers, Decepticons](https://www.tvtropes.org/pmwiki/pmwiki.php/Characters/TransformersGeneration1Decepticons), [War for Cybertron](https://tvtropes.org/pmwiki/pmwiki.php/Characters/TransformersWarForCybertron), [film characters](https://www.wikipedia.com/wiki/Grindor) |
-| Roll Call | none; Roll of Mega Man is somebody else | [Roll](https://robots.fandom.com/wiki/Roll), [Marvel vs. Capcom](https://tvtropes.org/pmwiki/pmwiki.php/VideoGame/MarvelVsCapcomClashOfSuperHeroes), [Villains and Vigilantes](https://en.wikipedia.org/wiki/Villains_and_Vigilantes) |
-| Headway | none | [Headsman](https://en.wikipedia.org/wiki/Headsman_(character)), [Brainiac](https://en.m.wikipedia.org/wiki/Brainiac_(character)), [Arcade](https://en.wikipedia.org/wiki/Arcade_(Marvel_Comics)) |
-| Tenor | none; a picture service has the name | [Tenor, pictures](https://tenor.com/search/super-villain-gifs), [Klaw](https://en.m.wikipedia.org/wiki/Klaw_(character)), [bell weapons in games](https://www.tvtropes.org/pmwiki/pmwiki.php/Main/DeadlyRinger) |
-| Fair Measure | none | [Fixer](https://wikipedia.com/wiki/Fixer_(comics)), [Freedom City characters](https://www.tvtropes.org/pmwiki/pmwiki.php/Characters/FreedomCity), [Sentinels of the Multiverse](https://tvtropes.org/pmwiki/pmwiki.php/Characters/SentinelsOfTheMultiverseHeroesAToG) |
-| Offbeat | none (2) | [characters who fight with sound](https://www.cbr.com/15-comic-book-characters-who-weaponize-sound/amp/), [Marvel Heroes](https://tvtropes.org/pmwiki/pmwiki.php/Characters/MarvelHeroes), [figures who put lights out](https://www.tvtropes.org/pmwiki/pmwiki.php/Main/KillTheLights) |
-| Morning Shift | none; Night Shift is a Marvel group of villains | [Night Shift](https://en.wikipedia.com/wiki/Night_Shift_(comics)), [Freedom City characters](https://www.tvtropes.org/pmwiki/pmwiki.php/Characters/FreedomCity), [Sentinels of the Multiverse](https://tvtropes.org/pmwiki/pmwiki.php/Characters/SentinelsOfTheMultiverseHeroesAToG) |
-| Trestle | none | [DC characters, T](https://en.wikipedia.org/wiki/List_of_DC_Comics_characters:_T), [Trickster](https://en.m.wikipedia.org/wiki/Trickster_(DC_Comics)), [Lego DC Super-Villains](https://en.wikipedia.org/wiki/Lego_DC_Super-Villains) |
-| Towpath | none; Warpath only sounds like it | [Warpath](https://comicvine.gamespot.com/app.php/warpath/4005-41936/), [Transformers comics](https://www.wikipedia.org/wiki/Fangry), [War for Cybertron](https://tvtropes.org/pmwiki/pmwiki.php/Characters/TransformersWarForCybertron) |
-| Selvedge | none | [Shroud](https://en.wikipedia.org/wiki/Shroud_(character)), [Bullseye](https://en.wikipedia.org/wiki/Bullseye_(Marvel_Comics)), [Vandal Savage](https://en.wikipedia.org/wiki/Vandal_Savage) |
-| Fortyfold | none; FourFold is an idea for a game | [FourFold](http://crowintherain.com/index.php/works/fourfold/), [City of Heroes comics](https://en.wikipedia.org/wiki/City_of_Heroes_(comics)), [Die](https://en.wikipedia.org/wiki/Die_(comics)) |
-
-**Thrown out on the way:** Overboard ([a Transformers toy](https://www.tfarchive.com/toys/reviews/gen_overkill.php)), Quarrel ([Astro City](https://astrocity.fandom.com/wiki/Quarrel)), Steelyard (one search answer claimed a Marvel villain of that name, a second search did not find one; not worth the doubt), Gangway (too close to Gangplank of League of Legends; that one from memory, not searched).
-**Found on the way, about the old designs:** the swarm of Murmur that becomes a wave is [Yokai's from Big Hero 6](https://villains.fandom.com/wiki/Yokai_(Big_Hero_6)); the mirror images of Nightglass are [Mirror Master's](https://www.wikiwand.com/en/articles/Mirror_Master). That is why these two lose their power as well, although only four were asked for.
-**Ideas searched as well, nothing alike found:** a bell carried on the back, a life ring as a weapon, a man under a paper lantern, a board as a seesaw, an awning thrown over people, slats that open on the beat. Sending blows aside exists ([a list](https://tvtropes.org/pmwiki/pmwiki.php/Main/AttackDeflector)); the lever and the choice of side are what is ours.
-
-## Before anything is built
-1. The black outline of all nineteen side by side, from behind, at the size they have in the game. Whoever cannot be told from another, or can be named, goes back to paper. Not done yet: this page is words.
-2. Moving parts, counted before modelling: 64 bones in all with a body of 48, so 16 for a suit, or copies of one mesh (Fortyfold's lamps). Cost as in `suits.md`: at most 0.3 ms of script and 1 kB of garbage a frame.
-3. What the old play files keep: 4, 5, 8, 9, 10 and 11 most of theirs; 6, 7, 13, 15, 16, 17, 18 and 20 get new powers or new ways to move.
+## The kit: how parts fit together
+- Every part is a file of its own in the game's own form, exactly what `suit_lib.save` writes: `<part>.bin` near, `<part>_far.bin` far, `<part>.json` (bones, parents, joints, props, palette, sockets, moves). Folder: `scratch/suits/kit/parts/`. Put together by `kit.py` one folder up (suits engineer) in seconds, no heavy build. A part can be redone without touching another.
+- One body, the one of Blackline: the 48 bones and rest pose of `suit_flesh.py`, 1.88 m. Everything sits on its surface (`FORMP`).
+- **Colours by name**, never by number, and only these sixteen, because the shader has no more: `matt suit` `knit suit` `armour` `worn edge` `armour below` `amber seam` (any glowing seam) `cape cloth` (also stiff wings, outside) `bright metal` `second colour` `sole` `cape lining` (also stiff wings, inside) `eye light` `sign light` `thruster light` `skin` `lips`. What they look like is a table per suit in `kit.py`. `worn edge` only on real edges and no wider than 3 mm, no pale outline round every plate. Straps and pouches: `matt suit` or `armour below`; dark lenses: `armour below`.
+- **Triangles near / far**: body 6,500 / 900. Head 2,500 / 350. Sign 200 / 40. All armour 6,500 / 800. Cape, wings or pack 2,000 / 400. Together at most 18,000 / 2,500 and 700 KB.
+- **Moving joints**: at most 12 in a whole suit, 10 for a cape or a pair of wings, 2 for the jet pack. Names: `cape1A`.. as in Mantle, `wingL1`.. and `wingR1`.., `packL`, `packR`.
+- Sockets: `jetL` `jetR` `palmL` `palmR` `packL` `packR` for flames, as the armour artist has laid down.
+- Place of the sign: 12 mm in front of the body, between 1.36 m and 1.50 m, 0.11 m to each side. Chest plates leave that place flat and stay behind it.
+- Neck: heads end at 1.60 m, collars and capes stay outside 0.10 m round the neck axis, or the head cannot turn.
+- **From behind is what the player sees.** A wing is never flat to the ground in the glide: every panel tilts at least 25 degrees towards the camera behind him, or it vanishes edge-on.

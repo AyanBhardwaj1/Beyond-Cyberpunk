@@ -8,6 +8,8 @@ class Street extends Mind {
     const g = this.group, S = this.S; if (!g || this.level < 2 || from !== S.H || !idle(o)) return undefined; if (!(S.W.time-(g.beatT ?? -9) < 1.6)) g.beaten = 0; g.beatT = S.W.time; if (++g.beaten < 3) return undefined;
     g.beaten = 0; let best = null, bd = 5; for (let i = 0; i < g.list.length; i++) { const b = g.list[i], c = b.crew; if (b === this.a || b.dead || !c?.free || c.k.role !== 'street') continue; const d = c.far(); if (d < bd) { bd = d; best = c; } } if (best) best.due = true; return undefined;
   }
+  // the first one hits. After that they have understood what it is, and jump
+  tooled(from, o, dx, dz) { const n = this.row(); if (this.level < 2 || o.by === 'charge' || n < 2 || !this.nimble || !this.slip(dx, dz)) return undefined; this.shots = 0; if (o.by === 'beam') this.S.say(this.a, ['It cuts! That thing cuts!', 'Nobody said there would be lasers!']); return false; }
   // when most of the others are down, the rest remember that they live somewhere
   nerveGoes(dt) { const g = this.group, a = this.a; if (!g || g.size < 2 || !this.free || a.mode !== 'fight') return; let up = 0; for (let i = 0; i < g.list.length; i++) if (!g.list[i].dead) up++; const gone = 1-up/g.size; if (gone < .5 || a.hp > a.maxHp*.8 && gone < .7) return; if (this.S.rand() < dt*(gone > .74 ? .55 : .22)/(1+this.level*.25)) this.S.rand() < .5 ? this.yield('run', RUN) : this.yield('hands', QUIT); }
 }

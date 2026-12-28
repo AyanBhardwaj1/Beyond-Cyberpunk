@@ -29,7 +29,7 @@ def kept(name, make):      # worked out once, kept while the words that made it 
     import hashlib; p = f'{CACHE}/crews_{hashlib.md5((name+("old" if OLD else fs.TAG)).encode()).hexdigest()[:14]}.npz'
     if os.path.exists(p) and not os.environ.get('CREWS_NEW'): z = np.load(p); return [z[f'a{i}'] for i in range(len(z.files))]
     r = make(); np.savez(p+f'.{os.getpid()}.npz', **{f'a{i}': x for i, x in enumerate(r)}); os.replace(p+f'.{os.getpid()}.npz', p); return r
-CUT = 4      # raise it when crews_cloth.py or the way a garment is held changes: everything is hung again
+CUT = 5      # raise it when crews_cloth.py or the way a garment is held changes: everything is hung again
 EXACT = FORM; GB = (V(-.72, -.04, -.32), V(.72, 1.98, .32))      # the form looked up on a grid of 9 mm: cloth asks for it millions of times
 def _grid(): q = cc.Solid([EXACT], GB, .009); return [q.g]
 _g = cc.Solid.__new__(cc.Solid); _g.lo, _g.step, _g.g = GB[0], .009, kept('body grid', _grid)[0]
@@ -68,8 +68,8 @@ class Crew:
     def cloth(C, name, f, k, box, keep, h=.0125, tris=2500, w=weights_for, under=None, wide=0., hemmed=.010, key='', relax=1, hides=False, **q):
         """f: the cut, keep: < 0 where there is cloth. under: list of distance fields it lies on. The rest goes to crews_cloth.drape."""
         def make():
-            t0 = time.process_time(); v, t, e = cc.net(f, box, h, keep); t1 = time.process_time(); S = cc.Solid(under or [FORM], (V(*box[0])-.06, V(*box[1])+.06), .014); t2 = time.process_time(); x = cc.drape(v, t, S, **q); x = cc.smooth(x, t, relax, .35); x, _ = S.push(x, q.get('gap', .006)*.8)
-            a, b, n = cc.finish(x, t, tris); a, b, n = cc.hem(a, b, n, hemmed) if hemmed else (a, b, n); print(f'   {C.id}.{name}: cloth of {len(v)} points -> {len(b)} triangles, cut {t1-t0:.0f} s, body {t2-t1:.0f} s, hang and finish {time.process_time()-t2:.0f} s', flush=True); return a, b, n
+            t0 = time.process_time(); v, t, e = cc.net(f, box, h, keep); v, t, _ = cc.big(v, t); t1 = time.process_time(); S = cc.Solid(under or [FORM], (V(*box[0])-.06, V(*box[1])+.06), .014); t2 = time.process_time(); x = cc.drape(v, t, S, **q); x = cc.smooth(x, t, relax, .35); x, _ = S.push(x, q.get('gap', .006)*.8)
+            x = cc.even(x, t, 24); a, b, n = cc.finish(x, t, tris); a = cc.even(a, b); a, b, n = cc.hem(a, b, n, hemmed) if hemmed else (a, b, n); print(f'   {C.id}.{name}: cloth of {len(v)} points -> {len(b)} triangles, cut {t1-t0:.0f} s, body {t2-t1:.0f} s, hang and finish {time.process_time()-t2:.0f} s', flush=True); return a, b, n
         if hides: C.tuck(keep)
         v, t, n = kept(f'{name}|{CUT}|{key}|{h}|{tris}|{hemmed}|{relax}', make) if key else make(); C.put(name, v, t, n, k, w); C.soft.add(name); return v, t, n
     def tuck(C, keep):
@@ -86,19 +86,41 @@ class Crew:
         L = [q for q in C.buf if any(q[6].startswith(o) for o in on)]; b = np.cumsum([0]+[len(q[0]) for q in L]); P, N, T, W = np.concatenate([q[0] for q in L]), np.concatenate([q[2] for q in L]), np.concatenate([q[1]+o for q, o in zip(L, b)]), np.concatenate([q[4] for q in L]); tree = BVHTree.FromPolygons(P.tolist(), T.tolist())
         pts = np.asarray(pts, float); d = np.concatenate([[0], np.cumsum(length(np.diff(pts, axis=0)))]); m = max(2, int(d[-1]/step)+1); q = np.stack([np.interp(np.linspace(0, d[-1], m), d, pts[:, i]) for i in range(3)], 1); X, M, G = [], [], []
         for p in q:
-            at, nn, i, _ = tree.find_nearest(Vector(p)); a = N[T[i]].sum(0); a = a/max(np.linalg.norm(a), 1e-9); X.append(np.array(at)); M.append(a); G.append(W[T[i][0]])
+            at = None
+            if abs(p[2]) > .29: at, nn, i, _ = tree.ray_cast(Vector(p), Vector((0, 0, -np.sign(p[2]))))      # given from in front or behind: straight onto the cloth, so that a zip stays straight
+            if at is None or at[2]*p[2] < 0 and abs(p[2]) > .29: at, nn, i, _ = tree.find_nearest(Vector((p[0], p[1], .09*np.sign(p[2]))) if abs(p[2]) > .29 else Vector(p))
+            a = N[T[i]].sum(0); a = a/max(np.linalg.norm(a), 1e-9); X.append(np.array(at)); M.append(a); G.append(W[T[i][0]])
         X, M, G = np.array(X), np.array(M), np.array(G)
         for _ in range(2): X[1:-1] = X[1:-1]*.5+(X[:-2]+X[2:])*.25; M[1:-1] = M[1:-1]*.5+(M[:-2]+M[2:])*.25
         M = unit(M); D = unit(np.gradient(X, axis=0)); R = unit(np.cross(M, D))*width/2; e = lift+high; rows = [X-R*1.0+M*lift*.2, X-R*.92+M*e, X+R*.92+M*e, X+R*1.0+M*lift*.2] if high else [X-R+M*lift, X+R+M*lift]; r = len(rows); v = np.stack(rows, 1).reshape(-1, 3); i = np.arange(m-1)[:, None]*r+np.arange(r-1)[None]; i = i.reshape(-1); t = np.concatenate([np.stack([i, i+1, i+r+1], 1), np.stack([i, i+r+1, i+r], 1)])
         n = np.repeat(M, r, 0).reshape(m, r, 3)
         if high: n[:, 0] = unit(M*.3-R/width*2); n[:, 3] = unit(M*.3+R/width*2)
         n = n.reshape(-1, 3); G = np.repeat(G, r, 0); C.put(name, v, orient(v, t, n), n, k, lambda _: G, mirror, ao=False, far=width > .03)
-    def save(C, id=None, build='man', change=None, finishes=(), far=1900, **meta):
+    def countenance(C, sh, build, face, style, seed, less=()):
+        """The head of a real person instead of the plain one: skin, eyes, brows, hair, already in the shape of that person. style 'under': cropped hair that only shows below a cap. Rows like those in C.buf"""
+        import flesh_shape as fh, flesh_face as fc
+        p = fh.person(build, face, None if style == 'under' else style, 'mid', seed); rest, kind, t = p['rest'], p['kind'], p['t']; body = ~np.isnan(rest[:, 0]); worn = {q[6] for q in C.buf}-set(less)
+        if style == 'under': k = np.flatnonzero(body); on = fc.scalp(rest[k], sh, 'buzz'); kind[k[on]] = 'hair'
+        for n, c in (('hair', (.030, .022, .018)), ('eye white', (.52, .49, .45)), ('iris', (.075, .045, .022)), ('lash', (.016, .012, .010))):
+            if n not in C.names: C.names[n] = len(C.palette); C.palette.append(mat(n, c, .55 if n in ('hair', 'lash') else .18))
+        to = dict(skin='skin', hair='hair', white='eye white', iris='iris', pupil='lash', lash='lash', brow='hair'); m = np.array([C.names[to[k]] for k in kind]); r = np.where(body[:, None], rest, V(0, 1.7, 0))
+        out = r[:, 1] < (1.56 if 'scarf' in worn else 1.50); out |= np.abs(r[:, 0]) > .145; out |= body & (r[:, 1] > 1.735+.078) & bool(worn & {'cap', 'hood', 'helmet'}); 
+        for q in C.buf:      # a cloth over mouth and nose: what lies behind it is gone, so nothing pokes through
+            if q[6] not in ('scarf', 'veil') or q[6] in less or not len(q[1]): continue
+            u = np.unique(q[1]); s = q[0][u]; b = lambda x: (np.arctan2(x[:, 0], x[:, 2])/np.pi*18+18).astype(int)%36; top = np.full(36, -1.); np.maximum.at(top, b(s-V(0, 0, .01)), s[:, 1]); low = np.minimum(np.minimum(top, np.roll(top, 1)), np.roll(top, -1)); out |= body & (r[:, 1] < low[b(r-V(0, 0, .01))]-.014)
+        t = t[~out[t].any(1)]; rows = []
+        for name, sel, far in (('head', np.isin(kind, ('skin', 'hair')), True), ('eyes_', ~np.isin(kind, ('skin', 'hair')), False)):
+            T = t[sel[t[:, 0]]]; u, i = np.unique(T, return_inverse=True); T = i.reshape(-1, 3); v, n = p['v'][u], p['n'][u]; W = p['w'][u]; rows.append([v, orient(v, T, n), n, m[u], np.pad(W, ((0, 0), (0, len(C.bones)-W.shape[1]))), True, name, far])
+        return rows
+    def save(C, id=None, build='man', change=None, finishes=(), far=1900, face=None, less=(), **meta):
         """build: a name from flesh_shape.KINDS, the clothes go over to that body. change: palette entries of this copy. finishes: [{name: colour}] more colourings of the same mesh."""
-        id = id or C.id; import flesh_shape as fh; sh = fh.shape(build); pal = [{**p, 'color': list(change[p['name']])} if change and p['name'] in change else p for p in C.palette]; looks = [{p['name']: list(f[p['name']]) for p in C.palette if p['name'] in f} for f in finishes]
-        L = C.buf = [q for q in C.buf if len(q[1])]; P, N, O = np.concatenate([q[0] for q in L]), np.concatenate([q[2] for q in L]), None; M = np.concatenate([np.full(len(q[0]), q[3]) for q in L]); W = np.concatenate([q[4] for q in L]); P = P if build == 'man' else sh.to(P, w=W[:, :len(BONES)]); cuts = np.cumsum([0]+[len(q[0]) for q in L]); b = cuts; T = np.concatenate([q[1]+o for q, o in zip(L, b)]); g = np.array([[-2, 0, -2], [2, 0, -2], [2, 0, 2], [-2, 0, 2]], float); O = occlusion(P, N, np.concatenate([P, g]), np.concatenate([T, np.array([[0, 2, 1], [0, 3, 2]])+len(P)]), RAYS); O = np.clip(O*1.06, 0, 1)
+        id = id or C.id; import flesh_shape as fh; sh = fh.shape(build, face[0] if face else None); L = [q for q in C.buf if len(q[1]) and q[6] not in less]
+        if face: extra = C.countenance(sh, build, *face, seed=len(id), less=less); assert len(C.palette) <= 16, f'{id}: {len(C.palette)} colours'; L = [q for q in L if q[6] != 'head' and (q[6] != 'hair' or face[1] == 'under')]
+        else: extra = []
+        pal = [{**p, 'color': list(change[p['name']])} if change and p['name'] in change else p for p in C.palette]; looks = [{p['name']: list(f[p['name']]) for p in C.palette if p['name'] in f} for f in finishes]
+        P = np.concatenate([q[0] for q in L]); P = P if build == 'man' and not face else sh.to(P, w=np.concatenate([q[4] for q in L])[:, :len(BONES)]); L = L+extra; P = np.concatenate([P, *[q[0] for q in extra]]); N, O = np.concatenate([q[2] for q in L]), None; M = np.concatenate([np.full(len(q[0]), q[3]) for q in L]); W = np.concatenate([q[4] for q in L]); cuts = np.cumsum([0]+[len(q[0]) for q in L]); b = cuts; T = np.concatenate([q[1]+o for q, o in zip(L, b)]); g = np.array([[-2, 0, -2], [2, 0, -2], [2, 0, 2], [-2, 0, 2]], float); O = occlusion(P, N, np.concatenate([P, g]), np.concatenate([T, np.array([[0, 2, 1], [0, 3, 2]])+len(P)]), RAYS); O = np.clip(O*1.06, 0, 1)
         os.makedirs(OUT, exist_ok=True); write_bin(f'{OUT}/{id}.bin', P, N, O, M, W, T); F = []; use = [[P[i:j], *q[1:]] for q, i, j in zip(L, cuts, cuts[1:]) if q[7]]; area = [length(np.cross(q[0][q[1][:, 1]]-q[0][q[1][:, 0]], q[0][q[1][:, 2]]-q[0][q[1][:, 0]])).sum() for q in use]; tot = sum(area)
-        for q, a in zip(use, area): v, t = weld(q[0], q[1], 1e-4); m = max(20, int(far*a/tot)); v, t = weld(*_decimate(v, t, m), 1e-4) if len(t) > m else (v, t); i = cKDTree(q[0]).query(v)[1]; F.append((v, t, q[2][i], q[3], q[4][i]))
+        for q, a in zip(use, area): v, t = weld(q[0], q[1], 1e-4); m = max(20, int(far*a/tot)); v, t = weld(*_decimate(v, t, m), 1e-4) if len(t) > m else (v, t); i = cKDTree(q[0]).query(v)[1]; F.append((v, t, q[2][i], q[3] if np.isscalar(q[3]) else q[3][i], q[4][i]))
         fP, b = np.concatenate([q[0] for q in F]), np.cumsum([0]+[len(q[0]) for q in F]); write_bin(f'{OUT}/{id}_far.bin', fP, np.concatenate([q[2] for q in F]), O[cKDTree(P).query(fP)[1]], np.concatenate([np.full(len(q[0]), q[3]) for q in F]), np.concatenate([q[4] for q in F]), np.concatenate([q[1]+o for q, o in zip(F, b)]))
         r = lambda a: np.round(np.asarray(a, float), 4).tolist(); clean = lambda h: {k: clean(x) if isinstance(x, dict) else r(x) if isinstance(x, (np.ndarray, list, tuple)) else float(x) if isinstance(x, np.floating) else x for k, x in h.items()}; size = lambda f: os.path.getsize(f'{OUT}/{f}')
         J_ = {**C.J, **sh.J}; e = dict(file=id+'.bin', bytes=size(id+'.bin'), far=dict(file=id+'_far.bin', bytes=size(id+'_far.bin')), build=None, triangles=int(len(T)), vertices=int(len(P)), height=round(float(P[:, 1].max()), 3), bones=C.bones, parents=[C.bones.index(p) if p else -1 for p in C.parents], joints=[r(J_[n]) for n in C.bones], props=C.props, helpers=clean(sh.helpers), palette=pal, finishes=looks, **meta); e.pop('build'); register(id, e)

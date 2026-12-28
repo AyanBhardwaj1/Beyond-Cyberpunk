@@ -9,13 +9,23 @@ export class Gate extends Mind {
   struck(from, o, dx, dz) {
     const S = this.S, a = this.a; if (!this.up) return undefined; if (o.kind === 'burst' || o.move === 'burst') { this.loose(dx, dz, 5.5); return undefined; }
     if (this.open > 0 || a.act?.react || !this.front(dx, dz, -.25) || o.over || o.move === 'dive' || o.effect === 'pin' || from.p[1]-a.p[1] > 1.3) return undefined;
-    const heavy = o.kind !== 'light', wild = idle(o) && from === S.H; this.guard -= wild ? .14 : heavy ? 1.3 : o.beat ? .85 : .2; a.v[0] += dx*(heavy ? 2.2 : .5); a.v[2] += dz*(heavy ? 2.2 : .5); V0[0] = a.p[0]-dx*.6; V0[1] = a.p[1]+1.15; V0[2] = a.p[2]-dz*.6; S.W.fx?.spark?.('parry', V0, [-dx, .3, -dz], 'choir'); S.W.emit('clang', { p: [V0[0], V0[1], V0[2]], force: heavy ? .9 : .45, actor: a }); if (from === S.H) { from.shake?.(heavy ? .22 : .1, [-dx, 0, -dz]); if (!this.S.W.freeze) S.W.freeze = .03; } S.W.ai.brain.spot(a);
-    if (this.guard <= 0) { this.loose(dx, dz, 3); S.C.stagger(a, 1.1, dx, dz, 'mid', .8); return true; } return false;
+    const heavy = o.kind !== 'light', wild = idle(o) && from === S.H; return this.wear(from, dx, dz, wild ? .14 : heavy ? 1.3 : o.beat ? .85 : .2, heavy);
+  }
+  // a blow on the door. Is it the last one, it goes, and the arms that held it with it
+  wear(from, dx, dz, much, heavy) {
+    const S = this.S, a = this.a; this.guard -= much; a.v[0] += dx*(heavy ? 2.2 : .5); a.v[2] += dz*(heavy ? 2.2 : .5); V0[0] = a.p[0]-dx*.6; V0[1] = a.p[1]+1.15; V0[2] = a.p[2]-dz*.6; S.W.fx?.spark?.('parry', V0, [-dx, .3, -dz], 'choir'); S.W.emit('clang', { p: [V0[0], V0[1], V0[2]], force: heavy ? .9 : .45, actor: a }); if (from === S.H) { from.shake?.(heavy ? .22 : .1, [-dx, 0, -dz]); if (!this.S.W.freeze) S.W.freeze = .03; } S.W.ai.brain.spot(a);
+    if (this.guard <= 0) { this.guard = .01; this.loose(dx, dz, 3); S.C.stagger(a, 1.1, dx, dz, 'mid', .8); return true; } return false;
+  }
+  // the door is in the way of everything that comes from the front. The big shot shakes it like a heavy blow, a beam held on it heats it until nobody can hold it, a dart only sticks out of it
+  tooled(from, o, dx, dz) {
+    if (!this.up || this.open > 0 || this.a.act?.react || !this.front(dx, dz, -.25) || from.p[1]-this.a.p[1] > 2.4) return undefined; if (o.by === 'charge') return this.wear(from, dx, dz, 1.6, true); if (o.by === 'dart') { this.ping(dx, dz, 1.15, .15); return false; }
+    if (o.by !== 'beam') { this.guard -= .16; this.ping(dx, dz, 1.15, .3); } else { this.guard -= .32; this.x = Math.min(1, this.x+.09); this.S.W.fx?.spark?.('scrape', [this.a.p[0]-dx*.6, this.a.p[1]+1.1, this.a.p[2]-dz*.6], [-dx, .4, -dz], 'choir'); }
+    if (this.guard > 0) return false; if (o.by === 'beam') this.S.say(this.a, ['Hot! Hot! Take it, take it!', 'My hands. My door.'], 2); this.guard = .01; this.loose(dx, dz, 2); this.S.C.stagger(this.a, 1.1, dx, dz, 'mid', .7); return true;
   }
   parried(H, m, perfect) { this.open = perfect ? 3.4 : 2.4; return false; }
   roped() { if (this.up) { const H = this.S.H.p, a = this.a.p, d = len(H[0]-a[0], H[2]-a[2]) || 1; this.loose((H[0]-a[0])/d, (H[2]-a[2])/d, 7); } }
   loose(dx, dz, v) { if (!this.up) return; this.guard = 0; this.hold = ''; this.place(M); V0[0] = dx*v; V0[1] = 3; V0[2] = dz*v; this.S.W.crews.litter('door', M, V0); this.S.W.emit('clang', { p: [M[12], M[13], M[14]], force: 1, actor: this.a }); }
-  live() { this.hold = this.up && this.open <= 0 ? 'hold_door' : ''; const a = this.a; if (!this.up && this.free && a.hp < a.maxHp*.3 && this.fighting && this.S.rand() < .006) this.yield('hands', ['No door, no gate. Fine. Walk through.', 'You can cross. Tell nobody.']); }
+  live(dt) { if (this.x > 0) this.x = Math.max(0, this.x-dt*.35); this.hold = this.up && this.open <= 0 ? 'hold_door' : ''; const a = this.a; if (!this.up && this.free && a.hp < a.maxHp*.3 && this.fighting && this.S.rand() < .006) this.yield('hands', ['No door, no gate. Fine. Walk through.', 'You can cross. Tell nobody.']); }
   lost() { if (this.up) this.loose(0, 0, 0); }
   // the door goes where the hands are, and leans with what they do
   place(o) {
@@ -23,7 +33,7 @@ export class Gate extends Mind {
     if (r?.name === 'crew_doordrop' && !r.react) { const e = (y-a.p[1]-a.h*.72)/.55; pitch = e > 0 ? -Math.min(1.25, e*1.3) : Math.min(1.35, -e*1.5); } else if (this.open > 0 || r?.react) { yaw = a.yaw+1.15; pitch = .1; x = L0[0]; y = L0[1]+.05; z = L0[2]; }
     const s = Math.sin(yaw), c = Math.cos(yaw), q = Math.sin(pitch), w = Math.cos(pitch); y = Math.max(y-.08, a.p[1]+.66*w+.08); o[0] = c; o[1] = 0; o[2] = -s; o[3] = 0; o[4] = s*q; o[5] = w; o[6] = c*q; o[7] = 0; o[8] = s*w; o[9] = -q; o[10] = c*w; o[11] = 0; o[12] = x+s*.12; o[13] = y; o[14] = z+c*.12; o[15] = 1; return o;
   }
-  carry(P) { if (this.up) P.put('door', this.place(M), 0, COAL, .8+.5*this.S.W.beat.pulse); }
+  carry(P) { if (this.up) P.put('door', this.place(M), 0, COAL, .8+.5*this.S.W.beat.pulse+5*this.x); }      // x: how hot it is
 }
 // a lamp weight on four metres of chain
 const HOT = [6, 3, .8], LINKS = 15, W0 = [0, 0, 0];
@@ -45,7 +55,7 @@ export class Chainhand extends Mind {
   throwTo(act, k) { const a = this.a, R = act.move.reach*k; this.joint('handR', H0, .08); this.p[0] = H0[0]+act.dx*R; this.p[1] = H0[1]+(1.1+a.p[1]-H0[1])*k; this.p[2] = H0[2]+act.dz*R; }
   // caught: it is wound round his arm now, and he pulls
   parried(H, m, perfect) { const a = this.a; if (m.name !== 'crew_hook') return false; this.guard = 0; this.open = 2.4; const dx = H.p[0]-a.p[0], dz = H.p[2]-a.p[2], d = len(dx, dz) || 1; this.set('pulled'); this.x = dx/d; this.z = dz/d; this.w = clamp(d*1.15, 4, 9); this.S.say(a, ['Hey. Hey! That is mine!'], 2); return false; }
-  carry(P) { if (this.guard <= 0) return; const a = this.a; if (a.dead) return; this.joint('handR', H0, .08); const dx = this.p[0]-H0[0], dy = this.p[1]-H0[1], dz = this.p[2]-H0[2], L = Math.sqrt(dx*dx+dy*dy+dz*dz), n = Math.min(LINKS*3, Math.max(5, Math.round(L/.058))), sag = Math.max(0, .35-L*.05), yaw = Math.atan2(dx, dz); for (let i = 0; i < n; i++) { const k = (i+.5)/n; P.at('link', H0[0]+dx*k, H0[1]+dy*k-Math.sin(k*Math.PI)*sag, H0[2]+dz*k, yaw, 1.571-Math.atan2(dy, len(dx, dz))+Math.cos(k*Math.PI)*sag, 0, i & 1 ? 1 : 1, null, 0); } P.at('lampweight', this.p[0], this.p[1], this.p[2], this.x, 0, 0, 1, HOT, a.act?.move ? 2.2 : .8); }
+  carry(P) { if (this.guard <= 0) return; const a = this.a; if (a.dead) return; this.joint('handR', H0, .08); const dx = this.p[0]-H0[0], dy = this.p[1]-H0[1], dz = this.p[2]-H0[2], L = Math.sqrt(dx*dx+dy*dy+dz*dz), n = Math.min(LINKS*3, Math.max(5, Math.round(L/.058))), sag = Math.max(0, .35-L*.05), yaw = Math.atan2(dx, dz); for (let i = 0; i < n; i++) { const k = (i+.5)/n; const N = P.N; N[0] = H0[0]+dx*k; N[1] = H0[1]+dy*k-Math.sin(k*Math.PI)*sag; N[2] = H0[2]+dz*k; N[3] = yaw; N[4] = 1.571-Math.atan2(dy, len(dx, dz))+Math.cos(k*Math.PI)*sag; N[5] = 0; N[6] = 1; N[7] = 0; P.set('link', null); } P.at('lampweight', this.p[0], this.p[1], this.p[2], this.x, 0, 0, 1, HOT, a.act?.move ? 2.2 : .8); }
   signs(L) { const r = this.a.act; if (!r?.move?.own || r.left < -.1) return; const k = Math.min(1, r.t*4), f = 1-Math.max(0, r.left)/r.wind; if (r.name === 'crew_hook') L.lane(this.a.p, Math.atan2(r.dx, r.dz), r.move.reach, .4, YES, k, f); else { L.ring(this.a.p, r.move.reach, NO, k, f); L.ring(this.a.p, 1.25, NO, k*.4, 0); } }
 }
 // heat that stays

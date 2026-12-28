@@ -8,7 +8,7 @@ export const first = {
   stages: [
     { at: [0, 74, -200, 0], fly: 23, lumen: 70, set(M) { const a = bel(M); M.voice('Bel', a); M.cast.hang(a, EDGE, 1.9); },
       *run(M) {
-        const { H } = M, a = M.get('bel'); M.say(["Teo: Blackline, Teo here. It's wet, it's late, and you're my whole board tonight.", "Teo: Rigger on the Mast Yard mast. Bel. She's run out of ladder, and she's stopped shouting.", 'Reid: Two minutes.', "Teo: She hasn't got two minutes."]);
+        const { H } = M, a = M.get('bel'); M.say(["Teo: Blackline 41, Teo here. It's wet, it's late, and you're my whole board tonight.", "Teo: Rigger on the Mast Yard mast. Bel. She's run out of ladder, and she's stopped shouting.", 'Reid: Two minutes.', "Teo: She hasn't got two minutes."]);
         yield* M.wait(1.2); M.goal('The mast in Mast Yard. Top of it.', a.p); yield* M.until(() => M.flat(H.p, MAST) < 92); } },
     { at: [18, 62, 8, -.76], fly: 23, lumen: 70, set(M) { const a = bel(M); M.voice('Bel', a); if (M.cast.live.get(a)?.how !== 'hang') M.cast.hang(a, EDGE, 1.9); },
       *run(M) { // she lets go when he is close enough to be in time

@@ -51,6 +51,22 @@ Ideas only: no code, clip or move was copied. The sources were read as search re
 - **Feet stay out of the ground in every movement**, also while getting up, and a foot that is brought to its place goes there in a small arc (`clear`, `arc`; from build 17). Our own work, no source.
 - **Two who hold each other meet halfway between their shoulders,** each arm by its own length, and the one who is swung hangs from the hands (`clasp`; from build 17). Built on the two-bone reaching named above.
 
+## Setting off, braking and standing (builds 18 and 19)
+
+- **One foot stays on the ground when he sets off:** the one further back pushes until its leg runs out, the other is lifted from where it is shown and not from where the clip has it. Our own work, found by measuring many starts; no source.
+- **A leg that is too short steps, it is not dragged,** in a blow and when he walks off out of a stop. Our own work, no source.
+- **While a movement blends over several pictures, the old swing of a foot is taken over once** and fades, it is not added again in every picture. Before that a leg could flip while he braked. A fault of ours repaired.
+- **What stairs, kerbs and weight do to the hips is left out when a change of movement is carried,** because it goes on by itself. Counted twice it threw the hips down on every stair (build 19). A fault of ours repaired.
+- **Standing: the weight rests on one leg and changes sides,** the chest works against the hips, he breathes and looks around (`src/motion/stand.js`). Written from general knowledge of how people stand, no page was opened.
+- **The heel stays out of the stair behind it when he goes down:** the foot stands a little further out. Our own work, no source.
+
+## Jumping, landing and keeping the flow (build 19)
+
+- **A fall runs on into the legs:** half of the falling speed goes into the bend of hips and knees when he lands, instead of stopping in one picture. Soft landings bend the knee by about 55 degrees, stiff ones by about 37; read as a search summary only, the pages themselves were not reachable: https://pubmed.ncbi.nlm.nih.gov/21602566
+- **He lands on the leg that is under him:** the clock of the steps is set to that leg in the same picture, not in the next one. A fault of ours repaired.
+- **A foot that points past straight down is read the right way round,** the back foot of a runner does that in every step. A fault of ours repaired.
+- **A change of movement never costs a picture:** at a jump, an opening wing or a slide he covers his way in that same picture. Before, he stood still for one, 19 cm at a full run. A fault of ours repaired; `PART=flow` in the motion test watches it.
+
 ## Looked at and left out
 
 - **The two big hero games as a yardstick** (asked for by the founder): only their published principles, never their moves. Read as search summaries only, the pages themselves were not reachable: a movement starts out of the pose that is there, its length follows the distance, strikes run into each other. https://amara.org/subtitles/969aFDROorFp/en/1/download/Spider-Mans%20Animation%20The%20Zip%20To%20Point.en.txt

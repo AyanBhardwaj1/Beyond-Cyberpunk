@@ -104,6 +104,17 @@ def seam(v, t, k=10):
     for _ in range(k): v[e] = v[e]*.45+(A@v)[e]*.55
     return v
 def finish(v, t, tris): v = seam(v, t); fine, n = v, vnormals(v, t); q, k = _decimate(v, t, tris); q, k = weld(q, k, 1e-5); d, i = cKDTree(fine).query(q, k=6); w = 1/np.maximum(d, 1e-4); m = unit((n[i]*w[..., None]).sum(1)); m = np.where(length((n[i]*w[..., None]).sum(1))[:, None] < 1e-6, n[i[:, 0]], m); return q, k, m
+def big(v, t, share=.08):
+    """Without the scraps: pieces that hang on nothing would only fall to the floor."""
+    from scipy.sparse.csgraph import connected_components
+    m = len(v); c = connected_components(sparse.coo_matrix((np.ones(len(t)*2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), shape=(m, m)), directed=False)[1]; k = np.bincount(c[t[:, 0]], minlength=c.max()+1); t = t[k[c[t[:, 0]]] > share*len(t)]; u, i = np.unique(t, return_inverse=True); return v[u], i.reshape(-1, 3), u
+def even(v, t, times=5):
+    """Runs along every open edge and takes the jags out of it: a hem is a line."""
+    B = border(t)
+    if not len(B): return v
+    v = v.copy(); u, b = np.unique(B, return_inverse=True); b = b.reshape(-1, 2); e = v[u]; k = np.bincount(b.ravel(), minlength=len(u))[:, None]
+    for _ in range(times): s = np.zeros_like(e); np.add.at(s, b[:, 0], e[b[:, 1]]); np.add.at(s, b[:, 1], e[b[:, 0]]); e = e*.45+s/k*.55
+    v[u] = e; return v
 def hem(v, t, n, w=.010, inside=.005):
     """Turns every open edge inwards: a strip that runs from the edge back along the inside, square to the edge. Returns v, t, n of the whole."""
     B = border(t)

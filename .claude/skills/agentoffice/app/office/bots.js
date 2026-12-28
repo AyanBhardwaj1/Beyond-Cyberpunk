@@ -3,19 +3,23 @@ import { v3, clamp, damp, smooth, rng } from '../engine/math.js';
 import { CAST } from './cast.js';
 import { deskOf, helpers } from './status.js';
 const SPOT = [[.98, 1.42, .30], [-1.02, 1.50, .26], [1.22, 1.16, .02], [-1.26, 1.22, -.02], [.60, 1.78, .66]];   // right, up, forward from the chair
+const AWAY = .45;   // metres a helper keeps from the line between you and the person you talk to
 const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i+2), 16)/255)**2.2);
 
 export function createBots(G, meta, ids) {
   const { gl } = G, slots = [];
   ids.forEach((id, d) => SPOT.forEach((o, i) => { const { seat, yaw } = meta.desks[id], r = rng(d*31+i*7+3); const f = [-Math.sin(yaw), 0, -Math.cos(yaw)], x = [Math.cos(yaw), 0, -Math.sin(yaw)];
-    slots.push({ id, i, home: [seat[0]+x[0]*o[0]+f[0]*o[2], o[1], seat[2]+x[2]*o[0]+f[2]*o[2]], screen: [seat[0]+f[0]*.9, 1.12, seat[2]+f[2]*.9], ph: r()*9, r, size: 0, sleep: 0, blink: 0, nb: r()*4, F: f, col: hex(CAST[id].color), text: null, tex: null, sub: null, near: 0, p: [0, 0, 0] }); }));
+    slots.push({ id, i, home: [seat[0]+x[0]*o[0]+f[0]*o[2], o[1], seat[2]+x[2]*o[0]+f[2]*o[2]], screen: [seat[0]+f[0]*.9, 1.12, seat[2]+f[2]*.9], ph: r()*9, r, size: 0, sleep: 0, blink: 0, nb: r()*4, F: f, col: hex(CAST[id].color), text: null, tex: null, sub: null, near: 0, p: [0, 0, 0], off: [0, 0, 0] }); }));
   function label(s) { const cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = 640; cv.height = 128; c.fillStyle = 'rgba(16,10,7,.96)'; c.beginPath(); c.roundRect(2, 2, 636, 124, 20); c.fill(); c.fillStyle = CAST[s.id].color; c.fillRect(2, 26, 7, 76);
     const fit = (t, w) => { t = String(t || ''); if (c.measureText(t).width <= w) return t; while (t && c.measureText(t+'…').width > w) t = t.slice(0, -1); return t.trimEnd()+'…'; };
     c.fillStyle = '#fff'; c.font = '700 40px Figtree,system-ui,sans-serif'; c.fillText(fit(s.sub.name || 'Helper', 590), 28, 54); c.fillStyle = '#d3c6b4'; c.font = '500 30px Figtree,system-ui,sans-serif'; c.fillText(fit(s.sub.state === 'done' ? 'Finished' : s.sub.task, 590), 28, 100);
     G.free(s.tex); s.tex = G.imageTex(cv, { mips: true }); }
   return { slots, free() { for (const s of slots) G.free(s.tex); slots.length = 0; },
-    update(dt, t, eye, st, talkId) { for (const s of slots) { const sub = helpers(deskOf(st, s.id))[s.i] ?? null; if (sub) s.sub = sub; s.size = damp(s.size, sub ? 1 : 0, 4, dt); if (s.size < .01) continue;
+    // `talk` is the person you are talking to: no helper hovers between your eyes and that face
+    update(dt, t, eye, st, talk) { const talkId = talk?.c.id, line = talk?.head && v3.sub(talk.head, eye), far = line && v3.dot(line, line); for (const s of slots) { const sub = helpers(deskOf(st, s.id))[s.i] ?? null; if (sub) s.sub = sub; s.size = damp(s.size, sub ? 1 : 0, 4, dt); if (s.size < .01) continue;
       const done = s.sub.state === 'done'; s.sleep = damp(s.sleep, done ? 1 : 0, 2.5, dt); const k = 1-s.sleep, low = s.sleep*(s.home[1]-.86); s.p = [s.home[0]+.045*k*Math.sin(t*.7+s.ph), s.home[1]-low+(.035*k+.006)*Math.sin(t*1.5+s.ph*2), s.home[2]+.045*k*Math.cos(t*.6+s.ph)];
+      let to = [0, 0, 0]; if (far) { const v = v3.sub(s.p, eye), q = v3.dot(v, line)/far, w = v3.mad(v, line, -q), l = v3.len(w); if (q > 0 && q < 1.05 && l < AWAY) { const n = l > .02 ? v3.mul(w, 1/l) : v3.norm(v3.cross(line, [0, 1, 0])); to = v3.mul(n, AWAY-l); } }
+      for (let i = 0; i < 3; i++) { s.off[i] = damp(s.off[i], to[i], 6, dt); s.p[i] += s.off[i]; }
       const d = v3.len(v3.sub(eye, s.p)), look = !done && (d < 2.4 || talkId === s.id); const want = v3.norm(look ? v3.sub(eye, s.p) : v3.add(v3.sub(s.screen, s.p), [Math.sin(t*.4+s.ph)*.3, done ? -.5 : Math.sin(t*.9+s.ph)*.12, Math.cos(t*.5+s.ph)*.3])); s.F = v3.norm(v3.mix(s.F, want, 1-Math.exp(-(look ? 5 : 2)*dt)));
       s.nb -= dt; if (s.nb < 0) { s.bt = 0; s.nb = 1.5+s.r()*4; } if (s.bt !== undefined) { s.bt += dt; const b = s.bt/.16; s.blink = b < 1 ? Math.sin(b*Math.PI) : (s.bt = undefined, 0); }
       s.near = talkId === s.id ? 1 : smooth(3.4, 2.5, d)*(talkId ? 0 : 1); const key = `${s.sub.name}|${s.sub.task}|${s.sub.state}`; if (s.near > .01 && s.text !== key) { s.text = key; label(s); } } } };

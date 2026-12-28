@@ -12,8 +12,8 @@ def tube_y(p, rows, z=-.012):
 
 def trousers(C, k, wide=.014, calf=.022, long=1.09, cuff=.078, tuck=False, tris=2300, top=.985, key=''):
     g = lambda p: np.interp(p[..., 1], [.05, .30, .52, .80, 1.05], [calf*1.1, calf, wide*.9, wide, .008]); f = lambda p: soft(p)-g(p); keep = lambda p: np.maximum(np.maximum(p[..., 1]-top, cuff-p[..., 1]), ax(p)-.34); boot = getattr(C, 'boot', None); under = [FORM] if boot is None or tuck else [FORM, lambda p: boot(np.stack([ax(p), p[..., 1], p[..., 2]], -1))-.002]
-    hold = lambda v: np.maximum(step_(v[:, 1], top-.05, top-.01), step_(-v[:, 1], -cuff-.05, -cuff)*(1. if tuck else .55 if calf < .03 else 0.)); room = lambda v: np.stack([np.full(len(v), 1.01), 1+(long-1)*np.interp(v[:, 1], [.1, .5, .85, .95], [1.7, 1., .7, 0]), np.full(len(v), 1.01)], 1)
-    C.cloth('trousers', f, k, ((-.36, cuff-.03, -.26), (.36, 1.07, .24)), keep, tris=tris, hold=hold, room=room, under=under, seed=3, key=f'{wide}{calf}{long}{cuff}{tuck}{top}{getattr(C, "boot_key", "")}{key}'); C.layers.append(lambda p: np.where((p[..., 1] < top+.01) & (ax(p) < .34), FORM(p)-wide-.010, 9.))
+    hold = lambda v: np.maximum(step_(v[:, 1], top-.05, top-.01), step_(-v[:, 1], -cuff-.05, -cuff)*(1. if tuck else .55 if calf < .03 else .35)); room = lambda v: np.stack([np.full(len(v), 1.01), 1+(long-1)*np.interp(v[:, 1], [.1, .5, .85, .95], [1.7, 1., .7, 0]), np.full(len(v), 1.01)], 1)
+    C.cloth('trousers', f, k, ((-.36, cuff-.03, -.26), (.36, 1.07, .24)), keep, tris=tris, hold=hold, room=room, under=under, seed=3, key=f'{wide}{calf}{long}{cuff}{tuck}{top}{getattr(C, "boot_key", "")}{"h36" if calf >= .03 else ""}{key}'); C.layers.append(lambda p: np.where((p[..., 1] < top+.01) & (ax(p) < .34), FORM(p)-wide-.010, 9.))
 _skirt = skirt_for()
 def coat_w(p): a = (step_(ax(p), .33, .38)*step_(p[:, 1], .70, .74))[:, None]; return _skirt(p)*(1-a)+weights_for(p)*a      # the ends of the sleeves hang lower than the waist: they belong to the arms, not to the skirt
 def jacket(C, k, wide=.020, sleeve=.018, hem=.93, long=1.08, arms=1.13, neck=1.575, vee=0., open_=0., cuff=.012, band=True, tris=3600, short=None, key='', name='jacket', skirt=None, w=None):
@@ -34,9 +34,9 @@ def coat(C, k, hem=.50, flare=1., open_=.02, tris=4600, key='', **q): return jac
 
 # ---------------------------------------------------------------- head and neck. HO: middle of the head at the height of the eyes
 HO = V(0, 1.735, .012); skull = ellipsoid(HO+V(0, .040, -.012), (.082, .098, .103))
-def hood_up(C, k, room=.020, deep=.028, tris=1500, long=1.05, key=''):
+def hood_up(C, k, room=.020, deep=.028, tris=1500, long=1.05, key='shut'):
     """A hood over the head with an opening in front, its foot lying on the shoulders."""
-    core = lambda p: smin(ellipsoid(HO+V(0, .022, -.022), (.094+room, .128+room, .122+room))(p), smin(tube_y(p, [(1.66, .098, .105, -.02), (1.60, .105, .115, -.02), (1.54, .150, .135, -.02), (1.49, .200, .150, -.02), (1.40, .24, .165, -.02)]), FORM(p)-.022, .03), .045)
+    core = lambda p: smin(ellipsoid(HO+V(0, .022, -.022), (.094+room, .128+room, .122+room))(p), smin(np.maximum(tube_y(p, [(1.66, .098, .105, -.02), (1.60, .105, .115, -.02), (1.54, .150, .135, -.02), (1.49, .200, .150, -.02), (1.40, .24, .165, -.02)]), p[..., 1]-1.72), FORM(p)-.022, .03), .045)
     mouth = lambda p: np.maximum(p[..., 2]-(.012+deep)-.05*np.abs(p[..., 1]-HO[1]-.02)*0, np.sqrt((p[..., 0]/.078)**2+((p[..., 1]-HO[1]+.012)/.112)**2)-1)      # < 0 in the opening once z is in front
     keep = lambda p: np.maximum(np.maximum(1.475-p[..., 1]-.25*np.minimum(ax(p), .14), ax(p)-.215), np.where(p[..., 2] > .02, -(np.sqrt((p[..., 0]/.080)**2+((p[..., 1]-HO[1]+.014)/.110)**2)-1)*.08, -1.))
     hold = lambda v: np.maximum(step_(-v[:, 1], -1.53, -1.49)*.9, np.where((v[:, 1] > 1.60) & (v[:, 2] > .055), .55, 0)); w = lambda p: (lambda h, W: row(len(p), dict(head=1.))*h[:, None]+W*(1-h)[:, None])(step_(p[:, 1], 1.585, 1.675), weights_for(np.where((p[:, 1] > 1.60)[:, None], np.stack([p[:, 0]*.4, np.full(len(p), 1.60), p[:, 2]*.4], 1), p)))
@@ -121,18 +121,22 @@ def chest_plate(C, k, g=(.026, .040), key=''): plate(C, 'plate', k, (0, 1.330, .
 def shoulders(C, k, g=(.026, .038), key=''): plate(C, 'pad', k, SH+V(.045, -.020, 0), (.062, .080, .085), g, tris=260, key=key, w=lambda p: row(len(p), dict(armL=.75, chest=.25)))
 def bumper(C, k, g=(.050, .072), key=''):
     """One great pad, on the shoulder that goes first. The other stays bare: a lopsided outline."""
-    plate(C, 'pad', k, SH+V(.050, .000, .005), (.092, .118, .115), g, tris=420, mirror=False, key='bump'+key, w=lambda p: row(len(p), dict(armL=.6, chest=.4)))
+    c = SH+V(.022, -.004, .002); f = lambda p: np.maximum(np.maximum(ellipsoid(c, (.118, .124, .122))(p), -ellipsoid(c, (.100, .106, .104))(p)), np.maximum(SH[1]-.052-.25*(p[..., 0]-SH[0])-p[..., 1], SH[0]-.060-p[..., 0]))
+    C.solid('pad', f, k, (c-.16, c+.16), .0065, 460, lambda p: row(len(p), dict(armL=.6, chest=.4)), key='dome'+key)
 smin_all = lambda l: np.min(np.stack(l), 0)
 def headward(p, lo=1.45, hi=1.68): h = step_(p[:, 1], lo, hi); W = row(len(p), dict(head=1.))*h[:, None]; return W+row(len(p), dict(chest=.7, neck=.3))*(1-h)[:, None]
-def tail(C, k, long=.62, thick=.034, key=''):
-    """The point of a hood drawn out into a long soft tail down the back."""
-    t = np.linspace(0, 1, 12); c = np.stack([.012*np.sin(t*7), HO[1]+.115-.03*t-long*t**1.35, -.120-.115*np.sin(np.minimum(t*2.2, 1.57))+.030*t], 1); r = thick*(1.25-.75*t)
-    f = lambda p: smin_all([cone(c[i], c[i+1], r[i], r[i+1])(p) for i in range(11)])-.003*np.sin(p[..., 1]*120); C.solid('tail', f, k, (c.min(0)-.07, c.max(0)+.07), .0085, 320, headward, hard=False, key=f'tail{long}{thick}{key}')
+def tail(C, k, long=.62, thick=.036, key=''):
+    """The point of a hood drawn out into a long soft tail that lies on the head and down the back."""
+    t = np.linspace(0, 1, 14); r = thick*(1.30-.80*t); under = np.concatenate([q[0] for q in C.buf if q[6] in ('hood', 'jacket')]); top = under[np.abs(under[:, 0]) < .05][:, 1].max(); y = top-.030-long*t**1.1; c = []
+    for x_, y_, r_ in zip(.012*np.sin(t*7), y, r): m = under[(np.abs(under[:, 0]-x_) < .045) & (np.abs(under[:, 1]-y_) < .030)]; c.append(V(x_, y_, m[:, 2].min()-r_*.45))
+    c = np.array(c); c[0, 2] = min(c[0, 2]+.05, -.03)
+    for _ in range(2): c[1:-1] = (c[:-2]+c[1:-1]*2+c[2:])/4
+    f = lambda p: smin_all([cone(c[i], c[i+1], r[i], r[i+1])(p) for i in range(13)])-.003*np.sin(p[..., 1]*120); C.solid('tail', f, k, (c.min(0)-.07, c.max(0)+.07), .0085, 320, headward, hard=False, key=f'tail3{long}{thick}{key}')
 def ribbons(C, k, long=.46, key=''):
     """A knot at the back of the head and two broad ends that fall between the shoulders."""
     c = V(0, HO[1]+.030, -.128); C.solid('headknot', ellipsoid(c, (.034, .028, .026)), k, (c-.06, c+.06), .007, 100, 'head', hard=False, key='headknot'+key)
     for s, l in ((1, long), (-1, long*.78)):
-        n = 11; t = np.linspace(0, 1, n); m = np.stack([s*(.012+.060*t+.010*np.sin(t*6)), c[1]-.01-l*t, c[2]-.022-.050*np.sin(np.minimum(t*2.6, 1.57))-.012*np.sin(t*8+s)], 1); R = V(1, .1*s, 0)*.028*(1+.45*t[:, None]); v = np.concatenate([m-R, m+R]); q = np.arange(n-1); T = np.concatenate([np.stack([q, q+1, q+n+1], 1), np.stack([q, q+n+1, q+n], 1)]); nn = np.tile(unit(V(0, .1, -1)), (2*n, 1)); C.put('ribbon', v, orient(v, T, nn), nn, k, headward)
+        n = 11; t = np.linspace(0, 1, n); m = np.stack([s*(.012+.060*t+.010*np.sin(t*6)), c[1]-.01-l*t, c[2]-.022-.050*np.sin(np.minimum(t*2.6, 1.57))-.012*np.sin(t*8+s)], 1); g = s*(.35+1.1*t); R = np.stack([np.cos(g), .1*s+0*t, np.sin(g)], 1)*.028*(1+.45*t[:, None]); v = np.concatenate([m-R, m+R]); q = np.arange(n-1); T = np.concatenate([np.stack([q, q+1, q+n+1], 1), np.stack([q, q+n+1, q+n], 1)]); nn = np.tile(np.stack([np.sin(g), 0*t+.1, -np.cos(g)], 1), (2, 1)); nn /= length(nn)[:, None]; T = orient(v, T, nn); v = np.concatenate([v+nn*.0025, v-nn*.0025]); T = np.concatenate([T, T[:, ::-1]+2*n]); C.put('ribbon', v, T, np.concatenate([nn, -nn]), k, headward)
 def knees(C, k, g=(.022, .036), key=''): plate(C, 'knee', k, J['shinL']+V(0, .005, .07), (.052, .072, .05), g, tris=200, key=key, w=lambda p: row(len(p), dict(shinL=.55, legL=.45)))
 def shins(C, k, g=(.022, .032), key=''): plate(C, 'shin', k, (J['shinL']+J['footL'])/2+V(0, .02, .055), (.045, .115, .05), g, tris=180, key=key, w='shinL')
 def forearms(C, k, g=(.014, .026), long=.60, tris=260, key='', name='bracer', to=.03): d = unit(WR-EL); L = np.linalg.norm(WR-EL); c = (EL+WR)/2; shell(C, name, lambda p: np.maximum(np.maximum((p-WR)@d+to, -(p-WR)@d-L*long), .25-p[..., 0]), k, (c-.17, c+.17), g, tris, weights_for, .006, .004, f'{name}{long}{to}{key}', FORM, mirror=True)

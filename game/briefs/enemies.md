@@ -78,6 +78,7 @@ Each has a reason to be out, a place, one rule of their own, two or three turns,
 ## Mixes that make each other interesting
 - *Toll booth:* 2 Gates, Chainhand, Bottler. The chain keeps you out of reach of the doors' backs, so use the chain on the doors.
 - *Bad corner:* 4 Scufflers, Prybar, Lookout. Stop the whistle first.
+- Made of the first six alone: *Closed lane* (Gate, 3 Scufflers), *Through the wall* (Breacher, 3 Scufflers: the charge does not look who stands in it), *Nobody home* (2 Lampshies, 2 Scufflers: the two you see make the noise), *Late delivery* (Motekeeper behind 2 Gates), *The audition* (The Reply, 2 Scufflers), *Night shift* (Breacher, 2 Lampshies, Motekeeper), *Open house* (eight, level 5).
 - *Contract:* Breacher, Bracket pair, Mender. Lead the charge into the pair.
 - *High window:* Longeye, 2 Scufflers, Barker. The line of light forces you off the open street into the crowd.
 - *Lights out:* 2 Lampshies, Snuffer. Every lamp counts.
@@ -88,13 +89,30 @@ Each has a reason to be out, a place, one rule of their own, two or three turns,
 - *Raised voices:* Barker, Stoker, 3 Scufflers.
 - *Quiet contract:* Longeye, Jammer, 2 Lampshies (hard).
 
+## Tools: bolts, the big shot, a beam, darts
+What a tool sends carries `o.by`: `bolt`, `charge`, `beam` (ten strikes a second), `dart`. The first six answer each in their own way; the others take it like any hit until they get theirs.
+
+| | bolt | big shot | beam | dart |
+|---|---|---|---|---|
+| Scuffler | the first hits, a later one is dodged (from level 2) | hits | jumps aside, now and then | as a bolt |
+| Gate, door in front | rings on it, wears it a little | two or three and the door is gone | heats it: held for 1.3 s they let go | sticks out of it |
+| Breacher, from the front | the plate leaves a third | hits; into the run it takes the legs away | half | nothing |
+| Lampshy | always hits, and shows them for 2.6 s | hits and shows | blinds for a second | dodged where it is dark |
+| The Reply, palms up | two are turned aside, the third comes back and can be parried | breaks the guard for 1.6 s | a step aside | caught |
+| Motekeeper | costs one mote | three motes | one mote for every second strike | passes between them and hits |
+
+Who is in the game today is one list, `TODAY` at the top of `src/crews/crews.js`: spawn, mixes, bosses and free roam all follow it, at most eight people at once. Somebody with `actor.scripted = true` does nothing of their own until it is false again.
+
+From behind, or while they are open, everything hits. Whoever is in the middle of a dodge is not hit by any of it.
+
 ## How they look
 Bodies come from the artist's shapes (`tools/flesh_shape.py`: eight builds, twelve faces), clothes are cut and hung by `tools/crews_cloth.py`, everybody's outfit is in `tools/crews_build.py`. Groups must not look like copies: Scuffler has four bodies, Bottler, Prybar, Gate, Bracket and Lampshy two, each in three colourings; some show their face, some hide it.
 Own outlines first, colours second: Breacher has one great pad on the leading shoulder, Lampshy a hood drawn out into a long tail, The Reply a headcloth with two broad ends and hands dyed ink blue, Motekeeper an open coat and a printer on the back, Gate a lift door.
 Checked against the rule at the top and changed for it: olive armour, slanted eyes, a red headcloth, a half mask, a broad hat, a hooded marksman, a white mask.
 
 ## Level
-1 to 5. Level changes how much happens at once and how they work together, hardly health: how many in a group, how many may strike on one beat (1, 1, 2, 2, 2), how long the warnings are (x1.35 down to x.9), feints from 2, second blows from 3, mixes with two groups from 3, pairs that plan from 4.
+1 to 5. Level changes how much happens at once and how they work together, hardly health: how many in a group, how many may strike on one beat (1, 1, 2, 2, 2), how long the pause between two attackers is (1.9 s down to .55 s), feints from 2, second blows from 3, mixes with two groups from 3, pairs that plan from 4.
+A warning never gets shorter: every blow waits for the first beat after its own wind-up time, beginners (level 1) add one beat. The Breacher's charge is announced for at least 1.15 s everywhere.
 
 ## For other modules
 ```
@@ -105,6 +123,11 @@ W.crews.kinds, W.crews.mixes, W.crews.bosses   tables with title, group, level, 
 W.crews.pick(level, seed) -> name of a mix that fits      events: crew { group, state, p }   gaveup { actor, how }   boss { id, phase, state }
 ```
 Losing is told by combat's `down` for everyone, also for those who run or give up, so counting works as before.
+More events: `clang` { p, force } (metal meets metal or falls), `jam`, `slip` { actor } (out sideways), `drunk`, `balance` { actor, left }, `crew_glint`, `crew_print`.
+`actor.poise` is what a blow may take before it breaks the arm that is on its way; it starts new with every announced blow. A blow stays braced until it has landed and the late parry is over.
+
+## What it may cost
+All crews together stay under 1 kB of new memory a frame, measured after the usual warm-up. What keeps it there: one clock each (everything else is a difference on it), whole numbers wherever a question can wait (who is near and who is in the picture is asked eight times a second), one matrix per kind of thing written into and copied in one piece, things that lie still keep theirs. No `[…]` and no `{…}` in anything that runs every frame. `props.put` takes a Float32Array of exactly 16 numbers.
 
 ## Order
 1. Scuffler, Gate, Breacher, Lampshy, Reply, Motekeeper. 2. Bottler, Prybar, Chainhand, Longeye, Mender, Thread, Anchor, Platelayer. 3. The rest. 4. Bosses, two at a time. 5. Mixes and levels all along.
