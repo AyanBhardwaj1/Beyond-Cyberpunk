@@ -11,6 +11,7 @@ const HIDE = '•••••', RULES = [
   [/\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_\w{20,}|\bAKIA[0-9A-Z]{16}\b|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*/g, HIDE],
   [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, `$1${HIDE}@`],
   [/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi, '[e-mail]'],
+  [/\/tmp\/claude-\d+\/(?:[\w.-]+\/)*?scratchpad(?![\w-])/g, 'scratch'],
   [/(?:\/home|\/Users)\/[^/\s"'`:]+|\/root(?=\/|\b)|[A-Z]:\\Users\\[^\\\s"'`]+/g, '~'],
 ];
 export const hush = s => RULES.reduce((t, [re, to]) => t.replace(re, to), s);

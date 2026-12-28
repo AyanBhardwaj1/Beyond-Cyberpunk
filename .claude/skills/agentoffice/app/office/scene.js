@@ -40,13 +40,14 @@ vec3 around(vec3 P,vec3 r,vec3 c,samplerCube e,float l){if(!CABIN)return texture
 #define CABIN false
 #define ENV(P,r,l) textureLod(env,boxed(P,r,envC),l).rgb
 #endif
-uniform sampler2D lm;uniform sampler2DArray surf;uniform samplerCube env;uniform vec4 mA[48],mB[48];uniform vec3 eye,envC;uniform int vlit;uniform float lmax,refl;
+uniform sampler2D lm;uniform sampler2DArray surf;uniform samplerCube env;uniform vec4 mA[48],mB[48];uniform vec3 eye,envC;uniform int vlit;uniform float lmax,refl,time;
 in vec3 P,N;in vec2 U;in vec4 L;flat in int M;out vec4 o;
 void main(){vec4 A=mA[M],B=mB[M];vec3 n=normalize(N),v=normalize(eye-P);vec3 g=normalize(cross(dFdx(P),dFdy(P)));if(dot(g,v)<0.)g=-g;if(dot(n,g)<0.)n=-n;
 // thin metal shells are smoothed across their rims; trust the real surface where the two disagree, or reflections fold
 if(B.x>.5)n=normalize(mix(g,n,smoothstep(.45,.92,dot(n,g))));
 vec3 l=vlit==1?L.rgb:texture(lm,vec2(L.x,1.-L.y)).rgb;l=l*l*lmax;if(!CABIN)l=roomLight(l,P,n);
-if(B.y>0.){o=vec4(A.rgb*B.y,1.);return;}
+// 42: the small lamps on the machines in the server room, each row at its own pace
+if(B.y>0.){float k=1.;if(M==42){float q=fract(sin(dot(floor(vec2((P.x-19.42)/.66,(P.y-.14)/.095)),vec2(12.9,78.2)))*437.5);k=mix(.25,1.,step(.4,fract(time*(.25+q*.9)+q+P.x*9.)));}o=vec4(A.rgb*B.y*k,1.);return;}
 vec2 W=M==2?U.yx:U;vec2 uv=W/B.w;vec4 s=texture(surf,vec3(uv,B.z));vec3 alb=A.rgb;float rough=A.w;
 if(B.z>.5){alb*=s.r/.7;rough=clamp(rough+(s.a-.5)*(M==0?.35:.9),.06,1.);
 vec3 dp1=dFdx(P),dp2=dFdy(P);vec2 d1=dFdx(W),d2=dFdy(W);vec3 a=cross(dp2,n),b=cross(n,dp1);vec3 T=a*d1.x+b*d2.x,Bt=a*d1.y+b*d2.y;float k=inversesqrt(max(max(dot(T,T),dot(Bt,Bt)),1e-12));
@@ -117,7 +118,7 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
   // the table of materials in the colours of a style
   const tables = (list, style) => { const mA = new Float32Array(192), mB = new Float32Array(192), own = STYLES[style]?.mats ?? {}; [...list.map((m, i) => ({ at: i, ...m, color: own[m.name] ?? m.color })), ...liftM.materials].forEach(m => { mA.set([...m.color, m.rough], m.at*4); mB.set([m.metal, m.emit, m.tex, TILE[m.tex]], m.at*4); }); return { mA, mB }; };
   const drawStatic = (P, vp, eye, env, refl) => { const { meta, M, lm } = P.room;
-    G.use(pr.stat, { vp, eye, lo: meta.bounds.lo, hi: meta.bounds.hi, surf: G.surf, env, mA: P.mA, mB: P.mB, envC: ENVC, lmax: meta.lmax, refl });
+    G.use(pr.stat, { vp, eye, lo: meta.bounds.lo, hi: meta.bounds.hi, surf: G.surf, env, mA: P.mA, mB: P.mB, envC: ENVC, lmax: meta.lmax, refl, time: clock });
     G.set(pr.stat, { lm: lm.floor, vlit: 0 }); M.floor.draw(); G.set(pr.stat, { lm: lm.room }); M.room.draw(); G.set(pr.stat, { vlit: 1 }); M.props.draw(); };
   const drawSky = (vp, eye, far) => { gl.depthFunc(gl.LEQUAL); gl.depthMask(false); G.use(pr.sky, { sky: far, ivp: m4.inv(vp), eye }); G.full(); gl.depthMask(true); gl.depthFunc(gl.LESS); };
   // the living city behind the glass, seen from this floor's height, with its lights and the weather

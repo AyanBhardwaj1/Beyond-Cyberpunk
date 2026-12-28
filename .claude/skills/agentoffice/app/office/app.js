@@ -35,7 +35,7 @@ export function start() {
   const fit = () => { const c = app.touch || innerWidth < 760; body.classList.toggle('compact', c); body.classList.toggle('flat', c && innerHeight < 500); }; addEventListener('resize', fit); touch(coarse); fit();
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touch(true); else if (e.pointerType === 'mouse') touch(false); }, true);
 
-  const panels = app.panels = createPanels({ home: () => page ? $(page) : inside ? $('view') : $('title').querySelector('button:not([hidden])'), changed: top => { $('view').tabIndex = top || !inside ? -1 : 0; if (top) room?.rest(); room?.hint(); } });
+  const panels = app.panels = createPanels({ home: () => page ? $(page) : inside ? $('view') : $('title').querySelector('button:not([hidden])'), changed: top => { $('view').tabIndex = top || !inside ? -1 : 0; if (top) { room?.rest(); room?.unlock(); } room?.hint(); } });   // the mouse is given back: a panel is there to be clicked
   const pics = app.pics = createPictures(() => { room?.pictures(); monitor.update(status, org); list.soon(); });
   // reach: somebody the room can walk you to. Everybody else has the full page.
   // Who sits where, over all floors. floors(): the office floors, lowest first. where(id): {n, name, slot} or null. place(id): "floor 3", or nothing when there is only one.
@@ -62,7 +62,7 @@ export function start() {
     // one step back from a screen, whichever way it was opened
     back() { if (monitor.full) { shutPage(); if (tour.on) tour.stop(); } else if (room?.lean) { room.stepBack(); tour.pause(); } },
     step(n) { if (tour.on) { tour.step(n); return; } const from = monitor.open ? monitor.id : last, to = from ? around(from)[n > 0 ? 'next' : 'prev'] : desks()[0]; if (!to) return; if (monitor.full) openPage(to); else if (room?.lean) room.visit({ id: to, sub: -1, open: { tab: monitor.open ? monitor.tab : undefined } }, true); else open({ id: to }); },
-    clear() { if (far.now) far.end(); chat.closeAll(); more.closeAll(); finder.close(); shutPage(); showPage(null); }, list: () => showPage('list', true), tell: (...a) => news.tell(...a), watching: id => (monitor.open && monitor.id === id) || room?.talk?.p.c.id === id, awake: () => (inside || !!page) && !room?.talk,
+    clear() { if (far.now) far.end(); chat.closeAll(); more.closeAll(); finder.close(); shutPage(); showPage(null); }, list: () => showPage('list', true), tell: (...a) => news.tell(...a), watching: id => (monitor.open && monitor.id === id) || room?.talk?.p.c.id === id, awake: () => (!!page || app.upstairs()) && !room?.talk, upstairs: () => inside && room?.S.floor?.n !== 0 && !room?.lift?.riding, strolling: () => app.upstairs() && !page && !room?.talk && !room?.lean && !panels.modal,
     marked() { redraw(); }, fresh: id => news.fresh(id) || chat.unread(id) });
 
   // ---------------- list and org chart: two full pages, one switch

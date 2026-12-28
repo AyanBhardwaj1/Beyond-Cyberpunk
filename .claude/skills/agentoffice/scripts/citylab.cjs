@@ -2,7 +2,7 @@
 //   node scripts/citylab.cjs <outdir> <WxH> <city:time:weather[:view]> ...        view: wide (default), n, corner, e, street, or yaw,pitch,fov[,height]
 //   LITE=1 draws as on a phone. STREET pictures stand on the ground beside the tower.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', 'app'), types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' };
+const ROOT = process.env.APP || path.join(__dirname, '..', 'app'), types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' };
 const PAGE = `<!doctype html><style>body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id="view"></canvas><script type="module">
 import { createGL } from '/engine/gl.js'; import { createPost } from '/engine/post.js'; import { m4 } from '/engine/math.js'; import { createCity } from '/office/city.js';
 try { const c = document.getElementById('view'); c.width = innerWidth; c.height = innerHeight; const G = createGL(c), gl = G.gl, post = createPost(G), city = createCity(G); post.resize(c.width, c.height, 4); const px = new Uint8Array(4);

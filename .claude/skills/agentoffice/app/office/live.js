@@ -7,7 +7,7 @@ const ms = v => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return 
 
 const seen = new WeakMap(), NONE = { people: {} };
 // "Waiting for a run to finish" alone says nothing: what they did just before comes first.
-const before = (now, recent) => { const s = now === 'Waiting for a run to finish' && recent.find(s => s.kind !== 'wait' && s.kind !== 'think' && recent[0].at-s.at < 9e5); return s ? `${s.text.replace(/[.\s]+$/, '')}, now waiting for the run` : now; };
+const before = (now, recent) => { const s = now === 'Waiting for a run to finish' && recent.find(s => !/^(wait|think|talk|done)$/.test(s.kind) && recent[0].at-s.at < 9e5); return s ? `${s.text.replace(/[.\s]+$/, '')}, now waiting for the run` : now; };
 function clean(e) {
   const recent = list(e.recent).filter(s => s && typeof s === 'object').slice(0, 12).map(s => ({ at: ms(s.at), kind: kind(s.kind), text: line(s.text), result: line(s.result, 120) })).filter(s => s.text && s.at).sort((a, b) => b.at-a.at).filter((s, i, all) => all.findIndex(q => q.at === s.at && q.text === s.text) === i && !(/^(wait|think)$/.test(s.kind) && all[i+1]?.text === s.text));       // waiting three times in a row is one step, from when it began
   const rows = list(e.code?.lines).slice(0, 24).map(l => hush(String(l ?? '').slice(0, 800).replace(/\t/g, '  ').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, '')).trimEnd().slice(0, 200)); while (rows.length && !rows.at(-1).trim()) rows.pop();
@@ -31,8 +31,8 @@ function cleanScreen(v) {
   return { files, term };
 }
 export function screenOf(st, id) {
-  const raw = st?.screens?.[id]; if (raw && typeof raw === 'object') { let v = shows.get(raw); if (!v) { v = cleanScreen(raw); shows.set(raw, v); } if (v.files.length || v.term.length) return v; }
-  const c = liveOf(st, id)?.code; if (!c) return NOTHING; let v = shows.get(c); if (!v) { v = { files: [{ file: c.file, kind: c.file, dir: '', how: '', fresh: true, from: 1, lines: c.lines, changed: c.changed, added: 0, removed: 0, at: c.at }], term: [] }; shows.set(c, v); } return v;
+  const raw = st?.screens?.[id], c = liveOf(st, id)?.code; let v = null; if (raw && typeof raw === 'object') { v = shows.get(raw); if (!v) { v = cleanScreen(raw); shows.set(raw, v); } if (v.files.length || (v.term.length && !c)) return v; }
+  if (!c) return NOTHING; let w = shows.get(c); if (!w || w.term !== (v?.term ?? NOTHING.term)) { w = { files: [{ file: c.file, kind: c.file, dir: '', how: '', fresh: true, from: 1, lines: c.lines, changed: c.changed, added: 0, removed: 0, at: c.at }], term: v?.term ?? NOTHING.term }; shows.set(c, w); } return w;      // while a command runs the file they wrote last stays in the editor
 }
 const NOTHING = { files: [], term: [] };
 // ---------------------------------------------------------------- time, short

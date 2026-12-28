@@ -30,7 +30,7 @@ let browser = null;
 // o: {w, h, touch, status, frame: in an iframe that may not lock the mouse, noStorage, noGL, db, broken: /files/ that never arrive, slow: ms for big files, seed: {key: value} in localStorage, light: true leaves the 3D room out}
 async function open(o = {}) {
   browser ??= await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await browser.newContext({ viewport: { width: o.w ?? 640, height: o.h ?? 400 }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.calm ? 'reduce' : 'no-preference' }), page = await ctx.newPage(), errors = []; let misses = 0;
+  const ctx = await browser.newContext({ viewport: { width: o.w ?? 640, height: o.h ?? 400 }, hasTouch: !!o.touch, isMobile: !!o.touch, reducedMotion: o.calm ? 'reduce' : 'no-preference' }), page = await ctx.newPage(), errors = []; page.setDefaultTimeout(+process.env.PATIENCE || 30000); let misses = 0;
   page.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 500))); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text().slice(0, 300)); });
   if (process.env.LOG) page.on('console', m => console.log('  page:', m.text().slice(0, 300)));
   await ctx.route('**/*', async r => { const u = new URL(r.request().url()); if (/^fonts\./.test(u.host) && process.env.FONTS) { const f = path.join(process.env.FONTS, u.pathname === '/css2' ? 'css' : path.basename(u.pathname)); return fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f), contentType: u.pathname === '/css2' ? 'text/css' : 'font/woff2', headers: { 'access-control-allow-origin': '*' } }) : r.abort(); }
