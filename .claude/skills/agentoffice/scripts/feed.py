@@ -1,11 +1,11 @@
 """What every agent of a session is doing right now, read from the record the session keeps of its own steps. Standard library only.
 
 Nobody has to report anything for this: each agent gets a desk, a name, a job and a line that says what they do this moment.
-crew.json (beside status.json) can say more about them: { "<agent id>": {"desk": "dex", "job": "engineer", "team": "Movement", "title": "...", "reportsTo": "chief"} }
+crew.json (beside status.json) can say more about them: { "<agent id>": {"desk": "dex", "job": "engineer", "team": "Search", "title": "...", "reportsTo": "chief"} }
 """
 import datetime as dt, difflib, glob, hashlib, json, os, re, time
 from pathlib import Path
-from work import BLOCK, NEVER, Cover
+from work import BLOCK, NEVER, Bad, Cover
 _cover = Cover()
 def hush(s): return _cover(str(s))
 
@@ -198,7 +198,7 @@ def person(st, now, ended):
     o.update(at=at, kind=kind, now=text)
     if st['open'] and last: o['since'] = min(st['open'].values())
     if st.get('code') and now-secs(st['code']['at']) < 1800: o['code'] = st['code']
-    if st.get('result') and now-secs(st['result'][0]) < 900: o['result'] = st['result'][1]
+    if st.get('result') and now-secs(st['result'][0]) < 900: o['resultAt'], o['result'] = st['result']
     beat = [0]*30                                                         # steps in each of the last 30 stretches of two minutes, oldest first
     for q in steps:
         n = int((now-secs(q[0]))//120)
@@ -207,18 +207,39 @@ def person(st, now, ended):
     return o
 
 # ---------------------------------------------------------------- who they are
-JOBS = [('pm', r'product manager|roadmap|backlog|wish list'), ('cse', r'chief (software )?engineer|architect'), ('fde', r'forward deployed|customer|as the user|try it like'), ('frontdesk', r'front desk|live feed'), ('hr', r'people partner|\bhr\b|onboard'),
-        ('qa', r'\btest|quality|\bqa\b|verify|audit'), ('security', r'securit|vulnerab|pentest'), ('release', r'release|deploy|publish|\bci\b'), ('review', r'\breview'), ('data', r'\bdata|machine learning|\bml\b|analy|model training'),
-        ('artist', r'sculpt|paint|texture|3d|model (six|the|a)|bake|\bart\b|animation|suit'), ('designer', r'design|interface|\bui\b|\bux\b|layout|style'), ('sound', r'sound|music|audio'), ('writer', r'write|story|docs|copy|quest|mission'),
-        ('research', r'research|explore|search|investigat'), ('engineer', r'.')]
-def job_of(text): return next(j for j, r in JOBS if re.search(r, text, re.I))
+# A guess from the words of a task. crew.json always wins. First the name of a job, then what the task starts with, then what it is about. Whole words only, and none that belong to one project.
+CALLED = [('pm', r'product (manager|owner)'), ('cse', r'(chief|principal) (software )?engineer|(software |system )?architect'), ('em', r'engineering manager'), ('fde', r'forward[- ]deployed( engineer)?'), ('hr', r'people partner|hr( partner)?|recruiter'), ('frontdesk', r'front[- ]desk|receptionist'),
+          ('security', r'security (engineer|officer|reviewer|audit|auditor)'), ('review', r'(code |design )?reviewer|code review'), ('qa', r'tester|qa|(quality|test) (engineer|lead|manager)'), ('release', r'release (engineer|manager)|devops( engineer)?'), ('data', r'data (engineer|scientist|analyst)|analyst'),
+          ('sound', r'sound (designer|engineer|artist)|composer|musician'), ('designer', r'designer|design lead|head of design'), ('artist', r'artist|illustrator|animator|sculptor|painter|photographer'), ('writer', r'(copy|technical )?writer|copywriter|translator|storyteller'), ('research', r'researcher'), ('engineer', r'engineer|developer|programmer')]
+TEXTS = r'(texts?|words|wording|copy|docs?|documentation|readme|guides?|manual|articles?|posts?|letters?|e-?mails?|reports?|stor(y|ies)|chapters?|dialogues?|speech|translations?|announcements?|descriptions?|newsletters?|blog|captions?|headlines?|help pages?)'
+STARTS = [('fde', r'(try|use|open|test) .*\b(as|like) (a|an|the|our|your) \w*\s?(user|customer|client|visitor|guest|reader|beginner|newcomer)s?'), ('security', r'(audit|check|scan) .*\b(security|secrets?|vulnerabilit\w+|permissions?)'), ('review', r'(review|critique|proofread)'), ('qa', r'(test|verify|validate|qa|write .*\btests?|(find|hunt) bugs?)'), ('release', r'(release|deploy|publish|ship)'),
+          ('research', r'(research|investigate|explore|find out|look up|look into|search (for|the|through)|compare|survey)'), ('writer', rf'(write|draft|rewrite|edit|proofread|translate) .*\b{TEXTS}|translate'), ('data', r'(analy[sz]e|count|measure)'), ('designer', r'(design|redesign|restyle|sketch|wireframe|lay out)'), ('artist', r'(paint|draw|illustrate|sculpt|animate)'), ('sound', r'(compose|record)')]
+ABOUT = [('pm', r'road ?map|backlog|wish ?list|requirements'), ('security', r'security|vulnerabilit(y|ies)|pen(etration)? ?tests?'), ('qa', r'(unit|integration|browser|regression|acceptance|load) tests?|tests|test suite|quality (check|control|gate)s?'), ('hr', r'onboarding|hiring'), ('data', r'data ?(sets?|pipelines?|models?|imports?|exports?|warehouse)|datasets?|etl|analytics|statistics|machine learning|ml|model training'),
+         ('release', r'releases?|deployments?|ci|ci/cd'), ('sound', r'sounds?|music|audio|soundtrack|voice-?overs?'), ('artist', r'illustrations?|artwork|3d models?|textures?|sprites?|animations?|photos?'), ('designer', r'(user|web) interface|ui|ux|styles?|style ?sheets?|typography|icons?|logos?|mock-?ups?|design'), ('writer', r'documentation|docs|readme|user guide|manual|blog|newsletter'), ('research', r'research|feasibility|competitors?|literature')]
+JOBS = ['pm', 'cse', 'em', 'fde', 'frontdesk', 'hr', 'qa', 'security', 'release', 'review', 'data', 'artist', 'designer', 'sound', 'writer', 'research', 'engineer']      # the keys of ROLES in app/office/roles.js, without the chief
+def job_of(text):
+    t = ' '.join(str(text).lower().split()); head = re.match(r'([^:]{2,40}): +(.+)', t); parts = [head[1], head[2]] if head else [t]; first = parts[-1]
+    has = lambda table, s, how: next((j for j, r in table if how(rf'(?<![\w-])(?:{r})(?![\w-])', s)), None)
+    return (head and has(CALLED, head[1], re.search)) or has(CALLED, t, re.match) or has(STARTS, first, re.match) or has(CALLED[:-1], t, re.search) or has(ABOUT, t, re.search) or 'engineer'
 def names():
-    src = (HERE.parent/'app'/'office'/'names.js').read_text('utf-8'); return json.loads(src[src.index('['):src.rindex(']')+1])
+    f = HERE.parent/'app'/'office'/'names.js'
+    try: src = f.read_text('utf-8')
+    except FileNotFoundError: raise Bad(f'This copy of the skill is not complete: the folder {HERE.parent/"app"} is missing. It holds the office page and the names of the people. Copy the whole skill folder again, see "Get the skill into a project" in SKILL.md.')
+    return json.loads(src[src.index('['):src.rindex(']')+1])
 def someone(desk, used):
     """A name and a look for somebody new. The same desk gets the same person as long as nobody else has the name."""
     pool = names(); h = int(hashlib.md5(desk.encode()).hexdigest(), 16); p = next((q for q in (pool[(h+k) % len(pool)] for k in range(len(pool))) if q['name'] not in used), pool[h % len(pool)]); return {'name': p['name'], 'look': p['look']}
+SMALL = set('the a an and or of to for with in on at by per from into as is it its their our your my new all some every up out'.split()); VERBS = set('build make write add create fix do run check update improve implement set get'.split())
+TAKEN = {'office', 'any', 'you', 'everyone', 'floor', 'main', 'chief'}      # words that mean something else to the office
 def slug(text):
-    words = [w for w in re.findall(r'[a-z0-9]+', text.lower()) if w not in ('the', 'a', 'an', 'and', 'of', 'to', 'for', 'build', 'make', 'office', 'with', 'in')]; return '-'.join(words[:3])[:28] or 'agent'
+    """A short name for the desk: "Build the shelf page" sits at shelf-page, "Product manager: wish list" at product-manager."""
+    t = str(text).lower(); head = re.match(r'([^:]{2,40}): ', t); words = [w for w in re.findall(r'[a-z0-9]+', head[1] if head and ' ' in head[1].strip() else t) if w not in SMALL]
+    if len(words) > 2 and words[0] in VERBS: words = words[1:]
+    out = ''
+    for w in words[:3]:
+        if out and len(out)+1+len(w) > 28: break
+        out = f'{out}-{w}'.strip('-')[:28]
+    return 'agent' if not out else out+'-1' if out in TAKEN else out
 def screens(state, crew, people, now):
     """{desk: {files, term}} for the page of each computer. Whoever moved last comes first; past the size limit only the newest file stays, then nothing."""
     out, size = {}, 0
@@ -230,8 +251,8 @@ def screens(state, crew, people, now):
             n = len(json.dumps(w, ensure_ascii=False, separators=(',', ':')).encode())
             if size+n <= WHOLE and (w['files'] or w['term']): out[d] = w; size += n; break
     return out
-def collect(folder, home, now=None, seated=None):
-    """Returns (feed document, {desk id: desk document} for everybody with steps, {desk id: files and terminal}). seated: the desks people reported from by themselves; whoever has a name there keeps it."""; seated = seated or {}
+def collect(folder, home, now=None, seated=None, project=''):
+    """Returns (feed document, {desk id: desk document} for everybody with steps, {desk id: files and terminal}). seated: the desks people reported from by themselves; whoever has a name there keeps it. project: the name over the door."""; seated = seated or {}
     now = now or time.time(); folder = Path(folder); keep = home/'feed_state.json'; crewf = home/'crew.json'
     def load(p):
         try: return json.loads(p.read_text('utf-8'))
@@ -268,4 +289,4 @@ def collect(folder, home, now=None, seated=None):
                     **{k: c[k] for k in ('team', 'title', 'reportsTo', 'level', 'detail', 'next', 'project', 'floor', 'pace') if c.get(k)}}
     home.mkdir(parents=True, exist_ok=True)
     for path, data in ((keep, state), (crewf, crew)): t = path.with_suffix('.tmp'); t.write_text(json.dumps(data, ensure_ascii=False, indent=1 if path is crewf else None), 'utf-8'); os.replace(t, path)
-    return {'at': dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'people': people, 'ended': sorted(set(ended))}, desks, screens(state, crew, people, now)
+    return {'at': dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'project': project, 'people': people, 'ended': sorted(set(ended))}, desks, screens(state, crew, people, now)

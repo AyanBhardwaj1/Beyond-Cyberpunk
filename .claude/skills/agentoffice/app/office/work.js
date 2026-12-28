@@ -15,10 +15,13 @@ const HIDE = '•••••', RULES = [
   [/(?:\/home|\/Users)\/[^/\s"'`:]+|\/root(?=\/|\b)|[A-Z]:\\Users\\[^\\\s"'`]+/g, '~'],
 ];
 export const hush = s => RULES.reduce((t, [re, to]) => t.replace(re, to), s);
+// Agents mark headings, bold words and links. On a screen or in a talk only the words count. Never for code, file names or the output of a terminal. src/**/*.js and __init__.py stay as they are.
+export const plain = s => s.replace(/(^|[^\w\])])!?\[([^\]\n]{1,200})\]\((?:[^()\n]|\([^()\n]*\)){0,500}\)/g, '$1$2').replace(/(^|[^\w/*])\*\*(?=[^\s_/.*]|\*[^\s*])((?:[^*\n]|\*(?!\*)){0,600}?[^\s/])\*\*(?![\w/])/g, '$1$2').replace(/(^|[^\w/*])\*(?=[^\s*_/.])([^*\n]{0,600}?[^\s*/])\*(?![\w/*])/g, '$1$2').replace(/`+([^`\n]*)`+/g, '$1').replace(/^\s{0,3}(?:#{1,6}|(?:>|[-*+])(?!\s+\d))\s+/gm, '');
 
 // ---------------------------------------------------------------- tidy a record written by another session
 const obj = v => v && typeof v === 'object' && !Array.isArray(v), list = v => Array.isArray(v) ? v : [];
 const line = (v, n) => { const s = typeof v === 'string' ? v : typeof v === 'number' ? String(v) : ''; const t = hush(s.slice(0, n*4)).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim(); return t.length > n ? t.slice(0, n-1).trimEnd()+'…' : t; };
+const words = (v, n) => line(typeof v === 'string' ? plain(v.slice(0, n*4)) : v, n);
 const codeLine = v => { const s = hush(String(v ?? '').slice(0, 2000).replace(/\t/g, '  ').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, '')).trimEnd(); return s.length > MAX.width ? s.slice(0, MAX.width-1)+'…' : s; };
 const count = v => { const n = Math.floor(+v); return Number.isFinite(n) && n > 0 ? Math.min(n, 1e6) : 0; };
 export const time = (v, now = Date.now()) => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(t) && t < now+10*MIN ? new Date(t).toISOString() : ''; };     // a time in the future is not a time anything happened
@@ -35,9 +38,9 @@ function cleanCode(v, now) {
 export function cleanWork(v, now = Date.now()) {
   if (!obj(v)) return null;
   const code = (Array.isArray(v.code) ? v.code : [v.code]).slice(0, MAX.files).map(c => cleanCode(c, now)).filter(Boolean).sort(newest);
-  const pictures = list(v.pictures).filter(p => obj(p) && goodSrc(p.src)).slice(0, MAX.pictures).map(p => ({ src: p.src, key: line(p.key, 40), caption: line(p.caption, 140), at: time(p.at, now), w: count(p.w), h: count(p.h) })).sort(newest);
+  const pictures = list(v.pictures).filter(p => obj(p) && goodSrc(p.src)).slice(0, MAX.pictures).map(p => ({ src: p.src, key: line(p.key, 40), caption: words(p.caption, 140), at: time(p.at, now), w: count(p.w), h: count(p.h) })).sort(newest);
   const checks = list(v.checks).filter(obj).slice(0, MAX.checks).map(c => ({ name: line(c.name, 80) || 'Checks', passed: count(c.passed), failed: count(c.failed), skipped: count(c.skipped), at: time(c.at, now), cases: list(c.cases).filter(obj).slice(0, MAX.cases).map(q => ({ ok: q.ok === true, text: line(q.text, 160) })).filter(q => q.text) })).filter(c => c.passed+c.failed+c.skipped > 0).sort(newest);
-  const o = { now: line(v.now, 280), at: time(v.at, now), code, pictures, checks }; return o.now || code.length || pictures.length || checks.length ? o : null;
+  const o = { now: words(v.now, 280), at: time(v.at, now), code, pictures, checks }; return o.now || code.length || pictures.length || checks.length ? o : null;
 }
 export const totals = checks => checks.reduce((n, c) => ({ passed: n.passed+c.passed, failed: n.failed+c.failed, skipped: n.skipped+c.skipped }), { passed: 0, failed: 0, skipped: 0 });
 

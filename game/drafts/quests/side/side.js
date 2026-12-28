@@ -75,7 +75,8 @@ export function createSide(W, X) {
 
   // ---- when
   // a trouble of the open city holds a story up only when he is at it: it has its own end, and Teo tells it
-  const elsewhere = () => { const w = W.world; if (!w?.busy) return true; if (w.busy !== 'trouble') return false; const p = w.trouble?.p; return !!p && flat(p, H.p) > 45; };
+  // a post that is still held counts only near its circle. It takes notice of him at 42 m and lets go at 68: the wall is 52 m from one and could never begin for somebody who came from that side. A fight with its guards holds a story up by itself
+  const elsewhere = () => { const w = W.world, b = w?.busy; if (!b) return true; if (b === 'post') { const o = w.posts?.engaged; return !!o && flat(o.p, H.p) > (o.site?.r ?? 24)+12; } if (b !== 'trouble') return false; const p = w.trouble?.p; return !!p && flat(p, H.p) > 45; };
   const calm = call => pause <= 0 && !radio.busy && H.hp > 0 && !(W.combat.engaged > 0) && !W.ai.rescue && elsewhere() && !X.events?.on && !W.folk?.busy && !cast.carried && !(call && flat(call.p, H.p) < (call.r ?? 14)+30);
   function begin(M) { M.quit = false; S.on = M.id; now = S.now = M; gen = M.d.run(M); gen.next(); }
   function over(M, counted) { gen = null; now = S.now = null; S.on = ''; mark.p = also.p = null; M.close(); pause = counted ? LEAST : 12; if (counted) { M.sv.n++; M.again = true; X.pay(M.d.pay ?? 1, 'side'); X.write(); } for (const k of ['Resident', 'Choir', 'Nurse', 'Tamsin', 'Ned', 'Passenger', 'Edda', 'Corin', 'Maren', 'Woman', 'Wyn', 'Ama', 'Neighbour', 'Halla', 'Sorley']) radio.who.delete(k); X.changed(); }

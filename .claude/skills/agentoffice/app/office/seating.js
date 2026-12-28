@@ -12,7 +12,7 @@ const ROOM = ['studio', 'lab'], ROOMS = { __proto__: null, Engineering: 'lab', Q
 const place = t => { const i = TEAMS.indexOf(t); return i < 0 ? TEAMS.length : i; }, by = (...f) => (a, b) => { for (const g of f) { const x = g(a), y = g(b); if (x < y) return -1; if (x > y) return 1; } return 0; };
 const bare = s => (s ?? '').replace(/ [A-H]$/, ''), hash = s => { let h = 7; for (const c of s) h = (h*31+c.charCodeAt(0)) >>> 0; return h; };
 
-// Everybody who has reported in the last half day, as { id, group, level, team, boss, reports }
+// Everybody who has reported in the last three hours, as { id, group, level, team, boss, reports }
 function crew(st) {
   const ids = Object.keys(st.agents ?? {}).filter(id => CAST[id] && deskOf(st, id)); if (!ids.length) return [];
   const org = buildOrg(st, ids).N;

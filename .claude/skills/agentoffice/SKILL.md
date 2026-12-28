@@ -5,7 +5,7 @@ description: Opens the Agent Office, a first-person 3D high-rise office where ev
 
 # Agent Office
 
-There is one permanent, private office page on the user's account. Every session, on every project, uses that same page. Never make a second one while the first exists.
+Every project has an office of its own: one permanent, private page on the user's account, with the project's name over the door. All sessions of a project use that same page. Never write into the page of another project, and never make a second page for a project that has one.
 
 The user is the founder. The office is their view of the work and their way to steer it: they would rather walk up to somebody and say what they want than write it to you. So keep it live, staff it properly, and make sure what they say in there reaches the right agent.
 
@@ -13,23 +13,36 @@ The user is the founder. The office is their view of the work and their way to s
 
 The tools below are from the claude-artifacts server (`mcp__claude-artifacts__...`). Load them with ToolSearch if they are not listed. If this session has the built-in Artifact tool instead, use its publish, `read_db` and `write_db` actions the same way.
 
+`SKILL` in the commands below stands for the full path of this folder, the one that holds this file. Run every command from the folder of the project, because the scripts keep their files there.
+
 ## In short, for any project
 
-1. Find the page and give the user the link (section 1).
-2. Start the front desk: the page is live from then on, without any agent doing anything for it (section 2).
-3. Staff the project like a company, with real work for each (section 3 and 4).
-4. Act on what the founder says in the office (section 2).
+1. Tell the office what the project is called: `python3 SKILL/scripts/office.py project "NAME"`. Take the name the founder uses. If you do not know it, ask. Until then the door shows the name of the project's folder, and `feed` reminds you.
+2. Find the page of this project, or make it, and give the user the link (section 1).
+3. Start the front desk: the page is live from then on, without any agent doing anything for it (section 2).
+4. Staff the project like a company, with real work for each (section 3 and 4).
+5. Act on what the founder says in the office (section 2).
 
-## 1. Find the page
+## Get the skill into a project
 
-1. `list_artifacts` with `query: "Agent Office"`. Take the one marked `mine` with that exact title.
-2. If it is not there, try the slug in `.agentoffice.json` at the project root with `get_artifact`.
-3. Only if neither exists, and this copy of the skill has an `app/` folder:
-   - `publish_files` with every file under `app/`: `as` is the path inside `app/` (`index.html`, `engine/gl.js`, `assets/people/iris.bin`), `path` is the absolute path. Title `Agent Office`, icon `office`.
+The whole folder `agentoffice` is needed: `SKILL.md`, `FRONT_DESK.md`, `scripts/`, `app/` (the page, about 30 MB) and `build/` (only for changes to the 3D parts). It needs Python 3 and nothing else. Three ways, one is enough:
+
+- **In one project**, also for cloud sessions: from a project that has it, `mkdir -p NEW_PROJECT/.claude/skills && cp -r .claude/skills/agentoffice NEW_PROJECT/.claude/skills/`, then commit it there. If that project is only on GitHub, clone it beside the new one first and copy from the clone.
+- **In all projects on one computer**: the same copy into `~/.claude/skills/`. Cloud sessions do not see that folder.
+- **As a plugin**: a folder with `.claude-plugin/plugin.json` (`{"name": "agentoffice", "version": "2.0.0", "description": "..."}`) and this folder as `skills/agentoffice/`. Zip it and add it at claude.ai/customize/plugins with Add, Upload plugin. It is there in new sessions, also in cloud sessions. For one session on a computer: `claude --plugin-dir FOLDER`.
+
+A new project starts with its own name and its own page. Only the skill folder is copied, never `.agentoffice.json` or `.agentoffice/` of the old project. If the new project began as a copy of an old one, delete both there first, otherwise it writes into the old office.
+
+## 1. Find or make the page
+
+1. If `.agentoffice.json` at the project root has a `slug`, `get_artifact` it. That is the page.
+2. Otherwise `list_artifacts` with `query: "Agent Office"`. Take the one marked `mine` with the exact title `Agent Office: NAME`. A page with another name in its title, or only `Agent Office`, belongs to another project: leave it alone.
+3. Only if neither exists, make the page. This needs the `app/` folder:
+   - `publish_files` with every file under `app/`: `as` is the path inside `app/` (`index.html`, `engine/gl.js`, `assets/people/iris.bin`), `path` is the absolute path. Title `Agent Office: NAME`, icon `office`. If one call is too large, send the rest in a second one with the `slug` and `base_version` of the first.
    - `declare_capabilities` with the version just returned and
      `{"db": {"rules": [{"path": "agents", "read": "view", "write": "admin"}, {"path": "pictures", "read": "view", "write": "admin"}, {"path": "live", "read": "view", "write": "admin"}, {"path": "inbox", "read": "admin", "write": "admin"}]}, "ui": {"claims": "all"}, "sample": {}}`
-   - No `app/` folder: say that the office page was not found and that it has to be published once from the full skill. Stop there.
-4. Save `{"slug": "...", "url": "..."}` to `.agentoffice.json` at the project root if it is missing or different.
+   - No `app/` folder: say that this copy of the skill is not complete and has to be copied again. Stop there.
+4. Add `"slug": "..."` and `"url": "..."` to `.agentoffice.json` at the project root, beside `"project"`, and commit it if the project uses git.
 
 If a tool later says the page has no database, or `live` and `inbox` are refused, declare as in step 3.
 
@@ -37,10 +50,10 @@ Give the user the link. If they only wanted to look and nobody is at work, you a
 
 ## 2. Make it live
 
-`python3 scripts/office.py feed`, run from the project, reads the record this session keeps of every agent's steps and writes three documents into `.agentoffice/send/`: `live/feed` (what each one does this moment, the last steps, test results), `live/crew` (a desk, a name, a face and a job for everybody) and `live/screens` (what is on each computer: the files being written, with real line numbers and the change marked, and the terminal with its answers). No agent has to report for it. Keys, addresses, home folders and files such as `.env` are left out.
+`python3 SKILL/scripts/office.py feed`, run from the project, reads the record this session keeps of every agent's steps and writes three documents into `.agentoffice/send/`: `live/feed` (what each one does this moment, the last steps, test results), `live/crew` (a desk, a name, a face and a job for everybody) and `live/screens` (what is on each computer: the files being written, with real line numbers and the change marked, and the terminal with its answers). No agent has to report for it. Keys, addresses, home folders and files such as `.env` are left out. All three carry the name of the project: once the project has its name, and while they are fresh, the page hides people, notes and messages that carry another name.
 
-- **Start the front desk** as soon as the first agent runs: one small helper with the prompt in `FRONT_DESK.md`. It sends the three documents about every 40 seconds and carries the founder's messages. Without it nothing in the office is live. A session that cannot start helpers runs the two commands of its round itself now and then.
-- **Say who is who** in `.agentoffice/crew.json`, one entry per agent id (`feed` makes the file and guesses; correct it when you start somebody):
+- **Start the front desk** as soon as the first agent runs: one small helper with the prompt in `FRONT_DESK.md`. It sends the three documents about every 40 seconds and carries the founder's messages. Without it nothing in the office is live. One page has one front desk: if a second session of the same project starts, it leaves the front desk to the first. A session that cannot start helpers runs the two commands of its round itself now and then.
+- **Say who is who** in `.agentoffice/crew.json`, one entry per agent id (`feed` makes the file and guesses desk and job from the words of the task; correct it when you start somebody, what you write there stays):
   `{"<agent id>": {"desk": "search-ui", "job": "engineer", "team": "Search", "title": "Search engineer", "reportsTo": "dex", "level": "engineer", "task": "one line"}}`. The main session is `main` and sits at `chief`.
 - **Floors** follow from it: the plaza and lobby below, then the teams by rank, the chief with the product manager and the chief software engineer at the top. Up to seven people share a floor, so any number fits.
 
@@ -67,13 +80,13 @@ Everybody gets a clear area and their own files, and the name of the person to a
 
 ### Seats and richer reports
 
-Everything in this part is optional: it adds progress, plans, pictures and test results to what the live record already shows.
+Everything in this part is optional. `crew.json` is enough for a name, a desk, a job and live work for everybody. Give a document in `agents` only to the leads, and to whoever has pictures, plans or test results worth seeing: it adds these to what the live record already shows.
 
-`db_list` the collection `agents`. The first seven desks are `chief` in the glass room, and `iris`, `dex`, `noor`, `sol`, `juniper`, `pax`. Everybody else sits at the desk named in `crew.json`; any short id works.
+`db_list` the collection `agents`. The first seven desks are `chief` in the glass room, and `iris`, `dex`, `noor`, `sol`, `juniper`, `pax`. Everybody else sits at the desk named in `crew.json`; any short id works. Use the same desk in both places, then it is one person.
 
 - `chief` is always the main session, never a spawned agent. Seat yourself there first.
 - A desk is free if it has no document, its `state` is `done`, or its `updatedAt` is more than 3 hours old.
-- Never take or change a desk that another session is using.
+- Never take or change a desk that another session of this project is using.
 - When you take over a free desk, first look for finished documents whose `reportsTo` is that desk. Set theirs to whoever the last person there reported to, so they do not show up under the new one.
 - If another session is active at `chief`, or its people still are, take a free desk with level `lead` and `reportsTo: "you"`, and have your agents report to that desk.
 - List an agent in its lead's `subs` only if it has no desk of its own.
@@ -82,7 +95,7 @@ Write each desk with `db_write`, `op: "set"`, path `agents/<desk>`. Leave `ifVer
 
 ```json
 {"id": "iris", "agent": "the agent's real name", "title": "Design lead", "team": "Design", "level": "lead",
- "reportsTo": "chief", "role": "what it is for", "project": "project name",
+ "reportsTo": "chief", "role": "what it is for", "project": "NAME",
  "state": "working", "task": "one line", "detail": "a sentence or two", "progress": 0,
  "blocker": "", "next": "what comes after", "log": [{"at": "ISO time", "text": "what happened"}],
  "subs": [{"name": "", "task": "", "state": "working"}], "screen": "code", "work": {},
@@ -96,7 +109,7 @@ Write each desk with `db_write`, `op: "set"`, path `agents/<desk>`. Leave `ifVer
 - `say` is optional. Use it for lines about the real work, in the voice of that desk.
 - Keep the last 12 log lines.
 
-Also write `agents/office`: `{"id": "office", "project": "", "note": "one line on where things stand", "updatedAt": ""}`. If another session is active, leave its project name and note alone.
+Also write `agents/office`: `{"id": "office", "project": "", "note": "one line on where things stand", "updatedAt": ""}`. If another session is active, leave its note alone.
 
 `scripts/office.py` can build these documents and check them. See section 8.
 
@@ -123,13 +136,13 @@ The user is the founder, at the top. The usual plan:
 
 ## 5. Tell an agent to report
 
-The live record needs nothing from anybody. For the leads, and for work with pictures and tests worth seeing, paste this into the prompt, with the values filled in (`BOSS` is the desk it reports to, `SKILL_FOLDER` the full path of this skill):
+The live record needs nothing from anybody. For the leads, and for work with pictures and tests worth seeing, paste this into the prompt, with the values filled in (`BOSS` is the desk it reports to, `SKILL` the full path of this folder):
 
 > You have a desk in the Agent Office. Page slug: `SLUG`. Your document: `agents/DESK`. You appear there as `NAME`, and you report to `BOSS`.
 > Load the tools with ToolSearch: `select:mcp__claude-artifacts__db_get,mcp__claude-artifacts__db_write,mcp__claude-artifacts__db_write_files`.
 > To report, read your document with `db_get`, then `db_write` one `update` on `agents/DESK` with `ifVersion` set to the version you read. If it is refused because the version changed, read again and resend once. Write only this document. The one exception: if an agent you started has a desk and ends without closing it, close it.
 > Report when you start, at each real milestone, when you are blocked, and when you are done. Send at most one write every two minutes, and at least one every two hours while you work. Each report sets `state`, `task`, `detail`, `progress`, `next`, `blocker` (empty unless you are blocked, and then also tell whoever you report to), `updatedAt` (UTC now) and the whole `log` list with your new line added at the end, last 12 lines kept.
-> Show your work with every report that has something to show: a file you changed, a picture you made, a test run. `db_get` your document with `as_file: true`, then run `python3 SKILL_FOLDER/scripts/office.py work DESK --live SAVED_FILE --files CHANGED_FILE --pictures SHOT.png="What it shows" --checks RESULTS.txt --log "What happened" --progress N`, leaving out what you do not have. It makes the whole report. Send the list it prints with `db_write_files`. Only your own files, pictures and results.
+> Show your work with every report that has something to show: a file you changed, a picture you made, a test run. `db_get` your document with `as_file: true`, then run `python3 SKILL/scripts/office.py work DESK --live SAVED_FILE --files CHANGED_FILE --pictures SHOT.png="What it shows" --checks RESULTS.txt --log "What happened" --progress N`, leaving out what you do not have. It makes the whole report. Send the list it prints with `db_write_files`. Only your own files, pictures and results.
 > Report only what really happened. Do not raise progress without finished work behind it, and do not invent tasks, results or problems. Leave out secrets, personal details and the contents of private files.
 > If you start a sub-agent, add it to `subs` with its name, task and state `working`. When it ends, set its state to `done`. If a report fails twice, skip it and carry on with your work.
 
@@ -142,7 +155,7 @@ If an agent type has no database tools, report for it yourself when it starts an
 Anyone at a desk can be looked at: F or a click leans in to the monitor, with the pages Live, Task, Code, Pictures and Checks. Live is a workstation: the file being written with its real line numbers and the change typed in, the terminal with its answers, the steps, the last test result, and buttons to talk or give a suggestion. The big wall by the entrance shows every screen at once (V).
 
 ```
-python3 scripts/office.py work iris --live SAVED_FILE \
+python3 SKILL/scripts/office.py work iris --live SAVED_FILE \
   --files src/search.js src/rank.js \
   --pictures shots/results.png="The new results page" \
   --checks out/tests.txt="Search tests" \
@@ -171,21 +184,25 @@ Keys, passwords, e-mail addresses and home folders are taken out of code and tex
 
 ## 8. The local script
 
-`scripts/office.py` needs only Python 3 and lives in this skill's folder. Run it from the project: it keeps `.agentoffice/status.json` in the project.
+`SKILL/scripts/office.py` needs only Python 3. Run it from the project: it keeps `.agentoffice/status.json` there, and the name and the page of the project in `.agentoffice.json`. These lines work in this order:
 
 ```
-python3 scripts/office.py seat chief --agent "Main session" --task "Ship the search page"
-python3 scripts/office.py seat any --agent "Test runner" --task "Run the test suite" --project "My app"
-python3 scripts/office.py log iris "Unit tests pass" --progress 40
-python3 scripts/office.py sub iris "Log reader" --task "Find the slow query"
-python3 scripts/office.py sub iris "Log reader" --state done
-python3 scripts/office.py done iris "All tests pass"
-python3 scripts/office.py feed --wait 25
-python3 scripts/office.py who
-python3 scripts/office.py show
-python3 scripts/office.py org
-python3 scripts/office.py ops iris --versions '{"iris": 3}'
+python3 SKILL/scripts/office.py project "NAME"
+python3 SKILL/scripts/office.py seat chief --agent "Main session" --task "Ship the search page"
+python3 SKILL/scripts/office.py seat iris --agent "Search builder" --task "Build the search page"
+python3 SKILL/scripts/office.py seat any --agent "Test runner" --task "Run the test suite"
+python3 SKILL/scripts/office.py log iris "Unit tests pass" --progress 40
+python3 SKILL/scripts/office.py sub iris "Log reader" --task "Find the slow query"
+python3 SKILL/scripts/office.py sub iris "Log reader" --state done
+python3 SKILL/scripts/office.py show
+python3 SKILL/scripts/office.py org
+python3 SKILL/scripts/office.py ops iris --versions '{"iris": 3}'
+python3 SKILL/scripts/office.py done iris "Search works" --progress 100
+python3 SKILL/scripts/office.py feed --wait 25
+python3 SKILL/scripts/office.py who
 ```
+
+`feed` writes to `.agentoffice/send/` and `who` reads from there. `show` and `org` list everybody: those who reported, and those who are only known from the live record. `done` without `--progress` closes at 100 percent, so give the number when the work is not finished.
 
 `seat` fills in the usual plan where it is true today: with no lead at work, the agent reports to the chief. `--level`, `--reports-to`, `--team` and `--title` override it. Close a team from the bottom up, chief last.
 
@@ -193,16 +210,16 @@ python3 scripts/office.py ops iris --versions '{"iris": 3}'
 
 `ops` prints the `ops` value for `db_write`. Give it the versions you read from the database, and leave out documents that do not exist there yet.
 
-No access to the online page: run `python3 scripts/office.py serve` and open the address it prints. It shows the local file, on that computer only. In a cloud session the user cannot reach that address, so use the online page there.
+No access to the online page: run `python3 SKILL/scripts/office.py serve` and open the address it prints. It shows the local file, on that computer only. In a cloud session the user cannot reach that address, so use the online page there.
 
 ## 9. Change the office itself
 
-A wish about the office is a change to `app/`, for every project from then on.
+A wish about the office is a change to `app/`, for every project from then on. Nothing in the skill may name a particular project.
 
 1. Work in `app/`, then freeze a copy of the whole folder. Test and publish only that copy, so half-finished work of others never goes online.
 2. Quick checks without a browser, from this folder: `node scripts/wiring.test.cjs [APP]` (every import and name fits together), `node scripts/status.test.cjs`, `node scripts/office.test.cjs`, `node scripts/seating.test.mjs`, `node scripts/motion.test.mjs`.
 3. The computer screens, pictures in seconds and no 3D room needed: `APP=<app folder> node scripts/desk.shot.cjs OUT .agentoffice/status.json "dex:live:1440x900:4" "iris:live:390x780t:4"` (desk, page, size with `t` for touch, seconds). It reports page errors and anything that sticks out.
 4. In the room: `floors`, `comfort`, `chat`, `arrival`, `city` and `you` `.test.cjs`. Each opens a browser of about 1 GB, so run at most two at a time.
 5. Look at the pictures yourself, on a computer size and a phone size. A passed test does not say that it looks good.
-6. `publish_files` with `slug`, `base_version` and only the changed files. Paths must match `list_files`. The database and its rules stay as they are.
-7. Commit exactly what went online.
+6. `publish_files` with `slug`, `base_version` and only the changed files. Paths must match `list_files`. The database and its rules stay as they are. Pages of other projects get the change when their session publishes the new files.
+7. Commit exactly what went online, then renew the plugin folder and the copies in other projects from it: the whole folder, never single files.
