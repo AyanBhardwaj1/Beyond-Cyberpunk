@@ -1,14 +1,25 @@
 // Static collision for the city: yaw-rotated boxes in a hash grid. Metres, y up.
-// box: { c:[x,y,z] centre, h:[hx,hy,hz] half sizes, yaw, kind, block, id }
+// box: { c:[x,y,z] centre, h:[hx,hy,hz] half sizes, yaw, kind, block, id }. Moving ones also carry moving: true and vel: [vx,vy,vz] in m/s
 import { clamp } from './math.js';
 const CELL = 12, key = (x, z) => (x+4096)*8192+(z+4096);
+const cells = b => [Math.floor((b.c[0]-b.ex)/CELL), Math.floor((b.c[0]+b.ex)/CELL), Math.floor((b.c[2]-b.ez)/CELL), Math.floor((b.c[2]+b.ez)/CELL)];
 export class Solid {
   constructor() { this.boxes = []; this.grid = new Map(); this.stamp = 0; }
   add(b) {
     b.id = this.boxes.length; b.cos = Math.cos(b.yaw || 0); b.sin = Math.sin(b.yaw || 0); b.seen = 0; b.off = false; this.boxes.push(b);
-    const ex = Math.abs(b.cos)*b.h[0]+Math.abs(b.sin)*b.h[2], ez = Math.abs(b.sin)*b.h[0]+Math.abs(b.cos)*b.h[2]; b.ex = ex; b.ez = ez;
-    for (let x = Math.floor((b.c[0]-ex)/CELL); x <= Math.floor((b.c[0]+ex)/CELL); x++) for (let z = Math.floor((b.c[2]-ez)/CELL); z <= Math.floor((b.c[2]+ez)/CELL); z++) { const k = key(x, z); let l = this.grid.get(k); if (!l) this.grid.set(k, l = []); l.push(b); }
-    return b;
+    this.file(b); return b;
+  }
+  // puts a box into the lists of the cells it covers, and remembers them in b.cells
+  file(b) {
+    b.ex = Math.abs(b.cos)*b.h[0]+Math.abs(b.sin)*b.h[2]; b.ez = Math.abs(b.sin)*b.h[0]+Math.abs(b.cos)*b.h[2]; const g = b.cells = cells(b);
+    for (let x = g[0]; x <= g[1]; x++) for (let z = g[2]; z <= g[3]; z++) { const k = key(x, z); let l = this.grid.get(k); if (!l) this.grid.set(k, l = []); l.push(b); }
+  }
+  // moves a box that was added before (trams, lifters, boats). Its lists change only when it reaches other cells. Not from inside near() or a ray's skip
+  move(b, x, y, z, yaw = b.yaw || 0) {
+    b.c[0] = x; b.c[1] = y; b.c[2] = z; if (yaw !== (b.yaw || 0)) { b.yaw = yaw; b.cos = Math.cos(yaw); b.sin = Math.sin(yaw); b.ex = Math.abs(b.cos)*b.h[0]+Math.abs(b.sin)*b.h[2]; b.ez = Math.abs(b.sin)*b.h[0]+Math.abs(b.cos)*b.h[2]; }
+    const g = b.cells; if (Math.floor((x-b.ex)/CELL) === g[0] && Math.floor((x+b.ex)/CELL) === g[1] && Math.floor((z-b.ez)/CELL) === g[2] && Math.floor((z+b.ez)/CELL) === g[3]) return b;
+    for (let i = g[0]; i <= g[1]; i++) for (let j = g[2]; j <= g[3]; j++) { const k = key(i, j), l = this.grid.get(k), n = l ? l.indexOf(b) : -1; if (n >= 0) { l[n] = l[l.length-1]; l.pop(); if (!l.length) this.grid.delete(k); } }
+    this.file(b); return b;
   }
   // every box whose cells touch the square around (x,z); calls fn once per box
   near(x, z, r, fn) { const s = ++this.stamp; for (let i = Math.floor((x-r)/CELL); i <= Math.floor((x+r)/CELL); i++) for (let j = Math.floor((z-r)/CELL); j <= Math.floor((z+r)/CELL); j++) { const l = this.grid.get(key(i, j)); if (l) for (const b of l) if (b.seen !== s) { b.seen = s; if (!b.off) fn(b); } } }

@@ -188,13 +188,21 @@ def build():
             if p: w.obox(f, p[0]-rx, y, p[1]-rz, p[0]+rx, y+h, p[1]+rz, kind, bl, None); w.prop(mod, f.sub(p[0], y, p[1]), bl, scale or (rx*2, h, rz*2), **k); return p
         area = hw*hd
         if area > 28 and (p := spot(1.5, 1.9)): w.obox(f, p[0]-1.5, y, p[1]-1.9, p[0]+1.5, y+2.8, p[1]+1.9, 'building', bl, 'plaster', tint=(.7, .72, .72)); w.prop('door', f.sub(p[0], y, p[1]+1.9), bl); l = w.lamp(f.at(p[0], y+2.55, p[1]+2.35), WARM, 8, 5, 'lamp', bl); w.prop('bulkhead', f.sub(p[0], y+2.5, p[1]+1.9), bl, tint=WARM, lamp=l)
-        if area > 22 and r.random() < .62: add(1.35, 1.35, 4.1, 'building', 'tank')
-        for _ in range(int(min(5, area/16)*r.random()+.8)): add(.75, .5, 1.15, 'crate', 'chiller')
+        if area > 38 and r.random() < .50 and (p := spot(3.1, 2.4)):                 # a roof garden: deck, tree, bench and a string of lamps
+            g = f.sub(p[0], y, p[1]); w.obox(g, -3.0, 0, -2.3, 3.0, .12, 2.3, 'ledge', bl, 'wood', tint=(.62, .48, .38)); w.obox(g, -2.9, .12, -1.7, .7, .92, 1.9, 'crate', bl, None); w.prop('treebed', g.sub(-1.1, .12, .1), bl, (3.6, .8, 3.6)); w.obox(g, 1.3, .12, 1.0, 2.9, .58, 1.6, 'crate', bl, None); w.prop('bench', g.sub(2.1, .12, 1.3, PI), bl, (.8, 1, 1))
+            for sx in (-2.95, 2.95): w.obox(g, sx-.05, 0, -2.25, sx+.05, 3.0, -2.15, 'post', bl, 'metal')
+            w.prop('cable', g.sub(0, 2.96, -2.2), bl, (5.9, .5, 1))
+            for i in range(3): c = pick([WARM, AMBER, WARM, CORAL]); l = w.lamp(g.at(-1.9+i*1.9, 2.45, -2.2), c, 11, 7, 'lantern', bl); w.prop('stringlamp', Frame(*l['p']), bl, tint=c, lamp=l)
+        if area > 22 and r.random() < .72: add(1.35, 1.35, 4.1, 'building', 'tank')
+        if area > 30 and r.random() < .34 and (p := add(2, 1.5, 2.6, 'building', 'glasshouse')): w.lamp(f.at(p[0], y+1.5, p[1]+2.0), WARM, 10, 8, 'window', bl, f.dir(0, 1), (1.6, .8, .05))
+        if area > 18 and r.random() < .85: L = min(hw*2-3.4, 3+r.random()*6); L > 2.5 and add(L/2, .45, .8, 'crate', 'duct', (L, .8, .9))
+        for _ in range(int(min(7, area/12)*r.random()+.9)): add(.75, .5, 1.15, 'crate', 'chiller')
         if r.random() < .7 and (p := add(.45, .45, .9, 'crate', 'vent')): w.vents.append(f.at(p[0], y+1.0, p[1]))
-        if r.random() < .55: add(1.5, .45, .55, 'crate', 'planter')
-        if r.random() < .35 and area > 30: add(1.4, 1.0, .5, 'crate', 'skylight')
+        for _ in range(1+(area > 45)): r.random() < .6 and add(1.5, .45, .55, 'crate', 'planter')
+        for _ in range(1+(area > 60)+(area > 110)): r.random() < .6 and area > 24 and add(1.4, 1.0, .5, 'crate', 'skylight')
         if r.random() < (.8 if tall else .4) and (p := spot(.3, .3)): h = 4+r.random()*(8 if tall else 3); w.obox(f, p[0]-.09, y, p[1]-.09, p[0]+.09, y+h, p[1]+.09, 'post', bl, None); w.prop('antenna', f.sub(p[0], y, p[1]), bl, (1, h, 1)); w.perches.append((f.at(p[0], y+h, p[1]), bl)) if tall else None
-        if r.random() < .4 and (p := spot(2.2, .3)):
+        for _ in range(1+(area > 50)):
+            if r.random() > .6 or not (p := spot(2.2, .3)): continue
             for sx in (-2.2, 2.2): w.obox(f, p[0]+sx-.05, y, p[1]-.05, p[0]+sx+.05, y+2.1, p[1]+.05, 'post', bl, None)
             w.prop('laundry', f.sub(p[0], y, p[1]), bl, (4.4, 2.1, 1))
     stacks = []
@@ -277,7 +285,10 @@ def build():
 
     # ------------------------------------------------------------------ Halyard Market
     mk = block_of['B3']; x0, z0, x1, z1 = w.blocks[mk]['rect']
-    tower(Frame(70.5, 0, -124.5), 5.2, 5.2, [(0, 3), (.7, 11), (1.6, 3)], mk, 'mid', (.80, .70, .56), balc=0); w.perches.append(((70.5, 17*FH+1.0, -124.5), mk))      # the Lampwright's Tower, first of the high places
+    tower(Frame(70.5, 0, -124.5), 5.2, 5.2, [(0, 3), (.7, 11), (1.6, 3)], mk, 'mid', (.80, .70, .56), balc=0, roof='crown'); lt = Frame(70.5, 0, -124.5)      # the Lampwright's Tower, first of the high places
+    for q in range(4):                                                              # its clock counts ten hours, and a lantern the size of a house burns on top
+        g = lt.sub(0, 0, 0, q*PI/2).sub(0, 0, 4.5); w.obox(g, -3.2, 40.4, 0, 3.2, 46.8, .5, 'sign', mk, None); l = w.lamp(g.at(0, 43.6, 1.3), WARM, 30, 26, 'sign', mk, g.dir(0, 1), (2.4, 2.4, .1)); w.prop('dial', g.sub(0, 40.4, 0), mk, (6.4, 6.4, .5), WARM, l)
+    ty = 17*FH+GH-FH; w.obox(lt, -2.5, ty, -2.5, 2.5, ty+.43, 2.5, 'ledge', mk, None); w.obox(lt, -2.5, ty+6.48, -2.5, 2.5, ty+7.0, 2.5, 'ledge', mk, None); [w.obox(lt, x-.1, ty, z-.1, x+.1, ty+6.6, z+.1, 'post', mk, None) for x in (-2.25, 2.25) for z in (-2.25, 2.25)]; l = w.lamp((70.5, ty+4.2, -124.5), AMBER, 46, 90, 'lamp', mk, size=(2.6, 2.6, 2.6)); w.prop('mastlamp', lt.sub(0, ty, 0), mk, (5, 7.2, 5), AMBER, l); w.perches.append(((70.5, ty+7.0, -124.5), mk))
     tower(Frame(66, 0, -146.5), 10.5, 5, [(0, 3)], mk, 'old', TINTS_OLD[3], roof='tiles', balc=.9)
     for i in range(4):                                                              # an open market hall: posts and a deep tiled roof
         for j in range(2): w.box(33+i*7-.2, 0, -149+j*7-.2, 33+i*7+.2, 4.2, -149+j*7+.2, 'post', mk, 'pier')
@@ -307,6 +318,8 @@ def build():
     for i, h in enumerate((22, 40, 58, 76, 94, 112)):
         q = 4.6-i*.3; w.obox(f, -q, h, -q, q, h+.35, q, 'ledge', mb, 'metal'); c = CORAL if i % 2 else AMBER; l = w.lamp(f.at(0, h+2.2, 0), c, 26, 34, 'lamp', mb, size=(1.4, 1, 1.4)); w.prop('mastlamp', f.sub(0, h+.35, 0), mb, (2.2, 2.6, 2.2), c, l)
         for sx in (-1, 1): w.perches.append((f.at(sx*(q-.5), h+.35, q-.5), mb))
+        for k in range(3):                                                         # kites on poles around every platform
+            g = f.sub(0, 0, 0, i*.7+k*2.094+.4); w.obox(g, -.05, h+.15, 2, .05, h+.25, q+4.2, 'rail', mb, 'metal'); w.prop('kite', g.sub(0, h-1.3, q+4.1, .3), mb, (1.25, 1.25, 1.25), [(.86, .30, .20), (.20, .62, .66), (.92, .62, .22)][(i+k) % 3])
     for i in range(10): w.prop('lattice', f.sub(0, 4.4+i*11.36, 0), mb, (4.4, 11.36, 4.4))
     w.obox(f, -1.6, 118, -1.6, 1.6, 118.4, 1.6, 'ledge', mb, 'metal'); w.obox(f, -.12, 118.4, -.12, .12, 126, .12, 'post', mb, None); w.prop('antenna', f.sub(0, 118.4, 0), mb, (1.6, 7.6, 1.6)); w.perches.append((f.at(.9, 118.4, -.9), mb))
 
@@ -321,6 +334,8 @@ def build():
         if cut < 13: w.obox(f, wx, y-.45, max(cut, -16), ex, y, 16, 'ledge', tb, 'concrete', tint=(.5, .52, .54), slab=True); r.random() < .6 and w.perches.append((f.at(-10+r.random()*18, y, max(cut, -16)+.9), tb))
         if i % 3 == 0: l = w.lamp(f.at((9+r.random()*4)*(1 if i % 2 else -1), y+2.4, max(cut, -16)+2.5), CORAL if i % 2 else AMBER, 18, 17, 'lamp', tb); w.prop('worklamp', Frame(*l['p'], PI+.14), tb, tint=l['color'], lamp=l)
     w.perches += [(f.at(5, 98, 0), tb), (f.at(-5, 98, 6), tb), (f.at(0, 98, -4), tb)]
+    g = f.sub(-4.4, 0, -5.5, PI/2); l = sign(g, 0, 50, 0, 8.6, 34.4, CORAL, tb, 6, proj=1, gain=150, thick=.5); l.update(p=f.at(0, 67, -7.4), n=f.dir(0, -1), size=(3.8, 15, .1), r=64)      # the lift company's sign, still burning
+    for sx in (-1, 1): l = w.lamp(f.at(sx*9.5, 41, -8.5), AMBER, 60, 95, 'lamp', tb, size=(.8, .4, .8)); w.prop('worklamp', f.sub(sx*9.5, 41, -8.5, PI), tb, (2.2, 2.2, 2.2), AMBER, l)
     l = w.lamp(f.at(0, 100.2, 1), CORAL, 34, 60, 'lamp', tb, size=(1, 1, 1)); w.prop('mastlamp', f.sub(0, 98, 1), tb, (2, 2.6, 2), CORAL, l)
     for s in (-1, 1): bridge(min(s*18.4, s*36), max(s*18.4, s*36), 174.5, 178.5, -2.2, 'x', tb, thick=.6)         # causeways to the island
     for s in (-1, 1): w.box(s*36, -7, 170, s*32.8, ARC+1.7, 183, 'street', tb, 'pave'); flight(Frame(s*34.4, 0, 183, 0), 2.6, -2.2, .25, 65, .33, -4.7)
@@ -401,7 +416,7 @@ def build():
         if not (clear(f, -5.6, 5.6, 4.6, 7.9, -.8, .8) and all(clear(f, x-.25, x+.25, .1, 4.6, -.25, .25) for x in (-5.2, 5.2))): print('no room for a gate at', gx, gz); continue
         for x in (-5.2, 5.2): w.obox(f, x-.14, 0, -.14, x+.14, 7.7, .14, 'post', bl, 'metal'); w.obox(f, x-.34, 0, -.34, x+.34, .5, .34, 'post', bl, 'trim')
         for y in (4.75, 7.45): w.obox(f, -5.2, y, -.10, 5.2, y+.16, .10, 'rail', bl, 'metal')
-        sign(f, 0, 4.98, .06, 9.4, 2.32, col, bl, a1, gain=40, thick=.22); sign(f.sub(0, 0, 0, PI), 0, 4.98, .06, 9.4, 2.32, col2, bl, a2, gain=40, thick=.22); w.perches.append((f.at(0, 7.61, 0), bl))
+        sign(f, 0, 4.98, .06, 9.4, 2.32, col, bl, a1, gain=40, thick=.22); sign(f.sub(0, 0, 0, PI), 0, 4.98, .06, 9.4, 2.32, col2, bl, a2, gain=40, thick=.22); w.perches.append((f.at(0, 7.61, 0), bl)); a1 == 3 and w.prop('herons', f, bl, lamp=w.lamps[-2])
     print(len(tops), 'roof signs', len(blades), 'tall blades')
 
     # ------------------------------------------------------------------ street lamps, lantern strings, crates and clutter

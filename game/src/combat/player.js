@@ -44,7 +44,7 @@ export function createPlayer(W, C) {
   // someone who has no idea: from behind, from above, or lifted from a perch in the dark
   C.quiet = H => {
     if (H.act && !H.act.free) return null; let best = null, how = null, cost = 1e9;
-    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.act?.react && a.act.name !== 'dazzled' || aware(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = Math.hypot(dx, dz), up = H.p[1]-a.p[1]; let w = null;
+    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.foe || a.act?.react && a.act.name !== 'dazzled' || aware(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = Math.hypot(dx, dz), up = H.p[1]-a.p[1]; let w = null;
       if (Math.abs(up) < 1 && d < 2.3 && H.grounded) { if (Math.abs(wrap(Math.atan2(-dx, -dz)-a.yaw)) > 1.75) w = 'hush_back'; }
       else if (up > 2.4 && up < 15 && d < 2+up*.45 && d < 5.5) w = (H.state === 'perch' || (H.crouch && H.grounded)) && up < 10 && W.city.lightAt(H.p) < .4 ? 'hush_hoist' : 'hush_drop';
       if (w && d+up*.1 < cost && sees(H, a)) { cost = d+up*.1; best = a; how = w; } }
@@ -91,13 +91,14 @@ export function createPlayer(W, C) {
     const dx = from.p[0]-H.p[0], dz = from.p[2]-H.p[2], l = Math.hypot(dx, dz) || 1, ux = dx/l, uz = dz/l, brute = from.figure === 'choir_brute', side = chain.odd = !chain.odd, sx = side ? uz : -uz, sz = side ? -ux : ux; emptyGuard = -9;
     H.yaw = Math.atan2(ux, uz); begin(H, m === MOVES.brute_crush || m === MOVES.brute_swing || m.ray ? MOVES.parry_over : MOVES.parry_side, from, { mirror: side, perfect, dx: ux, dz: uz }); const back = brute && !perfect ? 5 : 1; H.v[0] = -ux*back; H.v[2] = -uz*back;
     const p = [H.p[0]+ux*.55, H.p[1]+1.25, H.p[2]+uz*.55];
-    if (m.ray) { from.blind = perfect ? 3 : 1.6; from.stun = from.blind; C.react(from, 'dazzled', from.blind, ux, uz); }                                             // their light, sent back
+    if (from.foe) from.foe.parried?.(!!perfect, ux, uz);
+    else if (m.ray) { from.blind = perfect ? 3 : 1.6; from.stun = from.blind; C.react(from, 'dazzled', from.blind, ux, uz); }                                             // their light, sent back
     else if (brute) { if (perfect) from.poise = 1.2; from.v[0] = -ux*2+sx*2; from.v[2] = -uz*2+sz*2; from.stun = perfect ? 2 : 1.1; C.react(from, 'parried', from.stun, -ux, -uz); }
     else if (perfect) { from.hp -= 6; if (from.hp <= 0) C.finish(from, H, p); C.throwBody(from, 6.5, 2.4, -ux*.55+sx*.83, -uz*.55+sz*.83, true); }      // carried on past him by its own speed, and tripped
     else { from.v[0] = -ux*3.6+sx*3.4; from.v[2] = -uz*3.6+sz*3.4; from.stun = 1.15; C.react(from, 'parried', 1.15, -ux, -uz); }
     C.counter.from = from; C.counter.until = clock+(perfect ? 1.3 : .95); chain.until = clock+1.2; chain.target = from; H.gain?.(perfect ? 14 : 5); C.flow++; C.numb = perfect ? 0 : C.numb*.5; W.freeze = Math.max(W.freeze, perfect ? .10 : .055); H.shake?.(perfect ? .3 : .16, [-ux, 0, -uz]);
     W.light.flash({ p, color: [1, .78, .42], r: perfect ? 12 : 7, power: perfect ? 46 : 20, life: perfect ? .35 : .2 }); W.emit('parry', { from, to: H, p, perfect: !!perfect, dir: [ux, 0, uz] });
-    for (const a of W.actors) { if (a === from || a.team !== 'choir' || a.dead) continue; const near = flat(a.p, H.p) < 8, r = a.act;
+    for (const a of W.actors) { if (a === from || a.team !== 'choir' || a.dead || a.foe) continue; const near = flat(a.p, H.p) < 8, r = a.act;
       if (perfect && near && (a.alert ?? 1) >= .6 && !r?.react) { a.stun = .8; C.react(a, 'falter', .7+.05*(W.actors.indexOf(a)%4)); }                   // what one feels, all feel
       else if (!perfect && r?.move && r.target === H && !r.feint && r.left < .1 && r.left > -r.move.active && !r.met && r.move.parry === 'yes') { a.stun = .8; C.react(a, 'parried', .8); } }      // two at once: one guard takes both
     if (perfect) C.slowmo(.3, TUNE.slowParry);
@@ -110,7 +111,7 @@ export function createPlayer(W, C) {
     for (const a of W.actors) { if (a.team !== 'choir' || a.dead) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = Math.hypot(dx, dz); if (d > reach || Math.abs(a.p[1]-H.p[1]) > 2.6 || !sees(H, a)) continue; const k = clamp(1.25-d/reach*.6, .5, 1); C.strike(H, a, { move: m.name, damage: m.damage*k, stun: m.stun, kind: m.kind, effect: m.effect, scale, push: m.push*k, lift: m.lift*k, quiet: true }, d ? dx/d : 1, d ? dz/d : 0); }
     const p = [H.p[0], H.p[1]+1, H.p[2]]; W.freeze = Math.max(W.freeze, .07); H.shake?.(.5, [0, -1, 0]); W.light.flash({ p, color: [1, .62, .25], r: 16, power: 60, life: .4 }); W.emit('burst', { p, r: reach, kind: m.name }); W.emit('noise', { p: H.p, loud: 14 }); };
   const flare = H => {
-    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || (a.act?.react && !standing(a))) continue; const d = flat(a.p, H.p); if (d > MOVES.flare.reach || Math.abs(a.p[1]-H.p[1]) > 5 || !sees(H, a)) continue; const s = MOVES.flare.stun*(a.figure === 'choir_brute' ? .7 : 1)*clamp(1.3-d/14, .7, 1); a.blind = s; a.stun = s; C.react(a, 'dazzled', s, (a.p[0]-H.p[0])/(d || 1), (a.p[2]-H.p[2])/(d || 1)); }
+    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || (a.act?.react && !standing(a))) continue; const d = flat(a.p, H.p); if (d > MOVES.flare.reach || Math.abs(a.p[1]-H.p[1]) > 5 || !sees(H, a)) continue; const s = MOVES.flare.stun*(a.figure === 'choir_brute' ? .7 : 1)*clamp(1.3-d/14, .7, 1); a.blind = s; if (!a.foe) a.stun = s; C.react(a, 'dazzled', s, (a.p[0]-H.p[0])/(d || 1), (a.p[2]-H.p[2])/(d || 1)); }
     const p = [H.p[0], H.p[1]+1.7, H.p[2]]; W.light.flash({ p, color: [1, .86, .6], r: 26, power: 140, life: .7 }); W.emit('burst', { p, r: MOVES.flare.reach, kind: 'flare' }); };
 
   // ---- silent takedowns

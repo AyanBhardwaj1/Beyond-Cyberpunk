@@ -14,7 +14,7 @@ w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.node
 if mode == 'face':
     for i, a in enumerate((0, -.75, -1.5)):
         x = (i-1)*.26; build('h', HEADF, (-.105, -.135, -.125), (.105, .13, .125), .0013, yaw=a, x=x).data.materials.append(m); 
-        for s in (1, -1): build('e', sphere(EYE*V(s, 1, 1), .0128), EYE*V(s, 1, 1)-.02, EYE*V(s, 1, 1)+.02, .0016, yaw=a, x=x).data.materials.append(e)
+        for s in (1, -1): build("e", sphere(EYE*V(s, 1, 1), ER), EYE*V(s, 1, 1)-.02, EYE*V(s, 1, 1)+.02, .0016, yaw=a, x=x).data.materials.append(e)
     at, dist, fov, res = (0, 0, 0), 2.0, .16, (1500, 620); area((-.7, -1.1, .8), 14, (1, .95, .9), .35, (0, 0, 0)); area((1.0, .3, .5), 12, (.7, .85, 1), .4, (0, 0, 0))
 else:
     for i, a in enumerate((0, -.8, 3.14)):

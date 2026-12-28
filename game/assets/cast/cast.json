@@ -6,9 +6,9 @@
  "people": {
   "halflight": {
    "file": "halflight.bin",
-   "bytes": 1226800,
-   "vertices": 26853,
-   "triangles": 39575,
+   "bytes": 1283064,
+   "vertices": 27860,
+   "triangles": 41914,
    "height": 1.88,
    "bones": [
     "root",
@@ -308,9 +308,9 @@
     {
      "name": "panel",
      "color": [
-      0.095,
       0.12,
-      0.2
+      0.15,
+      0.245
      ],
      "rough": 0.38,
      "metal": 0.45,
@@ -1018,10 +1018,10 @@
   },
   "choir_brute": {
    "file": "choir_brute.bin",
-   "bytes": 528016,
-   "vertices": 12651,
-   "triangles": 14481,
-   "height": 1.9704,
+   "bytes": 508068,
+   "vertices": 12167,
+   "triangles": 13948,
+   "height": 1.9916,
    "bones": [
     "root",
     "hips",
@@ -1490,9 +1490,9 @@
     "ring": [
      "chest",
      [
-      0.113,
-      -0.0781,
-      0.2196
+      0.1166,
+      -0.083,
+      0.2313
      ]
     ]
    },
@@ -1511,8 +1511,8 @@
   },
   "choir_lantern": {
    "file": "choir_lantern.bin",
-   "bytes": 493492,
-   "vertices": 11631,
+   "bytes": 491952,
+   "vertices": 11576,
    "triangles": 13984,
    "height": 2.0878,
    "bones": [
@@ -2038,9 +2038,9 @@
   },
   "civilian": {
    "file": "civilian.bin",
-   "bytes": 102328,
-   "vertices": 2220,
-   "triangles": 3346,
+   "bytes": 94344,
+   "vertices": 2084,
+   "triangles": 2998,
    "height": 1.7376,
    "bones": [
     "root",

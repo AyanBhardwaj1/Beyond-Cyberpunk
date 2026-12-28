@@ -310,6 +310,56 @@ def m_treebed(m):
 @prop
 def m_bench(m): [m.box(-1, .40, z, 1, .46, z+.16, T['wood'], (.74, .60, .48)) for z in (-.28, -.08, .12)]; [m.box(x-.05, 0, -.25, x+.05, .40, .25, T['metal'], IRON, 0, 'dt') for x in (-.8, .8)]
 
+@prop
+def m_duct(m):
+    I, C = T['metal'], (.60, .64, .64); m.box(-.5, .18, -.36, .5, .92, .36, I, C); [m.box(x-.008, .14, -.42, x+.008, .96, .42, I, (.44, .47, .48)) for x in (-.42, -.21, 0, .21, .42)]; [m.box(x-.01, 0, z-.05, x+.01, .2, z+.05, I, IRON, 0, 'dt') for x in (-.32, .32) for z in (-.28, .28)]
+    m.box(.30, .92, -.26, .42, 1.35, .26, I, C, 0, 'd'); [m.rect(.31, .98+i*.08, .41, 1.03+i*.08, .262, I, DARK) for i in range(4)]
+@prop
+def m_dial(m):                                                                 # a clock with ten hours
+    n = 30; A = [i/n*2*math.pi for i in range(n+1)]; P = lambda a, r, z: (math.sin(a)*r, .5+math.cos(a)*r, z); u = [(0, 0)]*4
+    for i in range(n):
+        a, b = A[i], A[i+1]; m.quad(P(b, .46, .8), P(a, .46, .8), P(a, .46, 1), P(b, .46, 1), T['metal'], IRON); m.quad(P(b, .5, 1), P(a, .5, 1), P(a, .5, 0), P(b, .5, 0), T['metal'], IRON); m.quad(P(a, .46, 1), P(b, .46, 1), P(b, .5, 1), P(a, .5, 1), T['metal'], BRASS, n=np.array((0, 0, 1.)))
+        if i % 2 == 0: m.quad((0, .5, .8), P(A[i+2], .465, .8), P(b, .465, .8), P(a, .465, .8), GLOWP, uv=u, n=np.array((0, 0, 1.)))
+    def bar(a, r0, r1, w0, w1, z): d = np.array((math.sin(a), math.cos(a))); s = np.array((d[1], -d[0])); q = [d*r0-s*w0, d*r1-s*w1, d*r1+s*w1, d*r0+s*w0]; m.quad(*[(x, .5+y, z) for x, y in q][::-1], T['metal'], (.05, .05, .06), n=np.array((0, 0, 1.)))
+    for k in range(10): bar(k/10*2*math.pi, .345 if k % 5 else .30, .435, .010, .014, .86)
+    for k in range(50): k % 5 and bar(k/50*2*math.pi, .415, .435, .003, .003, .86)
+    bar(2.55, -.07, .25, .014, .009, .92); bar(5.35, -.09, .39, .010, .005, .96)
+def smooth(q, n=3):
+    """a round line through points"""
+    q = [np.array(p, float) for p in q]; out = []
+    for i in range(len(q)-1):
+        a, b, c, d = q[max(0, i-1)], q[i], q[i+1], q[min(len(q)-1, i+2)]
+        for k in range(n): t = k/n; out.append(.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
+    return out+[q[-1]]
+@prop
+def m_herons(m):                                                               # two herons of bent glass tube on a sign gate, with their frame, wires and transformers
+    I = T['metal']; BODY, LEG, PLUME = (.24, .84, 1.0), (1.0, .42, .30), (1.0, .72, .36)
+    parts = [(BODY, .030, [(1.22, 1.92), (.80, 2.06), (.62, 2.12), (.50, 2.03), (.52, 1.86), (.67, 1.66), (.66, 1.47), (.48, 1.32), (.18, 1.27), (-.22, 1.15), (-.64, .92), (-.98, .70)]), (BODY, .030, [(.66, 1.47), (.63, 1.22), (.42, 1.0), (.10, .86), (-.32, .79), (-.98, .70)]), (BODY, .022, [(1.22, 1.92), (.78, 1.95), (.55, 1.90)]),
+             (PLUME, .020, [(.52, 2.09), (.22, 2.20), (-.04, 2.10)]), (PLUME, .022, [(.34, 1.16), (-.02, .99), (-.52, .84)]), (PLUME, .020, [(.20, 1.06), (-.10, .92), (-.40, .84)]), (LEG, .024, [(.12, .86), (.16, .46), (.10, .04), (.34, .02)]), (LEG, .024, [(0, .84), (-.24, .56), (.02, .36), (.12, .30)])]
+    for side in (-1, 1):
+        X = lambda x, y, z=0: (side*(3.25-x*1.12), 7.62+y*1.12, z)
+        for c, r, q in parts: m.tube([X(*p) for p in smooth([(x, y, 0) for x, y in q])], r, 5, GLOW, c)
+        m.cyl(X(.70, 0)[0], X(0, 1.99)[1], 0, .03, X(0, 2.03)[1], .03, 5, GLOW, PLUME)
+        for a, b in (((.30, 0), (.40, 1.9)), ((-.55, 0), (-.40, 1.0))): m.tube([X(*a, -.0), X(*b, -.0)], .018, 4, I, DARK)
+        for a, b in (((-.62, .55), (.66, .55)), ((-.45, .98), (.64, 1.30))): m.tube([X(*a, 0), X(*b, 0)], .014, 4, I, DARK)
+        m.box(side*4.62-.22, 7.62, -.16, side*4.62+.22, 7.98, .16, I, (.42, .46, .46), 0, 'd'); m.tube(smooth([(side*4.62, 7.7, .17), (side*4.3, 7.40, .30), (side*3.9, 7.5, .34), (side*3.4, 7.34, .30)], 4), .018, 4, I, (.05, .05, .06)); m.tube(smooth([(side*4.7, 7.8, 0), (side*5.6, 7.1, .05), (side*5.32, 5.6, .1), (side*5.34, .6, .14)], 4), .022, 4, I, (.05, .05, .06))
+        for y in (5.0, 7.3): m.tube([(side*5.1, y, 0), (side*4.0, 6.15, -.02)], .03, 4, I, IRON)
+    m.tube(smooth([(-3.4, 7.62, .02), (-1.6, 7.72, .03), (0, 7.66, .03), (1.6, 7.72, .03), (3.4, 7.62, .02)], 5), .016, 4, GLOW, BODY)
+@prop
+def m_kite(m):
+    q = [(0, 1.5, 0), (-.95, .45, 0), (0, -1.7, 0), (.95, .45, 0)]; k = (0, .3, .22); c = T['cloth']
+    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)): col = (1.5, 1.45, 1.35) if a % 2 else (1, 1, 1); m.quad(k, q[a], q[b], k, c, col, 1, n=np.cross(np.array(q[a])-k, np.array(q[b])-k)/np.linalg.norm(np.cross(np.array(q[a])-k, np.array(q[b])-k))); m.quad(k, q[b], q[a], k, c, col, 1, n=np.cross(np.array(q[b])-k, np.array(q[a])-k)/np.linalg.norm(np.cross(np.array(q[b])-k, np.array(q[a])-k)))
+    m.tube([q[1], q[3]], .02, 4, T['wood'], (.3, .24, .18)); m.tube([q[2], (.15, -2.5, .1), (-.2, -3.3, .15), (.1, -4.2, .05)], .012, 3, T['metal'], PALE)
+    for y, x in ((-2.4, .13), (-3.1, -.12), (-3.9, 0)): m.quad((x-.22, y-.1, .12), (x+.22, y+.1, .12), (x+.22, y-.12, .12), (x-.22, y+.12, .12), c, (1.4, 1.3, 1.2), 1, n=np.array((0, 0, 1.)))
+@prop
+def m_glasshouse(m):
+    I = T['metal']; m.box(-.5, 0, -.5, .5, .16, .5, T['trim'], (.7, .66, .6), 0, 'd'); h = .74; U = lambda a, b: [(a, .1), (b, .1), (b, .72), (a, .72)]
+    m.quad((-.48, .16, .48), (.48, .16, .48), (.48, h, .48), (-.48, h, .48), SHOP, uv=U(.02, .98)); m.quad((.48, .16, -.48), (-.48, .16, -.48), (-.48, h, -.48), (.48, h, -.48), SHOP, uv=U(.02, .98)); m.quad((.48, .16, .48), (.48, .16, -.48), (.48, h, -.48), (.48, h, .48), SHOP, uv=U(.1, .9)); m.quad((-.48, .16, -.48), (-.48, .16, .48), (-.48, h, .48), (-.48, h, -.48), SHOP, uv=U(.1, .9))
+    for z in (.48, -.48): a, b, c = (-.48*(1 if z > 0 else -1), h, z), (.48*(1 if z > 0 else -1), h, z), (0, 1, z); m.quad(a, b, c, c, I, (.3, .36, .36))
+    m.quad((.5, h, .5), (.5, h, -.5), (0, 1, -.5), (0, 1, .5), PANE, uv=U(.1, .9)); m.quad((-.5, h, -.5), (-.5, h, .5), (0, 1, .5), (0, 1, -.5), PANE, uv=U(.1, .9))
+    for x in (-.49, -.25, 0, .25, .49): [m.box(x-.008, .16, z-.01, x+.008, h, z+.01, I, PALE, 0, 'dt') for z in (.485, -.485)]
+    for z in (-.49, -.16, .16, .49): [m.box(x-.008, .16, z-.01, x+.008, h, z+.01, I, PALE, 0, 'dt') for x in (.485, -.485)]; m.tube([(-.5, h, z), (0, 1.0, z), (.5, h, z)], .010, 3, I, PALE)
+
 # ---------------------------------------------------------------- light versions for the distance
 @prop
 def m_lantern_(m): m.cyl(0, -.32, 0, .18, 0, .31, 5, GLOWP, cap='', uv=True); m.cyl(0, 0, 0, .31, .32, .18, 5, GLOWP, cap='', uv=True)
@@ -334,8 +384,8 @@ def m_chiller_(m): m.box(-.5, 0, -.5, .5, 1, .5, T['metal'], (.56, .60, .60), 0,
 def m_vending_(m): m.box(-.55, 0, 0, .55, 2.0, .80, T['metal'], (.50, .62, .64), 0, 'bd'); m.rect(-.46, .82, .30, 1.86, .81, GLOW, (.13, .14, .14))
 @prop
 def m_bulkhead_(m): m.cyl(0, -.06, .12, .09, .10, .09, 4, GLOW, cap='')
-FAR = {k: k for k in ('board', 'blade', 'tram', 'mastlamp', 'worklamp', 'arch', 'span', 'lattice', 'barge', 'cabin', 'crate', 'skylight')}
-FAR.update({k: k+'_' for k in ('lantern', 'lamppost', 'awning', 'tank', 'antenna', 'treebed', 'stall', 'chiller', 'vending', 'bulkhead')}); FAR['stringlamp'] = 'bulkhead_'
+FAR = {k: k for k in ('board', 'blade', 'tram', 'mastlamp', 'worklamp', 'arch', 'span', 'lattice', 'barge', 'cabin', 'crate', 'skylight', 'dial', 'kite', 'glasshouse', 'herons')}
+FAR.update({k: k+'_' for k in ('lantern', 'lamppost', 'awning', 'tank', 'antenna', 'treebed', 'stall', 'chiller', 'vending', 'bulkhead')}); FAR['stringlamp'] = 'bulkhead_'; FAR['duct'] = 'chiller_'
 
 def occlusion(V, F, wall):
     """how open each vertex is, by casting rays against the module itself"""
@@ -347,7 +397,7 @@ def occlusion(V, F, wall):
         if wall: hit |= (d[:, 2] < -.05) & (o[2] > 0) & (o[2]/np.maximum(-d[:, 2], 1e-6) < 1.6)
         out[i] = (w*~hit).sum()/w.sum()
     return out
-SIZES = dict(tank=(2.7, 4.1, 2.7), chiller=(1.5, 1.15, 1), planter=(3, .55, .9), crate=(1, 1, 1), barrel=(.7, 1, .7), arch=(4.6, 5, 1.2), span=(26, 3, 10), board=(3, .8, .24), blade=(.24, 5, 1.4), railing=(2.8, 1, 1.25), awning=(3, 1, 1.7), laundry=(4.4, 2.1, 1), treebed=(3.6, .8, 3.6), mastlamp=(2.2, 2.6, 2.2), lattice=(4.4, 11.4, 4.4), skylight=(2.8, .5, 2), cabin=(1.9, 1.5, 2.8))
+SIZES = dict(tank=(2.7, 4.1, 2.7), chiller=(1.5, 1.15, 1), planter=(3, .55, .9), crate=(1, 1, 1), barrel=(.7, 1, .7), arch=(4.6, 5, 1.2), span=(26, 3, 10), board=(3, .8, .24), blade=(.24, 5, 1.4), railing=(2.8, 1, 1.25), awning=(3, 1, 1.7), laundry=(4.4, 2.1, 1), treebed=(3.6, .8, 3.6), mastlamp=(2.2, 2.6, 2.2), lattice=(4.4, 11.4, 4.4), skylight=(2.8, .5, 2), cabin=(1.9, 1.5, 2.8), duct=(6, .8, .9), dial=(6.4, 6.4, .5), glasshouse=(4, 2.6, 3))
 def library():
     out = {}
     for kind, D in (('panel', PANELS), ('prop', PROPS)):

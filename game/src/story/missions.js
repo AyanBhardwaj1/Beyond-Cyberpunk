@@ -1,0 +1,16 @@
+// The night, in order. What each mission is, what it earns, and which machine appears. Builders of gear and foes: this table is the agreement.
+//   n  id      kind of play                          tool earned at its end   machine
+//   1  first   a rescue in the air                   lure                     none
+//   2  court   stealth in a court without lights     snare                    none
+//   3  runner  a chase over the roofs                none                     none
+//   4  beat    a fight only the beat can win         kite                     none
+//   5  pulse   tracing the pulse to its source       overdrive                warden: two, at the very end, come for the relay
+//   6  water   a search in the flooded arcades       prism                    warden, then one mule on the quay
+//   7  home    walking Teo through the dark          none                     needle, on the roofs over his way
+//   8  cradle  a climb                               none                     cradle (boss)
+//   9  nine    the stump of Tenfold                  none                     conductor (boss)
+// The sense layer is there from the start. No mission needs a tool or a machine to be finished: what is not loaded is left out or replaced by the Choir.
+import { first } from './missions/first.js';
+import { court } from './missions/court.js';
+export const MISSIONS = [first, court];
+export const TOOLS = { lure: 'first', snare: 'court', kite: 'beat', overdrive: 'pulse', prism: 'water' };

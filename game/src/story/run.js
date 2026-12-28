@@ -28,6 +28,11 @@ export function createRun(W, X) {
     fail(text) { if (!failed && !R.busy) failed = text || 'Again.'; },
     say(l, o) { radio.say(l, o); }, hush() { radio.hush(); }, voice(name, a) { radio.who.set(name, a); if (a) a.voice = name; },
     goal(text, p, more) { R.goal = p ? { text, p } : text ? { text, p: null } : null; far = 0; best = 1e9; W.emit('objective', { text, state: 'start', p, ...more }); X.changed(); },
+    done(text = '') { R.goal = null; W.emit('objective', { text, state: 'done' }); X.changed(); },
+    // turned towards him while they talk
+    attend(a) { cast.face(a, H.p); eye[0] = H.p[0]; eye[1] = H.p[1]+1.6; eye[2] = H.p[2]; cast.look(a, eye, .5); },
+    // the lights of a block, held down until the stage ends
+    dark(id) { const l = W.city.lamps.filter(q => q.block === id); let t = 0; scope.guards.push(dt => { if ((t -= dt) < 0) { t = .3; for (const q of l) q.charge = 0; } }); },
     // somebody or something this mission needs, made once and found again by name
     who(key, make) { const a = data[key]; if (a && !a.gone) return a; const b = data[key] = make(); track(b); return b; }, get(key) { return data[key]; }, set(key, v) { data[key] = v; return v; }, forget(key) { const a = data[key]; if (a?.figure) cast.remove(a); delete data[key]; },
     foe(fig, p, o) { return track(cast.foe(fig, p, o)); }, civ(p, o) { return track(cast.civ(p, o)); }, track,
@@ -48,7 +53,7 @@ export function createRun(W, X) {
     *beaten(list) { while (list.some(a => !a.dead && !a.gone)) yield; },
     ask,
   };
-  const spot = [0, 0, 0]; function ask(action, text, a, up = 1.7) { const p = a.p ?? a; spot[0] = p[0]; spot[1] = p[1]+up; spot[2] = p[2]; W.ui?.prompt?.(action, text, spot); }
+  const spot = [0, 0, 0], eye = [0, 0, 0]; function ask(action, text, a, up = 1.7) { const p = a.p ?? a; spot[0] = p[0]; spot[1] = p[1]+up; spot[2] = p[2]; W.ui?.prompt?.(action, text, spot); }
   function track(a) { scope.actors.push(a); return a; }
 
   function begin() { failed = ''; R.busy = false; R.t = 0; scope = newScope(); M.d = data; const s = R.on.stages[R.stage]; s.set?.(M, fresh); gen = s.run(M); R.saved = { ...data }; }

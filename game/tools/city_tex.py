@@ -84,10 +84,10 @@ class Pen:
         for x, y in (p[0], p[-1]): r = t*Q/2; s.d[ch].ellipse((x-r, y-r, x+r, y+r), fill=v)
     def rect(s, a, b, c, d, ch, v, rad=0): s.d[ch].rounded_rectangle((a*Q, b*Q, c*Q, d*Q), rad*Q, fill=v)
     def frame(s, a, b, c, d, t, ch=0, rad=6): s.d[ch].rounded_rectangle((a*Q, b*Q, c*Q, d*Q), rad*Q, outline=255, width=int(t*Q))
-    def text(s, t, x, y, w, h, th, ch=0):
+    def text(s, t, x, y, w, h, th, ch=0, v=255):
         ws = [WIDE.get(c, 1)*.72 for c in t]; gap = .26; tot = sum(ws)+gap*(len(t)-1); k = min(h, w/tot); x += (w-tot*k)/2; y += (h-k)/2
         for c, cw in zip(t, ws):
-            for st in L.get(c, []): s.line([(x+(px*cw if c != 'I' else cw/2)*k, y+py*k) for px, py in st], min(th, k*.16), ch)
+            for st in L.get(c, []): s.line([(x+(px*cw if c != 'I' else cw/2)*k, y+py*k) for px, py in st], min(th, k*.24 if v == 0 or th > 10 else k*.16), ch, v)
             x += (cw+gap)*k
     def done(s): return np.stack([np.asarray(i.resize((s.w, s.h), Image.BOX), float)/255 for i in s.im], -1)
 def glyph(r):
@@ -127,7 +127,10 @@ def signs(out):
         a = p.done(); u, v = (i % 12)*bw, (i//12)*bh; atlas[v:v+bh, u:u+bw] = a
     for i in range(24):
         p = Pen(pw, ph); st = i % 3
-        if st == 0: p.rect(5, 5, pw-5, ph-5, 1, 215, 8); p.text(NAMES[i], 24, 26, pw-48, ph-52, 10, 0)
+        if i == 3:                                                                 # the first sign a player sees: letters of doubled tube on a dark panel, over water
+            p.rect(4, 4, pw-4, ph-4, 1, 24, 4); p.frame(6, 6, pw-6, ph-6, 3, 2, 5); p.text(NAMES[i], 30, 16, pw-60, 60, 11.5, 0); p.text(NAMES[i], 30, 16, pw-60, 60, 5, 0, 0)
+            for q, y in enumerate((88, 98)): p.line([(26+q*22+x*4, y+2.6*math.sin(x*.42+q*2)) for x in range(116-q*11)], 3, 2)
+        elif st == 0: p.rect(5, 5, pw-5, ph-5, 1, 215, 8); p.text(NAMES[i], 24, 26, pw-48, ph-52, 10, 0)
         elif st == 1: p.frame(5, 5, pw-5, ph-5, 4, 2, 14); icon(p, i//3 % 6, 22, 24, 66, 6, 2); p.text(NAMES[i], 108, 28, pw-134, ph-56, 9, 0)
         else:
             p.rect(5, 5, pw-5, ph-5, 1, 60, 6); g = ph-66

@@ -8,7 +8,7 @@ export function createRing(X) {
   const reach = a => F.list.length < 2 && a.figure === 'choir_lantern' ? 3.1 : TYPE[a.figure].ring+(F.list.length > 5 ? .5 : 0),      // a lantern left alone has nobody to call: it stands and fights
     dist = (a, H) => hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]), out1 = a => a.act || a.n.lost > 0;
   F.place = turn => {   // deal out the places: keep everybody in the order they already stand in, so nobody crosses
-    const H = W.hero, L = F.list, h = F.hero = nav.node(c, 4, 60), off = nav.node(H.p, 0, .9) < 0; const n = L.length; for (const a of L) a.n.at = Math.atan2(a.p[0]-c[0], a.p[2]-c[2]);
+    const H = W.hero, L = F.list, h = F.hero = nav.node(c, 4, 60), off = H.grounded !== false && nav.node(H.p, 0, .9) < 0; const n = L.length; for (const a of L) a.n.at = Math.atan2(a.p[0]-c[0], a.p[2]-c[2]);
     // whoever is attacking keeps a place too, so the ring does not close up behind them
     L.sort((a, b) => a.n.at-b.n.at); const wide = n < 3 ? 2.0 : 6.283/n; let bs = -1, base = 0, i = 0; for (let k = 0; k < n; k++) { let sx = 0, sz = 0; for (let j = 0; j < n; j++) { const a = L[(j+k)%n], w = out1(a) ? .25 : 1, o = a.n.at-j*wide; sx += Math.sin(o)*w; sz += Math.cos(o)*w; } const f = sx*sx+sz*sz; if (f > bs+.01) { bs = f; base = Math.atan2(sx, sz); i = k; } if (n > 2) break; } if (i) L.push(L.shift()); base += turn; i = 0;
     if (n > 1 && hypot(H.v[0], H.v[2]) > 3.2) { const run = Math.atan2(H.v[0], H.v[2]); let k = 0, bd = 9; for (let j = 0; j < n; j++) { const d = Math.abs(wrap(base+j*wide-run)); if (d < bd) { bd = d; k = j; } } base += wrap(run-(base+k*wide))*.75; }   // somebody is always in the way out

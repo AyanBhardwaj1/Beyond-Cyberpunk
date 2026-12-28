@@ -170,10 +170,10 @@ def put_boots(F, J, leg, mats, budget=520, buckle=None, **kw):
 def _boot_w(F, J, v):
     W = np.zeros((len(v), len(F.bones))); a, t = J['footL'], J['toeL']; tt = S(v[:, 2]-.35*(v[:, 1]-.03), t[2]-.028, t[2]+.022); sh = S(v[:, 1], a[1]+.004, a[1]+.055); W[:, F.B['toeL']] = tt*(1-sh); W[:, F.B['footL']] = (1-tt)*(1-sh); W[:, F.B['shinL']] = sh; return W
 
-def garment(F, name, f, cloths, box, step, w, crease=.0040, **kw):
+def garment(F, name, f, cloths, box, step, w, crease=.0040, gone=(), **kw):
     """One garment cut from several cloths. cloths = [(material, inside(p) >= 0 where it is used, triangles)]. Joins become stitched creases, so no two parts fight over a border."""
     def g(p): d = f(p); return d+crease*np.clip(sum(np.exp(-(c[1](p)/.0050)**2) for c in cloths)/2, 0, 1)
-    for i, (m, inside, n) in enumerate(cloths): F.add(f'{name}{i}', both(g, lambda p, h=inside: -h(p)-.0016, .0006), m, box, step, n, w, hide=[g], depth=.0028, **kw)
+    for i, (m, inside, n) in enumerate(cloths): F.add(f'{name}{i}', both(g, lambda p, h=inside: -h(p)-.0016, .0006), m, box, step, n, w, hide=[g, *gone], depth=.0028, **kw)
 def hair_cap(edge, sides=.0035, top=.0150, clump=.0030, sweep=(1, .35)):
     """Cropped hair: thin at the edges, fuller on top, combed into clumps. Returns (hair, scalp it covers)."""
     skull = union(ellipsoid((0, .029, -.004), (.0745, .079, .0945)), ellipsoid((0, .040, .036), (.0585, .050, .053)), ellipsoid((0, .000, .018), (.0660, .060, .062)), k=.03); a, b = sweep

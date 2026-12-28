@@ -1,6 +1,10 @@
 // Combat hub. moves.js holds the data, player.js Reid's side, choir.js the gang's attacks, react.js what hits do, pose.js + clips.js the acting.
 //
 // For other modules:
+//   moves                        the table in moves.js. Moves may be added at run time, with `by` and `clip` (cond_sweep, cond_thrust, cond_drop are for the finale)
+//   contact(attacker, H, act, move)   an attack reaches him: evaded, shielded, parried or hurt.   foeHooks is true: machines (actor.foe) are asked instead of posed:
+//     foe.struck(from, o, dx, dz) -> true if it landed, foe.advance(dt) while it has an attack act, foe.parried(perfect, dx, dz), foe.react(name, secs, dx, dz, speed)
+//   react(a, 'held'|'hoisted')   leaves the actor's position to the caller until a.act is cleared.   a.firm 0..1 keeps an actor on their feet against light hits
 //   setup(actor)                 hp and weight at spawn            options(actor) -> [{ name, min, max, windup }]  (shared, read only)
 //   attack(actor, name, {feint}) -> bool, lands on the beat        threats(actor) -> [{ from, t, name, parry }]    (shared, valid this frame)
 //   hit(from, to, opts)          one hit from outside              target, prompt, flow, shield, counter, numb     for the interface and effects
@@ -15,7 +19,7 @@ import { createChoir } from './choir.js';
 import { createPoser } from './pose.js';
 
 export function createCombat(W) {
-  const C = { clock: 0, target: null, prompt: null, hurtAt: -99, engaged: 0, moves: MOVES }, own = { bpm: 100, phase: 0, count: 0 }, live = [], out = [], hint = { kind: '', actor: null }; let slowT = 0, slowK = 1, foes = 0, tick = 0;
+  const C = { foeHooks: true, clock: 0, target: null, prompt: null, hurtAt: -99, engaged: 0, moves: MOVES }, own = { bpm: 100, phase: 0, count: 0 }, live = [], out = [], hint = { kind: '', actor: null }; let slowT = 0, slowK = 1, foes = 0, tick = 0;
   C.beat = () => W.beat ?? own; C.beatIn = n => W.beat?.in ? W.beat.in(n) : (n-C.beat().phase)*60/C.beat().bpm;
   C.slowmo = (k, secs) => { if (slowT > 0 && slowK < k) return; slowK = k; slowT = secs; W.slow = k; };
   C.pose = createPoser(W, C); createReact(W, C); createPlayer(W, C); createChoir(W, C);

@@ -150,7 +150,7 @@ EAR = ear()
 def head():
     f = lambda p: base(p)-lips(p); f = nose(f); g = lambda p: smin(f(p), lids(p), .0022+.0045*np.clip((EYE[1]-p[..., 1])/.006, 0, 1))+crease(p); g2 = lambda p: np.where(p[..., 2] > .040, g(p), f(p)); h = cut(g2, aperture, .0009); h = sm(h, EAR, .0045); return ax(h)
 HEADF = head(); HEAD = lambda p: HEADF(p-HO)
-_NK = ax(union(cone((0, 1.700, -.013), (0, 1.560, -.036), .0555, .0625), cone((.056, 1.728, -.018), (.013, 1.560, .026), .0110, .0095), cone((.034, 1.710, -.050), (.052, 1.570, -.060), .0200, .0300), ellipsoid((0, 1.637, .0285), (.0105, .0130, .0110)), k=.018))
+_NK = ax(union(cone((0, 1.700, -.013), (0, 1.560, -.036), .0555, .0625), cone((.056, 1.728, -.018), (.013, 1.560, .026), .0110, .0095), cone((.034, 1.710, -.048), (.046, 1.570, -.056), .0200, .0265), ellipsoid((0, 1.637, .0285), (.0105, .0130, .0110)), k=.018))
 SKINF = lambda p: smin(HEADF(p), _NK(p+HO), .018)             # head and bare neck in one skin, in head space; a collar hides where it ends
 
 if __name__ == '__main__':

@@ -25,7 +25,7 @@ export function createChoir(W, C) {
   const clear = (a, t) => { eye[0] = a.p[0]; eye[1] = a.p[1]+1.45; eye[2] = a.p[2]; aim[0] = t.p[0]; aim[1] = t.p[1]+1.1; aim[2] = t.p[2]; return W.city.solid.clear(eye, aim, thin); };
   const stop = a => { a.act = null; a.state = ''; a.seams = a.seams0 ?? 1; }; C.cancel = a => { if (a.act?.move && a !== W.hero) stop(a); };
 
-  C.advanceAttack = (a, dt) => {
+  C.advanceAttack = (a, dt) => { if (a.foe) { a.foe.advance?.(dt); return; }
     const r = a.act, m = r.move, t = r.target, dx = t.p[0]-a.p[0], dz = t.p[2]-a.p[2], d = Math.hypot(dx, dz) || 1; r.t += dt; r.left -= dt;
     if (r.left > 0) {                                                              // stay with the beat, unless the beat itself was broken
       if (!r.swung) { const e = C.beatIn(r.on-C.beat().count)-r.left; if (Math.abs(e) < .14) { r.left += e*Math.min(1, dt*9); r.wind = r.t+r.left; } }
@@ -39,7 +39,7 @@ export function createChoir(W, C) {
       }
     } else {
       const f = Math.exp(-9*dt); a.v[0] *= f; a.v[2] *= f; a.seams = (a.seams0 ?? 1)*(1+2*clamp(1+r.left*3));
-      if (!r.met && r.left > -m.active-dt) { if (touches(a, t, r, m, d, dx, dz)) { r.met = true; meet(a, t, r, m); if (a.act !== r) return; } else if (r.left-dt <= -m.active) { r.missed = true; W.emit('swish', { p: a.p, kind: m.kind }); if (m.quake) quake(a, t, m); } }
+      if (!r.met && r.left > -m.active-dt) { if (touches(a, t, r, m, d, dx, dz)) { r.met = true; meet(a, t, r, m); if (a.act !== r) return; } else if (!r.missed && r.left-dt <= -m.active) { r.missed = true; W.emit('swish', { p: a.p, kind: m.kind }); if (m.quake) quake(a, t, m); } }
       if (m.blows && r.blow < m.blows.length && r.left < -m.active && t.hp > 0) { let n = m.blows[r.blow++]; while (C.beatIn(n) < m.swing+.14) n++; r.left = C.beatIn(n); r.wind = r.left; r.t = 0; r.on = C.beat().count+n; r.met = r.swung = r.missed = false; r.mirror = !r.mirror; C.pose.start(a, r, .12); }      // the other hand, next beat
       else if (r.left < -(m.active+m.recover)) return stop(a);
     }
@@ -60,6 +60,7 @@ export function createChoir(W, C) {
     if (g?.name === 'guard' && g.t <= g.window && m.parry !== 'no') { const perfect = g.t <= TUNE.perfect; if (perfect || m.parry === 'yes') return C.parry(H, a, m, perfect); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.6, H.p[1]+1.4, H.p[2]-dz*.6], broken: true }); return hurt(a, m, dx, dz, .4, false); }
     if (pend.on) return; pend.on = true; pend.from = a; pend.move = m; pend.dx = dx; pend.dz = dz; pend.t = m.parry === 'yes' ? TUNE.late : .001;
   }
+  C.contact = meet;      // (attacker, H, act, move): evaded, shielded, parried or hurt, by the same rules for everyone
   C.updatePending = dt => { if (!pend.on || (pend.t -= dt) > 0) return; pend.on = false; if (!untouchable(W.hero) && !pend.from.act?.react && !pend.from.dead) hurt(pend.from, pend.move, pend.dx, pend.dz, 1, false); };
   C.clearPending = () => { pend.on = false; };
 

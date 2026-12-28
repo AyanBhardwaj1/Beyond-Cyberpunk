@@ -8,7 +8,7 @@ from city_tex import INDEX as T
 from city_ward import FH, GH
 MOON, MOONCOL = (-.42, .62, .52), (.20, .30, .42)
 # how each look is tinted, and how much light it gives back in the bake
-LOOK = dict(pave=(.52, .53, .55), cut=(.70, .68, .62), plaster=(1, 1, 1), concrete=(1, 1, 1), tiles=(1, 1, 1), roof=(.62, .66, .70), metal=(.42, .47, .50), trim=(.86, .82, .74), bed=(.5, .55, .5), pier=(.74, .71, .64), step=(.62, .62, .60))
+LOOK = dict(pave=(.52, .53, .55), cut=(.70, .68, .62), plaster=(1, 1, 1), concrete=(1, 1, 1), tiles=(1, 1, 1), roof=(.62, .66, .70), metal=(.42, .47, .50), trim=(.86, .82, .74), bed=(.5, .55, .5), pier=(.74, .71, .64), step=(.62, .62, .60), wood=(1, 1, 1))
 BASE = dict(pier='cut')
 WALLS = dict(old=['plaster', 'plaster', 'plaster', 'brick', 'cut'], mid=['brick', 'brick', 'plaster', 'concrete'], slab=['concrete', 'concrete', 'panel'], glass=['panel'])
 PANELS = dict(old=['old_a', 'old_a', 'old_b', 'old_c'], mid=['mid_a', 'mid_c', 'mid_b'], slab=['slab_a', 'slab_b'], glass=['glass_a', 'glass_b'])
@@ -93,7 +93,7 @@ def build(w, P, H, OUT):
                 if fl == 0 and q['ground']: m = SHOPS[sty][(q['seed']+i*7+s % 3) % len(SHOPS[sty])] if q['shop'] else ('base' if s < 200 else 'shop_b')
                 else:
                     balc = w.inside(g.at(x, y-.09, .6)); m = plan[fl][i]
-                    if not q['side'] and s < 110: m = 'pipes' if s < 14 else sty+'_blank' if sty != 'glass' else m
+                    if not q['side'] and s < 110: m = 'pipes' if s < 30 else sty+'_blank' if sty != 'glass' else m
                     if balc is not None and balc['kind'] == 'ledge' and sty in ('old', 'mid'): m = 'old_c'
                     if m.startswith('log') and w.inside(g.at(x, y+1.2, .25)) is not None: m = 'old_c' if sty == 'old' else 'slab_b'
                     if m == 'mid_b' and e is not None: m = 'mid_a'
@@ -120,7 +120,10 @@ def build(w, P, H, OUT):
         elif m == 'awning': at = [(0, -.55, sz+.3)]
         elif m in ('railing', 'board', 'blade'): at = [(0, sy*.5, sz+.3)]
         elif m in ('pipe', 'vending', 'door', 'bulkhead'): at = [(0, sy*.5, .95 if m == 'vending' else .4)]
-        elif m in ('tank', 'chiller', 'crate', 'barrel', 'planter', 'skylight', 'vent', 'cabin'): at = [(0, sy+.35, 0)]
+        elif m == 'dial': at = [(0, sy*.5, sz+.5)]
+        elif m == 'herons': at = [(0, 8.4, .4)]
+        elif m == 'kite': at = [(0, 0, .8)]
+        elif m in ('tank', 'chiller', 'crate', 'barrel', 'planter', 'skylight', 'vent', 'cabin', 'duct', 'glasshouse'): at = [(0, sy+.35, 0)]
         elif m in ('treebed', 'lamppost', 'stall', 'barge', 'laundry', 'pots'): at = [dict(treebed=(0, 3.4, 0), lamppost=(.4, 2.4, .4), stall=(0, 1.5, .9), barge=(0, 1.3, -1.5), laundry=(0, 1, 0), pots=(0, .3, .25))[m]]
         if m not in idx: print('no model for', m); continue
         rows += [g(*q) for q in at]; PR.append(([*o, p['yaw'], sx, sy, sz], [idx[m], base, len(at), p['lamp'] & 65535], [max(0, p['block']), p['seed'], p.get('art', 0), idx[far[m]] if m in far else 255], [min(1, x) for x in p['tint']]))

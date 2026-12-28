@@ -33,7 +33,7 @@ export function createRadio(W) {
   const next = {}, turn = {}; let quiet = 0, pending = null, clock = 0, fallen = 0, still = 0, dimmed = false, hurt = false, wasFight = false, downs = 0, links = 0, linkT = 0, paused = 0;
   const say = text => W.emit('say', { who: 'Teo', text, secs: 1.1+text.length*.05 });
   const TASK = new Set(['lowLight', 'lowHealth', 'spotted', 'wet', 'slam', 'blackout']);     // while a mission runs it has the radio, and only these may cut in
-  function moment(key) { const l = LINES[key]; if (!l || (W.story && key === 'start') || (W.story?.now && !TASK.has(key)) || (next[key] ?? 0) > clock || pending) return; next[key] = l.once ? Infinity : clock+l.wait; pending = { key, age: 0 }; }
+  function moment(key) { const l = LINES[key]; if (!l || (W.story?.list && key === 'start') || (W.story?.now && !TASK.has(key)) || (next[key] ?? 0) > clock || pending) return; next[key] = l.once ? Infinity : clock+l.wait; pending = { key, age: 0 }; }
   for (const k of ['skim', 'drain', 'blackout', 'relight', 'spotted', 'lost', 'parry', 'takedown']) W.on(k, () => moment(k));
   W.on('respawn', e => { if (e?.wet) moment('wet'); }); W.on('glide', e => { if (e?.on) moment('glide'); }); W.on('land', e => { if ((e?.speed ?? 0) > 26) moment('slam'); }); W.on('down', e => { if (e?.actor?.team === 'choir') downs++; }); W.on('skim', () => { links = linkT > 0 ? links+1 : 1; linkT = 3; if (links === 5) moment('chain'); });
   W.on('say', d => { quiet = Math.max(quiet, (d?.secs ?? 3)+(d?.who === 'Teo' ? 7 : 1)); }); W.on('pause', () => { paused = performance.now(); }); W.on('resume', () => { if (paused && performance.now()-paused > 9e4) moment('back'); });

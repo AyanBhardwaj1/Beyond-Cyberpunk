@@ -1,0 +1,39 @@
+// The night's story, played by a scripted player who only uses the stick, the camera and the keys: every mission from its start to its end,
+// then every checkpoint started cold, a failure with its retry, and the save. window.__only = 'court,first' plays only those.
+const { kit, r1, r2, at, DT, dist, flat, wrap } = await import('/test/lib/kit.js'), T = kit(game, W, shot), H = W.hero, S = W.story, solid = W.city.solid; T.play(); T.clear();
+if (!S?.X) { T.ok('the story is running', false, 'W.story is only a stand-in'); return T.done(); }
+const X = S.X, only = (window.__only ?? '').split(',').filter(Boolean), heard = []; W.on('say', d => { if (d.story) heard.push(`${d.who}: ${d.text}`); }); let fails = []; W.on('story', d => { if (d.kind === 'fail') fails.push(d.text); });
+const run = X.run, tapT = {}; let clock = 0;
+const tap = (a, every = .3) => { if ((tapT[a] ?? -9) > clock-every) return; tapT[a] = clock; game.press(a); soon.push([clock+.05, a]); }, soon = [], hold = (a, on) => on ? game.press(a) : game.release(a);
+const tick = () => { clock += DT; for (let i = soon.length-1; i >= 0; i--) if (soon[i][0] <= clock) { game.release(soon[i][1]); soon.splice(i, 1); } };
+// ---- flying: up by a launch, open the fins, steer by the camera and the stick, round what is in the way
+let charge = 0, air = 0; const eye = [0, 0, 0], way = [0, 0, 0];
+const free = (yaw, up, d) => { way[0] = Math.sin(yaw)*Math.cos(up); way[1] = Math.sin(up); way[2] = Math.cos(yaw)*Math.cos(up); eye[0] = H.p[0]; eye[1] = H.p[1]+1; eye[2] = H.p[2]; const h = solid.ray(eye, way, d); return h ? h.t : d; };
+function fly(p, { y = p[1], land = false } = {}) {
+  const d = flat(p, H.p), dy = y-H.p[1], yaw = Math.atan2(p[0]-H.p[0], p[2]-H.p[2]); H.lumen = Math.max(H.lumen, 45);
+  if (H.grounded) { air = 0; hold('crouch', false); if (d < 26 && Math.abs(dy) < 3 && free(yaw, 0, d) > d-1.5) { T.aim(yaw, -.1, 5); T.go(yaw, d < 4 ? .5 : 1); if (d < 1) game.move(0, 0); charge = 0; return; } T.aim(yaw, .1, 5); let best = yaw; if (free(yaw, 1.2, 30) < 25) for (let k = 1; k < 13; k++) { const a = yaw+(k%2 ? 1 : -1)*Math.ceil(k/2)*.5; if (free(a, 1.2, 30) > 25) { best = a; break; } } if (free(0, 1.55, 26) < 22) { T.go(best, 1); hold('jump', false); charge = 0; return; } T.go(best, .35); charge += DT; hold('jump', charge < 1.2); if (charge > 1.35) charge = 0; return; }
+  charge = 0; air += DT; if (H.state === 'wall' || H.state === 'ledge' || H.state === 'perch') { tap('jump', .4); T.go(yaw); return; }
+  if (H.state !== 'glide') { T.aim(yaw, 0, 5); T.go(yaw); if (H.v[1] < 4 && H.above > 3 && !(land && d < 7)) tap('jump', .25); return; }
+  // in flight: the best of a fan of headings, then the wanted slope
+  let best = yaw, bs = -1e9; const v = Math.hypot(...H.v), look = Math.min(45, Math.max(14, d)), sl = Math.max(-.9, Math.min(.5, Math.atan2(dy-(land ? 0 : -2), Math.max(6, d)))); for (let k = -6; k <= 6; k++) { const a = yaw+k*.26, f = Math.min(free(a, H.pitch*.6, look), free(a, sl*.5, look)), s = f-Math.abs(k)*3-Math.abs(wrap(a-Math.atan2(H.v[0], H.v[2])))*3; if (s > bs) { bs = s; best = a; } }
+  T.aim(best, sl, 3.5); game.move(Math.max(-1, Math.min(1, -wrap(best-Math.atan2(H.v[0], H.v[2]))*2.2)), 0); const steep = land && d < Math.max(10, -dy*.9) && dy < -8; hold('crouch', steep && H.above > 14 || dy < -60); if (land && steep && H.above < 14 || land && d < 16) game.move(0, -1); if (dy > 6 && v > 15 || H.above < 6 && !land) tap('jump', .45);
+}
+// on foot, by the map the people of the ward use
+let trail = null, trailTo = null, trailI = 0, asked = -9; function foot(p) { hold('crouch', false); hold('jump', false); charge = 0; if (flat(p, H.p) < 1.8 && Math.abs(p[1]-H.p[1]) < 2) { trailTo = null; return game.move(0, 0); } if (!trailTo || dist(trailTo, p) > 2 || (!trail && clock-asked > 3)) { trailTo = [...p]; trail = null; trailI = 0; asked = clock; W.ai.nav.path([...H.p], p, l => { trail = l; trailI = 0; }); } if (!trail) return game.move(0, 0); let q = trail[Math.min(trailI, trail.length-1)]; if (flat(q, H.p) < .8 && trailI < trail.length-1) q = trail[++trailI]; const yaw = Math.atan2(q[0]-H.p[0], q[2]-H.p[2]); T.aim(yaw, -.1, 6); T.go(yaw); if (q.hop && flat(q, H.p) > 1.5) tap('jump', .5); if (H.state === 'wall' || H.state === 'ledge') tap('jump', .4); if (clock-asked > 12) trailTo = null; }
+// ---- fighting: walk up, strike, parry what is about to land
+let swing = 0; function fight(list) { const e = list.filter(a => !a.dead && !a.gone).sort((a, b) => dist(a.p, H.p)-dist(b.p, H.p))[0]; if (!e) return; const d = dist(e.p, H.p); if (d > 14 || Math.abs(e.p[1]-H.p[1]) > 3) return fly(e.p, { land: true }); hold('crouch', false); hold('jump', false); charge = 0; T.toward(e.p, d > 1.6 ? 1 : .2); T.aim(Math.atan2(e.p[0]-H.p[0], e.p[2]-H.p[2]), -.15, 4); const th = W.combat.threats(H); if (th.length && th[0].t < .16) tap('parry', .25); else if (d < 4) tap('strike', .24); }
+// ---- what to do in each stage. Return nothing; the mission itself says when it is over
+const goal = () => run.goal?.p, PLAY = {
+  'first/0': () => fly(goal() ?? [-58, 60, 90], { y: 56 }), 'first/1': () => { const a = X.cast.falling, c = X.cast.carried; a ? fly([a.p[0], a.p[1], a.p[2]], { y: Math.min(H.p[1]+5, a.p[1]) }) : c ? fly(goal(), { land: true }) : fly([-58, 60, 90], { y: 56 }); }, 'first/2': () => { const l = T.enemies().filter(a => !a.scripted); l.length ? fight(l) : game.move(0, 0); },
+  'court/0': (t, m) => { game.move(0, 0); hold('sense', t > 2 && t < 4); }, 'court/1': () => { const a = m_('dole'), count = T.enemies().sort((p, q) => dist(p.p, a.p)-dist(q.p, a.p))[0], hot = T.enemies().filter(e => e.mode === 'fight' && dist(e.p, H.p) < 7); if (dist(a.p, H.p) < 2) { game.move(0, 0); hold('use', true); if (hot.length) { hold('use', false); fight(hot); } } else { hold('use', false); hot.length ? fight(hot) : fly(a.p, { land: true }); } }, 'court/2': () => { hold('use', false); const c = X.cast.carried, a = m_('dole'); if (c) foot(goal()); else if (run.goal) { dist(a.p, H.p) < 2 ? tap('use') : fly(a.p, { land: true }); } else game.move(0, 0); },
+}; const m_ = k => run.M.get(k);
+function stage(m, limit = 150) { // play until this stage is over; true if it ended well
+  const k = run.stage, key = `${m.id}/${k}`; let t = 0; const n = fails.length; T.revived = 0; while (t < limit) { if (run.on !== m || run.stage !== k) return { ok: true, t }; if (fails.length > n) return { ok: false, t, why: fails[n] }; if (W.state === 'dead' || H.hp <= 0) return { ok: false, t, why: 'beaten' }; tick(); (PLAY[key] ?? (() => fly(goal() ?? H.p)))(t, m); T.step(1); t += DT; } return { ok: false, t, why: `not over after ${limit} s, at ${at(H.p)} ${H.state}, goal ${run.goal?.text ?? 'none'} ${run.goal?.p ? at(run.goal.p)+' '+r1(dist(run.goal.p, H.p))+' m' : ''}` }; }
+const settle = () => { T.release(); soon.length = 0; charge = 0; for (let i = 0; i < 1500 && (run.busy || W.state !== 'play' || H.hp <= 0 || H.move.lost > 0); i++) T.step(1); };
+S.reset(); const g = T.guard();
+for (const m of X.missions) {
+  if (only.length && !only.includes(m.id)) continue; heard.length = 0; let total = 0; const parts = []; T.moved = true; S.start(m.id, 0); T.moved = true; T.step(2);
+  for (let k = 0, tries = 0; k < m.stages.length;) { const r = stage(m); total += r.t; T.moved = true; settle(); if (r.ok) { parts.push(`${k}: ${r1(r.t)} s${tries ? ` after ${tries} more tries` : ''}`); k++; tries = 0; } else if (++tries > 4) { T.ok(`${m.id}: can be played to its end`, false, `stage ${k}: ${r.why}`); S.leave(); break; } else { T.note(`${m.id} stage ${k} went back to its checkpoint`, r.why); } }
+  if (!run.on && X.save.done.includes(m.id)) T.ok(`${m.id}: can be played to its end`, true, `${r1(total)} s. ${parts.join(', ')}. ${heard.length} lines`); T.release(); T.secs(2); T.clear();
+}
+g.report(); T.note('cells', X.save.cells); return T.done();

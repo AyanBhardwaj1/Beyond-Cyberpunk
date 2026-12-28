@@ -4,10 +4,10 @@ from hero_form import *
 from figure import orient
 SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE = range(7)
 # The suit bridges the small hollows of the body: between the ribs, down the breastbone (so the light runs straight there) and at the waist. The slope from neck to shoulder is trimmed.
-FILL = union(cone((.129, 1.318, .030), (.108, 1.140, .050), .0245, .0260), ellipsoid((.070, 1.105, -.004), (.062, .130, .074)), k=.03); CHEST = ellipsoid((.092, 1.434, .030), (.098, .098, .080), (0, .10, 0)); STERN = union(cone((0, 1.530, .030), (0, 1.440, .071), .018), cone((0, 1.440, .071), (0, 1.310, .072), .018), k=.01)
+FILL = union(cone((.129, 1.318, .030), (.108, 1.140, .050), .0245, .0260), ellipsoid((.070, 1.105, -.004), (.062, .130, .074)), ellipsoid((.084, 1.200, .040), (.044, .115, .036)), k=.03); STERN = union(cone((0, 1.530, .030), (0, 1.440, .071), .018), cone((0, 1.440, .071), (0, 1.310, .072), .018), k=.01)
 _bell = lambda p: (np.sqrt(p[..., 0]**2+(p[..., 2]+.026)**2)-np.interp(p[..., 1], [1.50, 1.54, 1.575, 1.605, 1.640, 1.70], [.8, .260, .135, .0850, .0660, .0600]))*.55
-SLAB = lambda p: p@V(.34, .12, .93)-.2965                       # planes the breast muscles flat, as broad plates rather than balls
-TRUNK_ = sm(sm(both(sm(TORSO, FILL, .026), SLAB, .034), CHEST, .016), STERN, .020); TRUNK_ = both(sm(TRUNK_, ax(NECK()), .030), _bell, .012)
+SLAB = lambda p: p@V(.34, .12, .93)-.2885                       # planes the breast muscles flat, as broad plates rather than balls
+TRUNK_ = sm(both(sm(TORSO, FILL, .026), SLAB, .026), STERN, .020); TRUNK_ = both(sm(TRUNK_, ax(NECK()), .030), _bell, .012)
 FORM = ax(sm(sm(TRUNK_, ARM, .024), sm(LEG, FOOT, .02), .030))
 G = lambda g: grow(FORM, g)
 def front(pts, g, back=False, r=.0022, n=4):                   # raised panel: an outline seen from the front (|x|, y), laid on the body
@@ -31,15 +31,22 @@ PARTS.append(('ribs', trunk([(.0085, up[0][1]+.016)]+up+[up[-1]]+tdeg([(93, 1.14
 def tone(name, q, z=(-.10, .14)): P = np.array([d[:2] for d in q]); PARTS.append((name, trunk([r for d in q for r in ([tdeg([d[:2]])[0]]*2 if len(d) > 2 else tdeg([d]))], .0042, .0016), ((0, P[:, 1].min()-.02, z[0]), (.20, P[:, 1].max()+.02, z[1])), .0028, PLATE))
 tone('abs0', [(2.2, 1.2965, 1), (9.5, 1.2855), (24, 1.2430, 1), (2.2, 1.2415, 1)]); tone('abs1', [(2.2, 1.2350, 1), (26, 1.2350, 1), (31.5, 1.2220), (31.5, 1.1840, 1), (2.2, 1.1805, 1)]); tone('abs2', [(2.2, 1.1740, 1), (31.5, 1.1775, 1), (30.5, 1.1220, 1), (2.2, 1.1180, 1)])
 tone('abs3', [(2.2, 1.1115, 1), (30.5, 1.1155, 1), (28, 1.040), (18, .985), (2.2, .948, 1)])
-for i in range(4): y = lambda a, d, i=i: float(np.interp(a, [31, 44, 62, 84], [1.239, 1.205, 1.160, 1.118]))-.0125-.0365*i-d; a0 = 35.5; tone(f'side{i}', [(a0, y(a0, 0), 1), (44, y(44, 0)), (62, y(62, 0)), (82-3*i, y(82-3*i, 0), 1), (80-3*i, y(80-3*i, .029), 1), (62, y(62, .029)), (44, y(44, .029)), (a0, y(a0, .029), 1)])
-add('back', [(.026, 1.530), (.110, 1.535), (.172, 1.490), (.176, 1.400), (.150, 1.290), (.110, 1.200), (.070, 1.150), (.026, 1.165)], .0050, True); add('backlow', [(.026, 1.150), (.066, 1.134), (.104, 1.180), (.128, 1.140), (.132, 1.060), (.090, 1.010), (.026, .990)], .0044, True)
+for i in range(3): y = lambda a, d, i=i: float(np.interp(a, [31, 44, 62, 84], [1.239, 1.205, 1.160, 1.118]))-.0125-.0365*i-d; a0 = 35.5; tone(f'side{i}', [(a0, y(a0, 0), 1), (44, y(44, 0)), (62, y(62, 0)), (82-3*i, y(82-3*i, 0), 1), (80-3*i, y(80-3*i, .029), 1), (62, y(62, .029)), (44, y(44, .029)), (a0, y(a0, .029), 1)])
+BK = (-.24, .06)                                               # behind him the same language: plates that fall away from the spine like the fork falls from the breastbone
+tone('scap', [(167, 1.522, 1), (150, 1.529), (129, 1.511, 1), (113, 1.463, 1), (118, 1.408), (140, 1.374, 1), (167, 1.396, 1)], BK); tone('lat', [(167, 1.386, 1), (141, 1.364), (119, 1.396, 1), (103, 1.382, 1), (100, 1.305), (112, 1.238, 1), (140, 1.264), (167, 1.292, 1)], BK)
+tone('latlow', [(167, 1.282, 1), (140, 1.254), (112, 1.228, 1), (106, 1.166, 1), (136, 1.180), (167, 1.206, 1)], BK)
+for i in range(3): tone(f'loin{i}', [(167, 1.196-.049*i, 1), (138, 1.170-.047*i), (108, 1.154-.046*i, 1), (108, 1.119-.045*i, 1), (138, 1.133-.047*i), (167, 1.157-.049*i, 1)], BK)
+BELT = lambda p: np.interp(np.abs(np.degrees(np.arctan2(p[..., 0], p[..., 2]+.015))), [0, 12, 30, 60, 90, 130, 180], [.929, .937, .966, 1.000, 1.017, 1.015, 1.004])
+belt = lambda p: np.maximum(np.abs(p[..., 1]-BELT(p))-.0105, np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235); PARTS.append(('midbelt', both(G(.0078), belt, .0022), ((-.21, .90, -.20), (.21, 1.05, .16)), .0030, GUN)); PARTS[-1][1].reg = belt
+tone('hip', [(37, .957, 1), (60, .982), (90, 1.000, 1), (121, 1.000, 1), (125, .952), (106, .902, 1), (80, .886, 1), (55, .912)], (-.20, .14)); tone('seat', [(171, .984, 1), (150, .996), (131, .998, 1), (131, .950), (140, .896, 1), (158, .872), (172, .900, 1)], BK)
+PARTS.append(('midcup', trunk([r for d in ((0, .9125), (22, .934, 1), (29, .922, 1), (15, .874, 1), (0, .862), (-15, .874, 1), (-29, .922, 1), (-22, .934, 1)) for r in ([tdeg([d[:2]])[0]]*(len(d)-1))], .0042, .0016), ((-.10, .84, -.02), (.10, .96, .14)), .0028, PLATE))
 for i in range(9): add(f'spine{i}', [(.0, 1.500-.056*i), (.018, 1.494-.056*i), (.018, 1.454-.056*i), (.0, 1.448-.056*i)], .0085, True, GUN)
 def addl(name, B, d, R, pts, g, m=PLATE, base=None): PARTS.append((name, limb(B, d, R, pts, g, base), around(B.a, B.b, .12), .0034, m))
 addl('shoulder', UA, (1, 0, .15), .06, [(-.074, .016), (-.048, -.026), (0, -.045), (.048, -.026), (.074, .016), (.056, .074), (0, .116), (-.056, .074)], .0052)
 addl('upper', UA, (1, 0, .10), .05, [(-.046, .118), (0, .150), (.046, .118), (.050, .200), (.022, .246), (-.022, .246), (-.050, .200)], .0044)
 addl('gaunt', FA, (1, 0, .1), .045, [(-.104, .070), (-.050, .040), (.050, .040), (.104, .070), (.098, .235), (.050, .246), (-.050, .246), (-.098, .235)], .0070); addl('ridge', FA, (1, 0, .1), .045, [(-.020, .030), (.020, .030), (.028, .120), (.010, .225), (-.010, .225), (-.028, .120)], .0125, GUN)
 addl('thigh', TH, (.7, 0, 1), .08, [(-.050, .110), (.020, .072), (.085, .060), (.120, .110), (.122, .250), (.080, .365), (.014, .385), (-.030, .310), (-.052, .200)], .0050)
-addl('thigh2', TH, (1, 0, .1), .08, [(-.004, .130), (.030, .110), (.036, .270), (.012, .335), (-.012, .250)], .0092, GUN)
+addl('thighout', TH, (.7, 0, 1), .08, C2((-.072, .118, 1), (-.115, .098, 1), (-.170, .118), (-.182, .200), (-.162, .300, 1), (-.115, .345), (-.052, .366, 1), (-.056, .305), (-.074, .205)), .0050); addl('ham', TH, (-.10, 0, -1), .08, C2((-.052, .128, 1), (.020, .112), (.070, .140, 1), (.072, .260), (.045, .350, 1), (0, .322), (-.040, .345, 1), (-.056, .240)), .0046)
 addl('knee', SN, (.05, 0, 1), .05, [(-.034, -.040), (0, -.056), (.034, -.040), (.040, .010), (.020, .050), (0, .058), (-.020, .050), (-.040, .010)], .0100)
 addl('shin', SN, (.05, 0, 1), .05, [(-.050, .070), (0, .078), (.050, .070), (.064, .170), (.048, .320), (.022, .372), (-.022, .372), (-.048, .320), (-.064, .170)], .0064); addl('shin2', SN, (.05, 0, 1), .05, [(-.012, .090), (.012, .090), (.017, .210), (0, .350), (-.017, .210)], .0110, GUN)
 addl('calf', SN, (.05, 0, -1), .05, [(-.056, .060), (0, .040), (.056, .060), (.060, .180), (.030, .290), (0, .310), (-.030, .290), (-.060, .180)], .0050)
@@ -55,21 +62,23 @@ def helmet():
     cheek = poly(spline([(.030, -.074), (.047, -.034), (.071, -.006), (.082, -.010), (.076, -.050), (.050, -.096), (.030, -.104)], 4)); P['cheek'] = (both(both(grow(base, .0040), lambda p: cheek(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)), .002), lambda p: -.004-p[..., 2], .002), GUN); return P, base
 FIN0, FIN1 = -.012, .242                                       # heights where a fin starts (buried) and ends (a point), in head space
 def fin_at(t):                                                 # centre line and half sizes at t = 0..1: broad at the temple, swept back and a little outward, straight to a sharp tip
-    t = np.asarray(t, float); u = np.clip((t-.10)/.90, 0, 1); return np.stack([.0630+.026*t+.052*t*t, FIN0+(FIN1-FIN0)*t, .004-.232*t**1.12], -1), .0225*(1-u)**.90, .0540*(1-u)**.80
+    t = np.asarray(t, float); u = np.clip((t-.10)/.90, 0, 1); return np.stack([.0560+.034*t+.052*t*t, FIN0+(FIN1-FIN0)*t, .002-.232*t**1.12], -1), .0370*(1-u)**.92, .0680*(1-u)**.82
 def _blade(p, g):                                              # the same fin as a distance field: a four-sided spike
-    t = np.clip((p[..., 1]-FIN0)/(FIN1-FIN0), 0, 1); c, w, d = fin_at(t); q = np.abs(p-c); return np.maximum(np.maximum((q[..., 0]+q[..., 2]*.46-w)*.80, p[..., 1]-FIN1), FIN0-p[..., 1])-g
-def fin_mesh(n=9, side=1):                                     # and as a crisp low mesh for the game: flat faces, true edges
-    t = np.concatenate([np.linspace(0, .9, n-1), [1]]); c, w, d = fin_at(t); K = [c+V(0, 0, 1)*d[:, None], c+V(1, 0, 0)*w[:, None], c-V(0, 0, 1)*d[:, None], c-V(1, 0, 0)*w[:, None]]; v, T, N = [], [], []
+    t = np.clip((p[..., 1]-FIN0)/(FIN1-FIN0), 0, 1); c, w, d = fin_at(t); q = np.abs(p-c); return np.maximum(np.maximum((q[..., 0]+q[..., 2]*.54-w)*.76, p[..., 1]-FIN1), FIN0-p[..., 1])-g
+def loft(C, A, B):                                             # a crisp four-sided spike: centres and two half axes per ring; flat faces, true edges
+    n = len(C); K = [C+A, C+B, C-A, C-B]; v, T, N = [], [], []
     for k in range(4):
-        A_, B_ = K[k], K[(k+1) % 4]; al = np.gradient((A_+B_)/2, axis=0); ac = np.repeat((B_-A_)[:1], n, 0); m = np.cross(al, ac); m /= length(m)[:, None]; m *= np.sign((m*((A_+B_)/2-c+1e-9)).sum(1)[:1].sum()) or 1; b = len(v)*2*n
-        v.append(np.concatenate([A_, B_])); N.append(np.concatenate([m, m])); i = np.arange(n-1); T += [np.stack([i, i+1, i+n+1], 1)+b, np.stack([i, i+n+1, i+n], 1)+b]
-    v, T, N = np.concatenate(v)*V(side, 1, 1), np.concatenate(T), np.concatenate(N)*V(side, 1, 1); return v, orient(v, T, N), N
+        P, Q = K[k], K[(k+1) % 4]; al = np.gradient((P+Q)/2, axis=0); m = np.cross(al, np.repeat((Q-P)[:1], n, 0)); m /= length(m)[:, None]; m *= np.sign((m[0]*((P+Q)/2-C)[0]).sum()) or 1; b = 2*n*k; i = np.arange(n-1)
+        v.append(np.concatenate([P, Q])); N.append(np.concatenate([m, m])); T += [np.stack([i, i+1, i+n+1], 1)+b, np.stack([i, i+n+1, i+n], 1)+b]
+    v, T, N = np.concatenate(v), np.concatenate(T), np.concatenate(N); return v, orient(v, T, N), N
+def fin_mesh(n=9, side=1): t = np.concatenate([np.linspace(.16, .9, n-1), [1]]); c, w, d = fin_at(t); v, T, N = loft(c, V(0, 0, 1)*d[:, None], V(1, 0, 0)*w[:, None]); v, N = v*V(side, 1, 1), N*V(side, 1, 1); return v, orient(v, T, N), N
+ROOT = lambda p: np.maximum(_blade(p, .0004)+.13*np.clip(p[..., 1]-.045, 0, 1), p[..., 1]-.105)      # the low end of a fin as a form that melts into the shell and dies away inside the crisp blade
 def fin_line(n=12): t = np.linspace(.30, .97, n); c, w, d = fin_at(t); return c-V(0, 0, 1)*(d+.0006)[:, None], np.tile(V(0, -.55, -.83), (n, 1)), np.linspace(.0050, .0014, n)      # light on the trailing edge
 HELMET, HBASE = helmet(); HBOX = ((-.165, -.14, -.245), (.165, .250, .14))
 
 # ---- the helmet face for the game: an outline filled with rings and set on the helmet, so its edge is one clean line
 VIS = spline([(0, .044), (.026, .038), (.060, .046), (.072, .030), (.066, -.004), (.040, -.030), (.024, -.066), (0, -.074)], 6, False)
-CHK = spline([(.032, -.076), (.048, -.036), (.0715, -.008), (.0815, -.012), (.076, -.050), (.050, -.094), (.032, -.102)], 5)
+CHK = spline([(.032, -.076), (.047, -.037), (.0665, -.010), (.0735, -.015), (.0665, -.050), (.046, -.088), (.032, -.099)], 5)
 def onhead(q):
     z = np.full(len(q), .2)
     for _ in range(80): z -= np.maximum(HBASE(np.stack([q[:, 0], q[:, 1], z], 1)), 1e-6)*.7
@@ -77,6 +86,7 @@ def onhead(q):
 def disc(out, lift, rings=7, c=None):
     out = np.asarray(out); c = out.mean(0) if c is None else np.array(c); n = len(out); P, N = onhead(np.concatenate([[c]]+[c+(out-c)*r for r in np.linspace(0, 1, rings+1)[1:]])); v = P+N*lift; e = v[-n:]-N[-n:]*(lift+.003); m = np.cross(N[-n:], np.roll(v[-n:], -1, 0)-np.roll(v[-n:], 1, 0)); m /= length(m)[:, None]; m *= np.sign((m*(v[-n:]-v[0])).sum(1))[:, None]
     i = np.arange(n); j = (i+1) % n; T = [np.stack([0*i, 1+i, 1+j], 1)]+[np.concatenate([np.stack([1+k*n+i, 1+k*n+n+i, 1+k*n+n+j], 1), np.stack([1+k*n+i, 1+k*n+n+j, 1+k*n+j], 1)]) for k in range(rings-1)]; b = len(v); T.append(np.concatenate([np.stack([b+i, b+n+i, b+n+j], 1), np.stack([b+i, b+n+j, b+j], 1)])); v, N, T = np.concatenate([v, v[-n:], e]), np.concatenate([N, m, m]), np.concatenate(T); return v, orient(v, T, N), N
+HFORM = lambda p: union(HBASE, ax(ROOT), k=.030)(p)
 def face_parts():                                              # (vertices, triangles, normals, material), and the rim line of the glass
     full = np.concatenate([VIS, VIS[-2:0:-1]*V(-1, 1)]); P, N = onhead(np.concatenate([full, full[:1]])); L = [(*disc(full, .0010, 7, (0, -.002)), GLASS)]
     for s in (1, -1): L.append((*disc(CHK*V(s, 1), .0026, 4), GUN))

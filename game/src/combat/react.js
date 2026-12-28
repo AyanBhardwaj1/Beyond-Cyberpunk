@@ -13,18 +13,20 @@ export function createReact(W, C) {
   const weightOf = a => a.weight ?? FIGURES[a.figure]?.weight ?? 1, isHero = a => a === W.hero;
 
   // start a reaction. secs overrides the table; dir is the way the force went (unit x, z)
-  C.react = (a, name, secs, dx = 0, dz = 0, face) => {
+  // machines (actor.foe, src/foes) are never posed, thrown or laid down like people: their controller hears about it and decides
+  const machine = {}, tellFoe = (a, name, secs, dx, dz, speed) => { a.foe.react?.(name, secs, dx, dz, speed); return machine; };
+  C.react = (a, name, secs, dx = 0, dz = 0, face) => { if (a.foe) return tellFoe(a, name, secs, dx, dz);
     const old = a.act, front = FALLS[name] && (face ?? old?.face ?? 1) < 0; a.act = { react: true, name, clip: name === 'hurt_right' ? 'hurt_left' : front ? name+'_front' : name, mirror: name === 'hurt_right', face: face ?? old?.face ?? 1, aim: undefined, t: 0, secs: secs ?? REACTIONS[name].secs, dx, dz, y0: old?.react && old.y0 !== undefined && !a.grounded ? old.y0 : a.p[1], free: false, gravity: undefined, bowl: null, line: null, still: false };
     a.seams = a.seams0 ?? 1; a.state = isHero(a) ? 'down' : name; C.pose.start(a, a.act, name === 'lying' || name === 'out' ? .12 : name === 'rise' ? .1 : .05); return a.act;
   };
   const side = (a, dx, dz) => { const r = wrap(Math.atan2(-dx, -dz)-a.yaw); return Math.abs(r) < .9 ? 'hurt_front' : Math.abs(r) > 2.25 ? 'hurt_back' : r > 0 ? 'hurt_left' : 'hurt_right'; };
-  C.stagger = (a, secs, dx, dz) => { a.stun = Math.max(a.stun ?? 0, secs); return C.react(a, side(a, dx, dz), secs, dx, dz); };
+  C.stagger = (a, secs, dx, dz) => { if (a.foe) return tellFoe(a, 'hurt_front', secs, dx, dz); a.stun = Math.max(a.stun ?? 0, secs); return C.react(a, side(a, dx, dz), secs, dx, dz); };
   // knock off the feet: speed along (dx, dz), lift up
-  C.throwBody = (a, speed, lift, dx, dz, bowl) => { const w = weightOf(a); a.v[0] = dx*speed/w; a.v[2] = dz*speed/w; a.v[1] = lift > 0 ? lift/Math.sqrt(w) : lift; if (lift > 0) a.grounded = false; const back = a.act?.react && !UP[a.act.name] ? a.act.face : Math.abs(wrap(Math.atan2(-dx, -dz)-a.yaw)) < 1.75 ? 1 : -1, r = C.react(a, 'thrown', undefined, dx, dz, back); r.bowl = bowl ? [a] : null; if (speed > .5) r.aim = back > 0 ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz); a.stun = 1; return r; };
+  C.throwBody = (a, speed, lift, dx, dz, bowl) => { if (a.foe) return tellFoe(a, 'thrown', undefined, dx, dz, speed); const w = weightOf(a); a.v[0] = dx*speed/w; a.v[2] = dz*speed/w; a.v[1] = lift > 0 ? lift/Math.sqrt(w) : lift; if (lift > 0) a.grounded = false; const back = a.act?.react && !UP[a.act.name] ? a.act.face : Math.abs(wrap(Math.atan2(-dx, -dz)-a.yaw)) < 1.75 ? 1 : -1, r = C.react(a, 'thrown', undefined, dx, dz, back); r.bowl = bowl ? [a] : null; if (speed > .5) r.aim = back > 0 ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz); a.stun = 1; return r; };
 
   // ---- one hit on a Choir member (or civilian, who are only ever pushed). o: { move, damage, push, lift, stun, kind, effect, beat, p }
   C.strike = (from, to, o, dx, dz) => {
-    if (to.dead || to.act?.name === 'held' || to.act?.name === 'hoisted') return false;
+    if (to.dead || to.act?.name === 'held' || to.act?.name === 'hoisted') return false; if (to.foe) return to.foe.struck?.(from, o, dx, dz) ?? false;
     const w = weightOf(to), beat = o.beat ? 1.5 : 1, heavy = o.kind !== 'light', floor = floored(to); let dmg = (o.damage ?? 0)*beat*(o.scale ?? 1); const stun = (o.stun ?? .4)*(o.beat ? 1.25 : 1);
     if (to.team !== 'choir') { to.v[0] += dx*2; to.v[2] += dz*2; return false; }
     // heavy figures keep going through light hits until their balance is gone
@@ -58,7 +60,7 @@ export function createReact(W, C) {
   };
   C.finish = (a, from, p) => { a.dead = true; a.hp = 0; W.emit('down', { actor: a, from, p }); };
   // put someone on the ground, for good or for a while
-  C.lay = (a, out, dx = 0, dz = 0, face, clip) => { const r = C.react(a, out || a.dead ? 'out' : 'lying', undefined, dx, dz, face); if (clip) r.clip = clip; if (!out && !a.dead) a.stun = r.secs+.4; return r; };
+  C.lay = (a, out, dx = 0, dz = 0, face, clip) => { if (a.foe) return tellFoe(a, out ? 'out' : 'lying', undefined, dx, dz); const r = C.react(a, out || a.dead ? 'out' : 'lying', undefined, dx, dz, face); if (clip) r.clip = clip; if (!out && !a.dead) a.stun = r.secs+.4; return r; };
 
   const slow = (a, k, dt) => { const f = Math.exp(-k*dt); a.v[0] *= f; a.v[2] *= f; };
   const carry = (a, dt, g) => { if (isHero(a)) a.act.gravity = g; else moveActor(W.city.solid, a, dt, { gravity: g }); };

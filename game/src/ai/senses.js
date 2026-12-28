@@ -7,7 +7,7 @@ export function createSenses(W) {
   const S = { black, bright, light: 0, exposure: 0, torchlit: 0, torches: [], best: 0,
     // how easy the hero is to see right now, 0..1; called ten times a second
     measure(H, dt) {
-      q[0] = H.p[0]; q[1] = H.p[1]+1; q[2] = H.p[2]; const l = W.city.lightAt(q); S.light += (l-S.light)*Math.min(1, dt*7); let t = 0; const still = SEE.beam+(1-SEE.beam)*clamp((hypot(H.v[0], H.v[1], H.v[2])-.4)/2.2); for (const c of S.torches) { if (c.on < .3) continue; let k = S.inBeam(c, q); if (k > .05 && still < 1) k *= Math.max(still*(H.crouch ? .6 : 1), smooth(SEE.touch+1.6, SEE.touch, hypot(c.p[0]-q[0], c.p[2]-q[2])));      // a torch finds movement. Hold still and it slides over you, unless it is right on top of you
+      q[0] = H.p[0]; q[1] = H.p[1]+1; q[2] = H.p[2]; const l = W.city.lightAt(q); S.light += (l-S.light)*Math.min(1, dt*7); let t = 0; const still = SEE.beam+(1-SEE.beam)*clamp((hypot(H.v[0], H.v[1], H.v[2])-.4)/2.2); for (const c of S.torches) { if (c.on < .3) continue; let k = S.inBeam(c, q); if (k > .05 && still < 1 && !c.sure) k *= Math.max(still*(H.crouch ? .6 : 1), smooth(SEE.touch+1.6, SEE.touch, hypot(c.p[0]-q[0], c.p[2]-q[2])));      // c.sure: this light sees everything. A torch finds movement. Hold still and it slides over you, unless it is right on top of you
         if (k > .05 && solid.clear(c.p, q, thin)) t = Math.max(t, k*c.on); }
       S.torchlit = t; const seenIn = Math.max(smooth(black, bright, S.light), t*.95), sp = H.speed ?? hypot(H.v[0], H.v[1], H.v[2]), move = SEE.still+(1-SEE.still)*clamp(sp/5)+.25*clamp((sp-7)/12);
       S.exposure = clamp((SEE.dark+(1-SEE.dark)*seenIn)*(H.crouch ? SEE.crouch : 1)*move*(H.gliding ? SEE.glide : 1)); return S.exposure;

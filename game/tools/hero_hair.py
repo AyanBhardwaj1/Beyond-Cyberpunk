@@ -1,7 +1,8 @@
 """Reid's hair: short sides, a longer top swept up and back with a loose lock. Curves for the beauty pictures, tapered locks for the game.
 Everything is in head space (eye line y = 0, x = his left, z forward, metres)."""
 import numpy as np
-from hero_form import V, base, HEADF, UPL, LOL, EYE, ER, length, normals, spline, ndimage
+from hero_form import V, HEADF, UPL, LOL, EYE, ER, HO, length, normals, spline, smin, base as _skull, _NK
+base = lambda p: smin(_skull(p), _NK(p+HO), .018)              # what the hair grows on: skull and nape, no ears
 S_ = lambda x, a, b: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1))
 def unit(v): return v/np.maximum(length(v)[..., None], 1e-9)
 def nrm(p, e=.002): return normals(base, p, e)
@@ -16,9 +17,9 @@ def scatter(n, rng, lo=.0):                                    # even scatter ov
 PART = -.0310                                                  # parting on his right
 def topness(p): return S_(p[:, 1], .064+.012*S_(-p[:, 2], -.02, .06), .080+.010*S_(-p[:, 2], -.02, .06))*S_(p[:, 2], -.100, -.070)
 def height(p):                                                 # how far the hair stands off the skull
-    x, z = np.abs(p[:, 0]), p[:, 2]; return (.0085+.0235*S_(z, -.005, .060)+.0055*S_(z, -.07, .01))*(1-.60*S_(x, .030, .058))
+    x, z = np.abs(p[:, 0]), p[:, 2]; return (.0085+.0235*S_(z, -.005, .060)+.0055*S_(z, -.07, .01))*(1-.60*S_(x-.006*np.sign(p[:, 0]), .026, .056))
 def flow(p):
-    fr = S_(p[:, 2], .0, .07); s = np.where(p[:, 0] > PART, 1, -1); x = p[:, 0]; return unit(np.stack([.16+.12*fr*s+.06*s+3.0*x*(1-fr), -.10*np.ones(len(p)), -np.ones(len(p))], 1))
+    fr = S_(p[:, 2], .0, .07); s = np.clip((p[:, 0]-PART)/.010, -.35, 1); x = p[:, 0]; return unit(np.stack([.10+.22*fr*s+.04*s+3.0*x*(1-fr), -.10*np.ones(len(p)), -np.ones(len(p))], 1))
 def ride(p, L, k, H, turn=0, wave=0, phase=0, lift=1):         # walk along the skull with the flow, at a height that rises then settles
     P = np.empty((len(p), k, 3)); q = p.copy(); f0 = flow(p); u = np.linspace(0, 1, k); L, H = np.broadcast_to(L, len(p)), np.broadcast_to(H, len(p)); turn = np.broadcast_to(turn, len(p))
     for i, s in enumerate(u):
@@ -50,7 +51,7 @@ def front(x, y):                                               # drop points at 
     z = np.full(len(x), .125); s = np.abs(x)
     for _ in range(50): z = z-np.maximum(HEADF(np.stack([s, y, z], 1)), 1e-6)*.85
     return np.stack([x, y, z], 1)
-BROW = np.array([(.0115, .0142, .0060), (.0190, .0158, .0067), (.0280, .0178, .0064), (.0380, .0192, .0056), (.0460, .0182, .0045), (.0550, .0150, .0021)])     # x, centre height, half thickness
+BROW = np.array([(.0120, .0146, .0052), (.0190, .0160, .0061), (.0280, .0180, .0060), (.0380, .0194, .0053), (.0460, .0182, .0045), (.0550, .0150, .0021)])     # x, centre height, half thickness
 def brows(rng, n=2600):
     t = rng.random(n)**.95; x = .0115+t*.0435; c, h = np.interp(x, BROW[:, 0], BROW[:, 1]), np.interp(x, BROW[:, 0], BROW[:, 2]); v = np.clip(rng.normal(size=n)*.45, -1, 1); y = c+v*h; s = np.where(rng.random(n) < .5, 1, -1); p = front(x*s, y); m = normals(HEADF, p, .0015)
     lean = S_(x, .012, .024); d = np.stack([s*(.25+.95*lean), (1-lean)*.95+lean*(.18-.50*v-.55*S_(t, .55, 1)), 0*x], 1)+rng.normal(size=(n, 3))*.10; d = unit(d-m*(d*m).sum(1)[:, None]); ln = (.0052+.0030*rng.random(n))*(1-.35*t); u = np.linspace(0, 1, 6); return np.stack([p-m*.0004+d*(ln*q)[:, None]+m*(.0032*q*(1-q)+.0004*q) for q in u], 1)
@@ -61,7 +62,7 @@ def beard(rng, n=14000):
     for _ in range(16): r -= HEADF((c+d*r[:, None])*1.)*.8
     p = c+d*r[:, None]; w = stubble(p); m = rng.random(len(p)) < w; p = p[m][:n]; e = normals(HEADF, p, .001); g = unit(e*.75+V(0, -.75, .1)+rng.normal(size=p.shape)*.22); return np.stack([p-e*.0002, p+g*.0005, p+g*.0010], 1)
 def stubble(p):                                                # 0..1: where a day of beard shows
-    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; jaw = S_(-y-.62*np.maximum(.052-x, -.02)*0, .036, .066)*S_(-y, .026+.40*np.maximum(.052-x, 0), .062+.30*np.maximum(.052-x, 0))**1.3; lipz = S_(np.maximum(np.abs(y+.069)/.0125, x/.0285), .92, 1.12); tash = .85*S_(-y, .046, .050)*S_(-x, -.029, -.022)*(y > -.066); side = S_(x, .054, .062)*S_(z, -.004, .004)*S_(-y, -.004, .02)*S_(-z, -.040, -.026)
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; jaw = S_(-y-.62*np.maximum(.052-x, -.02)*0, .029, .070)*S_(-y, .026+.40*np.maximum(.052-x, 0), .062+.30*np.maximum(.052-x, 0))**1.3; lipz = S_(np.maximum(np.abs(y+.069)/.0125, x/.0285), .92, 1.12); tash = .85*S_(-y, .046, .050)*S_(-x, -.029, -.022)*(y > -.066); side = S_(x, .054, .062)*S_(z, -.004, .004)*S_(-y, -.004, .02)*S_(-z, -.040, -.026)
     return np.clip(np.maximum(np.maximum(jaw, tash), side), 0, 1)*lipz*S_(z, -.012, .002)*(1-.0*x)
 # ================================================================ the game version: a bare head of about 13,000 triangles
 # from hero_hair import GAME_PALETTE, bare_head;  PALETTE += GAME_PALETTE;  bare_head(F, skin=5, first=8, bones=bw)      F is a rig.Figure
@@ -92,27 +93,27 @@ def game_hair(seed=11):                                        # cap, long locks
     from figure import mesh, decimate, orient, snap
     rng = np.random.default_rng(seed); out = []
     cap = lambda p: base(p)-(.0014+.34*(S_(edge(p.reshape(-1, 3)), .0, .030)*height(p.reshape(-1, 3))*topness(p.reshape(-1, 3))).reshape(p.shape[:-1])+.0022*S_(edge(p.reshape(-1, 3)), 0, .02).reshape(p.shape[:-1]))
-    v, t = mesh(cap, (-.095, -.075, -.13), (.095, .15, .10), .0045); k = (edge(v) > .0016)[t].all(1); from figure import compact; t, v = compact(t[k], v); v, t = decimate(v, t, 1100); n = normals(cap, v, .002); out.append((v, orient(v, t, n), n, HAIR))
-    lp, G = locks(rng, 330, 9); keep = []
+    v, t = mesh(cap, (-.095, -.075, -.13), (.095, .15, .10), .0045); k = (edge(v) > .0016)[t].all(1); from figure import compact; t, v = compact(t[k], v); v, t = decimate(v, t, 700); n = normals(cap, v, .002); out.append((v, orient(v, t, n), n, HAIR))
+    lp, G = locks(rng, 330, 8); keep = []
     for i in range(len(lp)):
-        if all(((lp[i]-lp[j])**2).sum() > .0072**2 for j in keep): keep.append(i)
-    prof = np.interp(np.linspace(0, 1, 9), [0, .15, .55, .85, 1], [.75, 1, .92, .45, .05])
+        if all(((lp[i]-lp[j])**2).sum() > .0076**2 for j in keep): keep.append(i)
+    prof = np.interp(np.linspace(0, 1, 8), [0, .15, .55, .85, 1], [.75, 1, .92, .45, .05])
     for i in keep:
-        C = G[i][[0, 1, 2, 3, 4, 5, 6, 7, 8]]; n = nrm(C); v, t, m = blade(C, n, prof*(.0062+.0022*rng.random()), .0030); m = unit(m*.7+np.repeat(n, 3, 0)[:len(m)]*.5); out.append((v, orient(v, t, m), m, SHINE if rng.random() < .22 else HAIR))
+        C = G[i]; n = nrm(C); v, t, m = blade(C, n, prof*(.0062+.0022*rng.random()), .0030); m = unit(m*.7+np.repeat(n, 3, 0)[:len(m)]*.5); out.append((v, orient(v, t, m), m, SHINE if rng.random() < .22 else HAIR))
     p = scatter(5200, rng, .002); p = p[topness(p) < .35]; keep = []
     for i in range(len(p)):
-        if all(((p[i]-p[j])**2).sum() > .0074**2 for j in keep): keep.append(i)
+        if all(((p[i]-p[j])**2).sum() > .0092**2 for j in keep): keep.append(i)
     p = p[keep]; e = edge(p); up = S_(p[:, 1], -.02, .062); back = S_(-p[:, 2], .02, .09)
     for i in range(len(p)):
         c = p[i:i+1]; d = np.array([[0, -.75-.35*back[i], -.75+.55*back[i]]])+rng.normal(size=(1, 3))*.10; L = .021+.013*up[i]; C = []
         for s in range(4): m = nrm(c); C.append((c+m*(.0010+(.0026+.0030*up[i])*[.3, 1, .9, .35][s]*S_(e[i], -.002, .012)))[0]); f = unit(d-m*(d*m).sum(1)[:, None]); c = c+f*L/3; c = c-nrm(c)*base(c)[:, None]
-        C = np.array(C); n = nrm(C); v, t, m = blade(C, n, np.array([.0026, .0038, .0032, .0003])*(.8+.5*rng.random()), .0010); m = unit(m*.28+np.repeat(n, 3, 0)[:len(m)]); out.append((v, orient(v, t, m), m, HAIR))
+        C = np.array(C); n = nrm(C); v, t, m = blade(C, n, np.array([.0026, .0038, .0032, .0003])*(1.05+.5*rng.random()), .0010); m = unit(m*.28+np.repeat(n, 3, 0)[:len(m)]); out.append((v, orient(v, t, m), m, HAIR))
     for C, w in LOOSE:
         for q in (0, 1): c = resample(spline(C, 8, False), 8)+np.linspace(0, 1, 8)[:, None]*(V(.0022, .0030, .0010)*q); n = unit(c-V(0, .045, .02)); v, t, m = blade(c, n, w*(.95-.35*q)*np.interp(np.linspace(0, 1, 8), [0, .3, .7, 1], [.8, 1, .62, .04]), .0026); out.append((v, orient(v, t, m), m, HAIR)); back_ = t[:, ::-1]; out.append((v-n.mean(0)*.0005, back_, -m, HAIR))
     return out
-def game_skin(step=.0014, tris=6600):                          # Yields (v, t, n, material); -1 is the skin itself
+def game_skin(step=.0014, tris=4800):                          # Yields (v, t, n, material); -1 is the skin itself
     from figure import mesh, decimate, orient, snap, compact, union, cone
-    from hero_form import SKINF as f, lipco, aperture
+    from hero_form import SKINF as f, EAR, lipco, aperture
     v, t = mesh(f, (-.1, -.165, -.125), (.1, .125, .125), step, slack=1.2); v = snap(f, v, 1); keep = ((edge(v) < .010) | (np.abs(v[:, 0]) > .0665))[t].any(1); t, v = compact(t[keep], v)          # nothing under the hair
     def lab(p):
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; L = np.zeros(len(p)); L[(z > .030) & (y > -.125) & (y < .050)] = 1; L[((np.abs(x-.032) < .019) & (np.abs(y-.001) < .013) & (z > .05)) | ((x < .020) & (y > -.050) & (y < -.024) & (z > .078)) | ((x < .029) & (np.abs(y+.069) < .0135) & (z > .068))] = 2; L[(x > .0685) & (np.abs(y+.010) < .036) & (np.abs(z+.016) < .032)] = 3; return L
@@ -121,7 +122,7 @@ def game_skin(step=.0014, tris=6600):                          # Yields (v, t, n
     def lip(p): x, dy, u, l = lipco(p); return np.where(p[:, 2] > .06, np.minimum(np.maximum(.0012, 1.02-np.where(dy > 0, u, l))*.006*0+(1.02-np.where(dy > 0, u, l))*.008, .0262-x), -.01)
     def brow(p): x = np.abs(p[:, 0]); c, h = np.interp(x, BROW[:, 0], BROW[:, 1]), np.interp(x, BROW[:, 0], BROW[:, 2]); return np.where(p[:, 2] > .03, np.minimum(np.minimum(h*.92-np.abs(p[:, 1]-c)+jag(p, .0005, 1500), x-.0120), .0545-x), -.01)
     def shade(p): return (stubble(p)-.42)*.012
-    def scalp(p): return np.where(np.abs(p[:, 0]) > .0665, -.01, edge(p)-.0004+jag(p, .0009, 900))
+    def scalp(p): return np.where(EAR(ab(p)) < .0012, -.01, edge(p)-.0004+jag(p, .0009, 900))
     def nostril(p): return np.where(p[:, 1] < -.036, (1.0-length((ab(p)-V(.0064, -.0432, .0940))/V(.0027, .0040, .0052)))*.003, -.01)
     M = np.full(len(t), -1)
     for g, m, only in ((shade, SHADE, None), (lip, LIPS, None), (brow, HAIR, None), (scalp, HAIR, None), (nostril, HAIR, None)):
