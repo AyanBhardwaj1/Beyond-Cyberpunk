@@ -25,7 +25,7 @@ def bump(P, c, s, d):                                         # move the landmar
 DEF = dict(width=1., length=1., height=1., cheek=0., cheekout=0., jaw=0., jawdrop=0., chin=0., chinw=0., chindrop=0., brow=0., fore=0., temple=0., full=0., orbit=0.,
     nose=1., nosew=1., nosel=0., bridge=0., bridgew=1., tip=0., tipr=1., alar=0., hump=0., flare=1., mouthw=25., upper=1., lower=1., lipz=1., bow=1., corner=0., mouthy=0., philtrum=1.,
     ipd=31.5, eyew=1., eyeh=1., tilt=1.8, lid=0., crease=1., hood=0., bag=0., fold=0., epi=0., ear=1., earout=0., neck=1., adam=0., scm=1., soft=1., eyez=60.)
-EYER = 12.2
+EYER = 12.2; EYEX = 1.17                                       # the eyeball, and how much wider than round its front reads
 
 def fit(P, lam=.35, n=(361, 721)):
     """Smooth radius over the sphere of directions, through the landmarks."""
@@ -64,11 +64,11 @@ class Face:
     # ---- eyes: curves of the open lids in front view, x measured from the eye centre toward the temple
     def lidline(F, x, up):
         c = F.c; w0, w1 = -14.3*c['eyew'], 14.8*c['eyew']; t = np.clip((x-w0)/(w1-w0), 0, 1); base = -.5*c['tilt']+c['tilt']*t
-        if up: return base+c['eyeh']*6.1*np.power(np.maximum(np.sin(np.pi*t**.86), 0), .74)+c['lid']*np.sin(np.pi*t)-c['epi']*1.0*gs(t-.12, .16)
-        return base-c['eyeh']*4.7*np.power(np.maximum(np.sin(np.pi*t**1.18), 0), .80)
+        if up: return base+c['eyeh']*5.0*np.power(np.maximum(np.sin(np.pi*t**.86), 0), .74)+c['lid']*np.sin(np.pi*t)-c['epi']*1.0*gs(t-.12, .16)
+        return base-c['eyeh']*5.7*np.power(np.maximum(np.sin(np.pi*t**1.18), 0), .80)
     def aperture(F, p):                                       # negative inside the opening
         c = F.c; x = p[..., 0]-F.E[0]; y = p[..., 1]-F.E[1]; w0, w1 = -14.3*c['eyew'], 14.8*c['eyew']; d = np.maximum(y-F.lidline(x, 1), F.lidline(x, 0)-y)*.86; return np.maximum(np.maximum(d, np.maximum(w0-x, x-w1)), F.sock(p))
-    def sock(F, p): k = length((p-F.E)/V(15.8*F.c['eyew'], 12.1, 12.0)); return (1-k)*12.0        # the wet floor the opening is cut down to
+    def sock(F, p): q = p-F.E; k = length(q/V(EYEX*11.9, 11.9, 11.8)); return np.maximum((1-k)*12.0, 3.0-q[..., 2])        # the wet floor the opening is cut down to
     # ---- mouth: the closed line and the two red borders
     def mouthline(F, x):
         c = F.c; w = c['mouthw']; a = np.abs(x)/w; return -64.4+c['mouthy']-.75*gs(a, .17)*c['bow']+.75*gs(a-.42, .24)+c['corner']*np.clip(a, 0, 1.2)**2.4
@@ -94,12 +94,12 @@ class Face:
         for s in (1, -1): f = cut(f, ellipsoid((s*6.9*w, -42.6-L*.8+c['tip']*.5, 90.5+(g-1)*7), (3.3*w, 4.6, 6.2), (.30, s*.30, s*.34)), 2.0)
         return f
     def ear(F, s=1):
-        c = F.c; e = c['ear']; M = rot_m((-.20, .50+c['earout'], -.06)); o = V(73.*c['width'], -9, -15.5); S = lambda f: (lambda p: f(((p*V(s, 1, 1)-o)@M)/e)*e)
+        c = F.c; e = c['ear']*.94; M = rot_m((-.20, .50+c['earout'], -.06)); o = V(73.*c['width'], -5, -15.5); S = lambda f: (lambda p: f(((p*V(s, 1, 1)-o)@M)/e)*e)
         key = np.array([[1.5, 2, 7.5], [4.5, 7, 3], [6.5, 14, 6], [6.2, 23, 9.5], [6.5, 30.5, 3.5], [8.0, 32, -6.5], [9.0, 25, -15.5], [9.2, 12, -18.6], [8.2, -2, -16.5], [6.6, -14, -11.5], [4.6, -22, -5.5]])
         H = CS(np.linspace(0, 1, len(key)), key)(np.linspace(0, 1, 22)); hel = union(*[cone(a, b, 2.35, 2.35) for a, b in zip(H[:-1], H[1:])], k=1.2)
         A = CS(np.linspace(0, 1, 6), np.array([[5.6, 22, -5], [6.8, 14, -9.0], [7.4, 4, -10.8], [6.8, -5, -8.6], [5.4, -11, -3], [4.4, -12.5, 2.5]]))(np.linspace(0, 1, 12)); an = union(*[cone(a, b, 2.5, 2.4) for a, b in zip(A[:-1], A[1:])], k=1.5)
-        plate = union(ellipsoid((3.2, 8, -4.5), (3.0, 24, 14.5)), ellipsoid((3.2, -14, -3), (3.0, 12, 9)), cone((-9, 3, -3), (0, 2, -4), 16, 12), k=6.); f = cut(plate, ellipsoid((8, .5, -1.6), (11.5, 12.5, 7.8)), 2.2); f = union(union(f, hel, k=2.4), an, k=2.6)
-        f = union(f, ellipsoid((4.2, -23, -.5), (3.6, 8.5, 7.2)), k=5.); f = union(f, ellipsoid((3.6, -3.5, 7.8), (2.9, 5.2, 3.0), (0, .3, 0)), k=3.); return S(f)
+        plate = union(ellipsoid((3.2, 8, -4.5), (3.0, 24, 14.5)), ellipsoid((3.2, -14, -3), (3.0, 12, 9)), cone((-9, 3, -3), (0, 2, -4), 16, 12), k=6.); f = cut(plate, ellipsoid((8, .5, -1.6), (11.5, 12.5, 7.8)), 2.2); f = union(union(f, hel, k=1.6), an, k=1.8)
+        f = union(f, ellipsoid((4.2, -22, -.8), (2.7, 7.8, 6.6)), k=4.); f = union(f, ellipsoid((3.6, -3.5, 7.8), (2.9, 5.2, 3.0), (0, .3, 0)), k=3.); return S(f)
     def neckf(F):
         c = F.c; n = c['neck']; m = c['scm']; X = lambda f: (lambda p: f(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)))
         col = union(cone((0, -40, -26), (0, -125, -30), 52*n, 48*n), cone((0, -125, -30), (0, -235, -48), 48*n, 58*n), k=10)
@@ -111,7 +111,7 @@ class Face:
             x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]; front = ss(20, 50, z); d = F.base(p); X = x-F.E[0]; Y = y-F.E[1]
             # soft modelling as a height over the surface: tear trough, folds, philtrum, chin
             h = c['bag']*1.5*gs((Y+10.5+.010*X*X)/3.6, 1)*gs(X/13, 1)-(.9+c['bag'])*gs((Y+15-.10*X+.012*X*X)/2.6, 1)*ss(17, 2, X)*ss(-17, -8, X); fx = 18+(-34-y)*.50
-            h += c['fold']*(-1.5*gs(x-fx-.5, 1.9)+1.3*gs(x-fx-7, 6))*ss(-74, -60, y)*ss(-32, -40, y); h += c['philtrum']*(.75*gs(x-4.6, 2.2)-.85*gs(x, 2.6))*ss(-44, -49, y)*ss(-62, -57, y); h += -1.1*gs(x/15, 1)*gs((y+83.5-c['mouthy'])/4.0, 1)
+            h += c['fold']*(-1.5*gs(x-fx-.5, 1.9)+1.3*gs(x-fx-7, 6))*ss(-74, -60, y)*ss(-32, -40, y); h += c['philtrum']*(.5*gs(x-4.6, 2.2)-.65*gs(x, 2.6))*ss(-44, -49, y)*ss(-62, -57, y); h += -1.1*gs(x/15, 1)*gs((y+83.5-c['mouthy'])/4.0, 1)
             d = smin(smin(d-h*front, neck(p), 16*c['soft']), nose(p), 6.5)
             near = (np.abs(y+65) < 26) & (x < 40) & (z > 40); lh = np.zeros_like(d)
             if near.any(): lh[near] = F.liph(x[near], y[near])

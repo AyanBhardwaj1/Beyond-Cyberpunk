@@ -1,7 +1,7 @@
 """Turns sculpted parts into the packed file the office loads: cuts the mouth, sets the bones, bakes soft shadowing, writes the bytes.
 
 Vertex, 28 bytes: position u16x3 inside the figure's box, jaw u8, lid i8 | normal (hair: strand direction) i16x2 octahedral | open direction i8x3, openness u8 |
-uv u16x2 | bones u8x3, material u8 | weights u8x3, tone u8. After the indices: a length and a WebP for the skin's colour, then one for its relief.
+uv u16x2 | bones u8x3, material u8 | weights u8x3, tone u8. Indices are 16 bit when they fit. After them: a length and a WebP for the skin's colour, then one for its relief.
 """
 import numpy as np, struct, io
 from figure import V, length, cone
@@ -11,7 +11,7 @@ from head import ss, gs
 BONES = ['root', 'pelvis', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'fingAL', 'fingBL', 'armR', 'foreR', 'handR', 'fingAR', 'fingBR', 'browL', 'browR']
 PARENT = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 8, 3, 11, 12, 13, 13, 5, 5]
 B = {n: i for i, n in enumerate(BONES)}
-SKIN, CLOTH, HAIR, EYE, PANTS, SHOE, GEAR, CHAIR, FRAME, CLOTH2, HAND, MOUTH, LOCK, METAL, CLOTH3, GLASS = range(16)
+SKIN, CLOTH, HAIR, EYE, PANTS, SHOE, GEAR, CHAIR, FRAME, CLOTH2, HAND, MOUTH, LOCK, METAL, CLOTH3, CAP = range(16)
 EY, ZH = 1.268, .012                                          # where the head's own origin sits, metres
 HINGE = V(0, -12, 0); LIDMAX = .86
 
@@ -73,7 +73,7 @@ class Figure:
     def strips(F, S, place, W, mat=HAIR, casts=.5, jaw=None, lid=None, flat=False):
         """Hair strips from hair.py. place: head millimetres to metres. W, jaw, lid: functions of the head position."""
         P, w = S['p'], S['w']; n, K, _ = P.shape; T = np.gradient(P, axis=1); T /= np.maximum(length(T)[..., None], 1e-9); s = np.cross(T, S['up']); s /= np.maximum(length(s)[..., None], 1e-9); nn = np.cross(s, T); q = np.stack([P-s*w[..., None], P+s*w[..., None]], 2).reshape(-1, 3); t = np.linspace(0, 1, K); e = np.floor(S['seed']*250)/256
-        uv = np.stack([np.stack([e+.0*0, e+1/300], 1)[:, None].repeat(K, 1), np.broadcast_to(t[None, :, None], (n, K, 2))], -1).reshape(-1, 2); i = (np.arange(n)[:, None]*K+np.arange(K-1)).reshape(-1)*2; tr = np.concatenate([np.stack([i, i+1, i+3], 1), np.stack([i, i+3, i+2], 1)]); ctr = V(0, 5, -12); vol = q-ctr; vol = vol/length(vol)[:, None]*.75+np.repeat(nn.reshape(-1, 3), 2, 0)*(1 if not flat else 0)*.55+np.repeat(S['up'].reshape(-1, 3), 2, 0)*.25
+        uv = np.stack([np.stack([e, e+np.clip(w.max(1)/3., .24, 1)/300], 1)[:, None].repeat(K, 1), np.broadcast_to(t[None, :, None], (n, K, 2))], -1).reshape(-1, 2); i = (np.arange(n)[:, None]*K+np.arange(K-1)).reshape(-1)*2; tr = np.concatenate([np.stack([i, i+1, i+3], 1), np.stack([i, i+3, i+2], 1)]); ctr = V(0, 5, -12); vol = q-ctr; vol = vol/length(vol)[:, None]*.75+np.repeat(nn.reshape(-1, 3), 2, 0)*(1 if not flat else 0)*.55+np.repeat(S['up'].reshape(-1, 3), 2, 0)*.25
         F.add(place(q), tr, np.repeat(T.reshape(-1, 3), 2, 0), mat, W(np.repeat(P.reshape(-1, 3), 2, 0)), uv, 0 if jaw is None else jaw(np.repeat(P[:, :1], K, 1).reshape(-1, 3).repeat(2, 0)), 0 if lid is None else lid(np.repeat(P[:, :1], K, 1).reshape(-1, 3).repeat(2, 0)), np.repeat(np.clip(S['shade']*.5, 0, 1), K*2), vol/length(vol)[:, None], casts, True)
     def bake(F, rays=40, reach=.22):
         from mathutils.bvhtree import BVHTree
@@ -95,13 +95,14 @@ class Figure:
                 for q in range(step): ao[j+q] = a; bent[j+q] = b if step == 1 else n[j+q]*.6+b*.4
             p['ao'], p['bent'] = ao, bent/np.maximum(length(bent)[:, None], 1e-9)
             if p['open'] is not None: p['ao'] = p['ao']*p['open']
+            if 'floor' in p: p['ao'] = np.maximum(p['ao'], p['floor'])
     def save(F, path, images):
         ps = sorted(F.parts, key=lambda p: p['mat'] in (HAIR,)); v = np.concatenate([p['v'] for p in ps]); lo, hi = v.min(0)-1e-4, v.max(0)+1e-4; a = np.zeros(len(v), dtype=[('p', 'u2', 3), ('j', 'u1'), ('l', 'i1'), ('n', 'i2', 2), ('b', 'i1', 3), ('o', 'u1'), ('uv', 'u2', 2), ('B', 'u1', 3), ('m', 'u1'), ('W', 'u1', 3), ('c', 'u1')]); cat = lambda k: np.concatenate([p[k] for p in ps])
         a['p'] = np.round((v-lo)/(hi-lo)*65535); a['j'] = np.round(np.clip(cat('jaw'), 0, 1)*255); a['l'] = np.round(np.clip(cat('lid'), -1, 1)*127); n = cat('n'); a['n'] = np.round(oct_(n/np.maximum(length(n)[:, None], 1e-9))*32767); a['b'] = np.round(cat('bent')*127); a['o'] = np.round(np.clip(cat('ao'), .02, 1)*255); a['uv'] = np.round(np.clip(cat('uv'), 0, 1)*65535)
         W = cat('W'); top = np.argsort(-W, 1)[:, :3]; w = np.take_along_axis(W, top, 1); w = w/w.sum(1, keepdims=True); q = np.round(w*255).astype(int); q[:, 0] += 255-q.sum(1); a['B'], a['W'] = top, q; a['m'] = np.concatenate([np.full(len(p['v']), p['mat']) for p in ps]); a['c'] = np.round(np.clip(cat('tone'), 0, 1)*255)
-        off = np.cumsum([0]+[len(p['v']) for p in ps]); I = [p['t']+o for p, o in zip(ps, off)]; split = sum(len(i)*3 for i, p in zip(I, ps) if p['mat'] != HAIR); I = np.concatenate(I).astype(np.uint32)
+        off = np.cumsum([0]+[len(p['v']) for p in ps]); I = [p['t']+o for p, o in zip(ps, off)]; split = sum(len(i)*3 for i, p in zip(I, ps) if p['mat'] != HAIR); I = np.concatenate(I).astype(np.uint16 if len(v) < 65536 else np.uint32); ni = I.size; I = np.append(I, I[:0] if I.size % 2 == 0 else I[-1:])
         with open(path, 'wb') as f:
-            f.write(struct.pack('<4I', len(v), I.size, 28, 0)); f.write(a.tobytes()); f.write(I.tobytes())
+            f.write(struct.pack('<4I', len(v), I.nbytes//4, 28, 0)); f.write(a.tobytes()); f.write(I.tobytes())
             for im in images: f.write(struct.pack('<I', len(im))); f.write(im+b'\0'*(-len(im) % 4))
-        return dict(lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), split=int(split), verts=len(v), tris=I.size//3)
+        return dict(lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), split=int(split), verts=len(v), tris=ni//3, wide=int(I.itemsize == 4))
 def webp(a, q): from PIL import Image; b = io.BytesIO(); Image.fromarray(a).save(b, 'WEBP', quality=q, method=6); return b.getvalue()
