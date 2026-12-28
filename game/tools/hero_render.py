@@ -1,4 +1,4 @@
-"""Beauty shots of the hero: python hero_render.py out.png face|close|side|full|mask|back [WxH] [samples]"""
+"""Beauty shots of the hero: python hero_render.py out.png portrait|face|close|side|full|mask|back [WxH] [samples]"""
 import warnings; warnings.filterwarnings('ignore')
 import bpy, sys, os, numpy as np
 from mathutils import Vector
@@ -6,7 +6,7 @@ import hero_form, hero_hair as hair
 from hero_suit import *
 from figure import tube, orient
 out, shot = sys.argv[1:3]; W_, H_ = map(int, (sys.argv[3] if len(sys.argv) > 3 else '700x900').split('x')); SPP = int(sys.argv[4]) if len(sys.argv) > 4 else 32
-CACHE = os.environ.get('HERO_CACHE', '/tmp'); MASK = shot in ('mask', 'back'); CLOSE = shot in ('close', 'side'); FACE = shot == 'face' or CLOSE; YAW = {'face': -.42, 'close': -.40, 'side': -1.10, 'full': -.40, 'mask': .50, 'back': 2.55}[shot]; TURN = {'face': .30, 'close': .30, 'side': .10, 'full': .34, 'mask': -.30, 'back': -.62}[shot]; NOD = -.05
+CACHE = os.environ.get('HERO_CACHE', '/tmp'); MASK = shot in ('mask', 'back'); CLOSE = shot in ('close', 'side'); BIG = shot == 'portrait'; FACE = shot == 'face' or CLOSE or BIG; YAW = {'portrait': -.36, 'face': -.42, 'close': -.40, 'side': -1.10, 'full': -.40, 'mask': .50, 'back': 2.55}[shot]; TURN = {'portrait': .24, 'face': .30, 'close': .30, 'side': .10, 'full': .34, 'mask': -.30, 'back': -.62}[shot]; NOD = -.05
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; rng = np.random.default_rng(4)
 R = lambda a: np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
 def place(v, n=None):                                          # turn the head on the neck, then the whole figure; engine axes to Blender axes
@@ -77,13 +77,14 @@ def head_parts():
     for q in hair.strands(r, int(26000*K), int(16000*K)): strands(q, hm, w)
     strands(hair.fine(r, int(2600*K)), hairmat(.90, .30), .000042); strands(hair.brows(r, int(2600*min(1, K*1.3))), hairmat(.90, .35), w*.95); strands(hair.lashes(r, True, 320), hm, .000062); strands(hair.lashes(r, False, 170), hm, .000045)
     if FACE: strands(hair.beard(r, 11000), hairmat(.85, .4), .000040)
+WET = []
 for nm, f, box, st, m in PARTS:
     if FACE and box[1][1] < 1.40: continue
     if FACE and nm in ('gloves',): continue
-    if nm == 'suit' and FACE: nm = 'suitF'
+    if nm == 'suit' and FACE: v, t, n = own('suitF', f, ((-.36, 1.30, -.20), (.36, 1.66, .16)), .0030); obj('suitF', place(v), t, MATS[m], place(v, n)[1]); WET.append((v, t, n)); continue
     if nm == 'collar' and not MASK:                                 # open at the throat
         v, t, n = own('collarF', both(both(cone((0, 1.700, -.024), (0, 1.560, -.036), .0690, .0840), lambda p: p[..., 1]-1.612+.34*np.maximum(p[..., 2]+.02, 0), .003), lambda p: 1.560-.20*p[..., 2]-p[..., 1], .003), ((-.12, 1.53, -.16), (.12, 1.68, .10)), .0022); obj(nm, place(v), t, MATS[m], place(v, n)[1]); continue
-    sculpt(nm, st, MATS[m])
+    o, v = sculpt(nm, st, MATS[m]); BIG and WET.append(tuple(np.load(f'{CACHE}/{nm}_{st}.npz')[k] for k in 'vtn'))
 for P, N, w in lines():
     if not FACE or P[:, 1].max() > 1.36: ribbon(P, N, w, MATS[GLOW])
 if MASK:
@@ -111,11 +112,35 @@ if not FACE:
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; t = w.node_tree; bg = t.nodes['Background']; tc = t.nodes.new('ShaderNodeTexCoord'); se = t.nodes.new('ShaderNodeSeparateXYZ'); ra = t.nodes.new('ShaderNodeValToRGB'); t.links.new(tc.outputs['Generated'], se.inputs[0]); mr = t.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = -.15; mr.inputs[2].default_value = .5; t.links.new(se.outputs[2], mr.inputs[0]); t.links.new(mr.outputs[0], ra.inputs[0]); e = ra.color_ramp.elements; e[0].color = (.050, .040, .034, 1); e[1].color = (.004, .010, .020, 1); q = e.new(.22); q.color = (.040, .062, .078, 1); t.links.new(ra.outputs[0], bg.inputs[0])
 fm = pbr('floor', (.012, .015, .019), .16, 0, .6, (3.0, .25, 1)); obj('floor', np.array([(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], float), [(0, 1, 2, 3)], fm)
 cols = [(1, .42, .12), (1, .55, .22), (1, .20, .13), (.12, .75, .95), (1, .75, .45)]; gm = [glow(f'b{i}', c, 7) for i, c in enumerate(cols)]
-for i in range(210): x, y, z = rng.uniform(-26, 26), rng.uniform(20, 46), abs(rng.normal())*6-1.5; s = rng.uniform(.05, .17); obj('b', np.array([(x-s, y, z-s), (x+s, y, z-s), (x+s, y, z+s), (x-s, y, z+s)]), [(0, 1, 2, 3)], gm[rng.choice(5, p=[.34, .28, .12, .12, .14])])
+def quads(name, C, w, h, mat): C = np.asarray(C, float); w, h = np.broadcast_to(w, len(C)), np.broadcast_to(h, len(C)); z = 0*w; v = np.stack([C+np.stack([a*w, z, b_*h], 1) for a, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 1).reshape(-1, 3); return obj(name, v, np.arange(len(v)).reshape(-1, 4), mat, smooth=False)
+if BIG:                                                        # towers of lit windows, signs and rain
+    dark = pbr('tower', (.012, .020, .028), .8); lit = [[] for _ in cols]
+    for i in range(26):
+        y = rng.uniform(16, 44); x = rng.uniform(-.17, .17)*y*1.1; w_, top = rng.uniform(.5, 1.5)*y/26, rng.uniform(-1.0, 6.5)*y/26+1.6; quads('tower', [(x, y+.05, top-15)], w_, 15, dark); nx, nz = int(w_/.16), int(min(9, top+4)/.27); warm = rng.random() < .72
+        for a in range(-nx, nx+1):
+            for b_ in range(nz):
+                if rng.random() < .20: lit[rng.choice([0, 1, 4]) if warm else rng.choice([3, 4, 1], p=[.6, .2, .2])].append((x+a*.155, y, top-.25-b_*.27))
+    for k, L in enumerate(lit):
+        if L: m_ = glow(f'w{k}', cols[k], rng.uniform(5, 8)); quads('win', L, .045, .075, m_)
+    for x, y, z, w_, h_, k, e in ((-1.55, 17, 2.9, .10, 1.15, 2, 9), (1.75, 15, 2.35, .08, .95, 3, 10), (1.30, 24, 4.1, .55, .10, 0, 9), (-2.4, 26, 4.9, .10, .9, 3, 7), (-.75, 30, .6, .7, .09, 4, 7)): quads('sign', [(x, y, z)], w_, h_, glow('sign', cols[k], e))
+    n = 1500; dep = rng.uniform(.25, 1, n)**2*7-.9; X = rng.uniform(-1, 1, n)*(.36+.135*np.maximum(dep+2.3, .3)); Z = 1.68+rng.uniform(-1, 1, n)*(.05+.145*(dep+2.3)); ln = rng.uniform(.016, .050, n); wd = .00042+.00016*np.maximum(dep, 0); sl = V(.16, 0, 1); c_ = np.stack([X, dep, Z], 1); keep = ~((np.abs(dep) < .30) & (np.abs(X) < .30) & (Z < 1.90)); c_, ln, wd = c_[keep], ln[keep], wd[keep]
+    v = np.stack([c_+sl*ln[:, None]*a+V(1, 0, 0)*wd[:, None]*b_ for a, b_ in ((-1, -1), (-1, 1), (1, 1), (1, -1))], 1).reshape(-1, 3); mr_, t_, b0 = nodes('rain'); b0.inputs['Base Color'].default_value = (.5, .6, .7, 1); b0.inputs['Emission Color'].default_value = (.62, .78, .95, 1); b0.inputs['Emission Strength'].default_value = .55; b0.inputs['Alpha'].default_value = .38; obj('rain', v, np.arange(len(v)).reshape(-1, 4), mr_, smooth=False)
+    ball = [(0, 0, 1)]+[(np.cos(a)*np.sin(p_), np.sin(a)*np.sin(p_), np.cos(p_)) for p_ in (.6, 1.15, 1.7) for a in np.arange(8)*np.pi/4]; ball = np.array(ball); bf = [(0, 1+k, 1+(k+1) % 8) for k in range(8)]+[(1+r_*8+k, 9+r_*8+k, 9+r_*8+(k+1) % 8, 1+r_*8+(k+1) % 8) for r_ in (0, 1) for k in range(8)]
+    def drops(P, N, r0, mat, name):                            # beads of water sitting on a surface
+        u = np.cross(N, V(.3, .5, .8)); u /= length(u)[:, None]; w = np.cross(N, u); r_ = r0[:, None, None]; v = P[:, None]+(ball[None, :, :1]*u[:, None]+ball[None, :, 1:2]*w[:, None]+ball[None, :, 2:]*N[:, None]*.62)*r_; k = len(ball); obj(name, v.reshape(-1, 3), [tuple(i*k+q for q in f_) for i in range(len(P)) for f_ in bf], mat)
+    wm, wt, wb = nodes('water'); wb.inputs['Base Color'].default_value = (1, 1, 1, 1); wb.inputs['Transmission Weight'].default_value = 1; wb.inputs['IOR'].default_value = 1.33; wb.inputs['Roughness'].default_value = .02
+    def sow(v, t, n, num, up): a, b_, c_ = (v[t[:, i]] for i in range(3)); ar = length(np.cross(b_-a, c_-a))*np.clip(n[t[:, 0], 1]+up, 0, 1)*(v[t[:, 0], 1] > 1.34); i = rng.choice(len(t), num, p=ar/ar.sum()); w = rng.dirichlet((1, 1, 1), num); return (a[i]*w[:, :1]+b_[i]*w[:, 1:2]+c_[i]*w[:, 2:]), n[t[i, 0]]
+    for v, t, n in WET:
+        k = int(np.clip((v[:, 1] > 1.34).sum()*st_w, 40, 900)) if (st_w := .03) and (v[:, 1] > 1.36).any() else 0
+        if k: p, q = place(*sow(v, t, n, k, .22)); drops(p, q, .0005+.0011*rng.random(k)**2.2, wm, 'drops')
+    z_ = np.load(sorted((os.path.getmtime(f'{CACHE}/{q}'), f'{CACHE}/{q}') for q in os.listdir(CACHE) if q.startswith('skin_'))[-1][1]); v, t, n = z_['v'], z_['t'], z_['n']; k = 150; p, q = sow(v+HO, t, n, k*3, .35); ok = (hair.edge(p-HO) < -.004) & (aperture((p-HO)*np.where(p[:, :1] < 0, -1, 1)**np.array([1, 0, 0])) > .004) & (np.abs(p[:, 1]-HO[1]+.068) > .012); p, q = place(p[ok][:k], q[ok][:k]); drops(p, q, .00035+.0008*rng.random(len(p))**2, wm, 'sweat')
+else:
+    for i in range(210): x, y, z = rng.uniform(-26, 26), rng.uniform(20, 46), abs(rng.normal())*6-1.5; s = rng.uniform(.05, .17); obj('b', np.array([(x-s, y, z-s), (x+s, y, z-s), (x+s, y, z+s), (x-s, y, z+s)]), [(0, 1, 2, 3)], gm[rng.choice(5, p=[.34, .28, .12, .12, .14])])
 def area(loc, en, col, size, at): l = bpy.data.lights.new('a', 'AREA'); l.energy = en; l.color = col; l.size = size; o = bpy.data.objects.new('a', l); o.location = loc; o.rotation_euler = (Vector(at)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); o.visible_camera = False; sc.collection.objects.link(o)
 if FACE: at = (0, 0, 1.715); area((-.85, -1.05, 2.15), 15, (1, .84, .68), .55, at); area((1.05, .70, 1.95), 13, (.42, .74, 1), .5, at); area((.55, -1.3, 1.35), 2.2, (1, .60, .35), .8, at); area((-.25, .55, 2.55), 9, (.80, .88, 1), .5, (0, 0, 1.8)); cam, look, fov, fs = (.0, -2.3, 1.735), (.0, 0, 1.700), .215, 3.6
 elif shot == 'mask': at = (0, 0, 1.6); area((-1.1, -1.6, 2.5), 42, (1, .80, .62), .7, at); area((1.5, .8, 2.3), 75, (.30, .72, 1), .7, at); area((-1.4, .9, 1.9), 38, (1, .45, .16), .6, at); cam, look, fov, fs = (0, -3.4, 1.62), (0, 0, 1.625), .30, 2.4
 else: at = (0, 0, 1.15); area((-2.0, -3.0, 3.5), 150, (1, .82, .66), 1.1, at); area((2.4, 1.7, 2.8), 260, (.30, .72, 1), 1.0, at); area((-2.3, 1.6, 2.2), 120, (1, .45, .16), .9, at); area((0, -3.4, .6), 14, (.55, .75, 1), 2.4, at); cam, look, fov, fs = (0, -7.4, .92), (0, 0, 1.17), .345, 1.6
+if BIG: cam, look, fov, fs = (0, -2.3, 1.650), (.004, 0, 1.688), .258, 3.2
 if CLOSE: look, fov, cam = (0, 0, 1.740), .150, (0, -2.3, 1.752); fs = 5.0
 if MASK: SPP = max(SPP, 24)
 c = bpy.data.cameras.new('c'); c.sensor_fit = 'VERTICAL'; c.lens_unit = 'FOV'; c.angle = fov; c.dof.use_dof = True; c.dof.focus_distance = np.linalg.norm(np.array(cam)-np.array(look))-(.09 if FACE else 0); c.dof.aperture_fstop = fs; o = bpy.data.objects.new('c', c); o.location = cam; o.rotation_euler = (Vector(look)-Vector(cam)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o); sc.camera = o

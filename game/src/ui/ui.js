@@ -1,6 +1,7 @@
 // The interface. createUI(W) -> { progress(0..1), loading(), fail(error), update(dt), camera(dt), prompt(action, text, p), focus }
 // It owns the change between title, play, pause and dead, asks for the pointer, and speaks for Teo. Settings it writes for others: see settings.js.
 //   camera(dt)      a slow look over the ward on the title. The hero's camera may call it first and stop if it returns true.
+//   boss({ name, hp, phases, phase, marks, open })  the line at the top for a boss, every frame of the fight. See hud.js.
 //   prompt(a, t, p) "press this to do that" at a place in the world. Call it on every frame it applies; it leaves on its own.
 // Death: somebody emits `died`. The light closes while the hero falls, Teo speaks in the dark, and it opens on `respawn`. If nobody answers with one, we do.
 import { CSS, FONT } from './style.js';
@@ -73,6 +74,7 @@ export function createUI(W) {
     return best ?? { p: [C.spawn.p[0], C.spawn.p[1]+16, C.spawn.p[2]], yaw: C.spawn.yaw }; }
 
   return { camera, front, hud, hints, keys, store, words, progress: p => front.progress(p), loading: () => front.loading(), fail: e => front.fail(e),
+    boss: d => hud.boss(d),
     prompt(action, text, p) { hud.ask(`${keys.glyph(action)} ${text}`, p); },
     update(dt) {
       follow(); front.pad(dt); reach(dt); if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }

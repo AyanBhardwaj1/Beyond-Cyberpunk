@@ -205,6 +205,9 @@ def build():
             if r.random() > .6 or not (p := spot(2.2, .3)): continue
             for sx in (-2.2, 2.2): w.obox(f, p[0]+sx-.05, y, p[1]-.05, p[0]+sx+.05, y+2.1, p[1]+.05, 'post', bl, None)
             w.prop('laundry', f.sub(p[0], y, p[1]), bl, (4.4, 2.1, 1))
+        for k in range(12):                                                        # no large roof stays bare
+            if len(put) >= min(9, area/9): break
+            m = pick(['skylight', 'chiller', 'planter', 'duct', 'vent', 'chiller']); a, b, h = dict(skylight=(1.4, 1.0, .5), chiller=(.75, .5, 1.15), planter=(1.5, .45, .55), duct=(1.9, .45, .8), vent=(.45, .45, .9))[m]; add(a, b, h, 'crate', m, (3.8, .8, .9) if m == 'duct' else None)
     stacks = []
     def tower(f, hw, hd, tiers, bl, style, tint, sides=(1, 1, 1, 1), roof='flat', shops=(1, 1, 1, 1), balc=.5):
         """tiers: [(inset, floors)], stacked. f stands on the ground in the middle. style: old, mid, slab, glass"""
@@ -287,7 +290,7 @@ def build():
     mk = block_of['B3']; x0, z0, x1, z1 = w.blocks[mk]['rect']
     tower(Frame(70.5, 0, -124.5), 5.2, 5.2, [(0, 3), (.7, 11), (1.6, 3)], mk, 'mid', (.80, .70, .56), balc=0, roof='crown'); lt = Frame(70.5, 0, -124.5)      # the Lampwright's Tower, first of the high places
     for q in range(4):                                                              # its clock counts ten hours, and a lantern the size of a house burns on top
-        g = lt.sub(0, 0, 0, q*PI/2).sub(0, 0, 4.5); w.obox(g, -3.2, 40.4, 0, 3.2, 46.8, .5, 'sign', mk, None); l = w.lamp(g.at(0, 43.6, 1.3), WARM, 30, 26, 'sign', mk, g.dir(0, 1), (2.4, 2.4, .1)); w.prop('dial', g.sub(0, 40.4, 0), mk, (6.4, 6.4, .5), WARM, l)
+        g = lt.sub(0, 0, 0, q*PI/2).sub(0, 0, 4.5); w.obox(g, -3.2, 40.4, 0, 3.2, 46.8, .5, 'sign', mk, None); l = w.lamp(g.at(0, 43.6, 1.3), WARM, 30, 26, 'sign', mk, g.dir(0, 1), (2.4, 2.4, .1)); w.prop('dial', g.sub(0, 40.4, 0), mk, (6.4, 6.4, .5), tuple(c*.34 for c in WARM), l)
     ty = 17*FH+GH-FH; w.obox(lt, -2.5, ty, -2.5, 2.5, ty+.43, 2.5, 'ledge', mk, None); w.obox(lt, -2.5, ty+6.48, -2.5, 2.5, ty+7.0, 2.5, 'ledge', mk, None); [w.obox(lt, x-.1, ty, z-.1, x+.1, ty+6.6, z+.1, 'post', mk, None) for x in (-2.25, 2.25) for z in (-2.25, 2.25)]; l = w.lamp((70.5, ty+4.2, -124.5), AMBER, 46, 90, 'lamp', mk, size=(2.6, 2.6, 2.6)); w.prop('mastlamp', lt.sub(0, ty, 0), mk, (5, 7.2, 5), AMBER, l); w.perches.append(((70.5, ty+7.0, -124.5), mk))
     tower(Frame(66, 0, -146.5), 10.5, 5, [(0, 3)], mk, 'old', TINTS_OLD[3], roof='tiles', balc=.9)
     for i in range(4):                                                              # an open market hall: posts and a deep tiled roof

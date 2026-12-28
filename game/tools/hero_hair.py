@@ -66,11 +66,11 @@ def stubble(p):                                                # 0..1: where a d
     return np.clip(np.maximum(np.maximum(jaw, tash), side), 0, 1)*lipz*S_(z, -.012, .002)*(1-.0*x)
 # ================================================================ the game version: a bare head of about 13,000 triangles
 # from hero_hair import GAME_PALETTE, bare_head;  PALETTE += GAME_PALETTE;  bare_head(F, skin=5, first=8, bones=bw)      F is a rig.Figure
-# The skin is cut along the edges of lips, brows, beard and hairline, so flat palette colours still give clean outlines.
-SHADE, LIPS, HAIR, SHINE, WHITE, IRIS, PUPIL = range(7)
+# The skin is cut along the edges of lips, brows and hairline, so flat palette colours still give clean outlines.
+BROWN, LIPS, HAIR, SHINE, WHITE, IRIS, PUPIL = range(7)
 _m = lambda name, color, rough, emit=(0, 0, 0): dict(name=name, color=list(color), rough=rough, metal=0., emit=list(emit))
 GAME_SKIN = (.60, .372, .268)
-GAME_PALETTE = [_m('beard shadow', (.535, .332, .250), .56), _m('lips', (.470, .205, .170), .42), _m('hair', (.0105, .0100, .0120), .46), _m('hair sheen', (.026, .028, .036), .34), _m('eye white', (.66, .63, .61), .16), _m('iris', (.070, .190, .360), .10, (.004, .012, .024)), _m('pupil', (.004, .005, .008), .06)]
+GAME_PALETTE = [_m('brow', (.050, .031, .022), .62), _m('lips', (.470, .205, .170), .42), _m('hair', (.0105, .0100, .0120), .46), _m('hair sheen', (.026, .028, .036), .34), _m('eye white', (.66, .63, .61), .16), _m('iris', (.070, .190, .360), .10, (.004, .012, .024)), _m('pupil', (.004, .005, .008), .06)]
 def split(v, t, g):                                            # cut triangles along g = 0; returns vertices, triangles, and which side each one is on
     d = g(v); d = np.where(np.abs(d) < 6e-5, 6e-5, d); v = list(v); new = {}; T, side = [], []
     def mid(a, b):
@@ -83,8 +83,8 @@ def split(v, t, g):                                            # cut triangles a
         lone = [i for i in range(3) if s[i] == (n == 1)][0]; a, b, c = tri[lone], tri[(lone+1) % 3], tri[(lone+2) % 3]; p, q = mid(a, b), mid(a, c); T += [(a, p, q), (p, b, c), (p, c, q)]; side += [n == 1, n != 1, n != 1]
     return np.array(v), np.array(T), np.array(side)
 def blade(C, N, w, h):                                         # a lock: a tapered strip with a raised spine along C, lying on normals N
-    n = len(C); D = np.gradient(C, axis=0); D = unit(D); S = unit(np.cross(N, D)); N = unit(np.cross(D, S)); v, m, t = [], [], []
-    for i in range(n-1): v += [C[i]-S[i]*w[i]-N[i]*h*.5, C[i]+N[i]*h*.6, C[i]+S[i]*w[i]-N[i]*h*.5]; m += [N[i]*.75-S[i]*.8, N[i], N[i]*.75+S[i]*.8]
+    n = len(C); h = np.broadcast_to(h, n)*np.clip(w/max(w.max(), 1e-9)*1.25, 0, 1); D = np.gradient(C, axis=0); D = unit(D); S = unit(np.cross(N, D)); N = unit(np.cross(D, S)); v, m, t = [], [], []
+    for i in range(n-1): v += [C[i]-S[i]*w[i]-N[i]*h[i]*.5, C[i]+N[i]*h[i]*.6, C[i]+S[i]*w[i]-N[i]*h[i]*.5]; m += [N[i]*.75-S[i]*.8, N[i], N[i]*.75+S[i]*.8]
     v.append(C[-1]); m.append(N[-1])
     for i in range(n-2):
         for k in (0, 1): a, b, c, d = i*3+k, i*3+k+1, i*3+k+4, i*3+k+3; t += [(a, b, c), (a, c, d)]
@@ -97,9 +97,11 @@ def game_hair(seed=11):                                        # cap, long locks
     lp, G = locks(rng, 330, 8); keep = []
     for i in range(len(lp)):
         if all(((lp[i]-lp[j])**2).sum() > .0076**2 for j in keep): keep.append(i)
-    prof = np.interp(np.linspace(0, 1, 8), [0, .15, .55, .85, 1], [.75, 1, .92, .45, .05])
+    prof = np.interp(np.linspace(0, 1, 8), [0, .15, .55, .85, 1], [.70, 1, .80, .30, .02])
     for i in keep:
         C = G[i]; n = nrm(C); v, t, m = blade(C, n, prof*(.0062+.0022*rng.random()), .0030); m = unit(m*.7+np.repeat(n, 3, 0)[:len(m)]*.5); out.append((v, orient(v, t, m), m, SHINE if rng.random() < .22 else HAIR))
+    for i in rng.permutation(len(G))[:26]:                     # fine strands riding on top of the locks
+        C = G[i]+nrm(G[i])*(.0016+.0030*rng.random())*np.linspace(0, 1, 8)[:, None]+np.cross(nrm(G[i]), unit(np.gradient(G[i], axis=0)))*(rng.normal()*.0030)*np.linspace(0, 1, 8)[:, None]; n = nrm(C); v, t, m = blade(C, n, prof*.0015, .0012); m = unit(m*.5+np.repeat(n, 3, 0)[:len(m)]*.6); out.append((v, orient(v, t, m), m, SHINE))
     p = scatter(5200, rng, .002); p = p[topness(p) < .35]; keep = []
     for i in range(len(p)):
         if all(((p[i]-p[j])**2).sum() > .0092**2 for j in keep): keep.append(i)
@@ -111,7 +113,7 @@ def game_hair(seed=11):                                        # cap, long locks
         if not clear(C).all(): continue
         v, t, m = blade(C, n, np.array([.0026, .0038, .0032, .0003])*(1.05+.5*rng.random()), .0010); m = unit(m*.28+np.repeat(n, 3, 0)[:len(m)]); out.append((v, orient(v, t, m), m, HAIR))
     for C, w in LOOSE:
-        for q in (0, 1): c = resample(spline(C, 8, False), 8)+np.linspace(0, 1, 8)[:, None]*(V(.0022, .0030, .0010)*q); n = unit(c-V(0, .045, .02)); v, t, m = blade(c, n, w*(.95-.35*q)*np.interp(np.linspace(0, 1, 8), [0, .3, .7, 1], [.8, 1, .62, .04]), .0026); out.append((v, orient(v, t, m), m, HAIR)); back_ = t[:, ::-1]; out.append((v-n.mean(0)*.0005, back_, -m, HAIR))
+        for q in (0, 1): c = resample(spline(C, 8, False), 8)+np.linspace(0, 1, 8)[:, None]*(V(.0022, .0030, .0010)*q); n = unit(c-V(0, .045, .02)); v, t, m = blade(c, n, w*(.95-.35*q)*np.interp(np.linspace(0, 1, 8), [0, .3, .7, 1], [.8, 1, .50, .02]), .0024); out.append((v, orient(v, t, m), m, HAIR)); back_ = t[:, ::-1]; out.append((v-n.mean(0)*.0005, back_, -m, HAIR))
     return out
 def game_skin(step=.0014, tris=4800):                          # Yields (v, t, n, material); -1 is the skin itself
     from figure import mesh, decimate, orient, snap, compact, union, cone
@@ -122,16 +124,21 @@ def game_skin(step=.0014, tris=4800):                          # Yields (v, t, n
     q = np.array([.13, .29, .42, .16])*tris; v, t = decimate(v, t, tris, (lab, q.astype(int).tolist())); v = snap(f, v, 2)
     ab = lambda p: np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1); jag = lambda p, a, k: a*np.sin(p[:, 0]*k+np.sin(p[:, 1]*k*1.7)*2)
     def lip(p): x, dy, u, l = lipco(p); return np.where(p[:, 2] > .06, np.minimum(np.maximum(.0012, 1.02-np.where(dy > 0, u, l))*.006*0+(1.02-np.where(dy > 0, u, l))*.008, .0262-x), -.01)
-    def brow(p): x = np.abs(p[:, 0]); c, h = np.interp(x, BROW[:, 0], BROW[:, 1]), np.interp(x, BROW[:, 0], BROW[:, 2]); return np.where(p[:, 2] > .03, np.minimum(np.minimum(h*.92-np.abs(p[:, 1]-c)+jag(p, .00022, 1300), x-.0120), .0545-x), -.01)
-    def shade(p): return (stubble(p)-.42)*.012
+    def brow(p): x = np.abs(p[:, 0]); c, h = np.interp(x, BROW[:, 0], BROW[:, 1]), np.interp(x, BROW[:, 0], BROW[:, 2]); return np.where(p[:, 2] > .03, np.minimum(np.minimum(h*.60-np.abs(p[:, 1]-c), x-.0132), .0525-x), -.01)
     def scalp(p): return np.where(EAR(ab(p)) < .0030, -.01, edge(p)-.0004+jag(p, .0009, 900))
     def nostril(p): return np.where(p[:, 1] < -.036, (1.0-length((ab(p)-V(.0064, -.0432, .0940))/V(.0027, .0040, .0052)))*.003, -.01)
     M = np.full(len(t), -1)
-    for g, m, only in ((shade, SHADE, None), (lip, LIPS, None), (brow, HAIR, None), (scalp, HAIR, None), (nostril, HAIR, None)):
+    for g, m, only in ((lip, LIPS, None), (brow, BROWN, None), (scalp, HAIR, None), (nostril, HAIR, None)):
         v2, t2, s = split(v, t, g); cen = np.concatenate([v2, v2[:0]]); own = np.empty(len(t2), int); k = 0                         # carry the older materials over to the split triangles
         d = g(v); d = np.where(np.abs(d) < 6e-5, 6e-5, d); cnt = np.where(np.isin((d[t] > 0).sum(1), (0, 3)), 1, 3); own = np.repeat(M, cnt); M = np.where(s, m, own); v, t = v2, t2
     n = normals(f, v, .0008); c = v[t].mean(1); a = ab(c); M[(aperture(a) < .0007) & (np.abs(a[:, 1]) < .008) & (a[:, 2] > .045)] = LIPS; t = orient(v, t, n)
     for m in np.unique(M): tt, vv, nn = compact(t[M == m], v, n); yield vv, tt, nn, int(m)
+def game_brows(n=34):                                          # short strokes over the brow colour: they break its edge
+    from figure import orient
+    rng = np.random.default_rng(3); t = (np.arange(n)+rng.random(n)*.8)/n; x = .0122+t*.0420; up = np.arange(n) % 2 == 0; c, h = np.interp(x, BROW[:, 0], BROW[:, 1]), np.interp(x, BROW[:, 0], BROW[:, 2]); y = c+h*np.where(up, .12, -.66)*(1-.3*t); lean = S_(x, .012, .024)
+    d = np.stack([.25+.95*lean, (1-lean)*1.0+lean*np.where(up, .40, .34)-.55*S_(t, .55, 1)], 1); d /= length(d)[:, None]; ln = (.0062+.0022*rng.random(n))*(1-.30*t); w = .00062*(1.15-.5*t); q = np.stack([-d[:, 1], d[:, 0]], 1); a = np.stack([x, y], 1); f = lambda k: front(k[:, 0], k[:, 1]); L_, R_, M_, E_ = f(a-q*w[:, None]), f(a+q*w[:, None]), f(a+d*(ln*.55)[:, None]+q*w[:, None]*.6), f(a+d*ln[:, None]); m = normals(HEADF, L_, .002); lift = lambda P, k: P+m*k
+    v = np.concatenate([lift(L_, .0002), lift(R_, .0002), lift(M_, .0008), lift(E_, .0006)]); i = np.arange(n); T = np.concatenate([np.stack([i, i+n, i+2*n], 1), np.stack([i, i+2*n, i+3*n], 1)]); nn = np.concatenate([m]*4)
+    for s in (1, -1): yield v*V(s, 1, 1), orient(v*V(s, 1, 1), T, nn*V(s, 1, 1)), nn*V(s, 1, 1), BROWN
 def game_eyes():
     from figure import orient, strip
     look = unit(V(0, -.01, 1)); sx = unit(np.cross(V(0, 1, 0), look)); sy = np.cross(look, sx)
@@ -149,7 +156,7 @@ def bare_head(F, skin=5, first=8, bones=None, cache=None):     # put the head on
     c = cache or os.environ.get('CAST_CACHE'); c = c and f'{c}/bare_head.pkl'; src = max(os.path.getmtime(q) for q in (hf.__file__, __file__))
     if c and os.path.exists(c) and os.path.getmtime(c) > src: parts = pickle.load(open(c, 'rb'))
     else:
-        parts = [('face', *q) for q in game_skin()]+[('eye', *q) for q in game_eyes()]+[('hair', *q) for q in game_hair()]
+        parts = [('face', *q) for q in game_skin()]+[('eye', *q) for q in game_eyes()]+[('brow', *q) for q in game_brows()]+[('hair', *q) for q in game_hair()]
         if c: pickle.dump(parts, open(c, 'wb'))
     for name, v, t, n, m in parts: F.put(v+hf.HO, t, n, skin if m < 0 else first+m, bones if bones and name == 'face' else 'head', name='bare_'+name)
-    print('bare head:', {k: sum(len(q[2]) for q in parts if q[0] == k) for k in ('face', 'eye', 'hair')}, 'triangles')
+    print('bare head:', {k: sum(len(q[2]) for q in parts if q[0] == k) for k in ('face', 'eye', 'brow', 'hair')}, 'triangles')

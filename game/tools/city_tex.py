@@ -117,7 +117,7 @@ def signs(out):
         p = Pen(bw, bh); st = i % 4; m = 14; t = 8.5
         if st == 0: p.rect(8, 8, bw-8, bh-8, 1, 70, 10); p.frame(8, 8, bw-8, bh-8, 6, 0, 12); n = r.choice((3, 4)); top = m+6
         elif st == 1: p.rect(8, 8, bw-8, bh-8, 1, 235, 8); n = 4; top = m+6
-        elif st == 2: p.frame(8, 8, bw-8, bh-8, 5, 2, 40); n = 3; icon(p, r.randrange(6), 38, 34, 94, 7, 2); top = 150
+        elif st == 2: p.frame(8, 8, bw-8, bh-8, 5, 2, 40); n = 3; k = r.randrange(6); icon(p, 0 if i == 6 else k, 38, 34, 94, 7, 2); top = 150
         else: n = 5; top = m; p.line([(14, 14), (14, bh-14)], 6, 2); p.line([(bw-14, 14), (bw-14, bh-14)], 6, 2)
         ch = (bh-top-m-8)/n; g = min(ch*.80, bw-58)
         for j in range(n):

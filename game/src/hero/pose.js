@@ -116,6 +116,8 @@ export function createPose(W, H, M) {
     let p = key === 'ground' || key === 'crouch' ? legs() : B.pose(CLIP[key] ?? cAir, C.t, ctx);
     if (key === 'run') { sole(p, 'L', 0, 1.15*C.wallOn); sole(p, 'R', 0, 1.15*C.wallOn); }
     if (mixT < 1) { mixT += dt/mixFor; if (mixT < 1) { const e = mixT*mixT*(3-2*mixT); p = B.blend(snap, p, e); } } B.use(p);
+    // the ribs hold more air the steeper he comes down: leading edge up, so the sheets fill instead of lying edge-on to the camera
+    { const g = H.tune.wing, to = st === 'glide' && !S.dive ? lerp(g.level, g.steep, smooth(g.from, g.to, -path)) : 0; C.angle = damp(C.angle ?? 0, to, g.ease, dt); const a = -C.angle*p.open[0]/2; if (a < -.002) { const s = sin(a), c = cos(a), q = p.q; for (const f of B.fins) { const i = f.i*4, x = q[i], y = q[i+1], z = q[i+2], w = q[i+3]; q[i] = c*x+s*w; q[i+1] = c*y-s*z; q[i+2] = c*z+s*y; q[i+3] = c*w-s*x; } } }
     const w = B.world, cy = cos(H.yaw), sy = sin(H.yaw); w[0] = cy; w[1] = 0; w[2] = -sy; w[4] = 0; w[5] = 1; w[6] = 0; w[8] = sy; w[9] = 0; w[10] = cy; w[12] = H.p[0]; w[13] = H.p[1]; w[14] = H.p[2]; };
   return A;
 }

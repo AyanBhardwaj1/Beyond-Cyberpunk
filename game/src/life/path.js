@@ -2,6 +2,7 @@
 //   const L = lane([[x, y, z, radius], ...], { closed })   L.len   L.at(s, out)  fills out { x, y, z, yaw, slope, bend }
 //   L.timed({ v, side, acc })   how fast it may go: v on the straight, `side` m/s2 in bends.   L.round  seconds for the whole lane   L.when(t) -> s
 const STEP = .5;
+export const hash = x => { const s = Math.sin(x*12.9898)*43758.5453; return s-Math.floor(s); };                    // the same number for the same x, 0 to 1
 export function lane(pts, { closed = true, even = 7 } = {}) {
   const raw = [], n = pts.length, add = (x, y, z) => raw.push([x, y, z]), dir = (a, b) => { const x = b[0]-a[0], z = b[2]-a[2], l = Math.hypot(x, z) || 1; return [x/l, z/l, l]; };
   for (let i = 0; i < n; i++) {

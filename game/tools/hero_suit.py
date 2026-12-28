@@ -10,16 +10,20 @@ SLAB = lambda p: p@V(.34, .12, .93)-.2885                       # planes the bre
 TRUNK_ = sm(both(sm(TORSO, FILL, .026), SLAB, .026), STERN, .020); TRUNK_ = both(sm(TRUNK_, ax(NECK()), .030), _bell, .012)
 FORM = ax(sm(sm(TRUNK_, ARM, .024), sm(LEG, FOOT, .02), .030))
 G = lambda g: grow(FORM, g)
+def ahead(q):                                                 # 2D points (x, height) laid on his front
+    z = np.full(len(q), .30)
+    for _ in range(90): z -= np.maximum(FORM(np.stack([q[:, 0], q[:, 1], z], 1)), 1e-6)*.8
+    return np.stack([q[:, 0], q[:, 1], z], 1)
 def front(pts, g, back=False, r=.0022, n=4):                   # raised panel: an outline seen from the front (|x|, y), laid on the body
-    q = poly(spline(pts, n)); reg = lambda p: q(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); side = (lambda p: p[..., 2]+.012) if back else (lambda p: .0-p[..., 2]); f = both(both(G(g), reg, r), side, .004); f.reg = lambda p: np.maximum(reg(p), side(p)); return f
+    q = poly(spline(pts, n)); reg = lambda p: q(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); side = (lambda p: p[..., 2]+.012) if back else (lambda p: .0-p[..., 2]); f = both(both(G(g), reg, r), side, .004); f.reg = lambda p: np.maximum(reg(p), side(p)); f.outline = None if back else (TF.uv(ahead(spline(pts, 8))), lambda q: TF.hit(q, FORM, .235), g, FORM); return f
 def limb(B, frontdir, R, pts, g, base=None, r=.0022, n=4):
-    F = Frame(B.a, B.b, frontdir, R); q = poly(spline(pts, n)); base = base or (ARM if B in (UA, FA) else sm(LEG, FOOT, .02)); f = both(grow(base, g), lambda p: q(F.uv(p)), r); f.reg = lambda p: np.maximum(q(F.uv(p)), np.abs(base(p))-.02); return f
+    F = Frame(B.a, B.b, frontdir, R); q = poly(spline(pts, n)); base = base or (ARM if B in (UA, FA) else sm(LEG, FOOT, .02)); f = both(grow(base, g), lambda p: q(F.uv(p)), r); f.reg = lambda p: np.maximum(q(F.uv(p)), np.abs(base(p))-.02); f.outline = (spline(pts, 8), lambda q: F.hit(q, base, .16), g, base); return f
 def bx(pts, m=.02, z=(-.24, .24)): P = np.array(pts); return ((-m-(P[:, 0].max() if P[:, 0].min() < -.01 else 0) if P[:, 0].min() < .001 else 0, P[:, 1].min()-m, z[0]), (P[:, 0].max()+m, P[:, 1].max()+m, z[1]))
 def around(a, b, m=.09): a, b = np.minimum(a, b), np.maximum(a, b); return ((max(a[0]-m, .001), a[1]-m, a[2]-m), (b[0]+m, b[1]+m, b[2]+m))
 TF = Frame((0, .9, -.015), (0, 1.5, -.015), (0, 0, 1), .11); tdeg = lambda q: [(np.radians(a)*.11, y-.9) for a, y in q]      # round the trunk: degrees from the front, height
 FORK = tdeg([(0, 1.322), (10, 1.300), (26, 1.252), (44, 1.205), (62, 1.160), (84, 1.118)])
 def off(P, d): P = np.array(P); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; return P+np.stack([-T[:, 1], T[:, 0]], 1)*d
-def trunk(pts, g, r=.0022, n=4): q = poly(spline(pts, n)); near = lambda p: np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235; reg = lambda p: np.maximum(q(TF.uv(p)), near(p)); f = both(G(g), reg, r); f.reg = reg; return f
+def trunk(pts, g, r=.0022, n=4): q = poly(spline(pts, n)); near = lambda p: np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235; reg = lambda p: np.maximum(q(TF.uv(p)), near(p)); f = both(G(g), reg, r); f.reg = reg; f.outline = (spline(pts, 8), lambda q: TF.hit(q, FORM, .235), g, FORM); return f
 COLLAR = lambda p: p[..., 1]-(1.600-.22*(p[..., 2]+.02))
 PARTS = [('suit', both(G(.0020), COLLAR, .003), ((-W[0]-.06, -.02, -.22), (W[0]+.06, 1.66, .22)), .0042, SUIT), ('gloves', grow(HAND, .0015), (W-V(.095, .155, .09), W+V(.095, .035, .12)), .0028, SUIT),
          ('collar', both(both(cone((0, 1.700, -.024), (0, 1.560, -.036), .0690, .0840), lambda p: COLLAR(p)-.022, .003), lambda p: -.018-COLLAR(p)-.10*np.abs(p[..., 0]), .003), ((-.12, 1.53, -.16), (.12, 1.68, .10)), .0030, PLATE)]
@@ -39,7 +43,7 @@ for i in range(3): tone(f'loin{i}', [(167, 1.196-.049*i, 1), (138, 1.170-.047*i)
 BELT = lambda p: np.interp(np.abs(np.degrees(np.arctan2(p[..., 0], p[..., 2]+.015))), [0, 12, 30, 60, 90, 130, 180], [.929, .937, .966, 1.000, 1.017, 1.015, 1.004])
 belt = lambda p: np.maximum(np.abs(p[..., 1]-BELT(p))-.0105, np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235); PARTS.append(('midbelt', both(G(.0078), belt, .0022), ((-.21, .90, -.20), (.21, 1.05, .16)), .0030, GUN)); PARTS[-1][1].reg = belt
 tone('hip', [(37, .957, 1), (60, .982), (90, 1.000, 1), (121, 1.000, 1), (125, .952), (106, .902, 1), (80, .886, 1), (55, .912)], (-.20, .14)); tone('seat', [(171, .984, 1), (150, .996), (131, .998, 1), (131, .950), (140, .896, 1), (158, .872), (172, .900, 1)], BK)
-PARTS.append(('midcup', trunk([r for d in ((0, .9125), (22, .934, 1), (29, .922, 1), (15, .874, 1), (0, .862), (-15, .874, 1), (-29, .922, 1), (-22, .934, 1)) for r in ([tdeg([d[:2]])[0]]*(len(d)-1))], .0042, .0016), ((-.10, .84, -.02), (.10, .96, .14)), .0028, PLATE))
+PARTS.append(('midcup', trunk([r for d in ((0, .9125), (22, .934, 1), (29, .922, 1), (15, .874, 1), (0, .862), (-15, .874, 1), (-29, .922, 1), (-22, .934, 1)) for r in ([tdeg([d[:2]])[0]]*(len(d)-1))], .0042, .0016), ((-.10, .84, -.02), (.10, .96, .14)), .0028, PLATE)); PARTS[-1][1].outline = None
 for i in range(9): add(f'spine{i}', [(.0, 1.500-.056*i), (.018, 1.494-.056*i), (.018, 1.454-.056*i), (.0, 1.448-.056*i)], .0085, True, GUN)
 def addl(name, B, d, R, pts, g, m=PLATE, base=None): PARTS.append((name, limb(B, d, R, pts, g, base), around(B.a, B.b, .12), .0034, m))
 addl('shoulder', UA, (1, 0, .15), .06, [(-.074, .016), (-.048, -.026), (0, -.045), (.048, -.026), (.074, .016), (.056, .074), (0, .116), (-.056, .074)], .0052)

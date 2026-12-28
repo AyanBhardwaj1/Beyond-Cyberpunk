@@ -50,8 +50,8 @@ export function lean(R, t, c) {   // back on the wall, one sole up against it. T
   const a = R.dim.arm/.518, y = R.dim.shoulderY; R.hand('L', [-.09*a, y-.30*a, .13*a], [.9, -.6, .1]); R.hand('R', [.11*a, y-.34*a, .11*a], [-.9, -.6, .1]);
 }
 export function sit(R, t, c) {    // on the ground, back to the wall at -z, knees up, wrists hanging over them
-  const k = R.dim.scale, x = R.dim.footX, b = sin(t*1.3), y = R.dim.shoulderY, s = (c.seed ?? 0) > 50 ? 1 : 0; idle(R, t, c); R.hips(0, -(R.dim.hipY ?? .95*k)+.15*k, -.12*k); R.rot('hips', -.10, .03, 0); R.rot('spine', .16, 0, .02); R.rot('chest', .14-.012*b, -.03, .02); R.rot('neck', .06, 0, 0); R.rot('head', .02, .04, .05); R.foot('L', [x*1.35, 0, .42*k], 0, .16, [.12, 1, .5]); R.foot('R', [-x*1.25, 0, (.40+.20*s)*k], 0, -.12, [-.12, 1, .5]);
-  const h = y-(R.dim.hipY ?? .95*k)+.15*k; R.hand('L', [.13*k, h-.10*k+.004*b, .34*k], [.9, -.5, -.3]); R.hand('R', [-.13*k, h-.13*k+.004*b, (.32+.08*s)*k], [-.9, -.5, -.3]); R.rot('handL', .7, 0, 0); R.rot('handR', .7, 0, 0);
+  const k = R.dim.scale, up = R.body?.def?.fins || R.body?.def?.sockets ? .15 : .105, x = R.dim.footX, b = sin(t*1.3), y = R.dim.shoulderY, s = (c.seed ?? 0) > 50 ? 1 : 0; idle(R, t, c); R.hips(0, -(R.dim.hipY ?? .95*k)+up*k, -.12*k); R.rot('hips', -.10, .03, 0); R.rot('spine', .16, 0, .02); R.rot('chest', .14-.012*b, -.03, .02); R.rot('neck', .06, 0, 0); R.rot('head', .02, .04, .05); R.foot('L', [x*1.35, 0, .42*k], 0, .16, [.12, 1, .5]); R.foot('R', [-x*1.25, 0, (.40+.20*s)*k], 0, -.12, [-.12, 1, .5]);
+  const h = y-(R.dim.hipY ?? .95*k)+up*k; R.hand('L', [.13*k, h-.10*k+.004*b, .34*k], [.9, -.5, -.3]); R.hand('R', [-.13*k, h-.13*k+.004*b, (.32+.08*s)*k], [-.9, -.5, -.3]); R.rot('handL', .7, 0, 0); R.rot('handR', .7, 0, 0);
 }
 export function rain(R, t, c) {   // face up. Empty hands: one palm out. With batons: both arms hang open, chest to the sky
   idle(R, t, c); const k = R.dim.arm/.518, y = R.dim.shoulderY, b = sin(t*.8+(c.seed ?? 0)); R.rot('spine', -.05, 0, .02); R.rot('chest', -.10-.02*b, .06, .02); R.rot('neck', -.18, 0, 0); R.rot('head', -.30-.05*b, .08*b, .06); if (R.body?.def?.sockets?.batonLTip) { R.rot('spine', -.09, 0, .03); R.rot('neck', -.22, 0, 0); R.arm('L', -.16, .30+.03*b, -.5, .30); R.arm('R', -.12, .26-.03*b, -.5, .36); return; } R.hand('L', [.26*k, y-.24*k+.02*b, .36*k], [.7, -1, -.2]); R.rot('handL', .1, 1.35, 0); R.arm('R', .0, .16, .1, .28);
@@ -73,7 +73,10 @@ export function startled(R, t, c) { // half a second of surprise, used as a laye
   const k = R.dim.scale, x = R.dim.footX, a = c.k ?? 1; R.hips(0, -.10*a*k, -.07*a*k); R.rot('hips', -.02, .10*a, 0); R.rot('spine', -.08*a, .05*a, 0); R.rot('chest', -.16*a, .08*a, 0); R.rot('neck', .10*a, 0, 0); R.rot('head', -.06, 0, 0); R.foot('L', [x*1.2, 0, .10*k], 0, .15); R.foot('R', [-x*1.35, 0, -.17*k], .25, -.45); both(R, s => R.arm(s, .50*a, .42*a, .3, 1.55*a));
 }
 // ---- the people of the ward
-export function stroll(R, t, c) { walk(R, t, c); const a = c.phase*2*PI, s = c.seed ?? 0; if (s%3 < 1) { both(R, (q, m) => R.arm(q, .12+.03*m*cos(a), .10, .35, .95)); R.rot('spine', .07, .03*sin(a+PI/2), 0); R.rot('neck', .08, 0, 0); } else if (s%3 < 2) { R.arm('R', .30, .14, .25, 1.55); R.rot('chest', .03, .06*sin(a+PI/2), .02); } }      // hands in pockets, or one arm round a parcel
+export function stroll(R, t, c) { // how somebody goes home: hands deep in the pockets, or the collar held shut against the rain, or just walking
+  walk(R, t, c); const a = c.phase*2*PI, s = c.seed ?? 0, k = R.dim.scale, m = R.dim.arm/.518, y = R.dim.shoulderY, hy = R.dim.hipY ?? .95*k; if (s%3 < 1) { R.hand('L', [.185*k, hy-.03*k+.008*cos(a), (.075+.015*cos(a))*k], [.8, .1, -.9]); R.hand('R', [-.185*k, hy-.03*k-.008*cos(a), (.075-.015*cos(a))*k], [-.8, .1, -.9]); R.rot('spine', .08, .03*sin(a+PI/2), 0); R.rot('chest', .07, -.02*sin(a+PI/2), 0); R.rot('neck', .10, 0, 0); }
+  else if (s%3 < 2) { R.hand('R', [.015*m, y-.10*m+.006*sin(a*2), .135*m], [-1, -.7, .1]); R.rot('handR', .35, 0, 0); R.rot('spine', .09, .02*sin(a+PI/2), 0); R.rot('chest', .05, .05*sin(a+PI/2), .02); R.rot('neck', .12, 0, 0); R.rot('head', .06, 0, 0); }
+}
 export function watch(R, t, c) {  // head back, one arm pointing at the sky
   idle(R, t, c); const k = R.dim.arm/.518, y = R.dim.shoulderY, w = clamp(c.k ?? 1), b = sin(t*2.2+(c.seed ?? 0)); R.rot('spine', -.06, 0, 0); R.rot('chest', -.12, .08, 0); R.hand('R', [-.20*k, y+(.30+.03*b)*k, .38*k], [-.9, -.6, 0]); R.ik('handR', w); R.arm('L', .05, .14, .1, .25);
 }
@@ -82,7 +85,7 @@ export function cower(R, t, c) {  // down by the wall, arms over the head
   crouchIdle(R, t, c); const k = R.dim.scale, a = R.dim.arm/.518, s = .006*sin(t*13); R.hips(s*k, -.42*k, -.06*k); R.rot('spine', .42, 0, 0); R.rot('chest', .30, s*2, 0); R.rot('neck', .25, 0, 0); R.rot('head', .30, 0, 0); const y = .80*k; R.hand('L', [.07*a, y+.30*a, .26*a], [1, .1, .3]); R.hand('R', [-.07*a, y+.27*a, .27*a], [-1, .1, .3]);
 }
 export function shelter(R, t, c) { // shoulders up, hugging the arms, looking out at the weather
-  idle(R, t, c); const k = R.dim.arm/.518, y = R.dim.shoulderY, b = .004*sin(t*9)*(sin(t*.5) > .4 ? 1 : 0); R.rot('spine', .08, 0, 0); R.rot('chest', .06, b*3, 0); R.rot('neck', .10, 0, 0); R.rot('head', -.10, .12*sin(t*.4+(c.seed ?? 0)), 0); R.hand('L', [-.13*k+b, y-.20*k, .17*k], [.9, -.7, .1]); R.hand('R', [.13*k+b, y-.24*k, .20*k], [-.9, -.7, .1]);
+  idle(R, t, c); const k = R.dim.arm/.518, y = R.dim.shoulderY, b = .004*sin(t*9)*(sin(t*.5) > .4 ? 1 : 0); R.rot('spine', .08, 0, 0); R.rot('chest', .06, b*3, 0); R.rot('neck', .10, 0, 0); R.rot('head', -.10, .12*sin(t*.4+(c.seed ?? 0)), 0); R.hand('L', [-.055*k+b, y-.21*k, .150*k], [.9, -.8, .1]); R.hand('R', [.045*k+b, y-.255*k, .185*k], [-.9, -.8, .1]); R.rot('handL', 0, .75, 0); R.rot('handR', 0, -.75, 0);
 }
 export function thanks(R, t, c) { // hand to the chest and a bow, t from the start
   idle(R, t, c); const u = smooth(0, .5, t)*(1-smooth(1.5, 2.4, t)), k = R.dim.arm/.518, y = R.dim.shoulderY; R.rot('hips', .06+.16*u, 0, 0); R.rot('spine', .05+.18*u, 0, 0); R.rot('chest', .02+.14*u, 0, 0); R.rot('head', .02+.12*u, 0, 0); R.hand('R', [.03*k, y-.16*k-.05*u*k, (.16+.07*u)*k], [-1, -.6, 0]); R.ik('handR', smooth(0, .35, t)*(1-smooth(2.0, 2.7, t)));

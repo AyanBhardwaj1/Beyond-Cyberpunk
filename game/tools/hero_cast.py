@@ -33,6 +33,22 @@ def fins(F):
     W_ = union(*[cone((s*.010, q[0][1]-.01, -.160), (s*q[0][0], q[0][1], q[0][2]+.010), .0165, .0130) for s in (1, -1) for q in RIB], rbox((0, 1.440, -.148), (.030, .088, .034), .014), k=.012)
     F.add('hub', W_, PLATE, ((-.09, 1.32, -.21), (.09, 1.55, -.09)), .0032, 700, {'chest': 1}, hide=[hs.G(.001)])
 
+def panel(outline, hit, g, base, r=.0020, gap=.0165, edge=.0108, sink=-.0015):
+    """A plate from its true outline: `outline` is a closed 2D path, `hit` lays 2D points on the body. Face, bevel and wall follow the same line, so the edge is as clean as the drawing."""
+    from scipy.spatial import Delaunay
+    q = np.asarray(outline, float); q = q[length(np.roll(q, -1, 0)-q) > 1e-6]; a = np.roll(q, 1, 0)-q; b = np.roll(q, -1, 0)-q; turn = np.degrees(np.arccos(np.clip(-(a*b).sum(1)/length(a)/length(b), -1, 1))); corner = np.where(turn > 24)[0]
+    if not len(corner): corner = np.array([0])
+    out, keep = [], []                                         # even steps from corner to corner; corners stay exact
+    for i, c in enumerate(corner):
+        e = corner[(i+1) % len(corner)]; seg = q[np.arange(c, e+1 if e > c else e+1+len(q)) % len(q)]; d = np.concatenate([[0], np.cumsum(length(np.diff(seg, axis=0)))]); n = max(1, int(round(d[-1]/edge))); s = np.linspace(0, d[-1], n+1)[:-1]; keep.append(len(out)); out += np.stack([np.interp(s, d, seg[:, k]) for k in (0, 1)], 1).tolist()
+    O = np.array(out); area = np.roll(O, -1, 0); O = O if (O[:, 0]*area[:, 1]-O[:, 1]*area[:, 0]).sum() > 0 else O[::-1]
+    f = np.roll(O, -1, 0)-O; f /= length(f)[:, None]; e = np.roll(f, 1, 0); m = np.stack([-(e+f)[:, 1], (e+f)[:, 0]], 1); m /= np.maximum((m*np.stack([-f[:, 1], f[:, 0]], 1)).sum(1), .45)[:, None]*1; I = O+m*r           # the bevel, mitred at the corners
+    sd = poly(I); lo, hi = I.min(0), I.max(0); X, Y = np.meshgrid(np.arange(lo[0], hi[0]+gap, gap), np.arange(lo[1], hi[1]+gap, gap*.87)); X[1::2] += gap/2; G_ = np.stack([X.ravel(), Y.ravel()], 1); G_ = G_[sd(G_) < -gap*.50]
+    A = np.concatenate([I, G_]); T = Delaunay(A).simplices; c = A[T].mean(1); T = T[sd(c) < -1e-5]; n = len(O)
+    P = hit(A); N = normals(base, P, .0012); Q = hit(O); M = normals(base, Q, .0012); top = P+N*g; mid = Q+M*(g-r*.8); low = Q+M*sink; j = np.roll(np.arange(n), -1); ring = lambda a, b: np.concatenate([np.stack([a+np.arange(n), a+j, b+j], 1), np.stack([a+np.arange(n), b+j, b+np.arange(n)], 1)])
+    W_ = np.cross(np.roll(Q, -1, 0)-np.roll(Q, 1, 0), M); W_ /= np.maximum(length(W_), 1e-9)[:, None]; W_ *= np.sign(((Q-P[:n])*W_).sum(1))[:, None]; B = .55*M+.84*W_; B /= length(B)[:, None]
+    v = np.concatenate([top, top[:n], mid, mid, low]); nn = np.concatenate([N, .80*N[:n]+.6*B, B, W_, W_]); nn /= length(nn)[:, None]; k = len(top); t = np.concatenate([T, ring(k, k+n), ring(k+2*n, k+3*n)]); return v, orient(v, t, nn), nn
+
 def lay(F, lines, m, w, lift=.0009, h=.0012):
     """Light lines set down on the finished parts: every point is moved out to the real surface under the full width of the line, so none is swallowed."""
     from mathutils.bvhtree import BVHTree
@@ -52,7 +68,9 @@ def build(quick=False):
     F.meta = dict(fins=[dict(bone=f'fin{s}{i+1}', side=1 if s == 'L' else -1, dir=np.round(rib_frame(i)[1]*V(1 if s == 'L' else -1, 1, 1), 4).tolist(), fan=round(float(np.radians(RIB[i][3]-RIB[i][1])), 3), mid=round(float(np.radians(RIB[1][3]-RIB[i][1])), 3), sweep=-.05, grow=RIB[i][4], late=round(i*.07, 2)) for s in 'LR' for i in range(3)])
     plates = [q for q in hs.PARTS if q[0] not in ('suit', 'gloves')];
     for n, f, box, st, m in plates:
-        leg = n in ('boot', 'sole', 'toe'); F.add(n, f, m, box, max(st, .0036) if quick else st*.85, tris(n), (lambda v: boot_w(F, v)) if leg else bw, mirror=n in hs.MIRROR, hide=[] if n == 'sole' else [suit])
+        leg = n in ('boot', 'sole', 'toe'); out = getattr(f, 'outline', None)
+        if out: v, t, nn = panel(*out); F.put(v, t, nn, m, bw, n in hs.MIRROR, name=n); continue
+        F.add(n, f, m, box, max(st, .0036) if quick else st*.85, tris(n), (lambda v: boot_w(F, v)) if leg else bw, mirror=n in hs.MIRROR, hide=[] if n == 'sole' else [suit])
     F.add('h_shell', lambda p: hs.HFORM(p-hf.HO), PLATE, (hf.HO+V(-.13, -.14, -.16), hf.HO+V(.13, .15, .14)), .0030, 2400, 'head', hard=False); parts, rim = hs.face_parts()
     for v, t, n, m in parts: F.put(v+hf.HO, t, n, m, 'head', name='h_face')
     F.ribbon(rim[0]+hf.HO, rim[1], rim[2], .0017, GUN, 'head', taper=False, name='h_rim')

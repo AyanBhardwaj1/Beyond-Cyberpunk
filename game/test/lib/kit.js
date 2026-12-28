@@ -65,10 +65,11 @@ export function kit(game, W, shot) {
   // ---- watching for broken things while playing. Returns a function to call for the verdict
   // The hero module fetches you back when you are 26 m outside, so 30 m is really gone.
   T.guard = ({ label = '', every = 1, bounds = 30 } = {}) => {
-    let born = T.n('respawn'); const g = { bad: {}, steps: 0, minY: 1e9, maxSpeed: 0, maxStepMove: 0 }, [x0, z0, x1, z1] = W.city.bounds, prev = new Map(), low = -30;
+    let born = T.n('respawn'); const g = { bad: {}, steps: 0, minY: 1e9, maxSpeed: 0, maxStepMove: 0, stale: 0 }, [x0, z0, x1, z1] = W.city.bounds, prev = new Map(), low = -30;
     const flag = (k, d) => { const b = g.bad[k] ??= { n: 0, first: `${d}, at ${r1(W.time)} s` }; b.n++; };
     let one = null; T.watch = () => { // the hero on every frame: further than her speed before and after allows, plus the reach of a step up or a lunge, is a jump nobody can follow
       if (!T.moved && one && born === T.n('respawn')) { const m = dist(one.p, H.p), lim = Math.max(one.v, Math.hypot(...H.v))*DT*1.5+2.2; if (m > lim) flag('moved further in one step than its speed allows', `hero ${r2(m)} m in one frame, ${at(one.p)} to ${at(H.p)}, state ${one.s} to ${H.state}, doing ${H.act?.name ?? H.act?.kind ?? (H.act ? 'an act' : 'nothing')}`); } one = { p: [...H.p], v: Math.hypot(...H.v), s: H.state };
+      if (H.move?.S?.kin && !['ledge', 'perch'].includes(H.state)) { if (++g.stale === 3) flag('an interrupted climb is still waiting to go on', `state ${H.state}, doing ${H.act?.name ?? 'nothing'}, ${H.move.S.kin.kind}: the next ledge would throw him to ${at([H.move.S.kin.x1, H.move.S.kin.y1, H.move.S.kin.z1])}`); } else g.stale = 0;
       if (g.steps++ % every) return; if (T.moved || born !== T.n('respawn')) { prev.delete(H); one = null; T.moved = false; born = T.n('respawn'); }
       for (const a of W.actors) { const who = a === H ? 'hero' : `${a.figure} ${a.id}`; if (!finite(a.p) || !finite(a.v) || !finite(a.yaw)) { flag('numbers that are not finite', `${who} p ${a.p} v ${a.v} yaw ${a.yaw} state ${a.state}`); continue; } if (a.hidden) continue;
         if (a.p[1] < low) flag('fell out of the world', `${who} ${at(a.p)} state ${a.state}`); if (a.p[0] < x0-bounds || a.p[0] > x1+bounds || a.p[2] < z0-bounds || a.p[2] > z1+bounds) flag('left the district', `${who} ${at(a.p)}`);
