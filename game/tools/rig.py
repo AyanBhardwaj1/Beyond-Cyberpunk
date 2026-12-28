@@ -95,7 +95,7 @@ class Figure:
 
     def inlay(F, on, lines, width, mat, wt, lift=.0006, step=.012, mirror=False, name='inlay', taper=False, closed=False):
         """Thin flat lines (stitching, panel seams) laid on finished parts whose names start with one of `on`."""
-        from mathutils.bvhtree import BVHTree
+        import bpy; from mathutils.bvhtree import BVHTree
         from mathutils import Vector
         V_, T_, N_, b = [], [], [], 0
         for q in F.buf:

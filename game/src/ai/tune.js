@@ -1,4 +1,5 @@
 // Every number that shapes how the Choir and the people of the ward behave.
+export const hypot = (x, y, z = 0) => Math.sqrt(x*x+y*y+z*z);      // Math.hypot makes garbage in hot loops
 export const TYPE = {
   // bare: empty hands, carries no torch
   //           size          walk  wary  run  accel turn (rad/s)  ring radius, how often it is picked to attack, how far it sees
@@ -27,4 +28,4 @@ export const LOSE = { light: 4.2, dark: 2.0 };                                 /
 export const SEARCH = { time: 34, wary: 55 };                                  // seconds of searching, then seconds of staying wary
 export const COUNT = 28;                                                        // a calm gang counts itself every this many beats, and notices who is missing
 export const TORCH = { range: 15, angle: .34, lamp: 25, lampAngle: .24, on: .30, off: .55 };  // share of LIGHT.bright that turns torches on and off
-export const RELIGHT = { wait: 9, rate: .13 };                                  // seconds a lantern takes to pull itself together after a blackout, then charge per second it gives the lamps around it
+export const RELIGHT = { wait: 26, rate: .13 };                                 // seconds before a lantern starts on the lamps (a drained block stays dead for 28 s whatever anyone does), then charge per second it gives those around it

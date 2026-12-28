@@ -17,6 +17,29 @@ FACES = [((1, 0, 0), 2, 1), ((-1, 0, 0), 2, 1), ((0, 1, 0), 0, 2), ((0, -1, 0), 
 UV = [((0, 0, -1), (0, 1, 0)), ((0, 0, 1), (0, 1, 0)), ((1, 0, 0), (0, 0, -1)), ((1, 0, 0), (0, 0, 1)), ((1, 0, 0), (0, 1, 0)), ((-1, 0, 0), (0, 1, 0))]
 SOLIDK = ('street', 'building', 'bridge', 'water')
 enc = lambda x, top: np.clip(x/top, 0, 1)**(1/2.2)
+SHOPLIKE = {'shop_a', 'shop_b', 'shop_shut', 'lobby', 'base'}
+def compose(sty, bays, n, seed):
+    """a front is made of vertical stacks, mirrored about its middle, with plant floors and a few exceptions. Also gives each window its flat: neighbours share one, so they light up together"""
+    r = np.random.RandomState(seed); half = (bays+1)//2; c = lambda *a: a[r.randint(len(a))]
+    if sty == 'old': main, other, ends, extra = c('old_a', 'old_b', 'old_c'), c('old_a', 'old_b', 'old_c'), 'old_blank', 'old_ac'
+    elif sty == 'mid': main, other, ends, extra = c('mid_a', 'mid_c', 'mid_a'), c('mid_b', 'log_a', 'log_b', 'mid_b'), c('mid_blank', 'mid_c'), 'mid_ac'
+    elif sty == 'slab': main, other, ends, extra = c('slab_b', 'slab_a', 'slab_b'), c('log_a', 'log_b', 'log_b'), c('slab_blank', 'slab_blank', 'log_a'), 'log_b'
+    else: main, other, ends, extra = c('glass_a', 'glass_b'), c('glass_b', 'log_a', 'glass_a'), c('glass_b', 'slab_blank'), 'glass_b'
+    step = c(2, 3, 3, 4); col = []
+    for i in range(half): col.append(ends if i == 0 and bays > 3 else other if (i+(step == 2)) % step == 0 else main)
+    service = r.randint(1, max(2, half)) if bays > 5 and r.rand() < .55 else -1; plant = c(7, 9, 11) if sty in ('slab', 'glass') and n > 9 else 0; plan, flats = [], []; cut = r.randint(1, 4)
+    for fl in range(n):
+        row = []; fs = []; f = r.randint(64); k = 0
+        for i in range(bays):
+            q = min(i, bays-1-i); m = col[q]
+            if q == service and i < bays/2: m = 'pipes'
+            elif plant and fl % plant == plant-1: m = 'louvre'
+            elif r.rand() < (.13 if sty in ('old', 'mid') else .05): m = extra
+            elif r.rand() < .05 and sty != 'glass': m = sty+'_blank'
+            if (i+cut) % 3 == 0 or k > 3: f = r.randint(64); k = 0
+            row.append(m); fs.append(f*4+k % 4); k += 1
+        plan.append(row); flats.append(fs)
+    return flats, plan
 def rot(b, v): c, s = math.cos(b['yaw']), math.sin(b['yaw']); return (v[0]*c+v[2]*s, v[1], -v[0]*s+v[2]*c)
 
 
@@ -61,20 +84,20 @@ def build(w, P, H, OUT):
         if bb is None: continue
         k = max((4, 0, 5, 1), key=lambda k: sum(a*c for a, c in zip(rot(bb, FACES[k][0]), g.dir(0, 1)))); sty = q['style']; wall = WALLS[sty][q['seed'] % len(WALLS[sty])]
         if all((e := w.inside(g.at((i+.5)/6*fw-fw/2, h*(j+.5)/4, .5))) is not None and e['kind'] == 'building' for i in range(6) for j in range(4)): continue
-        c = face(bb, k, .55 if g.o[1]-level(g.o[2]) < 22 else .95, 0, q['tint'], (.10, .062, .030) if q['side'] else (.02, .012, .006), True); order = PANELS[sty]; pick = order[q['seed'] % len(order)]; alt = order[(q['seed'] >> 4) % len(order)]; y = 0; row = []
+        c = face(bb, k, .55 if g.o[1]-level(g.o[2]) < 22 else .95, 0, q['tint'], (.10, .062, .030) if q['side'] else (.02, .012, .006), True); order = PANELS[sty]; pick = order[q['seed'] % len(order)]; alt = order[(q['seed'] >> 4) % len(order)]; y = 0; row = []; kindof, plan = compose(sty, bays, n, q['seed'])
         for fl in range(n):
             fh = GH if fl == 0 and q['ground'] else FH
             for i in range(bays):
-                x = -fw/2+(i+.5)*bw; s = r.randint(256); e = w.inside(g.at(x, y+1.6, .35)); wallside = lambda b: b is not None and b['kind'] in ('building', 'street')
+                x = -fw/2+(i+.5)*bw; s = r.randint(256); flat = kindof[fl][i]; e = w.inside(g.at(x, y+1.6, .35)); wallside = lambda b: b is not None and b['kind'] in ('building', 'street')
                 if wallside(e) and wallside(w.inside(g.at(x-bw*.45, y+3, .35))) and wallside(w.inside(g.at(x+bw*.45, y+3, .35))): row += [255, s]; continue
                 if fl == 0 and q['ground']: m = SHOPS[sty][(q['seed']+i*7+s % 3) % len(SHOPS[sty])] if q['shop'] else ('base' if s < 200 else 'shop_b')
                 else:
-                    balc = w.inside(g.at(x, y-.09, .6)); m = pick
-                    if sty == 'mid' and i in (0, bays-1): m = alt
-                    if sty != 'glass' and s < (16 if q['side'] else 120): m = sty+'_blank'
+                    balc = w.inside(g.at(x, y-.09, .6)); m = plan[fl][i]
+                    if not q['side'] and s < 110: m = 'pipes' if s < 14 else sty+'_blank' if sty != 'glass' else m
                     if balc is not None and balc['kind'] == 'ledge' and sty in ('old', 'mid'): m = 'old_c'
+                    if m.startswith('log') and w.inside(g.at(x, y+1.2, .25)) is not None: m = 'old_c' if sty == 'old' else 'slab_b'
                     if m == 'mid_b' and e is not None: m = 'mid_a'
-                row += [idx[m], s]; npan += 1
+                row += [idx[m], flat if m not in SHOPLIKE else s]; npan += 1
             y += fh
         off = len(cells)//2; cells += bytes(row); F.append(([*g.o, g.a, fw, h], [off, c, bays, n], [T[wall], max(0, q['block']), 1 if q['ground'] else 0, dict(old=0, mid=1, slab=2, glass=3)[sty]], q['tint']))
     say(len(charts), 'charts', sum(c['w']*c['h'] for c in charts), 'texels', len(F), 'facades', npan, 'panels')

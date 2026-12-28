@@ -7,7 +7,7 @@
 //   W.ai.encounters [{ id, p, name, state: wait|set|done }]     events added to ENGINE.md: encounter {id, state, p}, rescued {actor}, taken {actor}
 //   W.beat          { bpm, phase, count, broken (seconds the Choir is out of step), heat 0..1, pulse, in(n) }
 import { rng, clamp, damp } from '../engine/math.js';
-import { TYPE, TORCH, NERVE } from './tune.js';
+import { hypot, TYPE, TORCH, NERVE } from './tune.js';
 import { createNav } from './nav.js';
 import { createWalk } from './walk.js';
 import { createNerve } from './nerve.js';
@@ -26,7 +26,7 @@ export function createAI(W) {
   const said = new Map(), voice = { t: -9, next: -9, prio: 0, reply: null, replyT: 0 };
   const speak = (a, text) => { const secs = 1.3+text.length*.052; voice.t = W.time; voice.next = W.time+secs; a.n.speakT = secs; W.emit('say', { who: a.voice, text, secs, actor: a, p: a.p }); };
   X.say = (a, key, prio = 0, partner) => {   // prio 0 idle chatter, 1 useful, 2 important
-    const L = LINES[key], H = W.hero; if (!L || a.dead || Math.hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]) > (prio > 1 ? 42 : 24)) return false; if (W.time < voice.next+(prio > 1 ? -1 : prio ? .4 : 5) && !(prio > voice.prio)) return false;
+    const L = LINES[key], H = W.hero; if (!L || a.dead || hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]) > (prio > 1 ? 42 : 24)) return false; if (W.time < voice.next+(prio > 1 ? -1 : prio ? .4 : 5) && !(prio > voice.prio)) return false;
     const last = said.get(key) ?? -1; let i = Math.floor(rand()*L.length); if (i === last) i = (i+1)%L.length; said.set(key, i); voice.prio = prio; voice.reply = null; const l = L[i]; if (Array.isArray(l)) { speak(a, l[0]); if (partner) { voice.reply = partner; voice.replyT = voice.next+.35; voice.text = l[1]; } } else speak(a, l); return true;
   };
 
@@ -63,16 +63,16 @@ export function createAI(W) {
     let top = 0, who = null; for (const a of choir) if (!a.dead && !a.asleep && a.n.sus > top) { top = a.n.sus; who = a; } W.beat.mood = ring.list.length ? 2 : top > .4 || brain.groups.some(searching) ? 1 : 0; nerve.update(dt, choir, brain.feel); ring.refresh(); ring.update(dt); if (ring.list.length) brain.lose();
     if ((sense -= dt) < 0) { sense = .1; senses.measure(H, .1); }
     for (let i = 0; i < fallen.length; i += 2) { const a = fallen[i], loud = a.mode === 'fight' || !a.takenFrom; ring.falls += a.mode === 'fight' ? 1 : 0; nerve.send(loud ? 'down' : 'hush', a.p, 1, a, loud ? NERVE.reach : 13); if (loud && ring.list.length > 1) { const v = ring.list.find(b => b !== a && !b.dead); if (v) X.say(v, 'down', 1); } else if (loud && ring.list.length <= 1 && !choir.some(b => !b.dead && b.mode === 'fight')) { voice.prio = 0; } a.torch.on = 0; a.seams = 0; } fallen.length = 0;
-    if ((slow -= dt) < 0) { slow += .25; if (slow < -.2) slow = 0; for (const g of brain.groups) brain.live(g, .25); enc.update(.25); civs.update(.25); for (let i = everyone.length-1; i >= 0; i--) { const a = everyone[i]; if (a.expire > 0 && (a.expire -= .25) <= 0) { if (walk.unseen(a) || Math.hypot(a.p[0]-H.p[0], a.p[2]-H.p[2]) > 55) remove(a); else a.expire = 3; } } }
+    if ((slow -= dt) < 0) { slow += .25; if (slow < -.2) slow = 0; for (const g of brain.groups) brain.live(g, .25); enc.update(.25); civs.update(.25); for (let i = everyone.length-1; i >= 0; i--) { const a = everyone[i]; if (a.expire > 0 && (a.expire -= .25) <= 0) { if (walk.unseen(a) || hypot(a.p[0]-H.p[0], a.p[2]-H.p[2]) > 55) remove(a); else a.expire = 3; } } }
     if (voice.reply && now > voice.replyT) { if (!voice.reply.dead && voice.reply.mode === 'calm') speak(voice.reply, voice.text); voice.reply = null; }
     walk.apart(everyone, H, dt);
     for (let i = 0; i < everyone.length; i++) {
-      const a = everyone[i], n = a.n; if (a.asleep) continue; const far = Math.hypot(a.p[0]-W.cam.p[0], a.p[1]-W.cam.p[1], a.p[2]-W.cam.p[2]), civ = a.team === 'civ'; if (a.dead) { if (n.grip) n.grip = 0; a.torch.on = 0; a.seams = damp(a.seams, .06, 3, dt); a.alert = 0; anim.update(a, dt, far); continue; }
+      const a = everyone[i], n = a.n; if (a.asleep) continue; const far = hypot(a.p[0]-W.cam.p[0], a.p[1]-W.cam.p[1], a.p[2]-W.cam.p[2]), civ = a.team === 'civ'; if (a.dead) { if (n.grip) n.grip = 0; a.torch.on = 0; a.seams = damp(a.seams, .06, 3, dt); a.alert = 0; anim.update(a, dt, far); continue; }
       if (n.flinch > 0) n.flinch = Math.max(0, n.flinch-dt*2.6*(n.flinch+.35)); if (n.startle > 0) n.startle = Math.max(0, n.startle-dt*1.7); if (n.spark > 0) n.spark = Math.max(0, n.spark-dt*2.2); if (n.speakT > 0) n.speakT -= dt;
       if ((n.think = (n.think ?? rand()*.2)-dt) < 0) { const every = a.mode === 'fight' ? .12 : far < 45 ? .16 : .42, step = every-n.think; n.think = every; civ ? civs.think(a, step) : brain.think(a, step); }
       const lod = far > 95 ? 5 : far > 55 ? 2 : 1; n.acc = (n.acc ?? 0)+dt; if (lod > 1 && (W.frame+i)%lod) continue; const step = Math.min(n.acc, .1); n.acc = 0;
       if (!civ && a.mode === 'fight') ring.move(a, step); brain.head(a, step); if (!civ) brain.lights(a, step);
-      if (!a.act) { if (!civ && a.mode === 'calm' && a.m.mode === 1 && !(n.nerves > .3)) { const s = a.m.speed; a.m.speed = s*anim.inStep(a); walk.update(a, step); a.m.speed = s; } else walk.update(a, step); anim.phase(a, step); } else { const m = a.m; m.px = a.p[0]; m.pz = a.p[2]; m.sp = Math.hypot(a.v[0], a.v[2])*.5; m.node = -1; m.hop = 0; m.rest = 0; if (m.mode === 1) walk.stop(a); }
+      if (!a.act) { if (!civ && a.mode === 'calm' && a.m.mode === 1 && !(n.nerves > .3)) { const s = a.m.speed; a.m.speed = s*anim.inStep(a); walk.update(a, step); a.m.speed = s; } else walk.update(a, step); anim.phase(a, step); } else { const m = a.m; m.px = a.p[0]; m.pz = a.p[2]; m.sp = hypot(a.v[0], a.v[2])*.5; m.node = -1; m.hop = 0; m.rest = 0; if (m.mode === 1) walk.stop(a); }
       if (a.p[1] < W.city.bounds[1]*0-60) { const g = nav.node(a.group?.home ?? W.city.spawn.p, 6, 6); a.p = g >= 0 ? nav.pos(g) : [...W.city.spawn.p]; a.v[0] = a.v[1] = a.v[2] = 0; }
       if (!civ) { glow(a, step); const want = a.mode === 'fight' ? 1 : a.mode === 'search' ? .55 : a.mode === 'curious' ? .3+.2*n.sus : n.sus*.3; a.alert = a.mode === 'fight' || a.act?.react ? Math.max(a.alert, want) : damp(a.alert, want, 6, step); if (a.torch.on > .02) hand(a, far); }
       anim.update(a, step, far);

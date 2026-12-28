@@ -60,11 +60,11 @@ export function createChoir(W, C) {
     if (g?.name === 'guard' && g.t <= g.window && m.parry !== 'no') { const perfect = g.t <= TUNE.perfect; if (perfect || m.parry === 'yes') return C.parry(H, a, m, perfect); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.6, H.p[1]+1.4, H.p[2]-dz*.6], broken: true }); return hurt(a, m, dx, dz, .4, false); }
     if (pend.on) return; pend.on = true; pend.from = a; pend.move = m; pend.dx = dx; pend.dz = dz; pend.t = m.parry === 'yes' ? TUNE.late : .001;
   }
-  C.updatePending = dt => { if (!pend.on || (pend.t -= dt) > 0) return; pend.on = false; if (!untouchable(W.hero)) hurt(pend.from, pend.move, pend.dx, pend.dz, 1, false); };
+  C.updatePending = dt => { if (!pend.on || (pend.t -= dt) > 0) return; pend.on = false; if (!untouchable(W.hero) && !pend.from.act?.react && !pend.from.dead) hurt(pend.from, pend.move, pend.dx, pend.dz, 1, false); };
   C.clearPending = () => { pend.on = false; };
 
   function hurt(a, m, dx, dz, scale, light) {
-    const H = W.hero, dmg = m.damage*scale, heavy = !light && m.kind !== 'light' && m.kind !== 'burst'; H.hp = Math.max(0, H.hp-dmg); H.flash = .5; C.flow = 0; C.chain.n = 0; C.hurtAt = C.clock; mercy = C.clock+m.stun*scale+TUNE.mercy;
+    const H = W.hero, dmg = m.damage*scale, heavy = !light && m.kind !== 'light' && m.kind !== 'burst'; H.hp = Math.max(0, H.hp-dmg); H.flash = .16; C.flow = 0; C.chain.n = 0; C.hurtAt = C.clock; mercy = C.clock+m.stun*scale+TUNE.mercy;
     const p = [H.p[0]-dx*.3, H.p[1]+1.2, H.p[2]-dz*.3]; C.impact(a, H, { kind: m.kind, move: m.name }, p, dx, dz, dmg, H.hp <= 0); W.emit('hurt', { damage: dmg, from: a });
     if (H.hp <= 0) { H.dead = true; C.throwBody(H, 4.5, 2.4, dx, dz); C.shield = 0; W.emit('died', { from: a }); C.slowmo(.35, .8); }
     else if (heavy) { C.throwBody(H, m.push, m.lift || 2.6, dx, dz); if (m.kind === 'throw') a.yaw += .6; } else { H.v[0] = dx*m.push; H.v[2] = dz*m.push; C.stagger(H, Math.max(.26, m.stun*(light ? .7 : 1)), dx, dz); }

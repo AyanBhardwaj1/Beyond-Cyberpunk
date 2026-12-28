@@ -31,7 +31,7 @@ export function createCombat(W) {
     if (!W.beat) { own.phase += dt*own.bpm/60; while (own.phase >= 1) { own.phase--; own.count++; } }
     if (slowT > 0) { slowT -= real; W.slow = slowT <= 0 ? 1 : slowT < .12 ? slowK+(1-slowK)*(1-slowT/.12) : slowK; }
     C.updatePlayer(H, dt); let engaged = 0, close = 99;
-    for (const a of W.actors) { if (a.flash > 0) a.flash = Math.max(0, a.flash-real*6); if (a.poise > 0) a.poise = Math.max(0, a.poise-dt*.35); if (a.blind > 0) a.blind -= dt; if (a.stun > 0) a.stun -= dt;
+    for (const a of W.actors) { if (a.flash > 0) a.flash = Math.max(0, a.flash-real*1.5); if (a.poise > 0) a.poise = Math.max(0, a.poise-dt*.35); if (a.blind > 0) a.blind -= dt; if (a.stun > 0) a.stun -= dt;
       if (a.act?.react) C.advanceReact(a, dt); else if (a !== H && a.act?.move) C.advanceAttack(a, dt);
       if (a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .6) { const d = Math.hypot(a.p[0]-H.p[0], a.p[2]-H.p[2]); if (d < 30) { engaged++; close = Math.min(close, d); } } }
     if (C.numb > 0) C.numb = Math.max(0, C.numb-dt*.10); C.updatePending(dt); apart(H, dt); C.engaged = engaged; if (engaged > foes) foes = engaged; if (!engaged) foes = 0;

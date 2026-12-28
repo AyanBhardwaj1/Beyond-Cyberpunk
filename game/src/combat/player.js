@@ -2,7 +2,7 @@
 // The hero module integrates H.v while H.act is set; this file only writes H.v, H.yaw, H.act.gravity and H.act.free.
 import { clamp, wrap } from '../engine/math.js';
 import { MOVES } from './moves.js';
-import { standing, lying } from './react.js';
+import { standing, lying, pinned } from './react.js';
 
 export const TUNE = {
   reach: 6.4,          // how far a strike can carry him to a target
@@ -16,7 +16,7 @@ export const TUNE = {
   parry: .24, perfect: .095,    // seconds a raised guard catches; pressed this shortly before contact it is perfect
   tired: .12, tiredFor: .75,    // a guard raised again within tiredFor of an empty one only catches this long, so hammering the button is not a plan
   late: .066,          // a parry pressed this late still counts
-  mercy: .42,          // seconds after being hit in which he cannot be hit again
+  mercy: .60,          // seconds after being hit in which he cannot be hit again
   slowParry: .34,      // real seconds of slow motion after a perfect parry
 };
 
@@ -31,7 +31,7 @@ export function createPlayer(W, C) {
   // direction of the stick first, then distance, then where he is facing
   C.pick = (H, reach = TUNE.reach) => {
     const push = stick(dir), sx = dir[0], sz = dir[2], air = !H.grounded; let best = null, cost = 1e9;
-    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.hidden || a.act?.name === 'hoisted') continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], dy = a.p[1]-H.p[1], d = Math.hypot(dx, dz); if (d > reach || dy > (air ? 3 : 2.4) || dy < (air ? -9 : -1.6)) continue;
+    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.hidden || a.act?.name === 'hoisted' || pinned(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], dy = a.p[1]-H.p[1], d = Math.hypot(dx, dz); if (d > reach || dy > (air ? 3 : 2.4) || dy < (air ? -9 : -1.6)) continue;
       const ux = d > .1 ? dx/d : Math.sin(H.yaw), uz = d > .1 ? dz/d : Math.cos(H.yaw), turn = Math.abs(wrap(Math.atan2(ux, uz)-H.yaw)); let c = d*.42+Math.abs(dy)*.2;
       if (push > .25) { const off = Math.acos(clamp((ux*sx+uz*sz)/push, -1, 1)); if (off > 1.25 && d > 1.3) continue; c += off*2.6+turn*.15; } else c += turn*.75;
       if (a === chain.target && clock < chain.until && push <= .25) c -= .9; if (lying(a)) c += push > .25 ? .4 : 1.1; if (a.act?.move && a.act.target === H && a.act.left < .4) c -= .3;
@@ -78,6 +78,7 @@ export function createPlayer(W, C) {
     const q = C.quiet(H); if (q) return hush(H, q, C.quietHow);
     if (clock > chain.until) chain.n = 0;
     const beat = buf.good, air = !H.grounded, t = air && W.input.down('crouch') ? null : C.pick(H, air ? TUNE.airReach : TUNE.reach);
+    if (!t && !air && C.nearest(H, 2.4)?.act?.pinned) { if (clock-buf.last < .3) buf.strike = buf.last; return; }      // somebody getting up right here: the press waits for them
     if (!t) { if (air && (H.above ?? 9) > 1.6) { begin(H, MOVES.slam, null, { y0: H.p[1] }); return; } if (stick(dir) > .25) H.yaw = Math.atan2(dir[0], dir[2]); else { const e = C.nearest(H, 14); if (e) H.yaw = Math.atan2(e.p[0]-H.p[0], e.p[2]-H.p[2]); } begin(H, chain.odd ? MOVES.palm_off : MOVES.palm, null); chain.odd = !chain.odd; chain.n = 0; return; }
     const m = choose(H, t, beat), d = flat(t.p, H.p), dy = t.p[1]-H.p[1], wind = Math.max(m.windup, (Math.hypot(d, dy)-(m.reach ?? 1)*.8)/(m.air ? 21 : 19)), a = begin(H, m, t, { beat, wind, left: wind });
     a.fly = !!(m.leap || m.air || Math.abs(dy) > .5); if (m === MOVES.sweep) a.seen = []; chain.target = t; if (m === MOVES.counter) C.counter.until = -9;

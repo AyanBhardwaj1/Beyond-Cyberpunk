@@ -1,7 +1,6 @@
 // Everything around and over the ward: night sky and clouds lit from below, the moon, the far city, the flood, wet reflections, haze and the moon shadow map.
 // The city calls prepare(cam) before the picture, draw(vp, cam) last among solid things, and after(cam) once the picture is resolved.
 import { FULL } from '../engine/gl.js';
-import { m4 } from '../engine/math.js';
 import { LIGHT } from './light.js';
 import { createAir, TINT, FOG, N3 } from './air.js';
 import { createMoon, MOON } from './moon.js';
@@ -29,9 +28,9 @@ if(m>0.)c+=moonCol*(.30*exp(-g*g*90.)+.10*exp(-g*7.));
 c=c*cl.a+cl.rgb;c=mix(c,fogTint(d),exp(-y*11.));o=vec4(c,1.);}`;
 export function createSky(W, C) {
   const { G } = W, { gl } = G, air = createAir(W), DW = air.soft ? 768 : 2048, DH = air.soft ? 224 : 512, SLICES = 128;
-  const cloud = G.program('cloud', FULL, CLOUD), sky = G.program('sky', FULL, SKY), moon = createMoon(W, C, air), line = createSkyline(W, C), wet = createWet(W, C, air, LIGHT), haze = createHaze(W, C, air), inv = m4.id();
+  const cloud = G.program('cloud', FULL, CLOUD), sky = G.program('sky', FULL, SKY), moon = createMoon(W, C, air), line = createSkyline(W, C), wet = createWet(W, C, air, LIGHT), haze = createHaze(W, C, air);
   const dome = [0, 1, 2].map(() => G.target(G.tex(DW, DH, { wrap: gl.REPEAT }))); let slice = 0, seen = null, into = null;
-  const common = { vp: null, inv, eye: null, fogCol: null, fogDen: 0, moonDir: null, moonCol: null, time: 0, nearFar: new Float32Array(2), domeA: dome[0].tex, domeB: dome[1].tex, phase: 0, ripple: air.ripple, grain: air.grain, ward: 1, rainy: .6, pix: .001, wet: 1 };
+  const common = { vp: null, inv: null, eye: null, fogCol: null, fogDen: 0, moonDir: null, moonCol: null, time: 0, nearFar: new Float32Array(2), domeA: dome[0].tex, domeB: dome[1].tex, phase: 0, ripple: air.ripple, grain: air.grain, ward: 1, rainy: .6, pix: .001, wet: 1 };
   // slices a..b of the panorama, as it will look at time t
   const paint = (into, a, b, t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo); gl.viewport(0, 0, DW, DH); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); const x0 = Math.round(a/SLICES*DW), x1 = Math.round(b/SLICES*DW); gl.scissor(x0, 0, x1-x0, DH); const now = common.time; common.time = t; G.use(cloud, common); G.full(); common.time = now; gl.disable(gl.SCISSOR_TEST); };
   const refresh = cam => { const L = W.light, d = L.moonDir; common.fogCol = L.fogCol; common.fogDen = L.fogDen; common.moonDir = d; common.moonCol = L.moonCol; common.wet = L.wet ?? 1; common.time = W.time; common.eye = cam.p; common.nearFar[0] = cam.near; common.nearFar[1] = cam.far; common.pix = 2*Math.tan(cam.fov/2)/G.canvas.height; const r = W.fx?.rain; common.rainy = wet.uniforms.rainy = typeof r === 'number' ? r : .6; };
@@ -43,7 +42,7 @@ export function createSky(W, C) {
       if (want >= 1 && slice >= SLICES) { dome.push(dome.shift()); common.domeA = dome[0].tex; common.domeB = dome[1].tex; common.phase = 0; start = W.time; slice = 0; era++; }
       moon.update(); haze.update(cam); wet.update(cam); },
     draw(vp, cam) {
-      common.vp = vp; m4.inv(vp, inv); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+      common.vp = vp; common.inv = cam.inv; gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       line.draw(common); wet.draw(common, W.light.uniforms(cam.p, true)); gl.depthMask(false); G.use(sky, common); G.full(); gl.depthMask(true); },
     after(cam) {
       const scene = W.post.scene; if (seen !== scene) { seen = scene; into ??= gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, scene.tex.tex, 0); }

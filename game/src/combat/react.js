@@ -5,7 +5,7 @@ import { clamp, wrap } from '../engine/math.js';
 import { MOVES, REACTIONS, FIGURES } from './moves.js';
 const G = 21, UP = { hurt_front: 1, hurt_back: 1, hurt_left: 1, hurt_right: 1, falter: 1, parried: 1, dazzled: 1, rise: 1 }, FALLS = { thrown: 1, lying: 1, out: 1, rise: 1 };
 export const standing = a => !a.act || !a.act.react || UP[a.act.name] === 1;
-export const lying = a => a.act?.name === 'lying';
+export const lying = a => a.act?.name === 'lying', pinned = a => a.act?.pinned === true;
 const floored = a => a.act?.name === 'lying' || a.act?.name === 'splat';
 
 export function createReact(W, C) {
@@ -32,13 +32,13 @@ export function createReact(W, C) {
     const light = !heavy && o.effect !== 'pin', numb = from === W.hero && !o.beat && !o.quiet ? C.numb : 0; dmg *= 1-(light ? .6 : .35)*numb; if (from === W.hero) { if (o.beat) C.numb = Math.max(0, C.numb-.5); else if (light) C.numb = Math.min(1, C.numb+.13); }
     const limit = FIGURES[to.figure]?.poise ?? 0; to.poise = (to.poise ?? 0)+stun*(heavy ? 1.1 : .55); const firm = limit > 0 && to.poise < limit && !(to.act?.react && UP[to.act.name] && to.act.name !== 'rise') && o.effect !== 'pin' || (numb > .55 && to.act?.move && to.act.left > 0);
     if (firm) dmg *= .85; if (to.act?.react && (to.act.name === 'dazzled' || to.act.name === 'parried')) dmg *= 1.25;
-    to.hp -= dmg; to.flash = heavy ? .9 : .55; to.hurtAt = W.time; if (from === W.hero) to.alert = Math.max(to.alert ?? 0, 1);
+    to.hp -= dmg; to.flash = heavy ? .20 : .11; to.hurtAt = W.time; if (from === W.hero) to.alert = Math.max(to.alert ?? 0, 1);
     const p = o.p ?? [to.p[0]-dx*(to.r ?? .34), to.p[1]+(o.low ? .3 : (to.h ?? 1.72)*.68), to.p[2]-dz*(to.r ?? .34)], out = to.hp <= 0;
     if (out) { to.dead = true; to.hp = 0; } let e = o.effect ?? 'stagger'; if (out && (e === 'stagger' || e === 'trip')) e = 'down';
     if (firm && !out) { if (heavy || !to.act) C.shove(to, dx, dz, (o.push ?? 0)*.35/w); if (heavy && !(to.act?.move)) C.stagger(to, .35, dx, dz); }
     else {
       if (limit) to.poise = 0;
-      if (e === 'pin') { to.v[0] = to.v[2] = 0; C.lay(to, out, dx, dz, undefined, out ? 'asleep' : undefined); }
+      if (e === 'pin') { to.v[0] = to.v[2] = 0; const r = C.lay(to, out, dx, dz, undefined, out ? 'asleep' : undefined); if (!out) { r.pinned = true; r.secs = .5; to.stun = .9; } }
       else if (e === 'stagger' && !floor && to.grounded !== false) { to.v[0] = dx*(o.push ?? 2)/w; to.v[2] = dz*(o.push ?? 2)/w; C.stagger(to, stun/Math.sqrt(w), dx, dz); }
       else if (e === 'trip' && to.grounded !== false && limit === 0) { to.v[0] = dx*1.6; to.v[2] = dz*1.6; to.stun = stun; C.react(to, 'tripped', .5, dx, dz, 1).aim = Math.atan2(-dx, -dz); }
       else if (e === 'trip') { to.v[0] = dx*2/w; to.v[2] = dz*2/w; C.stagger(to, stun/Math.sqrt(w), dx, dz); }
@@ -84,7 +84,7 @@ export function createReact(W, C) {
   function fly(a, r, dt) {
     const vx = a.v[0], vz = a.v[2], vy = a.v[1]; carry(a, dt, r.float && a.v[1] < 3 ? G*r.float : G); const sp = Math.hypot(vx, vz);
     // a wall in the way
-    if (a.wall && !isHero(a)) { const n = a.wall.n, into = -(vx*n[0]+vz*n[2]); if (into > 3.2) { const s = clamp(into/12, .25, 1); a.yaw = Math.atan2(n[0], n[2]); a.v[0] = n[0]*1.2; a.v[2] = n[2]*1.2; a.v[1] = Math.min(a.v[1], 0); a.hp -= 6+12*s; a.flash = .8; const p = [a.p[0]-n[0]*a.r, a.p[1]+1.1, a.p[2]-n[2]*a.r], out = a.hp <= 0 && !a.dead;
+    if (a.wall && !isHero(a)) { const n = a.wall.n, into = -(vx*n[0]+vz*n[2]); if (into > 3.2) { const s = clamp(into/12, .25, 1); a.yaw = Math.atan2(n[0], n[2]); a.v[0] = n[0]*1.2; a.v[2] = n[2]*1.2; a.v[1] = Math.min(a.v[1], 0); a.hp -= 6+12*s; a.flash = .18; const p = [a.p[0]-n[0]*a.r, a.p[1]+1.1, a.p[2]-n[2]*a.r], out = a.hp <= 0 && !a.dead;
       C.impact(W.hero, a, { kind: 'heavy', move: 'wall' }, p, -n[0], -n[2], 6+12*s, out); W.emit('slammed', { actor: a, p, n, force: s, box: a.wall.box }); if (out) C.finish(a, W.hero, p); r.face = 1; C.react(a, 'splat', .3+.25*s, -n[0], -n[2]); return; } }
     // people in the way
     if (r.bowl && sp > 4) for (const b of W.actors) { if (b === a || b.team !== 'choir' || b.dead || r.bowl.includes(b) || floored(b)) continue; const ex = b.p[0]-a.p[0], ez = b.p[2]-a.p[2], q = Math.hypot(ex, ez); if (q > a.r+b.r+.35 || Math.abs(b.p[1]-a.p[1]) > 1.3) continue;

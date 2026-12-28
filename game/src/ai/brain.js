@@ -1,9 +1,9 @@
 // One mind per Choir member, and what the gang does together when nobody is fighting: patrol, talk, count itself, search, huddle in the dark.
 // modes: calm -> curious -> search -> fight. actor.alert follows: calm under .3, curious under .5, search .55, fight 1 (combat allows takedowns under .6).
 import { clamp, wrap, damp } from '../engine/math.js';
-import { TYPE, SEE, LOSE, SEARCH, COUNT, TORCH, HEAR, RELIGHT } from './tune.js';
+import { hypot, TYPE, SEE, LOSE, SEARCH, COUNT, TORCH, HEAR, RELIGHT } from './tune.js';
 export function createBrain(X) {
-  const { W, nav, walk, senses, nerve, rand, say, mem } = X, city = W.city, solid = city.solid, q = [0, 0, 0], near = (a, p) => Math.hypot(a.p[0]-p[0], a.p[2]-p[2]);
+  const { W, nav, walk, senses, nerve, rand, say, mem } = X, city = W.city, solid = city.solid, q = [0, 0, 0], near = (a, p) => hypot(a.p[0]-p[0], a.p[2]-p[2]);
   const B = { groups: [] }; let serial = 0;
   B.group = opt => { const g = { id: ++serial, list: [], kind: 'patrol', home: [0, 0, 0], loop: null, li: 0, step: 1, pause: 0, activity: 'walk', speaker: 0, speakT: 0, count: COUNT, counting: -1, mode: 'calm', search: null, t: 0, huddle: 0, dark: false, asleep: false, invest: null, wary: 0, near: 1e9, ...opt }; B.groups.push(g); return g; };
   B.join = (a, g) => { a.group = g; g.list.push(a); };
@@ -35,7 +35,7 @@ export function createBrain(X) {
 
   // ---- eyes and head
   B.head = (a, dt) => {
-    const n = a.n; let y, p; if (n.lookT > 0) { n.lookT -= dt; const x = n.look[0]-a.p[0], z = n.look[2]-a.p[2]; y = wrap(Math.atan2(x, z)-a.yaw); p = Math.atan2(n.look[1]-a.p[1]-a.h*.9, Math.hypot(x, z)); }
+    const n = a.n; let y, p; if (n.lookT > 0) { n.lookT -= dt; const x = n.look[0]-a.p[0], z = n.look[2]-a.p[2]; y = wrap(Math.atan2(x, z)-a.yaw); p = Math.atan2(n.look[1]-a.p[1]-a.h*.9, hypot(x, z)); }
     else { const s = n.seed, t = W.time, w = clamp(n.nerves+(n.wary > 0 ? .4 : 0)+(a.mode === 'search' ? .7 : 0)); y = Math.sin(t*(.35+w*.9)+s)*(.35+.55*w)+Math.sin(t*(.83+w*1.6)+s*2)*.22; p = a.mode === 'search' || n.up > 0 ? Math.max(0, Math.sin(t*.7+s))*(n.up > 0 ? .9 : .35) : -.03; }
     const k = 1-Math.exp(-(a.mode === 'fight' ? 12 : n.startle > .2 ? 14 : 5)*dt); n.lookYaw += (clamp(y, -1.25, 1.25)-n.lookYaw)*k; n.lookPitch += (clamp(p, -.65, 1.05)-n.lookPitch)*k; if (n.up > 0) n.up -= dt;
   };
@@ -65,7 +65,7 @@ export function createBrain(X) {
   function curious(a, dt) {
     const n = a.n, g = a.group, t = TYPE[a.figure]; n.t += dt; look(a, n.src, .5); if (walk.done(a)) face(a, n.src);
     if (n.sus > SEE.go && n.t > .9 && !n.goal && (!g?.invest || g.invest === a || g.invest.dead || g.invest.mode !== 'curious')) { if (g) g.invest = a; n.goal = [n.src[0], n.src[1], n.src[2]]; n.goT = 0; goto(a, n.goal, t.wary*1.25, 1.2); }
-    if (n.goal) { n.goT += dt; if (Math.hypot(n.src[0]-n.goal[0], n.src[2]-n.goal[2]) > 2.5) { n.goal[0] = n.src[0]; n.goal[1] = n.src[1]; n.goal[2] = n.src[2]; goto(a, n.goal, t.wary*1.25, 1.2); } if (walk.done(a) || n.goT > 16) { n.wait += dt; n.doing = 'search'; n.lookT = 0; if (n.wait > 2.6) settle(a); } else { n.wait = 0; n.doing = 'walk'; } }
+    if (n.goal) { n.goT += dt; if (hypot(n.src[0]-n.goal[0], n.src[2]-n.goal[2]) > 2.5) { n.goal[0] = n.src[0]; n.goal[1] = n.src[1]; n.goal[2] = n.src[2]; goto(a, n.goal, t.wary*1.25, 1.2); } if (walk.done(a) || n.goT > 16) { n.wait += dt; n.doing = 'search'; n.lookT = 0; if (n.wait > 2.6) settle(a); } else { n.wait = 0; n.doing = 'walk'; } }
     else { n.doing = 'peer'; if ((n.t > 2.4 && n.sus < SEE.curious*.75) || n.t > 9) settle(a); }
   }
   const settle = a => { const g = a.group; if (g?.invest === a) g.invest = null; a.n.sus = Math.min(a.n.sus, .1); setMode(a, 'calm'); a.n.wary = Math.max(a.n.wary, 12); if (!g || !g.list.some(b => b !== a && !b.dead && b.mode !== 'calm')) say(a, 'nothing', 1); };
@@ -76,26 +76,26 @@ export function createBrain(X) {
   B.count = () => { for (const g of B.groups) { if (g.asleep || g.mode !== 'calm' || g.list.length < 2) continue; if (g.counting >= 0) { const a = g.list[g.counting++]; if (a && !a.dead) a.n.spark = 1; else if (a && !a.n.found && !a.n.missed) { a.n.missed = true; const v = g.list.find(b => !b.dead && b.mode !== 'fight'); g.counting = -1; if (v) { say(v, 'missing', 2); for (const b of g.list) if (!b.dead) b.n.startle = .7; B.startSearch(g, a.p, false, 'missing'); } } if (g.counting >= g.list.length) g.counting = -1; } else if (--g.count <= 0) { g.count = COUNT; g.counting = 0; } } };
 
   // ---- searching
-  B.startSearch = (g, p, high, why) => { const c = [p[0], p[1], p[2]]; if (why === 'lost') { const k = Math.min(1.1, 12/(Math.hypot(mem.v[0], mem.v[2]) || 1)); c[0] += mem.v[0]*k; c[2] += mem.v[2]*k; } c[1] = groundUnder(c); g.search = { p: c, high, why, until: W.time+SEARCH.time*(why === 'missing' ? .7 : 1), said: 0 }; g.mode = 'search'; g.pause = 0; g.huddle = 0; for (const a of g.list) if (!a.dead && a.mode !== 'fight') { setMode(a, 'search'); a.n.goal = null; a.n.wary = SEARCH.wary; } };
+  B.startSearch = (g, p, high, why) => { const c = [p[0], p[1], p[2]]; if (why === 'lost') { const k = Math.min(1.1, 12/(hypot(mem.v[0], mem.v[2]) || 1)); c[0] += mem.v[0]*k; c[2] += mem.v[2]*k; } c[1] = groundUnder(c); g.search = { p: c, high, why, until: W.time+SEARCH.time*(why === 'missing' ? .7 : 1), said: 0 }; g.mode = 'search'; g.pause = 0; g.huddle = 0; for (const a of g.list) if (!a.dead && a.mode !== 'fight') { setMode(a, 'search'); a.n.goal = null; a.n.wary = SEARCH.wary; } };
   B.endSearch = g => { g.mode = 'calm'; g.search = null; g.wary = SEARCH.wary; g.count = COUNT; for (const b of g.list) if (!b.dead && b.mode === 'search') { setMode(b, 'calm'); b.n.sus = 0; } };
   function search(a, dt) {
     const n = a.n, g = a.group, s = g?.search, t = TYPE[a.figure]; n.t += dt; if (!s) { setMode(a, 'calm'); return; } if (W.time > s.until) { B.endSearch(g); say(a, 'nothing', 1); return; }
-    if (n.sus > .6 && W.time-n.lastSense < 1.5) { face(a, n.src); look(a, n.src, .8); n.kneel = 0; if (n.t > 1 && (!n.goal || Math.hypot(n.goal[0]-n.src[0], n.goal[2]-n.src[2]) > 4)) { n.goal = [n.src[0], n.src[1], n.src[2]]; n.wait = 0; goto(a, n.goal, t.run*.6, 1); } n.doing = 'walk'; return; }
+    if (n.sus > .6 && W.time-n.lastSense < 1.5) { face(a, n.src); look(a, n.src, .8); n.kneel = 0; if (n.t > 1 && (!n.goal || hypot(n.goal[0]-n.src[0], n.goal[2]-n.src[2]) > 4)) { n.goal = [n.src[0], n.src[1], n.src[2]]; n.wait = 0; goto(a, n.goal, t.run*.6, 1); } n.doing = 'walk'; return; }
     if (a.figure === 'choir_lantern' && s.said && !n.goal && relight(a, dt)) return;
-    if (!n.goal) { const far = near(a, s.p); if (!s.said) { n.goal = [s.p[0], s.p[1], s.p[2]]; s.said = 1; } else { let best = -1, bs = -1e9; for (let i = 0; i < 5; i++) { const c = nav.around(s.p, 3, 24, rand, walk.node(a)); if (c < 0) continue; q[0] = nav.x(c); q[1] = nav.y(c)+1; q[2] = nav.z(c); let v = (1-city.lightAt(q))*7-near(a, q)*.12+rand()*3; for (const b of g.list) if (b !== a && !b.dead && b.n.goal) v -= Math.max(0, 9-Math.hypot(b.n.goal[0]-q[0], b.n.goal[2]-q[2])); if (v > bs) { bs = v; best = c; } } n.goal = best >= 0 ? nav.pos(best) : [a.p[0], a.p[1], a.p[2]]; }
+    if (!n.goal) { const far = near(a, s.p); if (!s.said) { n.goal = [s.p[0], s.p[1], s.p[2]]; s.said = 1; } else { let best = -1, bs = -1e9; for (let i = 0; i < 5; i++) { const c = nav.around(s.p, 3, 24, rand, walk.node(a)); if (c < 0) continue; q[0] = nav.x(c); q[1] = nav.y(c)+1; q[2] = nav.z(c); let v = (1-city.lightAt(q))*7-near(a, q)*.12+rand()*3; for (const b of g.list) if (b !== a && !b.dead && b.n.goal) v -= Math.max(0, 9-hypot(b.n.goal[0]-q[0], b.n.goal[2]-q[2])); if (v > bs) { bs = v; best = c; } } n.goal = best >= 0 ? nav.pos(best) : [a.p[0], a.p[1], a.p[2]]; }
       a.m.face = null; walk.go(a, n.goal[0], n.goal[1], n.goal[2], far > 14 ? t.run*.75 : t.wary*1.35, .7); n.wait = 0; n.arrive = 1.7+rand()*1.8; n.lookT = 0; }
     if (!walk.done(a)) { n.doing = 'walk'; return; }
     if (n.kneel > 0) { n.kneel -= dt; n.doing = 'kneel'; if (n.kneel <= 0) { n.goal = null; if (s.high) say(a, 'high', 2); } return; }
     n.wait += dt; n.doing = 'search'; if (n.wait > .2 && n.lookT <= 0 && rand() < .6) { const pp = rand() < (s.high ? .75 : .22) ? perchNear(a) : null; if (pp) { look(a, pp, 1.7); face(a, pp, .9); n.up = 2; if (s.high && s.said < 2) { s.said = 2; say(a, 'high', 1); } } else { const d = a.yaw+(rand()-.5)*4; q[0] = a.p[0]+Math.sin(d)*8; q[1] = a.p[1]+.8; q[2] = a.p[2]+Math.cos(d)*8; look(a, q, 1.1); face(a, q, .9); } }
     if (n.wait > n.arrive) { n.goal = null; if (rand() < .3) say(a, 'search', 0); }
   }
-  const perchNear = a => { const L = city.points.perches; let best = null, bd = 1e9; for (let i = 0; i < 12; i++) { const p = L[Math.floor(rand()*L.length)]; if (!p) break; const d = Math.hypot(p[0]-a.p[0], p[2]-a.p[2])+rand()*10; if (d > 5 && d < 48 && p[1] > a.p[1]+3 && d < bd) { bd = d; best = p; } } return best; };
+  const perchNear = a => { const L = city.points.perches; let best = null, bd = 1e9; for (let i = 0; i < 12; i++) { const p = L[Math.floor(rand()*L.length)]; if (!p) break; const d = hypot(p[0]-a.p[0], p[2]-a.p[2])+rand()*10; if (d > 5 && d < 48 && p[1] > a.p[1]+3 && d < bd) { bd = d; best = p; } } return best; };
 
   // ---- calm life. The group decides, each member plays a part
   const lead = g => { let l = null; for (const a of g.list) if (!a.dead && a.mode === 'calm') { if (a.figure !== 'choir_lantern') return a; l ??= a; } return l; };
   const next = g => { const n = g.loop.length; if (g.beat) { if (g.li+g.step < 0 || g.li+g.step >= n) g.step = -g.step; g.li = clamp(g.li+g.step, 0, n-1); } else g.li = (g.li+1)%n; };
   B.live = (g, dt) => {
-    const list = g.list, H = W.hero; let d = 1e9, fighting = 0, alive = 0, dark = 0; for (const a of list) { if (a.dead) continue; alive++; d = Math.min(d, Math.hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2])); if (a.mode === 'fight') fighting++; if (a.n.gone) dark++; } g.near = d; g.alive = alive;
+    const list = g.list, H = W.hero; let d = 1e9, fighting = 0, alive = 0, dark = 0; for (const a of list) { if (a.dead) continue; alive++; d = Math.min(d, hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2])); if (a.mode === 'fight') fighting++; if (a.n.gone) dark++; } g.near = d; g.alive = alive;
     const sleep = d > (g.asleep ? 118 : 132) && !fighting; if (sleep !== g.asleep) { g.asleep = sleep; for (const a of list) { a.asleep = sleep; a.hidden = sleep; } } if (sleep || !alive) return; g.t += dt; if (g.wary > 0) g.wary -= dt;
     const was = g.dark; g.dark = dark*2 > alive; if (g.dark && !was) { g.huddle = 6+rand()*4; g.pause = 0; const v = list.find(a => !a.dead && a.mode !== 'fight'); if (v) say(v, 'dark', 2); } if (!g.dark) g.huddle = 0; else if (g.huddle > 0) g.huddle -= dt; else if (rand() < dt*.09) { const v = lead(g); if (v) say(v, 'nervous', 0); }
     if (g.kind === 'counting' || g.huddle > 0) return; const L = lead(g); if (!L) return;
@@ -118,14 +118,14 @@ export function createBrain(X) {
       if (n.wall !== null) a.m.face = n.wall; else if (g.activity === 'talk') { let k = 0, sp = L; for (const b of g.list) if (!b.dead && b.mode === 'calm') k++; let i = g.speaker%k; for (const b of g.list) if (!b.dead && b.mode === 'calm' && i-- === 0) sp = b; n.talk = sp === a ? 1 : 0; if (sp !== a) { q[0] = sp.p[0]; q[1] = sp.p[1]+sp.h*.9; q[2] = sp.p[2]; look(a, q, .5); } face(a, g.centre, .25); } return; }
     n.doing = 'walk'; const sp = wary ? t.wary : t.walk;
     if (a === L) { const to = g.loop[g.li]; a.m.face = null; let lag = 0; for (const b of g.list) if (!b.dead && b.mode === 'calm' && b !== a) lag = Math.max(lag, near(a, b)); walk.go(a, to[0], to[1], to[2], sp, 1); a.m.speed = sp*(lag > 6 ? .62 : 1); return; }
-    let k = 0; for (const b of g.list) { if (b === a) break; if (!b.dead && b.mode === 'calm' && b !== L) k++; } const row = 1+(k >> 1), col = k & 1 ? -1 : 1, tight = g.dark ? .62 : 1, sn = Math.sin(L.yaw), cs = Math.cos(L.yaw), bx = -(row-.55)*1.55*tight, sx = col*1.0*tight, x = L.p[0]+sn*bx+cs*sx, z = L.p[2]+cs*bx-sn*sx, d = Math.hypot(x-a.p[0], z-a.p[2]);
+    let k = 0; for (const b of g.list) { if (b === a) break; if (!b.dead && b.mode === 'calm' && b !== L) k++; } const row = 1+(k >> 1), col = k & 1 ? -1 : 1, tight = g.dark ? .62 : 1, sn = Math.sin(L.yaw), cs = Math.cos(L.yaw), bx = -(row-.55)*1.55*tight, sx = col*1.0*tight, x = L.p[0]+sn*bx+cs*sx, z = L.p[2]+cs*bx-sn*sx, d = hypot(x-a.p[0], z-a.p[2]);
     if (d < .5 && L.m.sp < .2) { if (!walk.done(a)) walk.stop(a); return; } a.m.face = null; q[0] = x; q[1] = L.p[1]; q[2] = z; const c = nav.node(q, 1, 1.2), v = sp*clamp(.72+d*.3, .6, d > 7 ? 2.4 : 1.6); if (c < 0) walk.go(a, L.p[0], L.p[1], L.p[2], v, 1.2); else walk.go(a, nav.x(c), nav.y(c), nav.z(c), v, .4); a.m.speed = v;
   }
   // the lantern gives a drained block its light back
   function relight(a, dt) {
     const n = a.n, b = city.blockAt(a.p); n.gloom = b && b.power < .5 ? (n.gloom ?? 0)+dt : 0; if (!b || b.power > .62) { if (n.relight) { n.relight = null; a.channel = null; say(a, 'relight', 1); } return false; }
-    if (n.gloom < RELIGHT.wait && !n.relight) return false; if (!n.relight) { let best = null, bd = 40; city.eachLamp(a.p, 34, l => { if (l.charge > .45 || l.block !== b.id || l.kind === 'window') return; const d = Math.hypot(l.p[0]-a.p[0], l.p[2]-a.p[2])+Math.max(0, l.p[1]-a.p[1]-8)*2; if (d < bd) { bd = d; best = l; } }); if (!best) return false; n.relight = best; n.rt = 0; }
-    const l = n.relight, d = Math.hypot(l.p[0]-a.p[0], l.p[2]-a.p[2]); n.rt += dt; if (d > 5 && n.rt < 12 && !(walk.done(a) && n.rt > 2)) { n.doing = 'walk'; q[0] = l.p[0]+l.n[0]*2; q[1] = a.p[1]; q[2] = l.p[2]+l.n[2]*2; goto(a, q, TYPE[a.figure].walk*1.6, 3); return true; }
+    if (n.gloom < RELIGHT.wait && !n.relight) return false; if (!n.relight) { let best = null, bd = 40; city.eachLamp(a.p, 34, l => { if (l.charge > .45 || l.block !== b.id || l.kind === 'window') return; const d = hypot(l.p[0]-a.p[0], l.p[2]-a.p[2])+Math.max(0, l.p[1]-a.p[1]-8)*2; if (d < bd) { bd = d; best = l; } }); if (!best) return false; n.relight = best; n.rt = 0; }
+    const l = n.relight, d = hypot(l.p[0]-a.p[0], l.p[2]-a.p[2]); n.rt += dt; if (d > 5 && n.rt < 12 && !(walk.done(a) && n.rt > 2)) { n.doing = 'walk'; q[0] = l.p[0]+l.n[0]*2; q[1] = a.p[1]; q[2] = l.p[2]+l.n[2]*2; goto(a, q, TYPE[a.figure].walk*1.6, 3); return true; }
     if (!walk.done(a)) walk.stop(a); n.doing = 'raise'; look(a, l.p, .6); face(a, l.p, .2); a.channel = l; let left = 0; city.eachLamp(l.p, 16, m => { if (m.block === l.block && m.charge < .9) { m.charge = Math.min(1, m.charge+dt*RELIGHT.rate); left++; } }); if (l.charge > .85 || !left) { n.relight = null; a.channel = null; } return true;
   }
   // give up the chase when nobody has seen the hero for a while

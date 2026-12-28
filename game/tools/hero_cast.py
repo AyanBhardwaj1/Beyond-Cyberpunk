@@ -16,7 +16,7 @@ DA, DF, HY = bend()
 import hero_suit as hs
 from rig import *
 SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE, LINE = range(8)
-PALETTE = [mat('midnight suit', (.024, .030, .052), .50, .20), mat('panel', (.062, .078, .130), .36, .55), mat('gunmetal', (.21, .23, .28), .30, .90), mat('solar seam', (1, .42, .08), .4, 0, (7.0, 2.35, .30)),
+PALETTE = [mat('midnight suit', (.028, .034, .056), .58, .10), mat('panel', (.095, .120, .200), .38, .45), mat('gunmetal', (.30, .33, .40), .32, .85), mat('solar seam', (1, .42, .08), .4, 0, (7.0, 2.35, .30)),
            mat('black glass', (.004, .005, .008), .07), mat('skin', (.56, .335, .235), .5), mat('sole', (.012, .012, .015), .88), mat('helmet line', (1, .62, .25), .3, 0, (11., 5.2, 1.25))]
 J = skeleton((0, 1.005, -.008), (0, 1.120, -.018), (0, 1.270, -.028), (0, 1.585, -.040), (0, 1.672, -.014), hf.S, hf.E, hf.W, hf.H, hf.K, hf.A, hf.T)
 
@@ -59,7 +59,7 @@ def build(quick=False):
     for s in (1, -1): v, t, n = hs.fin_mesh(9, s); F.put(v+hf.HO, t, n, PLATE, 'head', name='helmfin'); P, n, w = hs.fin_line(); F.ribbon((P+hf.HO)*V(s, 1, 1), n*V(s, 1, 1), w, .0010, LINE, 'head', name='line')
     fins(F)
     F.add('glove', grow(hf.HAND, .0015), SUIT, (hf.W-V(.06, .14, .07), hf.W+V(.12, .05, .10)), .0028, 1500, {'handL': 1}, mirror=True, hard=False)
-    cover = [lambda v, f=f: f.reg(np.abs(v[:, :1])*V(1, 0, 0)+v*V(0, 1, 1)) for n0, f, *_ in plates if hasattr(f, 'reg')]
+    cover = [lambda v, f=f, n0=n0: f.reg(v if n0 == 'midabs' else np.abs(v[:, :1])*V(1, 0, 0)+v*V(0, 1, 1)) for n0, f, *_ in plates if hasattr(f, 'reg')]
     F.add('suit', both(suit, lambda p: p[..., 1]-1.672, .003), SUIT, (hs.PARTS[0][2][0], (hs.PARTS[0][2][1][0], 1.69, .22)), .0062 if quick else .0046, 13000, bw, hard=False, hide=cover, depth=.006)
     lay(F, hs.lines(), GLOW, bw); lay(F, [(P+hf.HO, n, w) for P, n, w in hs.helmet_lines()], LINE, 'head')
     F.export(int(os.environ.get('RAYS', 12 if quick else 40))); register(F.id, {**json.load(open(f'{OUT}/cast.json'))['people'][F.id], 'height': 1.88})      # the crown, without the fins

@@ -51,6 +51,9 @@ if __name__ == '__main__':
     d0 = total(scene(W, [lamp((0, 2, 0), size=(.05, .05, .05))], albedo=0, tex=.25)[2]); ok('  its bounces add up (albedo .5)', total(r)/d0, 1.75, .03); r8 = scene(W, [lamp((0, 2, 0), size=(.05, .05, .05))], albedo=.8, tex=.25)[2]; ok('  its bounces add up (albedo .8)', total(r8)/d0, 1+.8+.64, .03)
     # points: buried ones walk out, and one in the open is left alone
     q = bk.points([(-4.1, 2, 0), (0, 2, 1)], 0, SPP); ok('a point 10 cm inside a wall comes out lit', [q[0, 19], q[0, 7] > .05, q[1, 19]], [0, 1, 0], 0)
+    # a flat sign on a tall wall: its halo should fade evenly over 10 to 15 m of wall
+    bk, ch, r = scene([box((0, 15, -1), (20, 15, 1))], [lamp((0, 15, .75), gain=14, size=(1.3, .6, .1), n=(0, 0, 1), kind='sign')]); c = ch[4]; h = r[0][c['off']:c['off']+c['w']*c['h'], 1, 0].reshape(c['h'], c['w'])[c['h']//2]; h = [float(h[c['w']//2+int(x*c['w']/c['U'])]) for x in (0, 1, 2, 3, 4, 5, 6, 7, 9)]
+    print('     wall beside a sign, 0 1 2 3 4 5 6 7 9 m:', ' '.join(f'{x:.3f}' for x in h)); ok('  the halo only ever falls', np.all(np.diff(h) < .004), True, 0); ok('  still a third of open skylight at 5 m', h[5] > .018, True, 0)
     # 6. noise: the same open spot in a street, texel to texel
     st = [floor, box((-8, 10, 0), (3, 10, 30)), box((8, 10, 0), (3, 10, 30))]; bk, ch, r = scene(st, [lamp((-3, 4, z), z % 3, (1, .6, .3)) for z in range(-24, 25, 8)], emis={(1, 0): (.1, .06, .03)}); c = ch[2]; g = r[0][c['off']:c['off']+c['w']*c['h']].reshape(c['h'], c['w'], 4, 3)[40:80, 54:66]
     for i, n in ((0, 'sky'), (1, 'strongest lamp block')): z = g[:, :, i].mean(-1); print(f'     noise in the {n} layer: {np.std(np.diff(z, axis=0))/np.sqrt(2)/z.mean()*100:.1f}% of the mean, texel to texel')

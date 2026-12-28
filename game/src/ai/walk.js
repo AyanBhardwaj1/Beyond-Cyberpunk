@@ -1,7 +1,7 @@
 // Moving one body through the city: paths, hops, keeping apart, never sliding, never stuck.
 import { moveActor } from '../engine/solid.js';
 import { clamp, wrap } from '../engine/math.js';
-import { TYPE } from './tune.js';
+import { hypot, TYPE } from './tune.js';
 const G = 22;
 export function createWalk(W, nav, rand) {
   const solid = W.city.solid, tmp = [0, 0, 0], A = [0, 0, 0], B = [0, 0, 0], opt = { gravity: G };
@@ -19,44 +19,44 @@ export function createWalk(W, nav, rand) {
     done: a => a.m.mode !== 1, face(a, yaw) { a.m.face = yaw; },
     lookAt(a, x, z) { a.m.face = Math.atan2(x-a.p[0], z-a.p[2]); },
     leap(a, q) { // throw the body along an arc that ends on q
-      const m = a.m, dy = q[1]-a.p[1], dx = q[0]-a.p[0], dz = q[2]-a.p[2], d = Math.hypot(dx, dz); A[0] = a.p[0]; A[1] = a.p[1]+.35; A[2] = a.p[2]; B[0] = q[0]; B[1] = Math.max(a.p[1], q[1])+.35; B[2] = q[2]; A[1] = B[1];
+      const m = a.m, dy = q[1]-a.p[1], dx = q[0]-a.p[0], dz = q[2]-a.p[2], d = hypot(dx, dz); A[0] = a.p[0]; A[1] = a.p[1]+.35; A[2] = a.p[2]; B[0] = q[0]; B[1] = Math.max(a.p[1], q[1])+.35; B[2] = q[2]; A[1] = B[1];
       const apex = Math.max(0, dy)+(solid.clear(A, B) ? .38 : 1.5), vy = Math.sqrt(2*G*apex), T = (vy+Math.sqrt(Math.max(0, vy*vy-2*G*dy)))/G; a.v[0] = dx/T; a.v[2] = dz/T; a.v[1] = vy; a.grounded = false; m.hop = T; m.hopT = 0; m.hx = q[0]; m.hz = q[2]; m.face = Math.atan2(dx, dz); return d;
     },
     update(a, dt) {
       const m = a.m, t = TYPE[a.figure] ?? TYPE.civilian; let wx = 0, wz = 0;
-      if (m.hop > 0) { m.hopT += dt; { const left = Math.max(m.hop-m.hopT, .12), hx = (m.hx-a.p[0])/left, hz = (m.hz-a.p[2])/left, h = Math.hypot(hx, hz), k = h > 9 ? 9/h : 1; a.v[0] = hx*k; a.v[2] = hz*k; } moveActor(solid, a, dt, opt); if ((a.grounded && m.hopT > .12) || m.hopT > 2.2) { m.hop = 0; m.node = -1; a.v[0] *= .5; a.v[2] *= .5; m.land = .25; } M.measure(a, dt, t); return; }
+      if (m.hop > 0) { m.hopT += dt; { const left = Math.max(m.hop-m.hopT, .12), hx = (m.hx-a.p[0])/left, hz = (m.hz-a.p[2])/left, h = hypot(hx, hz), k = h > 9 ? 9/h : 1; a.v[0] = hx*k; a.v[2] = hz*k; } moveActor(solid, a, dt, opt); if ((a.grounded && m.hopT > .12) || m.hopT > 2.2) { m.hop = 0; m.node = -1; a.v[0] *= .5; a.v[2] *= .5; m.land = .25; } M.measure(a, dt, t); return; }
       if (m.land > 0) m.land -= dt;
       if (a.grounded && M.node(a) < 0) { if ((m.off = (m.off ?? 0)+dt) > .5) { m.off = 0; for (const r of [4, 9]) { const n = nav.node(a.p, r, 3.2); if (n >= 0) { M.leap(a, nav.pos(n)); return; } } } } else m.off = 0;      // standing on a crate or an awning: jump down
       if (m.mode === 1 && m.path) {
-        const P = m.path; let q = P[m.i], dx = q[0]-a.p[0], dz = q[2]-a.p[2], d = Math.hypot(dx, dz); const last = m.i === P.length-1;
+        const P = m.path; let q = P[m.i], dx = q[0]-a.p[0], dz = q[2]-a.p[2], d = hypot(dx, dz); const last = m.i === P.length-1;
         if (q.hop) { if (a.grounded && !(m.land > 0)) { M.leap(a, q); m.i++; if (m.i >= P.length) { m.mode = 0; m.path = null; } } }
         else if (d < (last ? m.near : .3)) { if (last) { m.mode = 0; m.path = null; } else { m.i++; } }
         else { const s = m.speed*(last ? clamp(.25+d/1.1, .3, 1) : 1); wx = dx/d*s; wz = dz/d*s; }
       } else if (m.mode === 2) {
-        wx = m.wx; wz = m.wz; const s = Math.hypot(wx, wz); if (s > .05 && !m.trust) { let ok = M.safe(a, wx/s, wz/s); if (!ok) { for (const k of TURN) { const c = Math.cos(k), n = Math.sin(k), x = wx*c+wz*n, z = wz*c-wx*n; if (M.safe(a, x/s, z/s)) { wx = x*.8; wz = z*.8; ok = true; break; } } if (!ok) wx = wz = 0; } }
+        wx = m.wx; wz = m.wz; const s = hypot(wx, wz); if (s > .05 && !m.trust) { let ok = M.safe(a, wx/s, wz/s); if (!ok) { for (const k of TURN) { const c = Math.cos(k), n = Math.sin(k), x = wx*c+wz*n, z = wz*c-wx*n; if (M.safe(a, x/s, z/s)) { wx = x*.8; wz = z*.8; ok = true; break; } } if (!ok) wx = wz = 0; } }
       }
       const moving = wx*wx+wz*wz > .01; wx += m.sx; wz += m.sz; m.sx = m.sz = 0;
-      if (a.stun > 0) wx = wz = 0; const ex = wx-a.v[0], ez = wz-a.v[2], e = Math.hypot(ex, ez), k = Math.min(1, t.acc*(moving ? 1 : 1.4)*dt/(e || 1)); a.v[0] += ex*k; a.v[2] += ez*k;
+      if (a.stun > 0) wx = wz = 0; const ex = wx-a.v[0], ez = wz-a.v[2], e = hypot(ex, ez), k = Math.min(1, t.acc*(moving ? 1 : 1.4)*dt/(e || 1)); a.v[0] += ex*k; a.v[2] += ez*k;
       if (!moving && a.grounded && a.v[0]*a.v[0]+a.v[2]*a.v[2] < .0025 && a.v[1] <= 0) { a.v[0] = a.v[2] = 0; if (m.rest > .3) { M.measure(a, dt, t); return; } m.rest = (m.rest ?? 0)+dt; } else m.rest = 0;   // standing still costs nothing
       moveActor(solid, a, dt, opt); M.measure(a, dt, t); if (moving) M.unstick(a, dt); else m.stuck = 0;
     },
     safe(a, x, z) { const n = M.node(a); if (n < 0) return true; tmp[0] = a.p[0]+x*.95; tmp[1] = a.p[1]; tmp[2] = a.p[2]+z*.95; const b = nav.node(tmp, 0, .9); return b >= 0 && (b === n || nav.line(n, b)); },
     // real speed over the ground, split along the facing, so the feet can match it exactly
     measure(a, dt, t) {
-      const m = a.m, vx = (a.p[0]-m.px)/dt, vz = (a.p[2]-m.pz)/dt; m.px = a.p[0]; m.pz = a.p[2]; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), k = Math.min(1, dt*14); m.sp += (Math.hypot(vx, vz)-m.sp)*k; m.fwd += (vx*s+vz*c-m.fwd)*k; m.side += (vx*c-vz*s-m.side)*k;
+      const m = a.m, vx = (a.p[0]-m.px)/dt, vz = (a.p[2]-m.pz)/dt; m.px = a.p[0]; m.pz = a.p[2]; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), k = Math.min(1, dt*14); m.sp += (hypot(vx, vz)-m.sp)*k; m.fwd += (vx*s+vz*c-m.fwd)*k; m.side += (vx*c-vz*s-m.side)*k;
       const f = m.face ?? (m.sp > .35 ? Math.atan2(a.v[0], a.v[2]) : null); if (f === null) { m.turn *= .8; return; } const d = wrap(f-a.yaw), r = t.turn*dt, q = clamp(d*Math.min(1, dt*9), -r, r); a.yaw = wrap(a.yaw+q); m.turn += (q/dt-m.turn)*Math.min(1, dt*10);
     },
     unstick(a, dt) { // no real progress for a while: new path, then a side step, then give the goal up
-      const m = a.m; m.checkT += dt; if (m.checkT < .8) return; const moved = Math.hypot(a.p[0]-m.cx, a.p[2]-m.cz); m.checkT = 0; m.cx = a.p[0]; m.cz = a.p[2]; if (moved > .28) { m.stuck = 0; return; } m.stuck++; if (m.mode !== 1) return;
+      const m = a.m; m.checkT += dt; if (m.checkT < .8) return; const moved = hypot(a.p[0]-m.cx, a.p[2]-m.cz); m.checkT = 0; m.cx = a.p[0]; m.cz = a.p[2]; if (moved > .28) { m.stuck = 0; return; } m.stuck++; if (m.mode !== 1) return;
       if (m.stuck === 1 || m.stuck === 3) { const s = m.stuck; M.ask(a); m.stuck = s; } else if (m.stuck === 2) { const n = nav.around(a.p, .8, 2.4, rand, M.node(a)); if (n >= 0) { const q = nav.pos(n); if (m.path) m.path.splice(m.i, 0, q); } } else { m.fails++; M.stop(a); const n = nav.node(a.p, 6, 2.5); if (n >= 0 && M.unseen(a)) { a.p = nav.pos(n); a.v[0] = a.v[1] = a.v[2] = 0; m.px = a.p[0]; m.pz = a.p[2]; } }
     },
-    unseen(a) { const c = W.cam, x = a.p[0]-c.p[0], z = a.p[2]-c.p[2], d = Math.hypot(x, z); return d > 70 || (x*c.dir[0]+z*c.dir[2])/(d || 1) < .2; },
+    unseen(a) { const c = W.cam, x = a.p[0]-c.p[0], z = a.p[2]-c.p[2], d = hypot(x, z); return d > 70 || (x*c.dir[0]+z*c.dir[2])/(d || 1) < .2; },
     // keep everybody apart: a soft push before moving, a firm one after. The hero is never pushed
     apart(list, hero, dt) {
       for (let i = 0; i < list.length; i++) { const a = list[i]; if (a.dead || a.asleep) continue; for (let j = i+1; j < list.length; j++) { const b = list[j]; if (b.dead || b.asleep) continue; const dx = b.p[0]-a.p[0], dz = b.p[2]-a.p[2], d2 = dx*dx+dz*dz; if (d2 > 1.7 || Math.abs(b.p[1]-a.p[1]) > 1.6) continue; const d = Math.sqrt(d2) || .01, min = a.r+b.r+.06, nx = dx/d, nz = dz/d;
         const soft = clamp((min+.5-d)/.5)*1.1, wa = a.act ? 0 : b.act ? 1 : (TYPE[b.figure]?.weight ?? 1)/((TYPE[b.figure]?.weight ?? 1)+(TYPE[a.figure]?.weight ?? 1)), wb = b.act ? 0 : 1-wa; const still = a.m.mode === 0 && b.m.mode === 0 && d > min; if (!still) { a.m.sx -= nx*soft*wa*1.6; a.m.sz -= nz*soft*wa*1.6; b.m.sx += nx*soft*wb*1.6; b.m.sz += nz*soft*wb*1.6; a.m.rest = b.m.rest = 0; }
         if (d < min) { const o = (min-d)*Math.min(1, dt*16); a.p[0] -= nx*o*wa; a.p[2] -= nz*o*wa; b.p[0] += nx*o*wb; b.p[2] += nz*o*wb; } }
-        if (hero && !a.act && !a.dead) { const dx = a.p[0]-hero.p[0], dz = a.p[2]-hero.p[2], d = Math.hypot(dx, dz) || .01, min = a.r+hero.r+.08; if (d < min && Math.abs(a.p[1]-hero.p[1]) < 1.6) { const o = (min-d)*Math.min(1, dt*18); a.p[0] += dx/d*o; a.p[2] += dz/d*o; a.m.rest = 0; } } }
+        if (hero && !a.act && !a.dead) { const dx = a.p[0]-hero.p[0], dz = a.p[2]-hero.p[2], d = hypot(dx, dz) || .01, min = a.r+hero.r+.08; if (d < min && Math.abs(a.p[1]-hero.p[1]) < 1.6) { const o = (min-d)*Math.min(1, dt*18); a.p[0] += dx/d*o; a.p[2] += dz/d*o; a.m.rest = 0; } } }
     },
   };
   const TURN = [.6, -.6, 1.2, -1.2, 1.9, -1.9];

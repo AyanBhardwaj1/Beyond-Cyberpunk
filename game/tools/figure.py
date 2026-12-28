@@ -166,7 +166,7 @@ def compact(t, *arrs):
 
 def occlusion(P, N, VV, TT, rays=48, far=.30, seed=3):
     """Cosine-weighted ray-cast ambient occlusion against the whole figure and the ground."""
-    from mathutils.bvhtree import BVHTree
+    import bpy; from mathutils.bvhtree import BVHTree
     from mathutils import Vector
     bvh = BVHTree.FromPolygons(VV.tolist(), TT.tolist()); rng = np.random.default_rng(seed); i = np.arange(rays)+.5; r = np.sqrt(i/rays); th = i*2.399963; L = np.stack([r*np.cos(th), r*np.sin(th), np.sqrt(1-r*r)], 1); out = np.empty(len(P))
     for k in range(len(P)):

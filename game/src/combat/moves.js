@@ -60,10 +60,10 @@ export const MOVES = {
   // ---- The Choir. Contact always lands on the beat; the body tells you first, then the cords brighten
   blade_cut:   { by: ['choir_blade'],   windup: .62, swing: .17, active: .07, recover: .52, reach: 1.75, arc: .85, range: [0, 2.6],   step: 1.1, damage: 11, push: 3.0, stun: .32, kind: 'light', parry: 'yes' },
   blade_low:   { by: ['choir_blade'],   windup: .66, swing: .18, active: .07, recover: .56, reach: 1.75, arc: .9,  range: [0, 2.4],   step: .9,  damage: 10, push: 2.0, stun: .36, kind: 'light', parry: 'yes' },
-  blade_lunge: { by: ['choir_blade'],   windup: .78, swing: .20, active: .08, recover: .70, reach: 1.70, arc: .55, range: [2.2, 4.8], step: 3.4, damage: 14, push: 4.5, stun: .40, kind: 'light', parry: 'yes' },
+  blade_lunge: { by: ['choir_blade'],   windup: .78, swing: .20, active: .08, recover: .70, reach: 1.70, arc: .55, range: [2.2, 4.8], step: 3.4, damage: 12, push: 4.5, stun: .40, kind: 'light', parry: 'yes' },
   blade_twin:  { by: ['choir_blade'],   windup: .66, swing: .16, active: .07, recover: .66, reach: 1.75, arc: .85, range: [0, 2.4],   step: .9,  damage: 9,  push: 2.0, stun: .28, kind: 'light', parry: 'yes', blows: [1] },
-  brute_swing: { by: ['choir_brute'],   windup: .95, swing: .26, active: .10, recover: .85, reach: 2.15, arc: 1.3, range: [0, 3.0],   step: 1.2, damage: 20, push: 7.5, stun: .55, kind: 'heavy', parry: 'yes' },
-  brute_crush: { by: ['choir_brute'],   windup: 1.2, swing: .28, active: .10, recover: 1.1, reach: 2.40, arc: 1.1, range: [0, 3.2],   step: 1.0, damage: 28, push: 5.0, stun: .80, kind: 'heavy', parry: 'perfect', quake: 2.6 },
+  brute_swing: { by: ['choir_brute'],   windup: .95, swing: .26, active: .10, recover: .85, reach: 2.15, arc: 1.3, range: [0, 3.0],   step: 1.2, damage: 17, push: 7.5, stun: .55, kind: 'heavy', parry: 'yes' },
+  brute_crush: { by: ['choir_brute'],   windup: 1.2, swing: .28, active: .10, recover: 1.1, reach: 2.40, arc: 1.1, range: [0, 3.2],   step: 1.0, damage: 24, push: 5.0, stun: .80, kind: 'heavy', parry: 'perfect', quake: 2.6 },
   brute_haul:  { by: ['choir_brute'],   windup: 1.0, swing: .30, active: .12, recover: 1.0, reach: 1.70, arc: .7,  range: [.8, 3.4],  step: 2.0, damage: 16, push: 10,  lift: 4.5, stun: .90, kind: 'throw', parry: 'no' },
   lantern_jab: { by: ['choir_lantern'], windup: .70, swing: .18, active: .07, recover: .62, reach: 2.05, arc: .6,  range: [0, 2.7],   step: .7,  damage: 8,  push: 6.0, stun: .34, kind: 'light', parry: 'yes' },
   lantern_glare: { by: ['choir_lantern'], windup: 1.3, swing: .30, active: .12, recover: .80, reach: 14, arc: .35, range: [4, 13],    step: 0,   damage: 7,  push: 1.0, stun: .45, kind: 'burst', parry: 'yes', ray: true },

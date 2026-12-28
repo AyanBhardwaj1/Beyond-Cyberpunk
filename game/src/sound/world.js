@@ -19,7 +19,7 @@ export function createWorld(W, M, K) {
     const E = M.ear; earP = E.p; best.length = 0; W.city.eachLamp?.(earP, 20, consider);
     for (const s of seats) { s.hold = Math.max(0, s.hold-dt); if (s.lamp && !best.includes(s.lamp)) { s.g.to(0, .06); s.lamp = null; s.hold = .3; } }
     for (const l of best) { if (seats.some(s => s.lamp === l)) continue; const kind = l.kind === 'sign' ? 'neon' : 'lamp', s = seats.find(s => !s.lamp && s.hold <= 0 && s.kind === kind); if (s) { s.lamp = l; s.d = Math.sqrt(far2[l.id]); s.fresh = true; } }
-    for (const s of seats) { const l = s.lamp; if (!l) continue; const q = M.spot(l.p, 1.5), pw = clamp(l.power), d = q[3], v = clamp((s.d-d)/dt, -60, 60); s.d = d; const own = .94+((l.id*37) % 13)*.011, bend = (1+v/340*1.6)*(.55+.45*pw); s.rate.to(own*bend, s.fresh ? .001 : .05); s.pan.to(q[0], s.fresh ? .001 : .05); s.f.to(q[2]*.45, .05); s.g.to(pw*pw*q[1]**1.35*(s.kind === 'neon' ? .62 : .5)*(1-smooth(12, 20, d)), .05); s.fresh = false; }
+    for (const s of seats) { const l = s.lamp; if (!l) continue; const q = M.spot(l.p, 1.5), pw = clamp(l.power), d = q[3], v = clamp((s.d-d)/dt, -60, 60); s.d = d; const own = .94+((l.id*37) % 13)*.011, bend = (1+v/340*1.6)*(.55+.45*pw); s.rate.to(own*bend, s.fresh ? .001 : .05); s.pan.to(q[0], s.fresh ? .001 : .05); s.f.to(q[2]*.45, .05); s.g.to(pw*pw*q[1]**1.35*(s.kind === 'neon' ? 1.9 : 1.2)*(1-smooth(12, 20, d)), .05); s.fresh = false; }
   };
   // ---- what is around us. One short ray per call, taken in turn
   const dirs = [[0, 1, 0]]; for (let i = 0; i < 6; i++) dirs.push([Math.sin(i*Math.PI/3), 0, Math.cos(i*Math.PI/3)]); const seen = [60, 30, 30, 30, 30, 30, 30], o = [0, 0, 0]; let turn = 0;

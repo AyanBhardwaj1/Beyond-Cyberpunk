@@ -6,9 +6,9 @@
  "people": {
   "halflight": {
    "file": "halflight.bin",
-   "bytes": 1258496,
-   "vertices": 27451,
-   "triangles": 40821,
+   "bytes": 1226800,
+   "vertices": 26853,
+   "triangles": 39575,
    "height": 1.88,
    "bones": [
     "root",
@@ -293,12 +293,12 @@
     {
      "name": "midnight suit",
      "color": [
-      0.013,
-      0.017,
-      0.031
+      0.028,
+      0.034,
+      0.056
      ],
-     "rough": 0.52,
-     "metal": 0.15,
+     "rough": 0.58,
+     "metal": 0.1,
      "emit": [
       0,
       0,
@@ -308,11 +308,11 @@
     {
      "name": "panel",
      "color": [
-      0.018,
-      0.024,
-      0.044
+      0.095,
+      0.12,
+      0.2
      ],
-     "rough": 0.33,
+     "rough": 0.38,
      "metal": 0.45,
      "emit": [
       0,
@@ -323,12 +323,12 @@
     {
      "name": "gunmetal",
      "color": [
-      0.115,
-      0.125,
-      0.15
+      0.3,
+      0.33,
+      0.4
      ],
-     "rough": 0.3,
-     "metal": 0.92,
+     "rough": 0.32,
+     "metal": 0.85,
      "emit": [
       0,
       0,
@@ -500,9 +500,9 @@
   },
   "choir_blade": {
    "file": "choir_blade.bin",
-   "bytes": 701580,
-   "vertices": 16958,
-   "triangles": 18895,
+   "bytes": 484144,
+   "vertices": 11370,
+   "triangles": 13814,
    "height": 1.8224,
    "bones": [
     "root",
@@ -1511,10 +1511,10 @@
   },
   "choir_lantern": {
    "file": "choir_lantern.bin",
-   "bytes": 752088,
-   "vertices": 19463,
-   "triangles": 17259,
-   "height": 2.0875,
+   "bytes": 493412,
+   "vertices": 11629,
+   "triangles": 13982,
+   "height": 2.0878,
    "bones": [
     "root",
     "hips",

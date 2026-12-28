@@ -139,6 +139,38 @@ def p_lobby(m):
 def p_base(m):
     m.rect(-W/2, 0, W/2, G, 0, WALL, tint=1); m.box(-W/2, 0, 0, W/2, .75, .10, T['cut'], (1, 1, 1), 1, 'blrd'); m.box(-W/2, 3.4, 0, W/2, 3.62, .16, T['trim'], (1.1, 1.08, 1.05), 1, 'blr'); a, b, c, e = -.5, 1.5, .5, 2.5; m.pane(a, b, c, e, .02, PANE, G); m.surround(a, b, c, e, .10, .06, sill=.10); [m.box(x-.015, b, .05, x+.015, e, .08, T['metal'], DARK, 0, 'bdt') for x in (-.3, -.1, .1, .3)]
 
+def loggia(m, d=1.15):
+    """a balcony cut into the building: side walls, floor, ceiling, and a glazed door at the back"""
+    a, b, c, e = -1.52, .02, 1.52, 2.92; m.wall([(a, b, c, e)], d=d); z = -d; x0, x1, y1 = -1.05, .75, 2.45; m.rect(a, b, x0, e, z, WALL, (.86, .86, .86), 1); m.rect(x1, b, c, e, z, WALL, (.86, .86, .86), 1); m.rect(x0, y1, x1, e, z, WALL, (.86, .86, .86), 1)
+    m.sash(x0, .06, x1, y1, z+.02, 2, 1, .07); m.box(a-.13, -.10, 0, c+.13, .06, .10, T['trim'], (1.12, 1.1, 1.06), 1, 'b'); m.box(1.05, 1.9, z, 1.35, 2.15, z+.12, T['metal'], IRON, 0, 'b')
+@panel
+def p_log_a(m):                                                                # solid front, plants on the rail
+    loggia(m); m.box(-1.52, .06, -.02, 1.52, .92, .07, T['panel'], (1.05, 1.08, 1.1), 1, 'b'); m.box(-1.56, .92, -.06, 1.56, 1.0, .12, T['trim'], (1.1, 1.1, 1.08), 1, 'b'); m.box(-1.1, 1.0, -.10, -.1, 1.18, .08, T['wood'], (.55, .42, .32), 0, 'b')
+    for i, x in enumerate((-.95, -.62, -.30)): bush(m, x, 1.22, 0, .20, 4, i+7)
+@panel
+def p_log_b(m):                                                                # iron bars, washing, an air unit
+    loggia(m); I = T['metal']; m.box(-1.52, .94, .0, 1.52, 1.0, .05, I, DARK); m.box(-1.52, .10, .01, 1.52, .14, .04, I, DARK, 0, 'b'); [m.box(x-.012, .14, .012, x+.012, .94, .036, I, DARK, 0, 'bdt') for x in np.linspace(-1.42, 1.42, 15)]
+    m.box(.80, .06, -.62, 1.45, .62, -.22, I, (.62, .66, .66), 0, 'bd'); m.rect(.90, .16, 1.34, .54, -.215, I, DARK); m.tube([(-1.5, 2.25, -.30), (0, 2.18, -.30), (1.5, 2.25, -.30)], .008, 3, I, DARK)
+    for x, w, h, c in ((-1.15, .42, .75, (.95, .92, .85)), (-.62, .34, .55, (.70, .30, .24)), (-.18, .46, .85, (.30, .46, .52)), (.42, .36, .60, (.86, .62, .34))): m.quad((x, 2.21-h, -.27), (x+w, 2.21-h, -.27), (x+w, 2.21, -.30), (x, 2.21, -.30), T['cloth'], c); m.quad((x+w, 2.21-h, -.28), (x, 2.21-h, -.28), (x, 2.21, -.31), (x+w, 2.21, -.31), T['cloth'], c)
+def airbox(m, x, y):
+    I = T['metal']; m.box(x-.40, y, .06, x+.40, y+.56, .42, I, (.66, .68, .66), 0, 'b'); m.rect(x-.32, y+.08, x+.12, y+.48, .424, I, DARK); [m.box(x-.32, y+.12+i*.09, .424, x+.12, y+.14+i*.09, .436, I, IRON, 0, 'bd') for i in range(4)]
+    for q in (-.34, .30): m.box(x+q, y-.10, 0, x+q+.04, y, .40, I, DARK, 0, 'b')
+    m.tube([(x+.40, y+.2, .2), (x+.52, y+.15, .08), (x+.52, 0, .06)], .025, 4, I, PALE)
+@panel
+def p_old_ac(m): a, b, c, e = -1.05, .95, .25, 2.6; m.wall([(a, b, c, e)]).sash(a, b, c, e, -.26, 2, 2).surround(a, b, c, e); airbox(m, .92, .62)
+@panel
+def p_mid_ac(m): a, b, c, e = -1.2, .95, 1.2, 2.7; m.wall([(a, b, c, e)], d=.24).sash(a, b, c, e, -.24, 2, 2, .055); m.box(-1.32, .80, 0, 1.32, .95, .13, T['trim'], (1.12, 1.1, 1.06), 1, 'b'); m.box(-1.32, 2.7, 0, 1.32, 2.95, .07, T['trim'], (1.12, 1.1, 1.06), 1, 'b'); airbox(m, .35, .14)
+@panel
+def p_pipes(m):                                                                # a service bay: pipes, a duct and a cable tray up the whole wall
+    m.rect(-W/2, 0, W/2, H, 0, WALL, (.92, .92, .92), 1); I = T['metal']
+    for x, k, c in ((-1.05, .09, (.52, .54, .54)), (-.78, .06, (.42, .30, .24)), (.95, .11, (.52, .54, .54))): m.cyl(x, 0, k+.07, k, H, k, 7, I, c, cap=''); [m.box(x-k-.03, y, 0, x+k+.03, y+.06, k*2+.09, I, IRON, 0, 'b') for y in (.5, 2.2)]
+    m.box(-.35, 0, 0, .45, H, .34, I, (.56, .58, .58), 0, 'bdt'); m.box(-.40, 1.60, 0, .50, 1.70, .38, I, IRON, 0, 'b'); m.box(1.25, 0, .02, 1.42, H, .10, I, DARK, 0, 'bdt')
+@panel
+def p_louvre(m):                                                               # a plant floor
+    I = T['metal']; m.wall([(-W/2, .25, W/2, 3.15)], d=.45, reveal=I); m.rect(-W/2, .25, W/2, 3.15, -.45, I, DARK)
+    for i in range(11): y = .30+i*.26; m.quad((-W/2, y, .02), (W/2, y, .02), (W/2, y+.20, -.20), (-W/2, y+.20, -.20), I, (.46, .50, .52)); m.quad((-W/2, y+.20, -.21), (W/2, y+.20, -.21), (W/2, y, .01), (-W/2, y, .01), I, (.3, .32, .34))
+    for x in (-W/2, 0): m.box(x-(.05 if x == 0 else 0), .25, -.2, x+.05, 3.15, .06, I, IRON, 0, 'bdt')
+
 # ---------------------------------------------------------------- props. Those stamped with a size are drawn in a unit box
 @prop
 def m_railing(m):
