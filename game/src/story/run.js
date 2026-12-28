@@ -23,7 +23,8 @@ export function createRun(W, X) {
   const newScope = () => ({ off: [], guards: [], actors: [], undo: [] });
   const close = s => { for (const f of s.off) f(); for (const f of s.undo.splice(0)) f(); s.off.length = s.guards.length = 0; };
   const M = {
-    W, H, X, cast, d: null, get t() { return R.t; }, get stage() { return R.stage; }, dist, flat, clamp,
+    W, H, X, cast, d: null, get t() { return R.t; }, get stage() { return R.stage; }, get fresh() { return fresh; },       // fresh: false after a retry, when what was said has been heard
+     dist, flat, clamp,
     on(n, f) { scope.off.push(W.on(n, f)); }, guard(f) { scope.guards.push(f); return f; }, undo(f) { scope.undo.push(f); }, last(f) { lasts.push({ f, k: R.stage }); },
     fail(text) { if (!failed && !R.busy) failed = text || 'Again.'; },
     say(l, o) { radio.say(l, o); }, hush() { radio.hush(); }, voice(name, a) { radio.who.set(name, a); if (a) a.voice = name; },
@@ -34,8 +35,8 @@ export function createRun(W, X) {
     // the lights of a block, held down until the stage ends
     dark(id) { const l = W.city.lamps.filter(q => q.block === id); let t = 0; scope.guards.push(dt => { if ((t -= dt) < 0) { t = .3; for (const q of l) q.charge = 0; } }); },
     // somebody or something this mission needs, made once and found again by name
-    who(key, make) { const a = data[key]; if (a && !a.gone) return a; const b = data[key] = make(); track(b); return b; }, get(key) { return data[key]; }, set(key, v) { data[key] = v; return v; }, forget(key) { const a = data[key]; if (a?.figure) cast.remove(a); delete data[key]; },
-    foe(fig, p, o) { return track(cast.foe(fig, p, o)); }, civ(p, o) { return track(cast.civ(p, o)); }, track,
+    who(key, make) { const a = data[key]; if (a && !a.gone) return a; const b = data[key] = make(); track(b); return b; }, get(key) { return data[key]; }, set(key, v) { data[key] = v; return v; }, forget(key) { const a = data[key]; if (a?.remove) a.remove(); else if (a?.figure) cast.remove(a); delete data[key]; },
+    thing(kind, p, o) { return track(X.things.make(kind, p, o)); }, foe(fig, p, o) { return track(cast.foe(fig, p, o)); }, civ(p, o) { return track(cast.civ(p, o)); }, track,
     // the ground under a point, or near it, where a person can stand
     stand(p, r = 3) { const n = W.ai.nav; n.need(p); const i = n.node(p, Math.max(2, Math.round(r/1)), 3); return i >= 0 ? n.pos(i) : [...p]; },
     fight(list) { for (const a of list) if (!a.dead) { a.scripted = false; W.ai.brain.spot(a); } },
@@ -43,7 +44,7 @@ export function createRun(W, X) {
     // ---- waiting
     *wait(secs) { const t = R.t+secs; while (R.t < t) yield; },
     *until(f, secs = 1e9) { const t = R.t+secs; while (!f()) { if (R.t > t) return false; yield; } return true; },
-    *hear(lines, o) { if (lines) radio.say(lines, o); while (radio.busy) yield; },
+    *hear(lines, o) { if (lines) radio.say(lines, o); while (radio.busy) { if (o?.or?.()) { radio.hush(); return false; } yield; } return true; },
     *reach(p, r = 4, { secs = 1e9, late, y = 1e9, land = false } = {}) { const t = R.t+secs; for (;;) { if (flat(p, H.p) < r && Math.abs(p[1]-H.p[1]) < y && (!land || H.grounded)) return true; if (R.t > t) { if (late) M.fail(late); return false; } yield; } },
     *catches(a, late) { let caught = false; M.on('caught', e => { if (e.actor === a) caught = true; }); while (!caught) { if (cast.live.get(a)?.how !== 'fall' && !caught) { M.fail(late ?? 'Too late.'); yield; } yield; } W.combat.slowmo(.28, .55); W.light.flash({ p: a.p, color: [1, .62, .25], r: 12, power: 34, life: .5 }); W.fx?.spark?.('parry', a.p, [0, 1, 0]); H.shake?.(.35, [0, -1, 0]); H.lumen = Math.min(100, H.lumen+25); H.v[1] *= .35; },
     // carry somebody to a place. Put down too early, they can be taken up again
@@ -58,12 +59,12 @@ export function createRun(W, X) {
 
   function begin() { failed = ''; R.busy = false; R.t = 0; scope = newScope(); M.d = data; const s = R.on.stages[R.stage]; s.set?.(M, fresh); gen = s.run(M); R.saved = { ...data }; }
   function restart() { // the stage again, from its start
-    const s = R.on?.stages[R.stage]; if (!s) return; radio.hush(); if (scope) { close(scope); for (const a of scope.actors) if (a.figure) cast.remove(a); else a.remove?.(); } for (let i = lasts.length-1; i >= 0; i--) if (lasts[i].k === R.stage) { lasts[i].f(); lasts.splice(i, 1); }
+    const s = R.on?.stages[R.stage]; if (!s) return; radio.hush(); if (scope) { close(scope); for (const a of scope.actors) if (a.remove) a.remove(); else cast.remove(a); } for (let i = lasts.length-1; i >= 0; i--) if (lasts[i].k === R.stage) { lasts[i].f(); lasts.splice(i, 1); }
     data = { ...R.saved }; for (const k in data) if (data[k]?.gone) delete data[k]; W.combat.numb = 0; W.ai.brain.settle(); fresh = false; if (s.at) R.place(s.at, s.fly); H.hp = H.maxHp; H.lumen = Math.max(H.lumen, s.lumen ?? 60); begin(); }
   R.retry = () => { if (R.on && !fading) { R.busy = true; R.blink(restart); } };
   R.start = (def, stage = 0, cold = true) => { if (R.on) R.stop(); R.on = def; R.stage = clamp(stage, 0, def.stages.length-1); kept = []; lasts = []; data = {}; fresh = true; R.mute(true); X.opened(def); const s = def.stages[R.stage]; if (cold && s.at) { R.place(s.at, s.fly); H.hp = H.maxHp; H.lumen = Math.max(H.lumen, s.lumen ?? 60); } begin(); X.changed(); };
   // everybody who was in it becomes part of the ward again, or leaves when nobody looks
-  function clean(gone) { if (scope) { close(scope); kept.push(...scope.actors); } for (const l of lasts.reverse()) l.f(); lasts = []; for (const a of kept) { if (!a.figure || a.team === 'prop') { a.remove?.(); continue; } if (a.gone) continue; if (gone && cast.carried === a) cast.lay(a); if (a.team === 'civ') { cast.live.delete(a); cast.free(a); } else { a.scripted = false; a.expire = a.dead ? 40 : 14; } } kept = []; data = {}; scope = gen = null; R.on = null; R.goal = null; R.busy = false; failed = ''; W.combat.numb = 0; radio.who.clear(); R.mute(false); }
+  function clean(gone) { if (scope) { close(scope); kept.push(...scope.actors); } for (const l of lasts.reverse()) l.f(); lasts = []; for (const a of kept) { if (a.remove) { a.remove(); continue; } if (a.gone) continue; if (gone && cast.carried === a) cast.lay(a); if (a.team === 'civ') { cast.live.delete(a); cast.free(a); } else { a.scripted = false; a.expire = a.dead ? 40 : 14; } } kept = []; data = {}; scope = gen = null; R.on = null; R.goal = null; R.busy = false; failed = ''; W.combat.numb = 0; radio.who.clear(); R.mute(false); }
   R.stop = () => { radio.hush(); W.emit('objective', { text: '', state: 'done' }); clean(true); X.changed(); };
   function next() { close(scope); kept.push(...scope.actors); scope = null; R.goal = null; if (R.stage+1 >= R.on.stages.length) { const m = R.on; clean(false); X.finished(m); } else { R.stage++; fresh = true; X.kept(R.on, R.stage); begin(); } X.changed(); }
   R.update = dt => {

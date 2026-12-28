@@ -88,6 +88,9 @@ class Figure:
             print(f'   {F.id}.{name}: {len(v)} v {len(t)} t  {time.time()-t1:.1f}s', flush=True)
         F.put(v, t, n, mat, w, mirror, ao, name)
     def put(F, v, t, n, mat, w, mirror=False, ao=True, name=''):
+        if np.isnan(v).any(): raise SystemExit(f'{F.id}.{name}: broken points')
+        n = np.nan_to_num(np.asarray(n, float)); bad = length(n) < .5
+        if bad.any(): fn = np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]]); g = np.zeros_like(n); np.add.at(g, t.reshape(-1), np.repeat(fn, 3, 0)); n = n.copy(); n[bad] = g[bad]/np.maximum(length(g[bad])[:, None], 1e-12); n[length(n) < .5] = (0, 1, 0)
         W = w(v) if callable(w) else F._row(len(v), {w: 1} if isinstance(w, str) else w); F.buf.append((v, t, n, mat, W, ao, name))
         if mirror: m = V(-1, 1, 1); WR = np.zeros_like(W); WR[:, F.swap] = W; F.buf.append((v*m, t[:, ::-1], n*m, mat, WR, ao, name))
     def ribbon(F, pts, nrm, w, h, mat, wt, mirror=False, taper=True, name='seam'):

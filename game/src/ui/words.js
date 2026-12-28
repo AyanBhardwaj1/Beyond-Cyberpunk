@@ -6,8 +6,10 @@ export const readTime = text => 1.1+text.length*.05;
 export function createWords(W, root) {
   const el = Object.assign(document.createElement('div'), { className: 'subs', innerHTML: '<p></p>' }), p = el.firstChild, queue = []; el.setAttribute('role', 'log'); el.setAttribute('aria-live', 'polite'); root.append(el);
   let now = null, left = 0, age = 0, gap = 0;
+  // the lines stay clear of the tip in the lower right corner (--tip in style.js), however small the window is
+  let u = 1, wide = 690; const fit = () => { const w = innerWidth; u = clamp(Math.min(w/1440, innerHeight/900), .42, 2.2); wide = Math.min(690*u, w-2*(Math.max(176, 336*u)+38*u+4)); el.style.setProperty('--wide', wide.toFixed(1)+'px'); }; fit(); addEventListener('resize', fit);
   // how many letters fit on two lines at this size, a little under the truth
-  const room = () => { const u = clamp(Math.min(innerWidth/1440, innerHeight/900), .5, 2.2), font = Math.max(12, SIZE[W.settings.subtitles]*u); return Math.floor(690*u/font/.5*2*.84); };
+  const room = () => Math.max(24, Math.floor(wide/Math.max(12, SIZE[W.settings.subtitles]*u)/.5*2*.82));
   function pages(text, who) { const out = [], max = room(); let rest = text.trim(), first = max-who.length-2; while (rest.length > (out.length ? max : first)) { const n = out.length ? max : first, bit = rest.slice(0, n+1); let cut = Math.max(bit.lastIndexOf('. '), bit.lastIndexOf('? '), bit.lastIndexOf('! ')); if (cut < n*.3) cut = Math.max(bit.lastIndexOf(', '), bit.lastIndexOf(': ')); if (cut < n*.3) cut = bit.lastIndexOf(' ')-1; if (cut < 1) cut = n-1; out.push(rest.slice(0, cut+1)); rest = rest.slice(cut+1).trim(); } if (rest) out.push(rest); return out; }
   function put() { const t = now.pages[now.i], s = document.createElement('span'); if (now.who) s.append(Object.assign(document.createElement('b'), { textContent: now.who })); s.append(t); p.className = now.look; p.replaceChildren(s); age = 0; left = clamp(now.secs*t.length/now.size, .9+t.length*.036, 1.4+t.length*.06); }
   function start(n) { now = n; now.i = 0; put(); }

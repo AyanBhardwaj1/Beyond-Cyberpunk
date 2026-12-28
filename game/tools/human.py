@@ -106,17 +106,17 @@ SHORT = [(-.12, -.056), (-.075, -.056), (-.050, -.036), (-.033, -.012), (-.024, 
 ROD = V(0, .078, .0255)          # where a held rod crosses the palm; it runs along x
 def hand(grip=None, scale=1., curl=1., thick=1.):
     """grip = radius of the rod held, or None for a relaxed hand."""
-    f = [cone((0, -.034, 0), (0, .004, 0), .0262*thick, .0268*thick), rbox((.001, .048, -.002), (.0395*thick, .042, .0140*thick), .0135), ellipsoid((.0225, .034, .0105), (.0185, .029, .0140*thick)), ellipsoid((-.0225, .040, .0085), (.0155, .034, .0120*thick)), ellipsoid((.002, .076, .0060), (.034, .012, .0100))]; fing, joints_, nails = [], [], []
+    f = [cone((0, -.034, 0), (0, .004, 0), .0262*thick, .0268*thick), rbox((.001, .048, -.002), (.0395*thick, .042, .0140*thick), .0135), ellipsoid((.0225, .034, .0105), (.0185, .029, .0140*thick)), ellipsoid((-.0225, .040, .0085), (.0155, .034, .0120*thick)), ellipsoid((.002, .076, .0060), (.034, .012, .0100))]; fing, joints_, nails, chain = [], [], [], []
     for i in range(4):
         x = (.0300, .0102, -.0097, -.0282)[i]*(.6+.4*thick); L = (.075, .083, .078, .062)[i]; r = (.0098, .0101, .0097, .0087)[i]*thick; a = V(x, .0855-(.001, -.0025, .0005, .0070)[i], -.0035); d0 = x*(.55 if grip is None else .0); q = [a]
         ang = [(.18, .26, .34, .44)[i]*curl*(1+.9*j) for j in range(3)] if grip is None else [1.22-.02*i, 2.62, 3.75]
         for l, an_ in zip((.46, .31, .23), ang): d = V(d0*np.cos(an_), np.cos(an_), np.sin(an_)); q.append(q[-1]+d/np.linalg.norm(d)*L*l*(1 if grip is None else .80+grip*7))
-        fing.append(union(cone(q[0]-V(0, .018, 0), q[1], r*1.02, r*.95), cone(q[1], q[2], r*.94, r*.86), cone(q[2], q[3], r*.87, r*.74), sphere(q[1]-V(0, 0, .0006), r*1.05), sphere(q[2], r*.95), k=.0030)); joints_.append(sphere(q[0]+V(0, .001, -.0050), r*.80))
+        chain.append(q); fing.append(union(cone(q[0]-V(0, .018, 0), q[1], r*1.02, r*.95), cone(q[1], q[2], r*.94, r*.86), cone(q[2], q[3], r*.87, r*.74), sphere(q[1]-V(0, 0, .0006), r*1.05), sphere(q[2], r*.95), k=.0030)); joints_.append(sphere(q[0]+V(0, .001, -.0050), r*.80))
         t = q[3]-q[2]; t /= np.linalg.norm(t); b = np.cross((1, 0, 0), t); nails.append((q[3]-t*.0005-b*(-r*.60), t, b, r)); f.append(cone(V(x*.45, .012, -.0125), V(x, .078, -.0125), .0022, .0030))
     if grip is None: th = [V(.0250, .014, .008), V(.0450, .044, .0195), V(.0520, .073, .0255), V(.0500, .0955, .0310)]
     else: th = [V(.0250, .014, .009), V(.0430, .044, .0270), V(.0330, .0690, .0270+grip*1.9), V(.0110, .0860, .0290+grip*2.1)]
     thumb = union(cone(th[0], th[1], .0165*thick, .0130*thick), cone(th[1], th[2], .0118*thick, .0110*thick), cone(th[2], th[3], .0112*thick, .0086*thick), sphere(th[1], .0128*thick), sphere(th[2], .0114*thick), k=.005)
-    base = union(*f, k=.013); base = union(base, *joints_, k=.006); g = union(union(*fing, k=.0006), thumb, k=.0012 if grip else .0008); g = union(base, g, k=.0065); return lambda p: g(p/scale)*scale
+    base = union(*f, k=.013); base = union(base, *joints_, k=.006); g = union(union(*fing, k=.0006), thumb, k=.0012 if grip else .0008); g = union(base, g, k=.0065); h = lambda p: g(p/scale)*scale; h.fingers = [[v*scale for v in c] for c in chain+[th]]; return h
 def hand_frame(J, n='L', lean=-.10):
     """World axes of a hand hanging from its forearm, palm towards the thigh."""
     y = J['hand'+n]-J['fore'+n]; y = y/np.linalg.norm(y)+V(0, 0, lean); y /= np.linalg.norm(y); x = V(0, 0, 1)-y*y[2]; x /= np.linalg.norm(x); z = np.cross(x, y); return np.stack([x, y, z if n == 'L' else z], 1)
@@ -230,3 +230,18 @@ def bevel_box(o, h, b=.004, R=np.eye(3)):
         for y in (-1, 1):
             for z in (-1, 1): t.append(tuple(key[x, y, z, k] for k in range(3)))
     v, t, n = np.array(v), np.array(t), np.array(n); return v, orient(v, t, n), n
+
+def coat_skirt(F, f, frame, ys, w, mats, split, at=0., channels=22, bump=(.0, .010), part=.05, wall=.012, lining=None, name='skirt'):
+    """The lower half of a long coat as an even grid of quilted channels, open at the front below `split`, so it folds cleanly when the legs move.
+    ys = heights from the belt to the hem. mats = [(material, from row, to row)]. at = angle of the opening. lining = (material, first row)."""
+    ys = np.asarray(ys, float); n = 2*channels+1; q = np.linspace(0, 1, n)[None]; gap = (.004+part*np.clip((split-ys)/(split-ys[-1]), 0, 1)**1.3)[:, None]; A = at+gap+q*(2*np.pi-2*gap); h = (ys-frame.a[1])[:, None]*np.ones((1, n)); prof = np.where(np.arange(n) % 2, bump[1], bump[0])[None]*S(-ys, -ys[0]+.01, -ys[0]+.07)[:, None]
+    for m, r0, r1 in mats: F.put(*lay(f, frame, A[r0:r1+1]*frame.R, h[r0:r1+1], prof[r0:r1+1], lip=wall, edges=(0, r1 == len(ys)-1, 1, 1), cols=2), m, w, name=name)
+    if lining: m, r = lining; v, t, nn = lay(grow(f, -wall), frame, A[r:]*frame.R, h[r:], prof[r:]*.5, edges=(0, 0, 0, 0)); F.put(v, t[:, ::-1], -nn, m, w, name=name+'_in')
+
+def drape_on(f, pts, lift, step=.014, it=8, smooth=12):
+    """A smooth path through pts, laid on the surface f at the given height."""
+    P = spline(pts, 8, False); d = np.concatenate([[0], np.cumsum(length(np.diff(P, axis=0)))]); n = max(3, int(d[-1]/step)+1); s = np.linspace(0, d[-1], n); P = np.stack([np.interp(s, d, P[:, i]) for i in range(3)], 1)
+    for _ in range(it): P = P+normals(f, P)*np.clip(lift-f(P), -.02, .02)[:, None]
+    for _ in range(smooth):      # pull it taut like a cable: it bridges dips and is only pushed out of the cloth
+        P[1:-1] = P[1:-1]*.4+(P[:-2]+P[2:])*.3; P = P+normals(f, P)*np.maximum(lift*.6-f(P), 0)[:, None]
+    return P

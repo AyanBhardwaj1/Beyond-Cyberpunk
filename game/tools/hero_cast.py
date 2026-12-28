@@ -60,7 +60,7 @@ def build(quick=False):
     fins(F)
     F.add('glove', grow(hf.HAND, .0015), SUIT, (hf.W-V(.06, .14, .07), hf.W+V(.12, .05, .10)), .0028, 1500, {'handL': 1}, mirror=True, hard=False)
     cover = [lambda v, f=f, n0=n0: f.reg(v if n0 == 'midabs' else np.abs(v[:, :1])*V(1, 0, 0)+v*V(0, 1, 1)) for n0, f, *_ in plates if hasattr(f, 'reg')]
-    F.add('suit', both(suit, lambda p: p[..., 1]-1.672, .003), SUIT, (hs.PARTS[0][2][0], (hs.PARTS[0][2][1][0], 1.69, .22)), .0062 if quick else .0046, 12600, bw, hard=False, hide=cover, depth=.006)
+    F.add('suit', both(suit, lambda p: p[..., 1]-1.672, .003), SUIT, (hs.PARTS[0][2][0], (hs.PARTS[0][2][1][0], 1.69, .22)), .0062 if quick else .0046, 12300, bw, hard=False, hide=cover, depth=.006)
     lay(F, hs.lines(), GLOW, bw); lay(F, [(P+hf.HO, n, w) for P, n, w in hs.helmet_lines()], LINE, 'head')
     F.export(int(os.environ.get('RAYS', 12 if quick else 40))); register(F.id, {**json.load(open(f'{OUT}/cast.json'))['people'][F.id], 'height': 1.88})      # the crown, without the fins
 if __name__ == '__main__': build('quick' in sys.argv[1:])

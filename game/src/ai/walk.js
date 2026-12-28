@@ -38,10 +38,18 @@ export function createWalk(W, nav, rand) {
       const moving = wx*wx+wz*wz > .01; wx += m.sx; wz += m.sz; m.sx = m.sz = 0;
       if (a.stun > 0) wx = wz = 0; const ex = wx-a.v[0], ez = wz-a.v[2], e = hypot(ex, ez), k = Math.min(1, t.acc*(moving ? 1 : 1.4)*dt/(e || 1)); a.v[0] += ex*k; a.v[2] += ez*k;
       if (!moving && a.grounded && a.v[0]*a.v[0]+a.v[2]*a.v[2] < .0025 && a.v[1] <= 0) { a.v[0] = a.v[2] = 0; if (m.rest > .3) { M.measure(a, dt, t); return; } m.rest = (m.rest ?? 0)+dt; } else m.rest = 0;   // standing still costs nothing
+      if (m.mode === 2 && m.node < 0 && a.grounded && a.v[0]*a.v[0]+a.v[2]*a.v[2] > .01 && solid.ground(a.p[0], a.p[1]+.3, a.p[2], .9) && !solid.ground(a.p[0]+a.v[0]*.12, a.p[1]+.3, a.p[2]+a.v[2]*.12, .9)) a.v[0] = a.v[2] = 0;      // off the map: never over an edge by accident
       moveActor(solid, a, dt, opt); M.measure(a, dt, t); if (moving) M.unstick(a, dt); else m.stuck = 0;
     },
     // is there real floor to step on? Asked where the map has no answer: beyond its edge, on crates, in corners too tight for it
     floor(p, x, z, y = p[1]) { tmp[0] = x; tmp[1] = y+.7; tmp[2] = z; const g = solid.ground(x, y+.7, z, 1.3); if (!g || g.box.kind === 'water' || Math.abs(g.p[1]-y) > .47) return false; A[0] = p[0]; A[1] = p[1]+.75; A[2] = p[2]; B[0] = x; B[1] = y+.75; B[2] = z; return solid.clear(A, B); },
+    // the hero stands where the map does not go. Walk while the way is open, hop over what is in between, else stay and wait: 1 walking, 2 in the air, 0 no way
+    chase(a, p, ux, uz, d, speed) {
+      const m = a.m; if (Math.abs(p[1]-a.p[1]) > 2.4) { M.drive(a, 0, 0); return 0; } if (m.node < 0 || (m.look = (m.look ?? 0)+1)%8 === 0) { A[0] = a.p[0]; A[1] = a.p[1]+.35; A[2] = a.p[2]; const k = Math.min(1, 1.5/d); B[0] = a.p[0]+(p[0]-a.p[0])*k; B[1] = a.p[1]+.35; B[2] = a.p[2]+(p[2]-a.p[2])*k; m.open = Math.abs(p[1]-a.p[1]) < .6 && solid.clear(A, B); }
+      if (m.open && !(a.m.sp < .3 && (m.press = (m.press ?? 0)+1) > 20)) { if (a.m.sp > .3) m.press = 0; M.drive(a, ux*speed, uz*speed); return 1; } if (m.press > 60) m.press = 0;
+      if (a.grounded && d < 6.5 && !(m.land > 0) && W.time-(m.leapt ?? -9) > 1.6) { m.leapt = W.time; for (const r of [1.5, 1.1, 2.1]) { const x = p[0]-ux*r, z = p[2]-uz*r, g = solid.ground(x, p[1]+.6, z, 1.4); if (!g || g.box.kind === 'water') continue; A[0] = a.p[0]; A[1] = B[1] = Math.max(a.p[1], g.p[1])+1.5; A[2] = a.p[2]; B[0] = x; B[2] = z; if (!solid.clear(A, B)) continue; M.leap(a, [x, g.p[1], z]); m.press = 0; return 2; } }
+      M.drive(a, 0, 0); return 0;
+    },
     safe(a, x, z) { const n = M.node(a); if (n < 0) return M.floor(a.p, a.p[0]+x*.95, a.p[2]+z*.95); tmp[0] = a.p[0]+x*.95; tmp[1] = a.p[1]; tmp[2] = a.p[2]+z*.95; const b = nav.node(tmp, 0, .9); return b >= 0 ? b === n || nav.line(n, b) : M.floor(a.p, a.p[0]+x*.95, a.p[2]+z*.95); },
     // real speed over the ground, split along the facing, so the feet can match it exactly
     measure(a, dt, t) {
@@ -55,7 +63,7 @@ export function createWalk(W, nav, rand) {
     unseen(a) { const c = W.cam, x = a.p[0]-c.p[0], z = a.p[2]-c.p[2], d = hypot(x, z); return d > 70 || (x*c.dir[0]+z*c.dir[2])/(d || 1) < .2; },
     // keep everybody apart: a soft push before moving, a firm one after. The hero is never pushed
     apart(list, hero, dt) {
-      for (let i = 0; i < list.length; i++) { const a = list[i]; if (a.dead || a.asleep) continue; for (let j = i+1; j < list.length; j++) { const b = list[j]; if (b.dead || b.asleep) continue; const dx = b.p[0]-a.p[0], dz = b.p[2]-a.p[2], d2 = dx*dx+dz*dz; if (d2 > 1.7 || Math.abs(b.p[1]-a.p[1]) > 1.6) continue; const d = Math.sqrt(d2) || .01, min = a.r+b.r+.06, nx = dx/d, nz = dz/d;
+      for (let i = 0; i < list.length; i++) { const a = list[i]; if (a.dead || a.asleep) continue; for (let j = i+1; j < list.length; j++) { const b = list[j]; if (b.dead || b.asleep) continue; const dx = b.p[0]-a.p[0], dz = b.p[2]-a.p[2], d2 = dx*dx+dz*dz; if (d2 > 1.7 || Math.abs(b.p[1]-a.p[1]) > 1.6) continue; const d = Math.sqrt(d2) || .01, min = a.r+b.r+.06, same = d2 < 1e-4, nx = same ? Math.cos(i*2.4) : dx/d, nz = same ? Math.sin(i*2.4) : dz/d;      // two on one spot: part them anyway
         const soft = clamp((min+.5-d)/.5)*1.1, wa = a.act ? 0 : b.act ? 1 : (TYPE[b.figure]?.weight ?? 1)/((TYPE[b.figure]?.weight ?? 1)+(TYPE[a.figure]?.weight ?? 1)), wb = b.act ? 0 : 1-wa; const still = a.m.mode === 0 && b.m.mode === 0 && d > min; if (!still) { a.m.sx -= nx*soft*wa*1.6; a.m.sz -= nz*soft*wa*1.6; b.m.sx += nx*soft*wb*1.6; b.m.sz += nz*soft*wb*1.6; a.m.rest = b.m.rest = 0; }
         if (d < min) { const o = (min-d)*Math.min(1, dt*16); a.p[0] -= nx*o*wa; a.p[2] -= nz*o*wa; b.p[0] += nx*o*wb; b.p[2] += nz*o*wb; } }
         if (hero && !a.act && !a.dead) { const dx = a.p[0]-hero.p[0], dz = a.p[2]-hero.p[2], d = hypot(dx, dz) || .01, min = a.r+hero.r+.08; if (d < min && Math.abs(a.p[1]-hero.p[1]) < 1.6) { const o = (min-d)*Math.min(1, dt*18); a.p[0] += dx/d*o; a.p[2] += dz/d*o; a.m.rest = 0; } } }

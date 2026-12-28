@@ -8,7 +8,7 @@ import { createWorld } from './world.js';
 import { createRig } from './rig.js';
 import { createFight } from './fight.js';
 import { NAMES, make } from './bank.js';
-const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'rescued', 'taken', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost'];
+const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'rescued', 'taken', 'story', 'crate', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost'];
 
 // the bank is computed once, in a worker if the page allows one, otherwise in small helpings here
 function fill(S) {
@@ -30,10 +30,12 @@ export function createSound(W) {
   W.on('start', S.wake); W.on('lock', l => { if (l) S.wake(); }); W.on('click', () => { if (want) S.wake(); });
   // ---- events. A sound that fails must never stop the game
   const say = e => { if (!e || !M.gate('say', .25)) return; const who = String(e.who ?? '').toLowerCase(), a = e.actor ?? e.from, p = a?.p ?? e.p; if (/teo|dispatch|radio/.test(who)) { M.shot('radioOn', { gain: .52, rate: .97+Math.random()*.06, bus: 'voice', wet: 0 }); if (e.secs > .8) M.shot('radioOff', { gain: .20, at: ctx.currentTime+e.secs, bus: 'voice', wet: 0 }); } else if (/reid|halflight/.test(who)) M.shot('exhale', { gain: .22, bus: 'voice', wet: .1 }); else M.shot('breath'+(Math.random()*3 | 0), { p, ref: 10, gain: p ? .55 : .3, rate: .92+Math.random()*.2, bus: 'voice', wet: .3 }); };
-  const safe = (n, f) => W.on(n, e => { if (!S.on || (W.state !== 'play' && !OPEN.has(n))) return; try { f(e ?? {}); } catch (x) { if (!S.failed) { S.failed = n; console.warn('sound:', n, x.message); } } }), OPEN = new Set(['died', 'respawn', 'say', 'ui', 'relight']);
+  const safe = (n, f) => W.on(n, e => { if (!S.on || (W.state !== 'play' && !OPEN.has(n))) return; try { f(e ?? {}); } catch (x) { if (!S.failed) { S.failed = n; console.warn('sound:', n, x.message); } } }), OPEN = new Set(['died', 'respawn', 'say', 'ui', 'relight', 'story']);
   for (const n of LIVE) safe(n, e => { (rig.on[n] ?? fight.on[n])(e); if (n === 'blackout' && rig.sunk > ctx.currentTime-.1) G.sunk = ctx.currentTime+1.25; if (n === 'died') { G.dead = true; fight.clear(); } if (n === 'respawn') G.dead = false; });
   safe('say', say); safe('ui', e => S.ui(e.kind ?? e));
-  S.ui = kind => { if (!S.on) return; const K = mus.K; if (kind === 'ok' || kind === 'accept') { M.shot('feltMid', { gain: .32, rate: K.hz(K.near(69))/220, bus: 'over', wet: 0, dur: .5 }); M.shot('feltMid', { gain: .24, rate: K.hz(K.near(76))/220, at: ctx.currentTime+.06, bus: 'over', wet: 0, dur: .6 }); } else if (kind === 'back') M.shot('feltMid', { gain: .3, rate: K.hz(K.near(57))/220, bus: 'over', wet: 0, dur: .4 }); else M.shot('tick', { gain: .22, bus: 'over', wet: 0 }); };
+  // buttons in the menus: a small felt click, heard only once the sound has been started
+  globalThis.document?.addEventListener?.('click', e => { const b = S.on && W.state !== 'play' && e.target?.closest?.('button, [data-do]'); if (b) S.ui(/back|quit|leave|close/.test(b.dataset?.do ?? '') ? 'back' : 'ok'); }, true);
+  S.ui = kind => { if (!S.on || !M.gate('ui', .06)) return; const K = mus.K; if (kind === 'ok' || kind === 'accept') { M.shot('feltMid', { gain: .32, rate: K.hz(K.near(69))/220, bus: 'over', wet: 0, dur: .5 }); M.shot('feltMid', { gain: .24, rate: K.hz(K.near(76))/220, at: ctx.currentTime+.06, bus: 'over', wet: 0, dur: .6 }); } else if (kind === 'back') M.shot('feltMid', { gain: .3, rate: K.hz(K.near(57))/220, bus: 'over', wet: 0, dur: .4 }); else M.shot('tick', { gain: .22, bus: 'over', wet: 0 }); };
   // ---- where the listener is, and what kind of moment this is
   function listen(dt) { const c = W.cam, H = W.hero, E = M.ear, l = Math.hypot(c.dir[0], c.dir[2]) || 1, inPlay = H?.p && W.state !== 'title', k = inPlay ? .7 : 0; for (let i = 0; i < 3; i++) E.p[i] = c.p[i]+((inPlay ? H.p[i]+(i === 1 ? 1.5 : 0) : c.p[i])-c.p[i])*k; E.fwd[0] = c.dir[0]/l; E.fwd[2] = c.dir[2]/l; E.right[0] = -E.fwd[2]; E.right[2] = E.fwd[0]; }
   let scan = 0, foughtAt = -99, wasFight = false, downs0 = 0, spotAt = 0; const near = [];

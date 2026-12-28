@@ -81,13 +81,15 @@ for nm, f, box, st, m in PARTS:
     if FACE and box[1][1] < 1.40: continue
     if FACE and nm in ('gloves',): continue
     if nm == 'suit' and FACE: nm = 'suitF'
-    if nm == 'collar' and FACE:                                 # open at the throat
+    if nm == 'collar' and not MASK:                                 # open at the throat
         v, t, n = own('collarF', both(both(cone((0, 1.700, -.024), (0, 1.560, -.036), .0690, .0840), lambda p: p[..., 1]-1.612+.34*np.maximum(p[..., 2]+.02, 0), .003), lambda p: 1.560-.20*p[..., 2]-p[..., 1], .003), ((-.12, 1.53, -.16), (.12, 1.68, .10)), .0022); obj(nm, place(v), t, MATS[m], place(v, n)[1]); continue
     sculpt(nm, st, MATS[m])
 for P, N, w in lines():
     if not FACE or P[:, 1].max() > 1.36: ribbon(P, N, w, MATS[GLOW])
 if MASK:
-    for nm, (f, m) in HELMET.items(): sculpt('h_'+nm, .0018, MATS[m], HO)
+    for nm, (f, m) in HELMET.items():
+        if nm == 'bare': continue
+        sculpt('h_'+nm, .0018, MATS[m], HO)
     for P, N, w in helmet_lines(): ribbon(P, N, w, MATS[GLOW], HO)
 else: head_parts()
 if not FACE:

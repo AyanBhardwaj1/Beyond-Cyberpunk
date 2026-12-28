@@ -11,7 +11,7 @@ export function createHud(W, root) {
   root.append(box); const $ = s => box.querySelector(s), all = s => [...box.querySelectorAll(s)];
   const gauge = fader($('.gauge')), arc = fader($('.arc'), 6, 3), aim = fader($('.aim'), 16, 12), goal = fader($('.goal'), 5, 2.5), ask = fader($('.ask'), 14, 12), hint = fader($('.hint'), 6, 6), edge = fader($('.edge'), 8, 3), fps = fader($('.fps'), 20, 20), blows = all('.blow').map(e => ({ f: fader(e, 30, 20), bar: e.firstChild, now: false, kind: '' })), places = all('.place').map(e => ({ el: e, f: fader(e, 6, 4), text: e.firstChild, far: -1, kind: '', bare: false }));
   let w = 0, h = 0, u = 1; const dpr = Math.min(devicePixelRatio || 1, 2), pen = (el, cw, ch) => { el.width = Math.ceil(cw*dpr*u); el.height = Math.ceil(ch*dpr*u); const c = el.getContext('2d'); c.setTransform(dpr*u, 0, 0, dpr*u, 0, 0); c.lineCap = 'round'; return c; };
-  let ac, mc; const fit = () => { w = innerWidth; h = innerHeight; u = clamp(Math.min(w/1440, h/900), .5, 2.2); ac = pen(arc.el, 200, 74); mc = pen(aim.el, 220, 220); }; fit(); addEventListener('resize', fit);      // u is the same unit as --u in style.js
+  let ac, mc; const fit = () => { w = innerWidth; h = innerHeight; u = clamp(Math.min(w/1440, h/900), .42, 2.2); ac = pen(arc.el, 200, 74); mc = pen(aim.el, 220, 220); }; fit(); addEventListener('resize', fit);      // u is the same unit as --u in style.js
 
   // where a point in the world lands on screen this very frame, without waiting for the next matrix
   const B = { r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1], k: 1 }, S = { x: 0, y: 0, z: 0, s: 0 };
@@ -58,7 +58,7 @@ export function createHud(W, root) {
   }
 
   // ---- one line of objective with its place and its clock if it has them, one hint, one prompt in the world
-  const goalText = $('.goal span'), goalBar = $('.goal i'), goalTime = $('.goal b'), hintText = $('.hint span'), hintBar = $('.hint u'), P = { text: '', left: 0, over: true, where: null, show: 0, around: 0, clock: 0, secs: -1, hint: '', askKey: '', askLeft: 0, askRank: -1, askFrom: null, at: null }; let fight = false, grow = 1, done = 0, tick = 0, wantHint = false;
+  const goalText = $('.goal span'), goalBar = $('.goal i'), goalTime = $('.goal b'), hintText = $('.hint span'), hintBar = $('.hint u'), P = { text: '', loose: false, left: 0, over: true, where: null, show: 0, around: 0, clock: 0, secs: -1, hint: '', askKey: '', askLeft: 0, askRank: -1, askFrom: null, at: null }; let fight = false, grow = 1, done = 0, tick = 0, wantHint = false;
   // Places: the one he is sent to stays for as long as the errand lasts. The others show while he looks around with the sense, and for a moment when they are new.
   // In the middle of the picture a mark is only a thread of light, without its number, and in a fight there is none at all.
   function mark(o, q, on, kind, tell, H, dt, edge) {
@@ -70,7 +70,7 @@ export function createHud(W, root) {
   const U = {
     box, spot, S, basis, titled: false, get goal() { return P.over ? '' : P.text; }, get fighting() { return fight; },
     // d: { text, state: 'start'|'done'|'failed', p: place, secs: time left }. Only the text is needed. With a clock it stays until it is over
-    objective(d) { const t = d?.text ?? ''; P.text = t; P.over = d?.state === 'done' || d?.state === 'failed'; P.where = P.over ? null : d?.p ?? null; P.clock = P.over ? 0 : d?.secs ?? 0; P.show = P.where ? 9 : 0; P.secs = -1; goal.el.dataset.k = P.over ? d.state : ''; goalTime.textContent = ''; P.left = t ? P.over ? 5 : 8 : 0; if (t) { goalText.textContent = t; grow = 0; } },
+    objective(d) { const t = d?.text ?? ''; P.text = t; P.over = d?.state === 'done' || d?.state === 'failed'; P.loose = typeof d?.id === 'number'; P.where = P.over ? null : d?.p ?? null; P.clock = P.over ? 0 : d?.secs ?? 0; P.show = P.where ? 9 : 0; P.secs = -1; goal.el.dataset.k = P.over ? d.state : ''; goalTime.textContent = ''; P.left = t ? P.over ? 5 : 8 : 0; if (t) { goalText.textContent = t; grow = 0; } },
     recall(secs = 6) { if (P.text && !P.over) { P.left = Math.max(P.left, secs); P.show = Math.max(P.show, secs+2); } P.around = Math.max(P.around, secs+2); },
     hint(html) { if (html === P.hint) return; if (html) { P.hint = html; hintText.innerHTML = html; done = 0; hintBar.style.transform = 'scaleY(0)'; } wantHint = !!html; if (!html) P.hint = ''; },
     learned() { done = .001; },                                                                                 // the line beside the hint fills, then it goes
@@ -82,7 +82,8 @@ export function createHud(W, root) {
       drawGauge(H, dt, hot); drawArc(H, dt, hot); drawAim(H, dt); drawBlows(H, dt);
       const hp = clamp((H.hp ?? 100)/(H.maxHp || 100)); edge.to(W.fx?.lowHealth ? 0 : Math.round(smooth(.62, .08, hp)*40)/40, dt);
       if (P.clock > 0) { P.clock = Math.max(0, P.clock-W.dt); P.left = P.show = .5; const s = Math.ceil(P.clock); if (s !== P.secs) { P.secs = s; goalTime.textContent = `${Math.floor(s/60)}:${s%60 < 10 ? '0' : ''}${s%60}`; if (s < 16) goal.el.dataset.k = 'late'; } }
-      drawPlaces(H, dt); P.left -= dt; if (goal.to(P.left > 0 && P.text ? 1 : 0, dt) && grow < 1) { grow = Math.min(1, grow+dt*3.2); goalBar.style.transform = `scaleY(${(1-(1-grow)**3).toFixed(3)})`; }
+      drawPlaces(H, dt); P.left -= dt; if (P.loose && P.where && P.left <= 0 && Math.hypot(P.where[0]-H.p[0], P.where[2]-H.p[2]) > 110) { P.over = true; P.where = null; }      // a fight he has walked away from is no longer the goal
+      if (goal.to(!P.text ? 0 : P.left > 0 || (!P.over && W.input.down('sense')) ? 1 : P.over ? 0 : .56, dt) && grow < 1) { grow = Math.min(1, grow+dt*3.2); goalBar.style.transform = `scaleY(${(1-(1-grow)**3).toFixed(3)})`; }
       if (done) { done = Math.min(1, done+dt*4); hintBar.style.transform = `scaleY(${done.toFixed(2)})`; } hint.to(wantHint ? 1 : 0, dt);
       P.askLeft -= dt; P.askRank = -1; if (P.askLeft > 0 && P.at && spot(P.at[0], P.at[1], P.at[2])) { if (P.askNext !== P.askKey) ask.el.innerHTML = P.askKey = P.askNext; let x = S.x, y = S.y; if (P.askFrom && P.askFrom === held && aim.v > .1) { x = ax; y = Math.min(y, ay-(ah*.8+9)*u); } ask.el.style.transform = `translate3d(${clamp(x, 80*u, w-80*u).toFixed(1)}px,${clamp(y, 60*u, h-150*u).toFixed(1)}px,0) translate(-50%,-100%)`; ask.to(1, dt); } else ask.to(0, dt);
       if (W.settings.showFps) { fps.to(1, 1); if ((tick -= dt) < 0) { tick = .25; const s = W.stats; fps.el.textContent = `${Math.round(s.fps)} fps, ${s.ms.toFixed(1)} ms, ${Math.round(s.scale*100)}% size`; } } else fps.to(0, 1);

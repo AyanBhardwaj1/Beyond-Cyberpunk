@@ -8,6 +8,8 @@ import numpy as np, math, struct
 from collections import defaultdict
 CORAL, CREAM, RUBBER, STEEL, DARK, GLASS, STRAP, HAZARD, STATE, EYE, BEACON, JOINT, HOLD, BELLY, STONE, SPARE = range(16)
 TAU = math.tau
+Q = [1.0]      # how finely round things are cut. The same script builds the near and the far model
+def q_(n, least=3): return max(least, int(round(n*Q[0])))
 
 
 class Shape:
@@ -64,7 +66,7 @@ class Loft:
             d = p(th+1, y)-p(th-1, y); u = p(th, y+.004)-p(th, y-.004); n = np.cross(d, u); l = np.linalg.norm(n); o = o+n/l*off if l > 1e-12 else o
         return o
     def shape(s, ys=None, seg=40, m=0, cap=True, ths=None):
-        ys = s.r[:, 0] if ys is None else ys; ths = np.arange(seg)*360/seg if ths is None else ths
+        ys = s.r[:, 0] if ys is None else ys; seg = q_(seg, 7); ths = np.arange(seg)*360/seg if ths is None else ths
         g = grid([[s.at(t, y) for t in ths] for y in ys], closed_u=True); n = len(ths)
         if cap:
             for j, up in ((0, False), (len(ys)-1, True)):
@@ -72,7 +74,7 @@ class Loft:
         return g.paint(m)
     def plate(s, th0, th1, y0, y1, h=.012, bevel=.007, corner=.35, m=0, nu=10, nv=8, round=3.4, rim=None):
         """A raised plate that follows the body, with rounded corners and a soft edge"""
-        tc, yc, tw, yw = (th0+th1)/2, (y0+y1)/2, (th1-th0)/2, (y1-y0)/2; rad = np.linalg.norm(s.at(tc, yc)[[0, 2]]); hw = math.radians(tw)*rad
+        nu, nv = q_(nu, 3), q_(nv, 2); tc, yc, tw, yw = (th0+th1)/2, (y0+y1)/2, (th1-th0)/2, (y1-y0)/2; rad = np.linalg.norm(s.at(tc, yc)[[0, 2]]); hw = math.radians(tw)*rad
         us, vs = np.linspace(-1, 1, nu+1), np.linspace(-1, 1, nv+1); e = round
         def dom(u, v, inset):       # square to rounded square, then pulled in by `inset` metres
             k = max(abs(u), abs(v)); q = (abs(u)**e+abs(v)**e)**(1/e) if k > 0 else 1; f = k/q; x, y = u*f, v*f; return x*(1-inset/hw), y*(1-inset/yw)
@@ -89,11 +91,12 @@ class Loft:
 def weld(s, e=1e-5):
     k = np.round(s.P/e).astype(np.int64); _, first, inv = np.unique(np.hstack([k, np.round(s.uv*4096).astype(np.int64)]), axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1); T = inv[s.T]; ok = (T[:, 0] != T[:, 1])&(T[:, 1] != T[:, 2])&(T[:, 0] != T[:, 2]); return Shape(s.P[first], T[ok], s.m[ok], s.uv[first])
 def lathe(prof, seg=32, m=0, closed=False, arc=360):
-    """prof: (r, y) from the bottom outwards and up"""
-    n = seg if arc == 360 else seg+1; a = np.radians(np.arange(n)*arc/seg); s = weld(grid([[(r*math.sin(t), y, r*math.cos(t)) for t in a] for r, y in prof], closed_u=arc == 360, closed_v=closed)); return s.paint(m)
+    """prof: (r, y) from the bottom outwards and up. m may be a function of (r, y)"""
+    seg = q_(seg, 6); n = seg if arc == 360 else seg+1; a = np.radians(np.arange(n)*arc/seg); s = grid([[(r*math.sin(t), y, r*math.cos(t)) for t in a] for r, y in prof], closed_u=arc == 360, closed_v=closed)
+    s.m = np.repeat([m(*((np.asarray(prof[i])+prof[(i+1)%len(prof)])/2)) for i in range(len(prof)-(not closed))], seg*2) if callable(m) else np.full(len(s.T), m); return weld(s)
 def bend(p, r, n=3, closed=False):
     """round the corners of a 2d or 3d line"""
-    p = [np.asarray(q, float) for q in p]; o = []; N = len(p)
+    n = q_(n, 1); p = [np.asarray(q, float) for q in p]; o = []; N = len(p)
     for i, q in enumerate(p):
         if not closed and i in (0, N-1): o.append(q); continue
         a, b = p[i-1]-q, p[(i+1)%N]-q; la, lb = np.linalg.norm(a), np.linalg.norm(b); k = min(r, la*.49, lb*.49); A, B = q+a/la*k, q+b/lb*k
@@ -101,7 +104,9 @@ def bend(p, r, n=3, closed=False):
     return o
 def rbox(x, y, z, r, n=3, m=0):
     """a box with round edges, full sizes"""
-    h = np.array([x, y, z])/2; r = min(r, h.min()*.999); out = []
+    n = q_(n, 1); h = np.array([x, y, z])/2
+    if Q[0] < .3 or h.min() < .013: h = h-r*.12; return weld(join(*[grid([[np.roll([sg*h[a], u*h[(a+1)%3], v*h[(a+2)%3]], a) for u in (-1, 1)] for v in (-1, 1)], flip=sg < 0) for a in range(3) for sg in (1, -1)])).paint(m)
+    r = min(r, h.min()*.999); out = []
     for ax in range(3):
         u, v = (ax+1)%3, (ax+2)%3
         def ts(k): t = np.tan(np.linspace(math.pi/4, 0, n+1))*r; return np.concatenate([-(h[k]-r)-t, (h[k]-r)+t[::-1]])
@@ -115,7 +120,7 @@ def rbox(x, y, z, r, n=3, m=0):
     return weld(join(*out)).paint(m)
 def tube(path, r, seg=8, m=0, closed=False, flat=1.0, up=None):
     """r: number or one per point. flat < 1 makes a strap"""
-    p = np.asarray(path, float); N = len(p); R = np.full(N, r) if np.isscalar(r) else np.asarray(r); t = np.zeros_like(p)
+    seg = q_(seg, 3 if np.max(r) < .008 else 4); p = np.asarray(path, float); N = len(p); R = np.full(N, r) if np.isscalar(r) else np.asarray(r); t = np.zeros_like(p)
     for i in range(N): t[i] = p[(i+1)%N if closed else min(i+1, N-1)]-p[i-1 if closed or i else 0]
     t /= np.linalg.norm(t, axis=1)[:, None]; u = np.cross(t[0], up if up is not None else ([0, 1, 0] if abs(t[0][1]) < .9 else [0, 0, 1])); u /= np.linalg.norm(u); g = []
     for i in range(N):
@@ -127,9 +132,10 @@ def tube(path, r, seg=8, m=0, closed=False, flat=1.0, up=None):
 def rod(r, h, seg=20, b=.006, m=0, axis='y'):
     """a cylinder with soft edges round the origin"""
     s = lathe([(0, -h/2), (r-b, -h/2), (r-b*.3, -h/2+b*.3), (r, -h/2+b), (r, h/2-b), (r-b*.3, h/2-b*.3), (r-b, h/2), (0, h/2)], seg, m); return s if axis == 'y' else s.turn('z', 90) if axis == 'x' else s.turn('x', 90)
-def ball(r, m=0, seg=20, rows=10, y0=-90, y1=90): return lathe([(r*math.cos(math.radians(a)), r*math.sin(math.radians(a))) for a in np.linspace(y0, y1, rows+1)], seg, m)
-def shell(r0, r1, side, lo, hi, nu=24, nv=7, z=1.0):
+def ball(r, m=0, seg=20, rows=10, y0=-90, y1=90): rows = q_(rows, 4); return lathe([(r*math.cos(math.radians(a)), r*math.sin(math.radians(a))) for a in np.linspace(y0, y1, rows+1)], seg, m)
+def shell(r0, r1, side, lo, hi, nu=20, nv=6, z=1.0):
     """a piece of a hollow ball in front of the origin: side degrees each way, lo to hi degrees up"""
+    nu, nv = q_(nu, 6), q_(nv, 3)
     def g(r): return np.array([[(r*math.sin(t)*math.cos(p), r*math.sin(p), r*math.cos(t)*math.cos(p)*z) for t in np.radians(np.linspace(-side, side, nu+1))] for p in np.radians(np.linspace(lo, hi, nv+1))])
     I, O = g(r0), g(r1); return weld(join(grid(O), grid(I, flip=True), grid([I[0], O[0]]), grid([O[-1], I[-1]]), grid([O[:, 0], I[:, 0]]), grid([I[:, -1], O[:, -1]])))
 def slab(pts, h, b=.006, m=0):
@@ -158,6 +164,7 @@ class Model:
         from mathutils import Vector
         V, Nn, Tt, Mm, Ed, UV, B = [], [], [], [], [], [], []; base = 0
         for cell, bi, o, d, up, w, h, (nx, ny) in s.decals:
+            nx, ny = q_(nx, 2), q_(ny, 1)
             q = [(p.P, p.T, p.m) for p, b, _ in s.parts if b == bi]; P = np.vstack([a for a, _, _ in q]); off = np.cumsum([0]+[len(a) for a, _, _ in q]); T = np.vstack([t+off[i] for i, (_, t, _) in enumerate(q)]); M = np.concatenate([m for _, _, m in q]); tree = BVHTree.FromPolygons(P.tolist(), T.tolist()); d = d/np.linalg.norm(d); r = np.cross(up, -d); r /= np.linalg.norm(r); up = np.cross(-d, r); g, uv, mats = [], [], []
             for j in range(ny+1):
                 for i in range(nx+1):

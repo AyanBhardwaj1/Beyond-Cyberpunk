@@ -28,8 +28,9 @@ static int trace(const F*o,const F*d,F tmax,int any,F*th,int*fh){F iv[3];for(int
  if(th)*th=t;return best;}
 static const F*within(const F*p){int st[64],sp=0;st[sp++]=0;while(sp){int id=st[--sp];Node*q=nd+id;if(p[0]<q->lo[0]||p[0]>q->hi[0]||p[1]<q->lo[1]||p[1]>q->hi[1]||p[2]<q->lo[2]||p[2]>q->hi[2])continue;if(q->n){for(int i=q->a;i<q->a+q->n;i++){const F*b=BX+ord[i]*8;F wx=p[0]-b[0],wz=p[2]-b[2];if(fabsf(wx*b[6]-wz*b[7])<b[3]&&fabsf(p[1]-b[1])<b[4]&&fabsf(wx*b[7]+wz*b[6])<b[5])return b;}}else{st[sp++]=id+1;st[sp++]=q->a;}}return 0;}
 #define inside(p) (within(p)!=0)
-/* lamps: p3 color3 r gain n3 size3 cos sin block board : 18 floats */
+/* lamps: p3 color3 r gain n3 size3 cos sin block kind(1 board, shines forward; +2 sign, also lays a soft halo on the wall it hangs on) : 18 floats */
 #define LW 18
+#define HALO .7f
 static const F*LP;static int NL;static int lg[64][64];static int*ln;static F MD[3],MC[3];
 void lights(const F*l,int n,const F*md,const F*mc){LP=l;NL=n;ln=malloc(n*4+4);memset(lg,-1,sizeof lg);for(int i=0;i<n;i++){int x=(int)floorf((l[i*LW]+256)/8),z=(int)floorf((l[i*LW+2]+256)/8);x=x<0?0:x>63?63:x;z=z<0?0:z>63?63:z;ln[i]=lg[x][z];lg[x][z]=i;}for(int k=0;k<3;k++){MD[k]=md[k];MC[k]=mc[k];}}
 static void sky(const F*d,F*c){F h=d[1]<0?0:d[1];F g=powf(1-h,5);c[0]=.020f+.060f*g;c[1]=.052f+.064f*g;c[2]=.085f+.062f*g;}
@@ -38,9 +39,9 @@ static void sky(const F*d,F*c){F h=d[1]<0?0:d[1];F g=powf(1-h,5);c[0]=.020f+.060
 #define SL 6
 static const F*CH;static int NC;static const int*FF;static const int*FN;static F*Dr;static int*Bs;static F*Sk;static F*Dv;static F*Ms;static F*Ot;static int*Ob;static unsigned char*Va;static int SPP;
 static int slot(int*bs,int n,int b){for(int i=0;i<n;i++){if(bs[i]==b)return i;if(bs[i]<0){bs[i]=b;return i;}}return -1;}
-static inline F lampAt(const F*l,const F*p,const F*n,U*s,int ns,F*dir){F r=l[6];F dx=l[0]-p[0],dy=l[1]-p[1],dz=l[2]-p[2];F q0=dx*dx+dy*dy+dz*dz;if(q0>r*r)return 0;if(n&&dx*n[0]+dy*n[1]+dz*n[2]<-1.6f)return 0;F e=0;int hit=0,all=0;dir[0]=dir[1]=dir[2]=0;
- for(int i=0;i<ns;i++){if(i==4&&ns<=5&&hit&&hit<all)ns=12;F a=(rf(s)*2-1)*l[11],b=(rf(s)*2-1)*l[12],c=(rf(s)*2-1)*l[13];F q[3]={dx+a*l[14]+c*l[15],dy+b,dz-a*l[15]+c*l[14]};F d2=q[0]*q[0]+q[1]*q[1]+q[2]*q[2],d=sqrtf(d2)+1e-6f;F v[3]={q[0]/d,q[1]/d,q[2]/d};F nl=n?v[0]*n[0]+v[1]*n[1]+v[2]*n[2]:1;if(nl<=0)continue;F w=1-d2*d2/(r*r*r*r);if(w<=0)continue;F k=1;if(l[17]>.5f){k=.25f-.75f*(v[0]*l[8]+v[1]*l[9]+v[2]*l[10]);if(k<.0f)continue;}
-  F o[3]={p[0],p[1],p[2]};all++;if(trace(o,v,d-.06f,1,0,0)>=0)continue;hit++;F g=k*w*w/(d2+.6f)*nl*l[7]*.31831f;e+=g;for(int m=0;m<3;m++)dir[m]+=g*v[m];}
+static inline F lampAt(const F*l,const F*p,const F*n,U*s,int ns,F*dir){F r=l[6];int sign=l[17]>1.5f,board=((int)l[17])&1;F dx=l[0]-p[0],dy=l[1]-p[1],dz=l[2]-p[2];F q0=dx*dx+dy*dy+dz*dz;if(q0>r*r)return 0;if(n&&dx*n[0]+dy*n[1]+dz*n[2]<-1.6f)return 0;F e=0;int hit=0,all=0;dir[0]=dir[1]=dir[2]=0;
+ for(int i=0;i<ns;i++){if(i==4&&ns<=5&&hit&&hit<all)ns=12;F a=(rf(s)*2-1)*l[11],b=(rf(s)*2-1)*l[12],c=(rf(s)*2-1)*l[13];F q[3]={dx+a*l[14]+c*l[15],dy+b,dz-a*l[15]+c*l[14]};F d2=q[0]*q[0]+q[1]*q[1]+q[2]*q[2],d=sqrtf(d2)+1e-6f;F v[3]={q[0]/d,q[1]/d,q[2]/d};F nl=n?v[0]*n[0]+v[1]*n[1]+v[2]*n[2]:1;if(nl<=0)continue;F w=1-d2*d2/(r*r*r*r);if(w<=0)continue;F k=1;if(board)k=fmaxf(0,.25f-.75f*(v[0]*l[8]+v[1]*l[9]+v[2]*l[10]));k*=nl/(d2+.6f);if(sign)k=fmaxf(k,HALO*(nl+.4f)/(1.4f*(d2+4)));if(k<=0)continue;
+  F o[3]={p[0],p[1],p[2]};all++;if(trace(o,v,d-.06f,1,0,0)>=0)continue;hit++;F g=k*w*w*l[7]*.31831f;e+=g;for(int m=0;m<3;m++)dir[m]+=g*v[m];}
  for(int m=0;m<3;m++)dir[m]/=ns;return e/ns;}
 static void basis(const F*n,F*a,F*b){F s=n[2]>=0?1:-1,q=-1/(s+n[2]),r=n[0]*n[1]*q;a[0]=1+s*n[0]*n[0]*q;a[1]=s*r;a[2]=-s*n[0];b[0]=r;b[1]=s+n[1]*n[1]*q;b[2]=-n[1];}
 typedef struct{int next,total,mode;pthread_mutex_t m;}Job;static Job J;static int pull(int k){pthread_mutex_lock(&J.m);int i=J.next;J.next+=k;pthread_mutex_unlock(&J.m);return i;}
@@ -91,7 +92,7 @@ class Baker:
     def __init__(s, solids, lamps, moon_dir, moon_col, threads=2):
         s.c = compile_c(); s.th = threads; s.idx = [i for i, b in enumerate(solids) if b['kind'] not in ('sign', 'rail') and not (b['kind'] == 'post' and min(b['h'][0], b['h'][2]) < .12) and not b.get('thin')]
         s.boxes = np.array([[*solids[i]['c'], *solids[i]['h'], np.cos(solids[i]['yaw']), np.sin(solids[i]['yaw'])] for i in s.idx], np.float32); s.c.scene(ptr(s.boxes), len(s.boxes))
-        s.lamps = np.array([[*l['p'], *l['color'], l['r'], l['gain'], *l['n'], *l['size'], np.cos(l.get('yaw', 0)), np.sin(l.get('yaw', 0)), l['block'], 1 if l['kind'] in ('sign', 'window') and l['size'][2] < .15 else 0] for l in lamps], np.float32); m = np.array(moon_dir, np.float32); m /= np.linalg.norm(m); s.md, s.mc = m, np.array(moon_col, np.float32); s.c.lights(ptr(s.lamps), len(s.lamps), ptr(s.md), ptr(s.mc))
+        s.lamps = np.array([[*l['p'], *l['color'], l['r'], l['gain'], *l['n'], *l['size'], np.cos(l.get('yaw', 0)), np.sin(l.get('yaw', 0)), l['block'], (l['kind'] in ('sign', 'window') and l['size'][2] < .15)+2*(l['kind'] == 'sign')] for l in lamps], np.float32); m = np.array(moon_dir, np.float32); m /= np.linalg.norm(m); s.md, s.mc = m, np.array(moon_col, np.float32); s.c.lights(ptr(s.lamps), len(s.lamps), ptr(s.md), ptr(s.mc))
     def charts(s, ch, face_first, face_count, spp=48):
         """ch: list of dicts p u v n U V w h emis block albedo box face. returns per texel (sky, slot a, b, c), the blocks, flux direction, moon, valid"""
         a = np.zeros((len(ch), 24), np.float32); off = 0; ai = a.view(np.int32)

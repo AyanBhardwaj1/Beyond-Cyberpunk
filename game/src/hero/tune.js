@@ -136,6 +136,7 @@ export const T = {
 
   lumen: { max: 100, start: 60, floor: 24, trickle: 3.2 },   // he slowly recovers up to `floor`, so he is never stranded
 
+  air: { fade: .12 },                               // how fast he forgets the speed of the tram he jumped from, per second
   edge: { walk: 7, fly: 20, v: 13, turn: 12 },     // the end of the district: metres he can stray out on foot and in the air, most outward speed at the line, how early a glide starts to turn back
   recover: { every: .35, below: -26, time: .62, cost: 8 },   // safe places are remembered this often
 

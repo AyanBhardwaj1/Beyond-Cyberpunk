@@ -72,7 +72,7 @@ def loft(C, A, B):                                             # a crisp four-si
         v.append(np.concatenate([P, Q])); N.append(np.concatenate([m, m])); T += [np.stack([i, i+1, i+n+1], 1)+b, np.stack([i, i+n+1, i+n], 1)+b]
     v, T, N = np.concatenate(v), np.concatenate(T), np.concatenate(N); return v, orient(v, T, N), N
 def fin_mesh(n=9, side=1): t = np.concatenate([np.linspace(.16, .9, n-1), [1]]); c, w, d = fin_at(t); v, T, N = loft(c, V(0, 0, 1)*d[:, None], V(1, 0, 0)*w[:, None]); v, N = v*V(side, 1, 1), N*V(side, 1, 1); return v, orient(v, T, N), N
-ROOT = lambda p: np.maximum(_blade(p, .0004)+.13*np.clip(p[..., 1]-.045, 0, 1), p[..., 1]-.105)      # the low end of a fin as a form that melts into the shell and dies away inside the crisp blade
+ROOT = lambda p: np.maximum(_blade(p, .0004)+.13*np.clip(p[..., 1]-.045, 0, 1)+.55*np.clip(.026-p[..., 1], 0, 1), p[..., 1]-.105)      # the low end of a fin as a form that melts into the shell and dies away inside the crisp blade
 def fin_line(n=12): t = np.linspace(.30, .97, n); c, w, d = fin_at(t); return c-V(0, 0, 1)*(d+.0006)[:, None], np.tile(V(0, -.55, -.83), (n, 1)), np.linspace(.0050, .0014, n)      # light on the trailing edge
 HELMET, HBASE = helmet(); HBOX = ((-.165, -.14, -.245), (.165, .250, .14))
 
@@ -88,7 +88,7 @@ def disc(out, lift, rings=7, c=None):
     i = np.arange(n); j = (i+1) % n; T = [np.stack([0*i, 1+i, 1+j], 1)]+[np.concatenate([np.stack([1+k*n+i, 1+k*n+n+i, 1+k*n+n+j], 1), np.stack([1+k*n+i, 1+k*n+n+j, 1+k*n+j], 1)]) for k in range(rings-1)]; b = len(v); T.append(np.concatenate([np.stack([b+i, b+n+i, b+n+j], 1), np.stack([b+i, b+n+j, b+j], 1)])); v, N, T = np.concatenate([v, v[-n:], e]), np.concatenate([N, m, m]), np.concatenate(T); return v, orient(v, T, N), N
 HFORM = lambda p: union(HBASE, ax(ROOT), k=.030)(p)
 def face_parts():                                              # (vertices, triangles, normals, material), and the rim line of the glass
-    full = np.concatenate([VIS, VIS[-2:0:-1]*V(-1, 1)]); P, N = onhead(np.concatenate([full, full[:1]])); L = [(*disc(full, .0010, 7, (0, -.002)), GLASS)]
+    full = np.concatenate([VIS, VIS[-2:0:-1]*V(-1, 1)]); P, N = onhead(np.concatenate([full, full[:1]])); L = [(*disc(full, .0010, 5, (0, -.002)), GLASS)]
     for s in (1, -1): L.append((*disc(CHK*V(s, 1), .0026, 4), GUN))
     return L, (P, N, .0042)
 

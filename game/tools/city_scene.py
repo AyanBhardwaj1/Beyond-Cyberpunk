@@ -130,7 +130,7 @@ def build(w, P, H, OUT):
     say(len(B), 'bars', len(PR), 'props', len(rows), 'light rows'); assert len(rows) < 65535 and len(charts) < 65535
     # ---------------- bake
     from city_bake import Baker
-    bk = Baker(S, w.lamps, MOON, MOONCOL, 2); ot, ob, dv, ms, va = bk.charts(charts, first, count, 16 if quick else 56); say('charts baked')
+    bk = Baker(S, w.lamps, MOON, MOONCOL, 2); ot, ob, dv, ms, va = bk.charts(charts, first, count, 16 if quick else 96); say('charts baked')
     pr = bk.points(np.array(rows, np.float32), 0, 24 if quick else 64); say('rows baked, stuck inside something:', int(pr[:, 19].sum()))
     gx, gz = np.arange(-206, 207, 7.0), np.arange(-206, 207, 7.0); gy = np.array([-3.2, .9, 3.2, 6, 8.3, 11.5, 15.3, 19, 24, 31, 40, 54, 74, 100, 134], float); G = np.array([(x, y, z) for y in gy for z in gz for x in gx], np.float32); pg = bk.points(G, 1, 16 if quick else 40); say('probes baked')
     sh = (len(gy), len(gz), len(gx)); bad = pg[:, 19].reshape(sh) > 0; ii = ND.distance_transform_edt(bad, sampling=(2.5, 1, 1), return_distances=False, return_indices=True); pg = pg.reshape(*sh, 20)[tuple(ii)].reshape(-1, 20)      # probes buried in a building borrow from an open neighbour

@@ -10,7 +10,7 @@ export const CSS = `
 #ui .face,#ui .point{height:1.75em;width:auto;vertical-align:-.45em;margin:0 .18em;overflow:visible}#ui .face circle{fill:none;stroke:var(--ivory);stroke-width:1.6}#ui .face .on,#ui .point .on{fill:var(--amber);stroke:none}#ui .point rect{fill:rgba(var(--ground),.5);stroke:var(--ivory);stroke-width:2}
 
 /* ---------- in play. The display has its own unit, which follows the window all the way down */
-.hud,.subs{--u:clamp(.5px,min(100vw/1440,100vh/900),2.2px)}
+.hud,.subs{--u:clamp(.42px,min(100vw/1440,100vh/900),2.2px);--tip:max(176px,calc(336*var(--u)))}
 .hud{font-size:max(11.5px,calc(18*var(--u)))}.hud>*{position:absolute;opacity:0;visibility:hidden}
 .gauge{left:calc(20*var(--u));bottom:calc(18*var(--u));width:calc(112*var(--u));height:calc(134*var(--u));background:radial-gradient(closest-side,rgba(var(--ground),.62),rgba(var(--ground),.34) 58%,transparent)}
 .gauge svg{position:absolute;inset:calc(14*var(--u));width:calc(84*var(--u));height:calc(106*var(--u));overflow:visible}.gauge path{fill:none;stroke-linecap:round}
@@ -23,7 +23,7 @@ export const CSS = `
 .arc{left:50%;top:calc(18*var(--u));width:calc(200*var(--u));height:calc(74*var(--u));margin-left:calc(-100*var(--u))}
 .aim{left:0;top:0;width:calc(220*var(--u));height:calc(220*var(--u));margin:calc(-110*var(--u)) 0 0 calc(-110*var(--u))}
 .blow{left:0;top:0;width:0;height:0}.blow b{position:absolute;left:calc(-2.5*var(--u));bottom:0;width:calc(5*var(--u));height:calc(44*var(--u));background:var(--coral);box-shadow:0 0 0 1.5px rgba(var(--ground),.65),0 0 14px rgba(255,110,80,.75);transform-origin:50% 100%}.blow[data-k=yes] b{background:var(--choir);box-shadow:0 0 0 1.5px rgba(var(--ground),.65),0 0 14px rgba(80,220,230,.7)}.blow[data-k=perfect] b{background:#ffd88a;box-shadow:0 0 0 1.5px rgba(var(--ground),.65),0 0 14px rgba(255,200,110,.7)}.blow[data-k=no] b{left:calc(-6*var(--u));width:calc(12*var(--u));background:rgba(var(--ground),.35);border:3px solid var(--coral)}.blow.now b{background:#fff;box-shadow:0 0 0 1.5px rgba(var(--ground),.65),0 0 20px #fff}
-.hint{right:calc(24*var(--u));bottom:calc(24*var(--u));width:max-content;max-width:max(176px,calc(336*var(--u)));padding:calc(9*var(--u)) calc(18*var(--u)) calc(10*var(--u)) calc(17*var(--u));font-size:max(11.5px,calc(17.5*var(--u)));line-height:1.75;text-wrap:pretty;background:rgba(var(--ground),.8);border-radius:0 calc(4*var(--u)) calc(4*var(--u)) 0}
+.hint{right:calc(24*var(--u));bottom:calc(24*var(--u));width:max-content;max-width:var(--tip);padding:calc(9*var(--u)) calc(18*var(--u)) calc(10*var(--u)) calc(17*var(--u));font-size:max(11.5px,calc(17.5*var(--u)));line-height:1.75;text-wrap:pretty;background:rgba(var(--ground),.8);border-radius:0 calc(4*var(--u)) calc(4*var(--u)) 0}
 .hint i{position:absolute;left:0;top:0;bottom:0;width:max(2px,calc(3*var(--u)));background:rgba(255,180,92,.34)}.hint u{position:absolute;left:0;top:0;bottom:0;width:max(2px,calc(3*var(--u)));background:var(--hot);box-shadow:0 0 calc(14*var(--u)) calc(1*var(--u)) rgba(255,160,70,.9);transform-origin:50% 100%;transform:scaleY(0)}
 .ask{left:0;top:0;padding:calc(5*var(--u)) calc(14*var(--u)) calc(6*var(--u)) calc(8*var(--u));white-space:nowrap;font-size:max(11.5px,calc(17*var(--u)));background:rgba(var(--ground),.8);border-radius:calc(4*var(--u))}
 .edge{inset:0;background:radial-gradient(ellipse 72% 74% at 50% 50%,transparent 34%,rgba(3,13,17,.5) 66%,rgba(3,13,17,.97) 100%)}
@@ -39,7 +39,7 @@ export const CSS = `
 /* ---------- words */
 .subs{position:absolute;left:0;right:0;bottom:calc(34*var(--u));display:flex;flex-direction:column;align-items:center;z-index:6;--s:21}
 .subs[data-size=small]{--s:17.5}.subs[data-size=large]{--s:29}
-.subs p{max-width:calc(690*var(--u));font-size:max(12px,calc(var(--s)*var(--u)));font-weight:500;line-height:1.62;text-align:center;text-wrap:balance}.subs p:empty,.subs.mute p{display:none}.subs.demo{align-items:flex-end;right:4.4vw;left:auto;width:47vw;bottom:calc(36*var(--u))}.subs.demo span{background:rgb(18,42,49)}
+.subs p{max-width:var(--wide,calc(690*var(--u)));font-size:max(12px,calc(var(--s)*var(--u)));font-weight:500;line-height:1.62;text-align:center;text-wrap:balance}.subs p:empty,.subs.mute p{display:none}.subs.demo{align-items:flex-end;right:4.4vw;left:auto;width:47vw;bottom:calc(36*var(--u))}.subs.demo span{background:rgb(18,42,49)}
 .subs span{padding:.2em .6em .26em;background:rgba(var(--ground),.86);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:calc(3*var(--u))}
 .subs b{font-weight:700;color:var(--amber);margin-right:.55em}.subs .far b{color:#d5dfc9}.subs .choir b{color:var(--choir)}.subs .reid b{color:var(--ivory)}
 .shut{position:absolute;inset:0;overflow:hidden;visibility:hidden;z-index:4}.shut div{position:absolute;top:0;bottom:0;width:50.2%;background:#030d11}.shut .l{left:0;transform:translateX(-101%)}.shut .r{right:0;transform:translateX(101%)}

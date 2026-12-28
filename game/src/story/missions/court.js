@@ -24,7 +24,7 @@ export const court = {
       *run(M) {
         const { H, W } = M, a = M.get('dole'), all = M.get('gang'); let left = SECS, loud = false; M.goal('Take Dole out of the count. Unseen.', a.p);
         M.guard(dt => { left -= dt*(loud ? 7.5 : 1); a.n.grip = Math.min(1, .15+.85*(1-left/SECS)); if (left <= 0) M.fail('The count ended. Dole is one of them now.'); });
-        M.on('spotted', () => { if (loud) return; loud = true; left = Math.min(left, SECS*.85); M.goal('They know. Get to Dole.', a.p, { secs: left/7.5 }); M.say("Teo: They've felt you. They're rushing the count. Go."); });
+        M.on('spotted', () => { if (loud) return; loud = true; left = Math.min(left, SECS*.85); M.goal('They know. Take Dole out of the count.', a.p, { secs: left/7.5 }); M.say("Teo: They've felt you. They're rushing the count. Go."); });
         M.on('takedown', () => { if (!loud && all.filter(b => b.dead).length === 1) M.say('Teo: I heard one of them stop humming. Lovely. Do it again.', { after: .5 }); });
         yield* M.hold(a, 'Take him out of the count', 1.3, 2.2);
         a.n.grip = 0; M.get('count').enc.captive = null; a.mode = 'calm'; W.light.flash({ p: [a.p[0], a.p[1]+1.2, a.p[2]], color: [1, .62, .25], r: 9, power: 26, life: .6 }); W.emit('rescued', { actor: a });

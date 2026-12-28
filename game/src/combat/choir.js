@@ -29,12 +29,12 @@ export function createChoir(W, C) {
     const r = a.act, m = r.move, t = r.target, dx = t.p[0]-a.p[0], dz = t.p[2]-a.p[2], d = Math.hypot(dx, dz) || 1; r.t += dt; r.left -= dt;
     if (r.left > 0) {                                                              // stay with the beat, unless the beat itself was broken
       if (!r.swung) { const e = C.beatIn(r.on-C.beat().count)-r.left; if (Math.abs(e) < .14) { r.left += e*Math.min(1, dt*9); r.wind = r.t+r.left; } }
-      if (t.hp <= 0) return stop(a); const go = r.left <= m.swing;
+      if (t.hp <= 0) return stop(a); const go = r.left <= m.swing, wall = t.act?.name === 'shield' && t.act.stop === undefined ? Math.min(1.5, m.reach-.1) : 0;      // nobody walks through the held light
       if (r.left > .09) { const w = wrap(Math.atan2(dx, dz)-a.yaw); a.yaw += clamp(w, -dt*(go ? 4 : 8), dt*(go ? 4 : 8)); r.dx = Math.sin(a.yaw); r.dz = Math.cos(a.yaw); }
-      if (!go) { const want = m.reach-.35+m.step*.75, k = m.ray ? 0 : d > want ? Math.min(a.figure === 'choir_brute' ? 3.6 : 5.6, (d-want)*5) : d < 1.05 ? -1.4 : 0; a.v[0] += (dx/d*k-a.v[0])*Math.min(1, dt*9); a.v[2] += (dz/d*k-a.v[2])*Math.min(1, dt*9); a.seams = (a.seams0 ?? 1)*(1+1.8*clamp(r.t/r.wind)); }
+      if (!go) { const want = m.reach-.35+m.step*.75, k = m.ray ? 0 : d > Math.max(want, wall) ? Math.min(a.figure === 'choir_brute' ? 3.6 : 5.6, (d-Math.max(want, wall))*5) : d < Math.max(1.05, wall) ? (wall ? -2.6 : -1.4) : 0; a.v[0] += (dx/d*k-a.v[0])*Math.min(1, dt*9); a.v[2] += (dz/d*k-a.v[2])*Math.min(1, dt*9); a.seams = (a.seams0 ?? 1)*(1+1.8*clamp(r.t/r.wind)); }
       else {
         if (!r.swung) { r.swung = true; r.push = clamp((d-(m.reach-.55))/m.swing, 0, m.step/m.swing); const c = CUE[r.feint ? 'yes' : m.parry]; W.light.flash({ p: [a.p[0]+r.dx*.4, a.p[1]+(m.name === 'brute_crush' ? 2.1 : 1.4), a.p[2]+r.dz*.4], color: c, r: m.kind === 'light' ? 4.5 : 7, power: m.kind === 'light' ? 9 : 18, life: m.swing+.1 }); W.emit('swing', { from: a, to: t, t: r.left, parry: m.parry, move: m.name, color: c }); }
-        a.seams = (a.seams0 ?? 1)*4.2; a.v[0] = r.dx*r.push; a.v[2] = r.dz*r.push;
+        a.seams = (a.seams0 ?? 1)*4.2; const go2 = wall ? clamp((d-wall)*12, -2.5, r.push) : r.push; a.v[0] = r.dx*go2; a.v[2] = r.dz*go2;
         if (r.feint && r.left < m.swing*.55) { r.left = -m.active-m.recover*.45; r.met = true; r.missed = true; C.pose.start(a, r, .16); }
       }
     } else {

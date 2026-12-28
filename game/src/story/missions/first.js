@@ -1,7 +1,7 @@
 // 1. First Call. He is already in the air. Somebody is about to fall off the tallest thing in the ward, and he is the only one who does this.
 const MAST = [-63.8, 108.4, 92], EDGE = [-59.6, 108.5, 90.4], YARD = [-47.5, 14, 91];
 const bel = M => M.who('bel', () => M.civ(YARD, { voice: 'Bel' }));
-const corners = [[-42, 14, 105], [-54.5, 14, 77.5]];
+const corners = [[-44.5, 14, 104], [-50, 14, 105]];
 export const first = {
   id: 'first', name: 'First Call', line: 'Reid Calloway. Flying medic. The last one.', place: 'Mast Yard', p: YARD, r: 16, cells: 2, end: 'Bel is on the ground, and staying there.',
   after: ["Teo: Bel's in my kitchen. She's rewired the kettle. I'm not allowed to touch it.", "Bel: Is that the rig on the radio? I had a look at your spare parts. There's a lure in here, and you never plugged it in."],
@@ -16,12 +16,14 @@ export const first = {
         cast.drop(a, { push: [4.5, 0, -1.5], ground: 14, least: 9, most: 26 }); M.goal('Catch her.', a.p); yield* M.catches(a, 'She fell past you.');
         M.goal('Put her down in the yard.', YARD); M.say(['Reid: Got you. Hold the strap, not my neck.', "Bel: You're the rescue man. They said they shut you down.", 'Reid: They did.', 'Bel: So who do you work for?', "Teo: Nobody. It's a very flat structure."], { after: .5 });
         yield* M.setDown(a, YARD, 17, 'Take her up'); M.done('Ground.'); } },
-    { at: [-46, 14, 88, .4], lumen: 70, set(M, fresh) { const a = bel(M); M.voice('Bel', a); if (!fresh || M.dist(a.p, M.H.p) > 30) M.cast.put(a, [-48.5, 14, 92.5], { yaw: 2.6, doing: 'kneel' }); },
+    { at: [-46.5, 14, 82.5, -.08], lumen: 70, set(M, fresh) { const a = bel(M); M.voice('Bel', a); if (!fresh || M.dist(a.p, M.H.p) > 30) M.cast.put(a, [-48.6, 14, 87.6], { yaw: 2.7, doing: 'kneel' }); },
       *run(M) {
         const { cast, H } = M, a = M.get('bel'); cast.doing(a, 'talk'); M.guard(() => { if (a.n.doing === 'talk') M.attend(a); });
-        yield* M.hear(['Bel: The Choir cut the mast lamp out and walked off with it. While I was up there.', 'Reid: Did they say why?', "Bel: They don't say things. They count.", "Teo: Nineteen blocks have gone dark since midnight. That isn't thieving. That's a shopping list."], { after: .5 });
-        const gang = corners.map((p, i) => M.foe('choir_blade', M.stand(p), { hands: true, yaw: i ? .6 : 2.9 })); M.voice('Choir', gang[0]); gang.forEach((g, i) => cast.walk(g, M.stand([-46-i*4, 14, 95-i*8]), 1.5, 1));
-        M.say(['Choir: This one heard the count.', 'Choir: Then this one is in it.'], { after: .4 }); cast.doing(a, 'cower'); M.goal('Keep them off Bel.', a.p); yield* M.until(() => gang.some(g => M.dist(g.p, H.p) < 8), 6.5);
+        // two of them have stayed behind at the far end of the yard, watching. Nobody has to listen to the end if he would rather go to them
+        const gang = corners.map((p, i) => M.foe('choir_blade', M.stand(p), { hands: true, yaw: i ? 2.9 : 3.3 })), close = () => gang.some(g => M.dist(g.p, H.p) < 8.5 || g.hp < g.maxHp); M.voice('Choir', gang[0]); for (const g of gang) cast.doing(g, 'watch');
+        if (M.fresh) yield* M.hear(['Bel: The Choir cut the mast lamp out and walked off with it. While I was up there.', 'Reid: Did they say why?', "Bel: They don't say things. They count.", "Teo: Nineteen blocks have gone dark since midnight. That isn't thieving. That's a shopping list."], { after: .5, or: close });
+        if (!close()) { gang.forEach((g, i) => { cast.doing(g, 'idle'); cast.walk(g, M.stand([-45.5-i*3.4, 14, 93+i*1.5]), 1.6, 1); }); M.say(['Choir: This one heard the count.', 'Choir: Then this one is in it.'], { after: .2 }); }
+        cast.doing(a, 'cower'); M.goal('Keep them off Bel.', a.p); yield* M.until(close, 6.5);
         M.fight(gang); yield* M.beaten(gang); M.done('Quiet.'); cast.doing(a, 'talk'); yield* M.wait(1.2);
         yield* M.hear(['Bel: Will they be all right?', "Reid: They'll wake up cross. All at once, probably.", 'Bel: What do I call you? For when I tell people.', 'Teo: Halflight. He hates it. Tell everyone.']); } },
   ],

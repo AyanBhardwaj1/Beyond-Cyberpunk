@@ -1,8 +1,9 @@
 // The night's story, played by a scripted player who only uses the stick, the camera and the keys: every mission from its start to its end,
+// window.__look(mission, stage, seconds), if there is one, is awaited after every step: missions.js takes its pictures there.
 // then every checkpoint started cold, a failure with its retry, and the save. window.__only = 'court,first' plays only those.
 const { kit, r1, r2, at, DT, dist, flat, wrap } = await import('/test/lib/kit.js'), T = kit(game, W, shot), H = W.hero, S = W.story, solid = W.city.solid; T.play(); T.clear();
 if (!S?.X) { T.ok('the story is running', false, 'W.story is only a stand-in'); return T.done(); }
-const X = S.X, only = (window.__only ?? '').split(',').filter(Boolean), heard = []; W.on('say', d => { if (d.story) heard.push(`${d.who}: ${d.text}`); }); let fails = []; W.on('story', d => { if (d.kind === 'fail') fails.push(d.text); });
+const X = S.X, only = (window.__only ?? globalThis.process?.env?.ONLY ?? '').split(',').filter(Boolean), heard = []; W.on('say', d => { if (d.story) heard.push(`${d.who}: ${d.text}`); }); let fails = []; W.on('story', d => { if (d.kind === 'fail') fails.push(d.text); });
 const run = X.run, tapT = {}; let clock = 0;
 const tap = (a, every = .3) => { if ((tapT[a] ?? -9) > clock-every) return; tapT[a] = clock; game.press(a); soon.push([clock+.05, a]); }, soon = [], hold = (a, on) => on ? game.press(a) : game.release(a);
 const tick = () => { clock += DT; for (let i = soon.length-1; i >= 0; i--) if (soon[i][0] <= clock) { game.release(soon[i][1]); soon.splice(i, 1); } };
@@ -10,7 +11,7 @@ const tick = () => { clock += DT; for (let i = soon.length-1; i >= 0; i--) if (s
 let charge = 0, air = 0; const eye = [0, 0, 0], way = [0, 0, 0];
 const free = (yaw, up, d) => { way[0] = Math.sin(yaw)*Math.cos(up); way[1] = Math.sin(up); way[2] = Math.cos(yaw)*Math.cos(up); eye[0] = H.p[0]; eye[1] = H.p[1]+1; eye[2] = H.p[2]; const h = solid.ray(eye, way, d); return h ? h.t : d; };
 function fly(p, { y = p[1], land = false } = {}) {
-  const d = flat(p, H.p), dy = y-H.p[1], yaw = Math.atan2(p[0]-H.p[0], p[2]-H.p[2]); H.lumen = Math.max(H.lumen, 45);
+  const d = flat(p, H.p), dy = y-H.p[1], yaw = Math.atan2(p[0]-H.p[0], p[2]-H.p[2]);
   if (H.grounded) { air = 0; hold('crouch', false); if (d < 26 && Math.abs(dy) < 3 && free(yaw, 0, d) > d-1.5) { T.aim(yaw, -.1, 5); T.go(yaw, d < 4 ? .5 : 1); if (d < 1) game.move(0, 0); charge = 0; return; } T.aim(yaw, .1, 5); let best = yaw; if (free(yaw, 1.2, 30) < 25) for (let k = 1; k < 13; k++) { const a = yaw+(k%2 ? 1 : -1)*Math.ceil(k/2)*.5; if (free(a, 1.2, 30) > 25) { best = a; break; } } if (free(0, 1.55, 26) < 22) { T.go(best, 1); hold('jump', false); charge = 0; return; } T.go(best, .35); charge += DT; hold('jump', charge < 1.2); if (charge > 1.35) charge = 0; return; }
   charge = 0; air += DT; if (H.state === 'wall' || H.state === 'ledge' || H.state === 'perch') { tap('jump', .4); T.go(yaw); return; }
   if (H.state !== 'glide') { T.aim(yaw, 0, 5); T.go(yaw); if (H.v[1] < 4 && H.above > 3 && !(land && d < 7)) tap('jump', .25); return; }
@@ -26,14 +27,16 @@ let swing = 0; function fight(list) { const e = list.filter(a => !a.dead && !a.g
 const goal = () => run.goal?.p, PLAY = {
   'first/0': () => fly(goal() ?? [-58, 60, 90], { y: 56 }), 'first/1': () => { const a = X.cast.falling, c = X.cast.carried; a ? fly([a.p[0], a.p[1], a.p[2]], { y: Math.min(H.p[1]+5, a.p[1]) }) : c ? fly(goal(), { land: true }) : fly([-58, 60, 90], { y: 56 }); }, 'first/2': () => { const l = T.enemies().filter(a => !a.scripted); l.length ? fight(l) : game.move(0, 0); },
   'court/0': (t, m) => { game.move(0, 0); hold('sense', t > 2 && t < 4); }, 'court/1': () => { const a = m_('dole'), count = T.enemies().sort((p, q) => dist(p.p, a.p)-dist(q.p, a.p))[0], hot = T.enemies().filter(e => e.mode === 'fight' && dist(e.p, H.p) < 7); if (dist(a.p, H.p) < 2) { game.move(0, 0); hold('use', true); if (hot.length) { hold('use', false); fight(hot); } } else { hold('use', false); hot.length ? fight(hot) : fly(a.p, { land: true }); } }, 'court/2': () => { hold('use', false); const c = X.cast.carried, a = m_('dole'); if (c) foot(goal()); else if (run.goal) { dist(a.p, H.p) < 2 ? tap('use') : fly(a.p, { land: true }); } else game.move(0, 0); },
+  'runner/0': () => { const a = m_('tamsin'); dist(a.p, H.p) < 9 && Math.abs(a.p[1]-H.p[1]) < 2 && H.grounded ? T.toward(a.p) : fly([a.p[0]+a.v[0]*.5, a.p[1]+1, a.p[2]+a.v[2]*.5], { land: dist(a.p, H.p) < 12 }); }, 'runner/1': (t, m) => PLAY['runner/0'](t, m),
+  'runner/2': () => { const l = T.enemies().filter(a => !a.scripted); l.length ? fight(l) : dist(m_('tamsin').p, H.p) > 5 ? fly(m_('tamsin').p, { land: true }) : game.move(0, 0); },
 }; const m_ = k => run.M.get(k);
-function stage(m, limit = 150) { // play until this stage is over; true if it ended well
-  const k = run.stage, key = `${m.id}/${k}`; let t = 0; const n = fails.length; T.revived = 0; while (t < limit) { if (run.on !== m || run.stage !== k) return { ok: true, t }; if (fails.length > n) return { ok: false, t, why: fails[n] }; if (W.state === 'dead' || H.hp <= 0) return { ok: false, t, why: 'beaten' }; tick(); (PLAY[key] ?? (() => fly(goal() ?? H.p)))(t, m); T.step(1); t += DT; } return { ok: false, t, why: `not over after ${limit} s, at ${at(H.p)} ${H.state}, goal ${run.goal?.text ?? 'none'} ${run.goal?.p ? at(run.goal.p)+' '+r1(dist(run.goal.p, H.p))+' m' : ''}` }; }
+async function stage(m, limit = 150) { // play until this stage is over; true if it ended well
+  const k = run.stage, key = `${m.id}/${k}`; let t = 0; const n = fails.length; T.revived = 0; while (t < limit) { if (run.on !== m || run.stage !== k) return { ok: true, t }; if (fails.length > n) return { ok: false, t, why: fails[n] }; if (W.state === 'dead' || H.hp <= 0) return { ok: false, t, why: 'beaten' }; tick(); (PLAY[key] ?? (() => fly(goal() ?? H.p)))(t, m); T.step(1); if (window.__look) await window.__look(m, k, t); t += DT; } return { ok: false, t, why: `not over after ${limit} s, at ${at(H.p)} ${H.state}, goal ${run.goal?.text ?? 'none'} ${run.goal?.p ? at(run.goal.p)+' '+r1(dist(run.goal.p, H.p))+' m' : ''}` }; }
 const settle = () => { T.release(); soon.length = 0; charge = 0; for (let i = 0; i < 1500 && (run.busy || W.state !== 'play' || H.hp <= 0 || H.move.lost > 0); i++) T.step(1); };
 S.reset(); const g = T.guard();
 for (const m of X.missions) {
   if (only.length && !only.includes(m.id)) continue; heard.length = 0; let total = 0; const parts = []; T.moved = true; S.start(m.id, 0); T.moved = true; T.step(2);
-  for (let k = 0, tries = 0; k < m.stages.length;) { const r = stage(m); total += r.t; T.moved = true; settle(); if (r.ok) { parts.push(`${k}: ${r1(r.t)} s${tries ? ` after ${tries} more tries` : ''}`); k++; tries = 0; } else if (++tries > 4) { T.ok(`${m.id}: can be played to its end`, false, `stage ${k}: ${r.why}`); S.leave(); break; } else { T.note(`${m.id} stage ${k} went back to its checkpoint`, r.why); } }
-  if (!run.on && X.save.done.includes(m.id)) T.ok(`${m.id}: can be played to its end`, true, `${r1(total)} s. ${parts.join(', ')}. ${heard.length} lines`); T.release(); T.secs(2); T.clear();
+  for (let k = 0, tries = 0; k < m.stages.length;) { const r = await stage(m); total += r.t; T.moved = true; settle(); if (r.ok) { parts.push(`${k}: ${r1(r.t)} s${tries ? ` after ${tries} more tries` : ''}`); k++; tries = 0; } else if (++tries > 4) { T.ok(`${m.id}: can be played to its end`, false, `stage ${k}: ${r.why}`); S.leave(); break; } else { T.note(`${m.id} stage ${k} went back to its checkpoint`, r.why); } }
+  if (!run.on && X.save.done.includes(m.id)) T.ok(`${m.id}: can be played to its end`, true, `${r1(total)} s. ${parts.join(', ')}. ${heard.length} lines`); T.release(); T.secs(1); if (window.__look) await window.__look(m, 'done', 0); T.secs(1); T.clear();
 }
 g.report(); T.note('cells', X.save.cells); return T.done();

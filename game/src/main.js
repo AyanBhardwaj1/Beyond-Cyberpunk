@@ -15,17 +15,18 @@ import { createSound } from './sound/sound.js';
 import { createUI } from './ui/ui.js';
 const canvas = document.getElementById('view'), W = { time: 0, dt: 0, frame: 0, slow: 1, freeze: 0, actors: [], state: 'title', settings: { scale: 0, quality: 'auto' }, cam: { p: [0, 3, 0], dir: [0, 0, 1], fov: 1.05, near: .12, far: 900, roll: 0, vp: m4.id(), inv: m4.id() }, stats: { fps: 60, ms: 16, scale: 1 } };
 for (const n of ['life', 'foes', 'gear', 'story']) W[n] = { update() {} }; events(W);
+const paint = () => W.ui?.loading?.();      // gives the browser one frame, so that the loading screen can say what comes next
 async function boot() {
   const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; W.post = createPost(G);
   { const d = Math.min(devicePixelRatio || 1, 2); W.stats.scale = Math.min(1, Math.sqrt(1.5e6/(innerWidth*innerHeight*d*d))); }      // start near the pixel budget, then adapt
   W.input = createInput(canvas, { onClick: () => W.emit('click'), playing: () => W.state === 'play', onLock: l => W.emit('lock', l) }); W.ui = createUI(W); W.light = createLight(W);
-  W.figures = await createFigures(W, load); W.city = await createCity(W, load); W.fx = await createFx(W, load); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); await extras(load); W.ready = true; W.emit('ready');
+  await paint(); W.figures = await createFigures(W, load); await paint(); W.city = await createCity(W, load); await paint(); W.fx = await createFx(W, load); await paint(); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); await extras(load); W.ready = true; W.emit('ready');
   if (!window.__manual) requestAnimationFrame(tick);
 }
 // systems the game can run without: one that fails to load or start is left out, and says so
 async function extras(load) {
   const parts = { life: import('./life/life.js'), foes: import('./foes/foes.js'), gear: import('./gear/gear.js'), story: import('./story/story.js') }; for (const n in parts) parts[n].catch(() => {}); 
-  for (const n in parts) { try { W[n] = await (await parts[n])['create'+n[0].toUpperCase()+n.slice(1)](W, load); } catch (e) { console.warn(`${n} is not running: ${e.message}`); } }
+  for (const n in parts) { await paint(); try { W[n] = await (await parts[n])['create'+n[0].toUpperCase()+n.slice(1)](W, load); } catch (e) { console.warn(`${n} is not running: ${e.message}`); } }
 }
 export function size() { const q = W.stats.scale, d = Math.min(devicePixelRatio || 1, 2), w = Math.max(320, Math.round(innerWidth*d*q)), h = Math.max(180, Math.round(innerHeight*d*q)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; W.post.resize(w, h, 4); } }
 // one simulation step. hit-stop sets W.freeze (seconds), slow motion sets W.slow (1 = normal)

@@ -13,6 +13,7 @@ export function createHero(W) {
   const s = W.city.spawn, H = { id: 'hero', team: 'hero', figure: 'halflight', p: [...s.p], v: [0, 0, 0], yaw: s.yaw, r: T.body.r, h: T.body.h, hp: 100, maxHp: 100, lumen: 60, state: 'ground', grounded: true, stealth: 0, seams: 1, crouch: false, speed: 0, gliding: false, diving: false, above: 0, wing: 0, bank: 0, pitch: 0, charge: 0, launching: 0, flare: 0, safe: 0, brace: 0, stun: 0, tether: null, edge: null, vault: '', act: null };
   if (W.figures.Body && W.figures.defs.halflight) H.body = new W.figures.Body(W.figures.defs.halflight); W.actors.push(H);
   const R = createRig(W, H), M = createMove(W, H, R), K = createCamera(W, H, M), A = createPose(W, H, M); H.camera = null; let veil = 0, dead = 0, base = null, last = null;
+  H.carries = true;      // move.js moves him along with trams and lifters (ride.js); nobody else needs to
   H.move = M; H.cam = K; H.tune = T; M.pose = A;
   H.impulse = v => { H.v[0] += v[0]; H.v[1] += v[1]; H.v[2] += v[2]; if (v[1] > 1) H.grounded = false; if (H.state === 'glide') { const F = M.F; F.speed = Math.hypot(...H.v); F.heading = Math.atan2(H.v[0], H.v[2]); F.path = Math.asin(clamp(H.v[1]/(F.speed || 1), -1, 1)); } };
   H.update = dt => { M.update(dt); const busy = H.state === 'attack' || H.state === 'down' || H.state === 'dash'; R.drain(dt, W.input.down('drain') && !busy && !H.act); const air = !H.grounded && H.state !== 'ledge' && H.state !== 'perch'; R.skim(dt, air); if (H.state !== 'glide') R.push(dt); R.trickle(dt); R.watch(dt);

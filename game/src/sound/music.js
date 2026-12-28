@@ -106,7 +106,7 @@ export function createMusic(W, M) {
   }
   let was = 0, inFight = false;
   S.update = (dt, G) => {
-    mix(dt, G); const now = clock(dt, G); if (!was) { was = now; last = Math.floor(S.pos*4); } S.pos += Math.min(.25, now-was)*S.rate; was = now; if (G.quiet && S.level.pad+S.level.drums+S.level.fly+S.level.low < .02) { last = Math.max(last, Math.floor(S.pos*4)); return; }
+    mix(dt, G); const now0 = ctx.currentTime; if (!was) { was = now0; last = Math.floor(S.pos*4); } S.pos += Math.min(.25, now0-was)*(S.rate ?? 0); was = now0; const now = clock(dt, G); if (G.quiet && S.level.pad+S.level.drums+S.level.fly+S.level.low < .02) { last = Math.max(last, Math.floor(S.pos*4)); return; }
     if (G.fight > .3 && !inFight) { inFight = true; const b = Math.round(S.pos), c = W.beat?.count ?? b; S.off = (((b-c) % 4)+4) % 4; enter(now); } else if (G.fight < .05 && inFight) inFight = false;                                     // bars start where the Choir count one
     const lead = Math.min(.04, ctx.outputLatency || ctx.baseLatency || 0), d = .25/S.rate; let guard = 0;
     for (let n = last+1; guard++ < 12; n++) { const t = now+(n/4-S.pos)/S.rate-lead; if (t > now+.11) break; last = n; if (t > now-.09) tick(n-S.off*4, Math.max(now+.002, t), d); }

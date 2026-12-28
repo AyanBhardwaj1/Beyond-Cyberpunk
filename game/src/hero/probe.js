@@ -59,9 +59,11 @@ export function createProbe(W) {
       let nx = 0, nz = 0; if (b.h[0]-Math.abs(lx) < 1e-3) { nx = Math.sign(lx)*b.cos; nz = -Math.sign(lx)*b.sin; } else { nx = Math.sign(lz)*b.sin; nz = Math.sign(lz)*b.cos; }
       const face = b.kind === 'rail' || b.kind === 'bridge' || b.kind === 'post' ? 0 : Math.max(0, -(nx*fx+nz*fz)-.35);      // a wall straight ahead is a poor thing to swing from
       list.push({ s: (28-off)*w+fwd*4-face*22, x: gx, y: gy, z: gz, nx, nz, box: b }); });
+    // things that move and can be swung from: W.city.holds = [{ p: [x, y, z], r, gone? }], p is read live
+    const live = W.city.holds; if (live) for (const h of live) { if (h.gone) continue; const dx = h.p[0]-p[0], dy = h.p[1]-p[1], dz = h.p[2]-p[2], D = Math.hypot(dx, dy, dz); if (dy < t.minUp || D > t.range || D < 4) continue; const fwd = (dx*fx+dz*fz)/(Math.hypot(dx, dz) || 1); if (fwd < -.1) continue; list.push({ s: 34-Math.hypot(h.p[0]-ix, (h.p[1]-iy)*.6, h.p[2]-iz)*.8+fwd*6, x: h.p[0], y: h.p[1], z: h.p[2], nx: 0, nz: 0, box: null, live: h }); }
     list.sort((a, b) => b.s-a.s);
     for (let i = 0; i < Math.min(9, list.length); i++) { const c = list[i], tx = c.x+c.nx*.15, ty = c.y+.05, tz = c.z+c.nz*.15, ex = tx-p[0], ey = ty-p[1]-1.4, ez = tz-p[2], L = Math.hypot(ex, ey, ez); if (c.s < 0) break; if (ray(p[0], p[1]+1.4, p[2], ex/L, ey/L, ez/L, L-.1, b => b === c.box || THIN[b.kind] === 1)) continue;
-      hold.p[0] = c.x; hold.p[1] = c.y; hold.p[2] = c.z; hold.n[0] = c.nx; hold.n[2] = c.nz; hold.box = c.box; hold.d = L; return hold; }
+      hold.p[0] = c.x; hold.p[1] = c.y; hold.p[2] = c.z; hold.n[0] = c.nx; hold.n[2] = c.nz; hold.box = c.box; hold.live = c.live ?? null; hold.d = L; return hold; }
     return null; };
   return P;
 }

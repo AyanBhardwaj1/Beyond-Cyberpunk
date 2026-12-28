@@ -6,7 +6,7 @@ import { MOON } from './moon.js';
 import { FOG } from './air.js';
 export const MAXL = 16;
 export const LIGHT = `
-uniform vec3 eye,moonDir,moonCol,skyCol,groundCol,skyLean,lampSoft,lampLean,fogCol;uniform float fogDen,wet,time,moonSeen;uniform vec4 lampP[${MAXL}];uniform vec3 lampC[${MAXL}];uniform int lampN;
+uniform vec3 eye,moonDir,moonCol,skyCol,groundCol,skyLean,lampSoft,lampLean,fogCol;uniform float fogDen,wet,time,moonSeen;uniform vec4 lampP[${MAXL}];uniform vec3 lampC[${MAXL}];uniform int lampN;uniform vec4 folk[8];uniform int folkN;
 const float SKYGAIN=1.7;                       // how much brighter the baked skylight is shown than it was baked, on walls and people alike
 ${MOON}${FOG}
 float D_(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(3.1416*d*d+1e-5);}
@@ -19,14 +19,19 @@ vec3 ambient(vec3 n){float k=length(skyLean),j=length(lampLean),w=.5+.5*dot(n,sk
 // what a surface mirrors of its surroundings, already blurred by how rough it is
 vec3 glossy(vec3 n,vec3 v,vec3 alb,float rough,float metal){float nv=max(dot(n,v),0.);vec4 r=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;return ambient(reflect(-v,n))*(mix(vec3(.04),alb,metal)*(r.z-1.04*a)+r.w+1.04*a);}
 vec3 lamps(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal){vec3 c=vec3(0.);for(int i=0;i<lampN;i++){vec3 d=lampP[i].xyz-p;float r=lampP[i].w,q=dot(d,d),w=clamp(1.-q*q/(r*r*r*r),0.,1.);if(w<=0.)continue;float s=inversesqrt(q);c+=brdfW(n,v,d*s,alb,rough,metal,min(.12*s,.4))*lampC[i]*w*w/(q+.6);}return c;}
+// How the people standing near p (folk: feet and height) take light from it. x: from lamps that shine along l (towards the light), y: from the open sky. 1 is untouched.
+// Each person is one upright capsule: a soft cone towards the lamp for x, closeness for y. Far people cost one distance test
+vec2 bodyShade(vec3 p,vec3 n,vec3 l){vec2 s=vec2(1.);for(int i=0;i<folkN;i++){float h=folk[i].w;vec3 o=p-folk[i].xyz;float q=dot(o,o);if(q>12.)continue;float f=1.-smoothstep(5.,12.,q),y=clamp(o.y,.12,h-.2);vec3 w=vec3(-o.x,y-o.y,-o.z);float d=dot(w,w);
+s.y*=1.-.72*f*(.5+.5*dot(n,w)*inversesqrt(d+1e-4))*.10/(d+.10);
+float a=dot(o,l),t=max((l.y*o.y-a)/max(1.-l.y*l.y,.03),0.);y=clamp(o.y+l.y*t,.2,h-.25);t=max(y*l.y-a,0.);float r=length(o+l*t-vec3(0.,y,0.));s.x*=1.-.78*f*(1.-smoothstep(-.35,1.,(r-.24)/(.10+.42*t)))*smoothstep(0.,.12,t);}return s;}
 // moonlight at a point: the live shadow map near the hero, what this person was found to see farther out
 float moonHere(vec3 p,vec3 n){return moonAt.w>0.?mix(moonSeen,moonlit(p,n),moonNear(p)):moonSeen;}
 vec3 shade(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal,float ao){return (alb*(1.-metal)*ambient(n)+glossy(n,v,alb,rough,metal))*ao+brdf(n,v,moonDir,alb,rough,metal)*moonCol*moonHere(p,n)+lamps(p,n,v,alb,rough,metal);}
 `;
 const VIEW = 40, NEAR = 26, RAYS = 2;                                                       // people remembered at once, lamps weighed for each, sight lines tested per person per frame
 export function createLight(W) {
-  const f32 = n => new Float32Array(n), P = f32(MAXL*4), C = f32(MAXL*3), S = f32(SAMPLE), near = new Array(NEAR).fill(null), raw = f32(NEAR), eff = f32(NEAR), order = new Int32Array(NEAR);
-  const U = { eye: null, fogDen: 0, wet: 1, time: 0, moonDir: null, moonCol: f32(3), skyCol: f32(3), groundCol: f32(3), skyLean: f32(3), lampSoft: f32(3), lampLean: f32(3), fogCol: null, moonSeen: 1, moonMap: W.post.black, moonVP: new Float32Array(16), moonAt: f32(4), lampP: P, lampC: C, lampN: 0 };
+  const f32 = n => new Float32Array(n), P = f32(MAXL*4), C = f32(MAXL*3), S = f32(SAMPLE), near = new Array(NEAR).fill(null), raw = f32(NEAR), eff = f32(NEAR), order = new Int32Array(NEAR), near8 = f32(8);
+  const U = { eye: null, fogDen: 0, wet: 1, time: 0, moonDir: null, moonCol: f32(3), skyCol: f32(3), groundCol: f32(3), skyLean: f32(3), lampSoft: f32(3), lampLean: f32(3), fogCol: null, moonSeen: 1, moonMap: W.post.black, moonVP: new Float32Array(16), moonAt: f32(4), lampP: P, lampC: C, lampN: 0, folk: f32(32), folkN: 0 };
   let views = null, probes = null, n = 0, fx = 0, fy = 0, fz = 0;
   const setup = () => { probes = createProbes(W.city); const c = W.city.lamps.length; views = Array.from({ length: VIEW }, () => ({ x: 1e9, y: 0, z: 0, frame: -1e9, t: 0, moon: 1, moonTo: 1, ask: 0, S: f32(SAMPLE), see: f32(c), to: f32(c), when: new Int32Array(c) })); };
   // the strongest lamps around the focus, best first
@@ -36,13 +41,15 @@ export function createLight(W) {
   // can the focus see this lamp? Asked in turn from the chest, the hips and the head and averaged, so a passing post or stall dims the light a little instead of switching it.
   // The last stretch is skipped, because a lamp sits in or on its own housing
   const sight = (v, l, now, first) => { const h = first ? 0 : (v.ask++%3-1)*.6, dx = l.p[0]-fx, dy = l.p[1]-fy-h, dz = l.p[2]-fz, k = Math.max(0, 1-.55/Math.max(Math.sqrt(dx*dx+dy*dy+dz*dz), .01)), o = probes.blocked(fx, fy+h, fz, fx+dx*k, fy+h+dy*k, fz+dz*k) ? 0 : 1, id = l.id; if (first) v.see[id] = v.to[id] = o; else v.to[id] += (o-v.to[id])*.4; v.when[id] = now; };
+  // the eight people nearest the camera, for bodyShade
+  const crowd = () => { const c = W.cam.p, f = U.folk, d = near8; let k = 0; for (const a of W.actors) { if (a.hidden) continue; const x = a.p[0]-c[0], y = a.p[1]-c[1], z = a.p[2]-c[2], q = x*x+y*y+z*z; if (q > 6400) continue; let i = k; if (k < 8) k++; else { i = 0; for (let j = 1; j < 8; j++) if (d[j] > d[i]) i = j; if (d[i] <= q) continue; } d[i] = q; f[i*4] = a.p[0]; f[i*4+1] = a.p[1]; f[i*4+2] = a.p[2]; f[i*4+3] = (a.h ?? 1.8)*(a.crouch ? .7 : 1); } U.folkN = k; };
   const put = (i, p, r, c, k) => { P[i*4] = p[0]; P[i*4+1] = p[1]; P[i*4+2] = p[2]; P[i*4+3] = r; C[i*3] = c[0]*k; C[i*3+1] = c[1]*k; C[i*3+2] = c[2]*k; };
   // moonDir is the direction the bake uses (MOON in tools/city_scene.py): keep the two the same, or baked and live shadows disagree
   // moonGain: how much brighter moonlight is shown than it was baked. It reaches walls, water and people through uniforms(); clouds and effects read moonCol itself
   const L = { moonGain: 1.8, flashes: [], moonDir: [-.4607, .6801, .5704], moonCol: [.20, .30, .42], skyCol: [.030, .055, .085], groundCol: [.022, .020, .026], fogCol: [.020, .040, .058], fogDen: .0042, wet: 1,
     // short-lived lights (sparks, dashes, muzzle light): W.light.flash({p, color, r, power, life})
     flash: f => { L.flashes.push({ life: .2, age: 0, r: 8, power: 1, color: [1, .6, .25], ...f }); },
-    update: dt => { let k = 0; for (let i = 0; i < L.flashes.length; i++) { const f = L.flashes[i]; f.age += dt; if (f.age < f.life) L.flashes[k++] = f; } L.flashes.length = k; },
+    update: dt => { let k = 0; for (let i = 0; i < L.flashes.length; i++) { const f = L.flashes[i]; f.age += dt; if (f.age < f.life) L.flashes[k++] = f; } L.flashes.length = k; crowd(); },
     // is there a clear line between two points, as far as light goes?
     clear: (a, b) => { if (!probes) setup(); return !probes.blocked(a[0], a[1], a[2], b[0], b[1], b[2]); },
     // baked soft light at a point: fills out (a Float32Array of 13, see probes.js), or returns false when there is no bake

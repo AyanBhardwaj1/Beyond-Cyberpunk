@@ -12,5 +12,6 @@
 // The sense layer is there from the start. No mission needs a tool or a machine to be finished: what is not loaded is left out or replaced by the Choir.
 import { first } from './missions/first.js';
 import { court } from './missions/court.js';
-export const MISSIONS = [first, court];
+import { runner } from './missions/runner.js';
+export const MISSIONS = [first, court, runner];
 export const TOOLS = { lure: 'first', snare: 'court', kite: 'beat', overdrive: 'pulse', prism: 'water' };

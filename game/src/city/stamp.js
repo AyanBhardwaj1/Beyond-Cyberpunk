@@ -15,8 +15,8 @@ export class Stamp {
   glass(a) { const s = this.ix[1], k = this.k[1]; s[k] = a; s[k+1] = a+1; s[k+2] = a+2; s[k+3] = a; s[k+4] = a+2; s[k+5] = a+3; this.k[1] = k+6; }
 }
 const cl = x => x < 0 ? 0 : x > 255 ? 255 : x;
-export function createStamper(C) {
-  const H = C.header, A = C.arrays, [AW, AH] = H.atlas, S = new Stamp(), kitF = new Float32Array(A.kitV.buffer, A.kitV.byteOffset, A.kitV.length/4), kitI = new Int8Array(A.kitV.buffer, A.kitV.byteOffset, A.kitV.length), kitB = A.kitV, kitT = A.kitT, kit = H.kit, LU = 65535/AW, LV = 65535/AH, MAX = A.panel.length/2;
+export function createStamper(C, verts, idx) {
+  const H = C.header, A = C.arrays, [AW, AH] = H.atlas, S = new Stamp(verts, idx), kitF = new Float32Array(A.kitV.buffer, A.kitV.byteOffset, A.kitV.length/4), kitI = new Int8Array(A.kitV.buffer, A.kitV.byteOffset, A.kitV.length), kitB = A.kitV, kitT = A.kitT, kit = H.kit, LU = 65535/AW, LV = 65535/AH, MAX = A.panel.length/2;
   // stamp one model. f: origin, cos, sin and scale. light: chart (with its wall frame) or a run of rows along x
   function model(id, x, y, z, c, s, sx, sy, sz, tr, tg, tb, wallMat, owner, seed, chart, fu, fv, row, rows, art) {
     const [v0, nv, t0, nt] = kit[id], base = S.n; S.room(nv, nt); let ku = 0, kv = 0, ox = 0, oy = 0, mw = 0, mh = 0; if (chart >= 0) { const q = chart*4, p = chart*14; ku = A.chartAt[q+2]/A.chart[p+12]; kv = A.chartAt[q+3]/A.chart[p+13]; ox = A.chartAt[q]; oy = A.chartAt[q+1]; mw = A.chartAt[q+2]; mh = A.chartAt[q+3]; }

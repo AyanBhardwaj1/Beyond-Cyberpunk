@@ -2,7 +2,7 @@
 // `when` sees a small picture of the situation, `done` is an event or a test. The order here is the order of importance.
 const HINTS = [
   { id: 'parry', duel: 1, when: c => c.blow < 1.1, done: 'parry', text: g => `${g('parry')} Parry, just as the falling line turns white` },
-  { id: 'takedown', duel: 1, when: c => c.prey, done: 'takedown', text: g => `They have not seen you. ${g('strike')} takes them down without a sound` },
+  { id: 'takedown', when: c => c.prey && !c.fight, done: 'takedown', text: g => `${g('strike')} Take them down now, while they can't see you` },
   { id: 'strike', duel: 1, when: c => c.fight && c.foe < 7, done: c => c.struck, text: g => `${g('strike')} Strike as the mark closes, right on the beat` },
   { id: 'move', when: c => c.time > .8 && c.ground, done: c => c.gone > 3, text: (g, d) => d === 'keys' || d === 'pad' ? `${g('move')} Run<br>${g('look')} Look around` : `${g('move')} Run<br>${d === 'mouse' ? 'Move the mouse' : 'Slide on the trackpad'} to look around` },
   { id: 'jump', needs: 'move', when: c => c.ground && !c.fight, done: 'jump', text: g => `${g('jump')} Jump` },

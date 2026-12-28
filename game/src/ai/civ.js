@@ -2,10 +2,20 @@
 import { wrap } from '../engine/math.js';
 import { hypot, TYPE } from './tune.js';
 const MOST = 9, NEAR = 22, FAR = 66, GONE = 92;
+const CLOTHES = {
+  skin: [[.60, .40, .30], [.50, .31, .21], [.40, .215, .135], [.29, .15, .09], [.17, .085, .052], [.54, .35, .23]],
+  hair: [[.012, .010, .010], [.03, .018, .012], [.06, .032, .018], [.13, .052, .022], [.30, .29, .28], [.02, .02, .03]],
+  top: [[.050, .075, .140], [.085, .115, .070], [.120, .030, .045], [.030, .120, .125], [.150, .150, .155], [.300, .270, .210], [.028, .028, .032], [.190, .140, .055], [.085, .060, .130]],
+  bottom: [[.060, .058, .066], [.035, .045, .080], [.090, .075, .058], [.022, .022, .026], [.110, .110, .110]],
+  shoes: [[.075, .055, .045], [.020, .020, .020], [.260, .250, .230], [.100, .035, .030]],
+  accent: [[.420, .300, .120], [.060, .230, .260], [.330, .300, .260], [.120, .180, .070], [.240, .060, .100], [.050, .050, .060]]
+};
 export function createCivs(X) {
   const { W, nav, walk, rand, say, brain } = X, T = TYPE.civilian, list = [], city = W.city, q = [0, 0, 0], flat = (a, b) => hypot(a[0]-b[0], a[2]-b[2]), pick = l => l[Math.floor(rand()*l.length)];
   const C = { list, spawnT: 0, thankT: 0, danger: null, dangerR: 0 }, stops = city.points.patrols.flat();
-  C.setup = a => { const n = a.n; n.scared = 0; n.doing = 'idle'; n.doT = 0; n.plan = ''; n.planT = 0; n.thank = false; n.scared0 = 0; };
+  C.setup = a => { const n = a.n; n.scared = 0; n.doing = 'idle'; n.doT = 0; n.plan = ''; n.planT = 0; n.thank = false; n.scared0 = 0; C.dress(a); };
+  // everybody owns different clothes. look: { skin, hair, top, bottom, shoes, accent } in linear light, for whoever wants to choose. No coral: that belongs to the Choir
+  C.dress = (a, look = null) => { const F = W.figures, names = F?.defs?.[a.figure]?.palette; if (!names || !F.palette || !a.body) return; F.palette(a); a.look = look ?? Object.fromEntries(Object.entries(CLOTHES).map(([k, l]) => [k, pick(l)])); names.forEach((m, i) => { const c = a.look[m.tint]; if (c) for (let k = 0; k < 3; k++) a.pal[i*4+k] = c[k]; }); };
   const spot = (r0, r1, from, y) => { for (let k = 0; k < 10; k++) { const p = pick(stops), d = flat(p, from); if (d > r0 && d < r1 && Math.abs(p[1]-y) < 16) return p; } return null; };
   function plan(a) { // what next
     const n = a.n, r = rand(); n.planT = 0; n.doing = 'idle'; n.sat = false; n.wall = n.spot = null; a.m.face = null; if (r < .60) { const p = spot(12, 58, a.p, a.p[1]); if (p) { n.plan = 'walk'; const o = nav.around(p, 0, 2.4, rand, walk.node(a)); const g = o >= 0 ? nav.pos(o) : p; walk.go(a, g[0], g[1], g[2], T.walk*(.85+(n.seed%10)*.035), .8); return; } }

@@ -1,11 +1,19 @@
 // People and things the story directs by hand: somebody falling, somebody carried, somebody walking a line that was written for them.
 //   civ(p, opt) foe(figure, p, opt)   spawned hands off; free(a) gives them back to the ward
 //   walk(a, to, speed)  go(a, points, speed)  stop(a)   doing(a, clip)   look(a, p)
+//   course(a, points, speed())       a runner over the roofs, with leaps of any length at points marked .leap
 //   hang(a, p, yaw)     holding on with both hands        drop(a, {floor, near})  falls, and falls so that he can be there in time
 //   carry(a)  lay(a, p) taken up by the catch line, and set on their feet. Setting down happens by itself when he stands still
 // Nobody lands hard: a fall that is missed ends the stage before the ground does.
 import { clamp, damp, wrap } from '../engine/math.js';
 const AMBER = [2.4, 1.15, .3];
+// people with a name wear one strong colour, so that they are found in torch light and in the rain. Coral stays the Choir's
+const LOOKS = {
+  Bel: { skin: [.29, .15, .09], hair: [.012, .010, .010], top: [.030, .260, .235], bottom: [.030, .045, .085], shoes: [.42, .30, .08], accent: [.62, .46, .06] },
+  Dole: { skin: [.60, .40, .30], hair: [.30, .29, .28], top: [.560, .330, .040], bottom: [.075, .060, .045], shoes: [.075, .055, .045], accent: [.33, .30, .26] },
+  Brandt: { skin: [.54, .35, .23], hair: [.42, .41, .39], top: [.050, .085, .260], bottom: [.060, .058, .066], shoes: [.02, .02, .02], accent: [.50, .46, .38] },
+  Teo: { skin: [.40, .215, .135], hair: [.03, .018, .012], top: [.500, .440, .330], bottom: [.120, .040, .075], shoes: [.26, .25, .23], accent: [.42, .16, .02] },
+};
 export function createCast(W, X) {
   const live = new Map(), hyp = Math.hypot, a3 = [0, 0, 0], b3 = [0, 0, 0], C = { live, falling: null, carried: null, reach: 3.3, line: 0 }, solid = W.city.solid;
   const act = (a, clip, ph, blend = .22) => { let r = a.act; if (r?.name !== 'held' || r.mine !== clip) { a.stun = 0; r = W.combat.react(a, 'held', 1); r.clip = clip; r.mine = clip; W.combat.pose.start(a, r, blend); } r.t = ph; return r; };      // the pose stands still unless we move it: phase is written, not played
@@ -13,7 +21,7 @@ export function createCast(W, X) {
   const floor = (p, up = 1.2, down = 200) => solid.ground(p[0], p[1]+up, p[2], down);
   C.floor = floor;
 
-  C.civ = (p, { yaw = 0, doing = 'idle', voice } = {}) => { const a = W.ai.spawn('civilian', p, { yaw, plan: 'captive' }); a.scripted = true; a.story = true; a.n.plan = 'captive'; a.n.doing = doing; a.n.grip = 0; if (voice) a.voice = voice; return a; };
+  C.civ = (p, { yaw = 0, doing = 'idle', voice, look = LOOKS[voice] } = {}) => { const a = W.ai.spawn('civilian', p, { yaw, plan: 'captive', look }); a.scripted = true; a.story = true; a.n.plan = 'captive'; a.n.doing = doing; a.n.grip = 0; if (voice) a.voice = voice; return a; };
   C.foe = (figure, p, { yaw = 0, voice, hands = false, group } = {}) => { const a = W.ai.spawn(figure, p, { yaw, group }); a.story = true; if (hands) a.scripted = true; if (voice) a.voice = voice; return a; };
   C.doing = (a, clip, talk) => { a.n.doing = clip; if (talk !== undefined) a.n.talk = talk; };
   C.look = (a, p, secs = 2) => W.ai.brain.look(a, p, secs);
@@ -23,6 +31,8 @@ export function createCast(W, X) {
   C.go = (a, pts, speed = 1.4, near = .5) => { C.stop(a); follow(a, pts, speed, near); };
   // find the way first; the promise of a straight line if the map has none
   C.walk = (a, to, speed = 1.4, near = .5, opt) => { C.stop(a); const m = a.m, job = m.job = W.ai.nav.path(a.p, to, pts => { if (m.job !== job || a.gone) return; m.job = null; follow(a, pts?.length ? pts : [[...to]], speed, near); }, opt); m.goal[0] = to[0]; m.goal[1] = to[1]; m.goal[2] = to[2]; m.speed = speed; m.near = near; m.mode = 1; m.path = null; };
+  // a runner's line: points on roofs; the ones marked leap are jumped to, over any gap. speed() is asked every frame
+  C.course = (a, pts, speed) => { C.stop(a); live.set(a, { how: 'course', pts, i: 0, speed, t: 0, done: false }); a.scripted = true; };
   C.there = a => a.m.mode !== 1 && !a.m.job;
   C.free = a => { live.delete(a); if (a.gone) return; let1(a); a.scripted = false; if (a.team === 'civ') { a.n.plan = 'stand'; a.n.stay = 6; a.n.planT = 0; a.n.scared = 0; a.n.doing = 'look'; if (!W.ai.civs.list.includes(a)) W.ai.civs.list.push(a); } };
   C.remove = a => { live.delete(a); if (C.carried === a) C.carried = null; if (C.falling === a) C.falling = null; if (!a.gone) W.ai.remove(a); };
@@ -39,6 +49,8 @@ export function createCast(W, X) {
     for (const [a, s] of live) {
       if (a.gone) { live.delete(a); continue; } s.t += dt;
       if (s.how === 'hang') { act(a, 'hoisted', .5+.5*Math.sin(s.t*2.1)); a.p[0] = s.p[0]; a.p[1] = s.p[1]-(a.h ?? 1.7)*1.17; a.p[2] = s.p[2]; a.yaw = s.yaw+Math.sin(s.t*1.3)*.07; a.v[0] = a.v[1] = a.v[2] = 0; }
+      else if (s.how === 'course') { const m = a.m; if (a.act || m.hop > 0 || s.done) continue; const q = s.pts[s.i], dx = q[0]-a.p[0], dz = q[2]-a.p[2], d = hyp(dx, dz), sp = s.speed(); if (q.leap && a.grounded) { const T = clamp(d/8.7, .45, 2.1); a.v[1] = (q[1]+.1-a.p[1]+11*T*T)/T; a.v[0] = dx/T; a.v[2] = dz/T; a.grounded = false; m.mode = 0; m.path = null; m.hop = T; m.hopT = 0; m.hx = q[0]; m.hz = q[2]; m.face = Math.atan2(dx, dz); s.i++; }
+        else if (d < 1.1) s.i++; else if (sp < .1) { m.mode = 0; m.wx = m.wz = 0; } else { m.face = null; m.mode = 2; m.trust = true; m.wx = dx/d*sp; m.wz = dz/d*sp; } if (s.i >= s.pts.length) { s.done = true; if (!(m.hop > 0)) { m.mode = 0; m.wx = m.wz = 0; } } }
       else if (s.how === 'fall') {
         // the fall keeps an eye on him: slower while he is far, faster when he is under it, so that they meet. It never stops and never hovers
         const dx = H.p[0]-a.p[0], dz = H.p[2]-a.p[2], d = hyp(dx, dz) || .01, toward = Math.max(.5, -((H.v[0]*dx+H.v[2]*dz)/d)), eta = clamp(d/toward, .3, 6), want = clamp((a.p[1]-(H.p[1]+H.v[1]*eta*.5+.6))/eta, s.least, s.most); s.v = Math.min(s.v+11*dt, damp(s.v, want, 1.6, dt));

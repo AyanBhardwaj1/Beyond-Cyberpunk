@@ -7,7 +7,7 @@ S_ = lambda x, a, b: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1))
 def unit(v): return v/np.maximum(length(v)[..., None], 1e-9)
 def nrm(p, e=.002): return normals(base, p, e)
 # hairline: height against the angle round the skull, 0 front, 180 nape
-HL = np.array([(0, 66), (7, 67), (15, 70.5), (22, 71), (29, 66), (36, 56.5), (43, 46), (50, 37), (57, 30), (62, 20), (65, 2), (68, -15), (74, -17), (77, -6), (80, 16), (86, 25), (96, 25), (106, 18), (114, 2), (122, -22), (134, -46), (150, -58), (180, -62)], float)
+HL = np.array([(0, 66), (7, 67), (15, 70.5), (22, 71), (29, 66), (36, 56.5), (43, 46), (50, 37), (55.5, 29), (59, 18), (61.5, 2), (64, -14), (70.5, -16), (73.5, -5), (77, 16), (83, 25), (96, 25), (106, 18), (114, 2), (122, -22), (134, -46), (150, -58), (180, -62)], float)
 def edge(p):                                                   # metres inside the hairline, positive under hair
     a = np.degrees(np.arctan2(np.abs(p[:, 0]), p[:, 2]+.020)); y = np.interp(a, HL[:, 0], HL[:, 1])*1e-3; sl = np.interp(a, HL[:-1, 0]+.1, np.diff(HL[:, 1])/np.diff(HL[:, 0]))*1e-3/.0016; return (p[:, 1]-y)/np.sqrt(1+np.minimum(sl*sl, 12))
 def scatter(n, rng, lo=.0):                                    # even scatter over the scalp
@@ -93,7 +93,7 @@ def game_hair(seed=11):                                        # cap, long locks
     from figure import mesh, decimate, orient, snap
     rng = np.random.default_rng(seed); out = []
     cap = lambda p: base(p)-(.0014+.34*(S_(edge(p.reshape(-1, 3)), .0, .030)*height(p.reshape(-1, 3))*topness(p.reshape(-1, 3))).reshape(p.shape[:-1])+.0022*S_(edge(p.reshape(-1, 3)), 0, .02).reshape(p.shape[:-1]))
-    v, t = mesh(cap, (-.095, -.075, -.13), (.095, .15, .10), .0045); k = (edge(v) > .0016)[t].all(1); from figure import compact; t, v = compact(t[k], v); v, t = decimate(v, t, 700); n = normals(cap, v, .002); out.append((v, orient(v, t, n), n, HAIR))
+    v, t = mesh(cap, (-.095, -.075, -.13), (.095, .15, .10), .0045); from figure import compact; from hero_form import EAR; clear = lambda p: EAR(np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)) > .0030; k = ((edge(v) > .0016) & clear(v))[t].all(1); t, v = compact(t[k], v); v, t = decimate(v, t, 700); n = normals(cap, v, .002); out.append((v, orient(v, t, n), n, HAIR))
     lp, G = locks(rng, 330, 8); keep = []
     for i in range(len(lp)):
         if all(((lp[i]-lp[j])**2).sum() > .0076**2 for j in keep): keep.append(i)
@@ -107,7 +107,9 @@ def game_hair(seed=11):                                        # cap, long locks
     for i in range(len(p)):
         c = p[i:i+1]; d = np.array([[0, -.75-.35*back[i], -.75+.55*back[i]]])+rng.normal(size=(1, 3))*.10; L = .021+.013*up[i]; C = []
         for s in range(4): m = nrm(c); C.append((c+m*(.0010+(.0026+.0030*up[i])*[.3, 1, .9, .35][s]*S_(e[i], -.002, .012)))[0]); f = unit(d-m*(d*m).sum(1)[:, None]); c = c+f*L/3; c = c-nrm(c)*base(c)[:, None]
-        C = np.array(C); n = nrm(C); v, t, m = blade(C, n, np.array([.0026, .0038, .0032, .0003])*(1.05+.5*rng.random()), .0010); m = unit(m*.28+np.repeat(n, 3, 0)[:len(m)]); out.append((v, orient(v, t, m), m, HAIR))
+        C = np.array(C); n = nrm(C)
+        if not clear(C).all(): continue
+        v, t, m = blade(C, n, np.array([.0026, .0038, .0032, .0003])*(1.05+.5*rng.random()), .0010); m = unit(m*.28+np.repeat(n, 3, 0)[:len(m)]); out.append((v, orient(v, t, m), m, HAIR))
     for C, w in LOOSE:
         for q in (0, 1): c = resample(spline(C, 8, False), 8)+np.linspace(0, 1, 8)[:, None]*(V(.0022, .0030, .0010)*q); n = unit(c-V(0, .045, .02)); v, t, m = blade(c, n, w*(.95-.35*q)*np.interp(np.linspace(0, 1, 8), [0, .3, .7, 1], [.8, 1, .62, .04]), .0026); out.append((v, orient(v, t, m), m, HAIR)); back_ = t[:, ::-1]; out.append((v-n.mean(0)*.0005, back_, -m, HAIR))
     return out
@@ -120,9 +122,9 @@ def game_skin(step=.0014, tris=4800):                          # Yields (v, t, n
     q = np.array([.13, .29, .42, .16])*tris; v, t = decimate(v, t, tris, (lab, q.astype(int).tolist())); v = snap(f, v, 2)
     ab = lambda p: np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1); jag = lambda p, a, k: a*np.sin(p[:, 0]*k+np.sin(p[:, 1]*k*1.7)*2)
     def lip(p): x, dy, u, l = lipco(p); return np.where(p[:, 2] > .06, np.minimum(np.maximum(.0012, 1.02-np.where(dy > 0, u, l))*.006*0+(1.02-np.where(dy > 0, u, l))*.008, .0262-x), -.01)
-    def brow(p): x = np.abs(p[:, 0]); c, h = np.interp(x, BROW[:, 0], BROW[:, 1]), np.interp(x, BROW[:, 0], BROW[:, 2]); return np.where(p[:, 2] > .03, np.minimum(np.minimum(h*.92-np.abs(p[:, 1]-c)+jag(p, .0005, 1500), x-.0120), .0545-x), -.01)
+    def brow(p): x = np.abs(p[:, 0]); c, h = np.interp(x, BROW[:, 0], BROW[:, 1]), np.interp(x, BROW[:, 0], BROW[:, 2]); return np.where(p[:, 2] > .03, np.minimum(np.minimum(h*.92-np.abs(p[:, 1]-c)+jag(p, .00022, 1300), x-.0120), .0545-x), -.01)
     def shade(p): return (stubble(p)-.42)*.012
-    def scalp(p): return np.where(EAR(ab(p)) < .0012, -.01, edge(p)-.0004+jag(p, .0009, 900))
+    def scalp(p): return np.where(EAR(ab(p)) < .0030, -.01, edge(p)-.0004+jag(p, .0009, 900))
     def nostril(p): return np.where(p[:, 1] < -.036, (1.0-length((ab(p)-V(.0064, -.0432, .0940))/V(.0027, .0040, .0052)))*.003, -.01)
     M = np.full(len(t), -1)
     for g, m, only in ((shade, SHADE, None), (lip, LIPS, None), (brow, HAIR, None), (scalp, HAIR, None), (nostril, HAIR, None)):

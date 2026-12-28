@@ -17,7 +17,7 @@ export function createReact(W, C) {
   const machine = {}, tellFoe = (a, name, secs, dx, dz, speed) => { a.foe.react?.(name, secs, dx, dz, speed); return machine; };
   C.react = (a, name, secs, dx = 0, dz = 0, face) => { if (a.foe) return tellFoe(a, name, secs, dx, dz);
     const old = a.act, front = FALLS[name] && (face ?? old?.face ?? 1) < 0; a.act = { react: true, name, clip: name === 'hurt_right' ? 'hurt_left' : front ? name+'_front' : name, mirror: name === 'hurt_right', face: face ?? old?.face ?? 1, aim: undefined, t: 0, secs: secs ?? REACTIONS[name].secs, dx, dz, y0: old?.react && old.y0 !== undefined && !a.grounded ? old.y0 : a.p[1], free: false, gravity: undefined, bowl: null, line: null, still: false };
-    a.seams = a.seams0 ?? 1; a.state = isHero(a) ? 'down' : name; C.pose.start(a, a.act, name === 'lying' || name === 'out' ? .12 : name === 'rise' ? .1 : .05); return a.act;
+    a.seams = a.seams0 ?? 1; a.state = isHero(a) ? 'down' : name; C.pose.start(a, a.act, (name === 'lying' || name === 'out' ? .12 : name === 'rise' ? .1 : .05)*(a.figure === 'choir_lantern' ? 2 : 1)); return a.act;   // the tall lamp swings after them instead of snapping over
   };
   const side = (a, dx, dz) => { const r = wrap(Math.atan2(-dx, -dz)-a.yaw); return Math.abs(r) < .9 ? 'hurt_front' : Math.abs(r) > 2.25 ? 'hurt_back' : r > 0 ? 'hurt_left' : 'hurt_right'; };
   C.stagger = (a, secs, dx, dz) => { if (a.foe) return tellFoe(a, 'hurt_front', secs, dx, dz); a.stun = Math.max(a.stun ?? 0, secs); return C.react(a, side(a, dx, dz), secs, dx, dz); };

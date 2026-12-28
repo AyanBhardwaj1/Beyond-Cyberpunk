@@ -62,9 +62,13 @@ def snap(f, v, it=3, limit=.0025):
     o = v
     for _ in range(it): v = v-normals(f, v)*f(v)[:, None]*.9
     d = v-o; l = length(d)[:, None]; return o+d*np.minimum(1, limit/np.maximum(l, 1e-9))
+def weld(v, t, e=2e-5):
+    """Merge vertices that coincide and drop triangles without area; flat faces on grid lines make thousands of them and they cannot be simplified away."""
+    k, i, j = np.unique(np.round(v/e).astype(np.int64), axis=0, return_index=True, return_inverse=True); v, t = v[i], j.reshape(-1)[t]; ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); t = t[ok]; a = length(np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]])); return v, t[a > 1e-11]
 def decimate(v, t, target, regions=None):
     """Quadric decimation using Blender's modifier. regions = (label(v) -> ints, [triangles for label 0, 1, ...]) gives each area its own budget."""
-    if regions is None: return _decimate(v, t, target)
+    v, t = weld(v, t)
+    if regions is None: return weld(*_decimate(v, t, target))
     lab, want = regions
     for k, n in enumerate(want):
         inside = np.round(lab(v)).astype(int) == k; have = inside[t].all(1).sum(); v, t = _decimate(v, t, len(t)-have+min(n, have), inside)

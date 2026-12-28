@@ -1,1 +1,42 @@
-export function createThings(W, X) { return { update() {} }; }
+// Things people hold, carry and look for: built here out of a few chamfered boxes and rings, drawn by the figure renderer like anybody else.
+//   make(kind, p, {yaw, scale, glow}) -> thing {p, yaw, seams, hidden, remove()}     kinds: recorder relay page drone core
+//   ride(thing, actor, [side, up, forward])   carried on somebody's back      drop(thing)
+const COL = { cream: { color: [.62, .57, .48], rough: .55, metal: .1 }, coral: { color: [.70, .20, .13], rough: .5, metal: .1 }, dark: { color: [.045, .06, .07], rough: .42, metal: .5 }, steel: { color: [.34, .36, .37], rough: .32, metal: .9 }, amber: { color: [.2, .1, .02], rough: .4, metal: 0, emit: [5.2, 2.1, .42] }, cyan: { color: [.02, .1, .12], rough: .4, metal: 0, emit: [.35, 3.4, 4.1] }, white: { color: [.2, .18, .14], rough: .4, metal: 0, emit: [3.2, 2.7, 2.0] } }, NAMES = Object.keys(COL), id = n => NAMES.indexOf(n);
+function builder() {
+  const v = [], ix = [], B = { v, ix };
+  const face = (pts, mat, ao = 1) => { const [a, b, c] = pts, ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2], wx = c[0]-a[0], wy = c[1]-a[1], wz = c[2]-a[2]; let nx = uy*wz-uz*wy, ny = uz*wx-ux*wz, nz = ux*wy-uy*wx; const l = Math.hypot(nx, ny, nz) || 1, k = v.length; for (const p of pts) v.push([p[0], p[1], p[2], nx/l, ny/l, nz/l, mat, ao]); for (let i = 1; i < pts.length-1; i++) ix.push(k, k+i, k+i+1); };
+  // a box with its edges cut, turned by yaw about its middle
+  B.box = (x, y, z, hx, hy, hz, mat, { cut = .18, yaw = 0, top = 1, tilt = 0 } = {}) => { const c = Math.min(hx, hy, hz)*cut*2, m = id(mat), s = Math.sin(yaw), o = Math.cos(yaw), st = Math.sin(tilt), ct = Math.cos(tilt), P = (a, b, d) => { const k = b > 0 ? top : 1; let X = a*k, Y = b, Z = d*k; const Y2 = Y*ct-Z*st, Z2 = Y*st+Z*ct; return [x+X*o+Z2*s, y+Y2, z-X*s+Z2*o]; };
+    const q = (sx, sy, sz, ax) => P(sx*(hx-(ax === 0 ? 0 : c)), sy*(hy-(ax === 1 ? 0 : c)), sz*(hz-(ax === 2 ? 0 : c))); const quad = l => { const mid = [0, 1, 2].map(i => (l[0][i]+l[1][i]+l[2][i])/3), n = [(l[1][1]-l[0][1])*(l[2][2]-l[0][2])-(l[1][2]-l[0][2])*(l[2][1]-l[0][1]), (l[1][2]-l[0][2])*(l[2][0]-l[0][0])-(l[1][0]-l[0][0])*(l[2][2]-l[0][2]), (l[1][0]-l[0][0])*(l[2][1]-l[0][1])-(l[1][1]-l[0][1])*(l[2][0]-l[0][0])]; if (n[0]*(mid[0]-x)+n[1]*(mid[1]-y)+n[2]*(mid[2]-z) < 0) l.reverse(); face(l, m); };
+    for (const t of [-1, 1]) { quad([q(t, -1, -1, 0), q(t, 1, -1, 0), q(t, 1, 1, 0), q(t, -1, 1, 0)]); quad([q(-1, t, -1, 1), q(1, t, -1, 1), q(1, t, 1, 1), q(-1, t, 1, 1)]); quad([q(-1, -1, t, 2), q(1, -1, t, 2), q(1, 1, t, 2), q(-1, 1, t, 2)]); for (const u of [-1, 1]) { quad([q(t, u, -1, 0), q(t, u, 1, 0), q(t, u, 1, 1), q(t, u, -1, 1)]); quad([q(t, -1, u, 0), q(t, 1, u, 0), q(t, 1, u, 2), q(t, -1, u, 2)]); quad([q(-1, t, u, 1), q(1, t, u, 1), q(1, t, u, 2), q(-1, t, u, 2)]); for (const w of [-1, 1]) quad([q(t, u, w, 0), q(t, u, w, 1), q(t, u, w, 2)]); } } };
+  // a tube round the y axis (or z with flat), from r0 to r1, open or capped
+  B.tube = (x, y, z, r0, r1, h, mat, { n = 14, cap = true, axis = 'y', inner = 0 } = {}) => { const m = id(mat), at = (a, r, t) => { const X = Math.cos(a)*r, Y = t*h/2, Z = Math.sin(a)*r; return axis === 'y' ? [x+X, y+Y, z+Z] : axis === 'z' ? [x+X, y-Z, z+Y] : [x+Y, y-X, z+Z]; }; for (let i = 0; i < n; i++) { const a = i/n*6.2832, b = (i+1)/n*6.2832; face([at(a, r0, -1), at(a, r1, 1), at(b, r1, 1), at(b, r0, -1)], m); if (inner) { face([at(b, inner, -1), at(b, inner, 1), at(a, inner, 1), at(a, inner, -1)], m, .5); face([at(a, r1, 1), at(a, inner, 1), at(b, inner, 1), at(b, r1, 1)], m); face([at(b, r0, -1), at(b, inner, -1), at(a, inner, -1), at(a, r0, -1)], m); } } if (cap && !inner) for (const t of [-1, 1]) { const l = []; for (let i = 0; i < n; i++) l.push(at((t > 0 ? -i : i)/n*6.2832, t > 0 ? r1 : r0, t)); face(l, m); } };
+  return B;
+}
+const BUILD = {
+  // the flight recorder off the rig: a cream case as long as a forearm, two coral ends, one line of light that is still running
+  recorder(B) { B.box(0, 0, 0, .17, .085, .10, 'cream'); for (const s of [-1, 1]) { B.box(s*.185, 0, 0, .030, .096, .110, 'coral', { cut: .3 }); B.box(s*.10, .098, 0, .012, .016, .07, 'dark'); } B.box(0, .118, 0, .115, .010, .014, 'dark'); B.box(0, .012, .101, .11, .009, .006, 'amber'); B.box(.07, -.035, .101, .035, .018, .004, 'dark'); },
+  // a relay: a weight on an arm that swings between two rings, on three feet. Meridian made them to keep a building crew in step
+  relay(B) { for (let i = 0; i < 3; i++) { const a = i*2.094; B.box(Math.sin(a)*.34, .10, Math.cos(a)*.34, .05, .10, .13, 'steel', { yaw: a, tilt: .25 }); B.box(Math.sin(a)*.44, .025, Math.cos(a)*.44, .075, .025, .09, 'coral', { yaw: a }); } B.tube(0, .24, 0, .30, .24, .16, 'cream', { n: 18 }); B.tube(0, .335, 0, .245, .245, .03, 'cyan', { n: 18 }); B.tube(0, .60, 0, .10, .07, .52, 'dark', { n: 10 }); for (const y of [.52, .74]) B.tube(0, y, 0, .20, .20, .035, 'steel', { n: 18, inner: .165 }); B.tube(0, .93, 0, .15, .19, .12, 'cream', { n: 18 }); B.tube(0, 1.0, 0, .165, .10, .05, 'cyan', { n: 18 }); B.box(0, .63, .11, .022, .20, .010, 'cyan'); },
+  // a page of the rescue log: a slate the size of a hand, with a clip and writing that glows
+  page(B) { B.box(0, 0, 0, .125, .165, .012, 'dark', { cut: .3 }); B.box(0, .165, .006, .05, .022, .018, 'coral', { cut: .3 }); for (let i = 0; i < 6; i++) { const w = [.085, .07, .09, .055, .08, .04][i]; B.box(-.09+w, .105-i*.042, .0135, w, .006, .002, i ? 'white' : 'amber'); } B.box(0, 0, -.014, .10, .14, .004, 'cream'); },
+  // a delivery drone that has lost its address: four ducts, a belly box
+  drone(B) { B.box(0, .02, 0, .20, .07, .28, 'cream'); B.box(0, .055, .285, .10, .022, .012, 'cyan'); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { B.box(x*.22, .03, z*.22, .10, .018, .03, 'dark', { yaw: x*z*-.785 }); B.tube(x*.36, .04, z*.34, .17, .17, .06, 'coral', { n: 16, inner: .145 }); B.tube(x*.36, .04, z*.34, .03, .03, .05, 'dark', { n: 8 }); B.box(x*.36, .045, z*.34, .14, .004, .012, 'steel', { yaw: x*z*.6 }); } B.box(0, -.17, 0, .19, .11, .19, 'steel', { cut: .1 }); B.box(0, -.17, .192, .05, .05, .004, 'amber'); B.box(0, -.06, 0, .05, .02, .24, 'dark'); },
+  // the core of a street lamp: a hand-warm bar of light in a cage
+  core(B) { B.tube(0, .24, 0, .055, .055, .36, 'amber', { n: 10 }); for (const y of [.04, .44]) B.tube(0, y, 0, .10, .10, .05, 'steel', { n: 14 }); for (let i = 0; i < 4; i++) { const a = i*1.571+.4; B.box(Math.sin(a)*.088, .24, Math.cos(a)*.088, .010, .18, .010, 'dark'); } B.tube(0, .50, 0, .05, .03, .07, 'dark', { n: 8 }); },
+};
+export function createThings(W, X) {
+  const live = [], F = W.figures; let serial = 0;
+  function ready(kind) {
+    const key = 'story_'+kind; if (F.meshes[key]) return key; const B = builder(), { gl } = W.G; BUILD[kind](B); const buf = new ArrayBuffer(B.v.length*28), d = new DataView(buf);
+    B.v.forEach((q, i) => { const o = i*28; for (let k = 0; k < 3; k++) { d.setFloat32(o+k*4, q[k], true); d.setInt8(o+12+k, Math.round(q[3+k]*127)); } d.setUint8(o+15, q[7]*255); d.setUint8(o+16, q[6]); d.setUint8(o+24, 255); });
+    F.meshes[key] = W.G.mesh(new Uint8Array(buf), new Uint32Array(B.ix), 28, [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [5, 1, gl.UNSIGNED_BYTE, true, 15], [2, 4, gl.UNSIGNED_BYTE, false, 16, true], [3, 4, gl.UNSIGNED_BYTE, false, 20, true], [4, 4, gl.UNSIGNED_BYTE, true, 24]]); F.defs[key] = { id: key, palette: NAMES.map(n => COL[n]), bones: ['root'], parents: [-1], joints: [0, 0, 0], prop: true }; return key;
+  }
+  const BODY = { count: 1, bones: ['root'], index: { root: 0 }, write(w, M) { M.set(w, 0); return M; } };
+  const cut = (l, x) => { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); };
+  const T = { live,
+    make(kind, p, { yaw = 0, scale = 1, glow = 1 } = {}) { const figure = ready(kind), a = { id: 'thing'+(++serial), team: 'prop', figure, kind, body: BODY, p: [p[0], p[1], p[2]], v: [0, 0, 0], yaw, scale, r: .3, h: .5, hp: 1, maxHp: 1, grounded: true, dead: false, hidden: false, seams: glow, flash: 0, alert: 0, stun: 0, act: null, on: null, at: null, gone: false }; a.remove = () => { if (a.gone) return; a.gone = true; cut(W.actors, a); cut(live, a); }; W.actors.push(a); live.push(a); return a; },
+    ride(a, who, at = [0, 1.12, -.24]) { a.on = who; a.at = at; }, drop(a) { a.on = null; },
+    update() { for (const a of live) { const w = a.on; if (!w) continue; if (w.gone) { a.on = null; continue; } const s = Math.sin(w.yaw), c = Math.cos(w.yaw), o = a.at; a.p[0] = w.p[0]+o[0]*c+o[2]*s; a.p[1] = w.p[1]+o[1]*(w.crouch ? .7 : 1); a.p[2] = w.p[2]-o[0]*s+o[2]*c; a.yaw = w.yaw; a.hidden = w.hidden; } } };
+  return T;
+}
