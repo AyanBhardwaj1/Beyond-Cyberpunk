@@ -21,21 +21,22 @@ import { createTour } from './tour.js';
 import { createChat } from './chat.js';
 import { createTalk } from './talk.js';
 import { report, copy } from './report.js';
+import { speedText, countText } from './speed.js';
 import { $, el, btn, icon } from './ui.js';
 
 export function start() {
   const body = document.body, saved = window.claude?.hot?.data ?? {}, coarse = matchMedia('(pointer: coarse)').matches;
-  let status = { agents: {} }, ids = ORDER, org = buildOrg(status, ids), room = null, inside = false, wanted = null, failed = '', page = null, last = null, losses = [], opening = null;
+  let status = { agents: {} }, ids = ORDER, org = buildOrg(status, ids), room = null, inside = false, wanted = null, failed = '', page = null, last = null, losses = [], opening = null, still = false;
   const audio = createAudio(); audio.volume(prefs.all.volume/100); audio.mute(prefs.all.muted);
   const app = {
-    get status() { return status; }, get org() { return org; }, get ids() { return ids; }, get room() { return room; }, get inside() { return inside; }, get covered() { return !!page || monitor.full; }, touch: coarse, fps: 0, audio, act: {},
+    get status() { return status; }, get org() { return org; }, get ids() { return ids; }, get room() { return room; }, get inside() { return inside; }, get covered() { return !!page || monitor.full; }, get still() { return still; }, touch: coarse, fps: 0, audio, act: {},
   };
   const touch = v => { if (app.touch === v && body.classList.contains('touch') === v) return; app.touch = v; body.classList.toggle('touch', v); fit(); room?.hint(); };
   // compact: the bar at the bottom, for fingers and for narrow windows. flat: a phone held sideways.
   const fit = () => { const c = app.touch || innerWidth < 760; body.classList.toggle('compact', c); body.classList.toggle('flat', c && innerHeight < 500); }; addEventListener('resize', fit); touch(coarse); fit();
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touch(true); else if (e.pointerType === 'mouse') touch(false); }, true);
 
-  const panels = app.panels = createPanels({ home: () => page ? $(page) : inside ? $('view') : $('title').querySelector('button:not([hidden])'), changed: top => { $('view').tabIndex = top || !inside ? -1 : 0; if (top) { room?.rest(); room?.unlock(); } room?.hint(); } });   // the mouse is given back: a panel is there to be clicked
+  const panels = app.panels = createPanels({ home: () => page ? $(page) : inside ? $('view') : $('title').querySelector('button:not([hidden])'), changed: top => { still = !!top && top.el.matches('.over') && top.el.id !== 'settings'; $('view').tabIndex = top || !inside ? -1 : 0; if (top) { room?.rest(); room?.unlock(); } room?.hint(); } });   // the mouse is given back: a panel is there to be clicked
   const pics = app.pics = createPictures(() => { room?.pictures(); monitor.update(status, org); list.soon(); });
   // reach: somebody the room can walk you to. Everybody else has the full page.
   // Who sits where, over all floors. floors(): the office floors, lowest first. where(id): {n, name, slot} or null. place(id): "floor 3", or nothing when there is only one.
@@ -77,14 +78,18 @@ export function start() {
   function redraw(force) { if (page === 'list') list.draw(status, org, force); if (page === 'roster') chart.draw(org, status); map.draw(); $('dockpeople').classList.toggle('news', news.any); $('dockmail').classList.toggle('news', chat.any); }
 
   // ---------------- status
-  function air() { const s = status, e = $('air'), lost = s.lost || (s.live && navigator.onLine === false); const d = new Date(s.heard); const text = lost ? `Not connected. Shown as of ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, ${ageWords(d.toISOString())}.` : ''; if (e.textContent !== text) e.textContent = text; e.classList.toggle('on', !!text); const live = text || (s.live ? 'Live from the desks.' : s.settled && desks().length ? 'This is the last saved report.' : ''); $('live').textContent = `${headline(s)} ${live}`.trim(); $('llive').textContent = live; $('llive').classList.toggle('bad', lost); }
-  function take(s) { status = s; seats = null; org = buildOrg(s, ids); pics.setDb(s.db ?? null); news.take(); chat.take(); monitor.update(s, org); room?.status(); $('sum').textContent = headline(s); air(); redraw(); finder.fresh(); }
+  const put = (id, text) => { const e = $(id); if (e.textContent !== text) e.textContent = text; };       // the page is only touched when a word has changed
+  function air() { const s = status, e = $('air'), lost = s.lost || (s.live && navigator.onLine === false); const d = new Date(s.heard); const text = lost ? `Not connected. Shown as of ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}, ${ageWords(d.toISOString())}.` : ''; if (e.textContent !== text) e.textContent = text; e.classList.toggle('on', !!text); const live = text || (s.live ? 'Live from the desks.' : s.settled && desks().length ? 'This is the last saved report.' : ''); put('live', `${headline(s)} ${live}`.trim()); put('llive', live); $('llive').classList.toggle('bad', lost); }
+  function take(s) { status = s; seats = null; org = buildOrg(s, ids); pics.setDb(s.db ?? null); news.take(); chat.take(); monitor.update(s, org); room?.status(); put('sum', headline(s)); air(); redraw(); finder.fresh(); }
   app.setStatus = s => { take({ office: null, live: false, settled: true, lost: false, heard: 0, db: null, ...s, agents: Object.fromEntries(Object.entries(s.agents || {}).map(([k, d]) => { const c = clean(d); adopt(k, c); return [k, c]; })) }); room?.redraw(); };
   setInterval(air, 20000); addEventListener('offline', air); addEventListener('online', air);
 
   // ---------------- small things
   Object.assign(app.act, { find: () => finder.show(), org: () => showPage('roster', true), tour: () => { if (tour.on) { tour.stop(); app.leaveTour(); return; } app.clear(); map.close(); news.close(); if (room) app.enter(); tour.start(); }, since: () => news.show(), messages: () => chat.messages(), suggest: () => chat.suggest('everyone'), sound: () => { prefs.set('muted', !prefs.all.muted); audio.start(); more.sync(); }, fill, settings: () => more.settings(), help: () => more.help(), map: () => { if (page && inside && !map.open) showPage(null); map.toggle(); },
-    copy: async () => { const text = report(status, org, ids, new Date(), place); if (await copy(text)) app.tell('Copied', 'The state of everybody is on the clipboard.'); else { $('copytext').value = text; $('copy').hidden = false; panels.open($('copy'), { close: shutCopy, focus: $('copytext') }); $('copytext').select(); } }, retry: () => { failed = ''; losses = []; load(); } });
+    copy: async () => { const text = report(status, org, ids, new Date(), place); if (await hand(text)) app.tell('Copied', 'The state of everybody is on the clipboard.'); },
+    // the speed as plain text on the clipboard. Tells whether somebody has moved, because only that is measured
+    speed: async () => { const q = room?.speed?.() ?? null, c = room?.S?.city?.now, text = speedText(q, { ua: navigator.userAgent, brands: navigator.userAgentData?.brands, w: innerWidth, h: innerHeight, ratio: devicePixelRatio, quality: prefs.all.quality, where: [room?.S?.floor?.name, c?.city, c?.time, c?.weather].filter(v => typeof v === 'string' && v).join(', ') }); return await hand(text) ? q?.secs >= 1 ? 'moved' : 'still' : ''; }, retry: () => { failed = ''; losses = []; load(); } });
+  const hand = async text => { if (await copy(text)) return true; $('copytext').value = text; $('copy').hidden = false; panels.open($('copy'), { close: shutCopy, focus: $('copytext') }); $('copytext').select(); return false; };
   const shutCopy = () => { if ($('copy').hidden) return; $('copy').hidden = true; panels.shut($('copy')); }; $('copyclose').onclick = shutCopy; $('copy').onclick = e => { if (e.target === $('copy')) shutCopy(); };
   const news = createNotices(app), map = createMap(app), finder = createFinder(Object.assign(Object.create(app), { actions: () => [['Tour of the desks', 'Walk from screen to screen', app.act.tour], ['Copy status', 'Everybody as plain text', app.act.copy], ['Settings', 'City, weather, picture, sound, text, notices', app.act.settings], ['Help and keys', '', app.act.help], ['Map', 'Floor plan', app.act.map], ['Org chart', 'Who runs what', () => showPage('roster')], ['Since your last visit', 'What has changed', app.act.since], ['Your messages', 'What you sent, and the answers', app.act.messages], ['Suggestion for everybody', 'This floor or the whole office', app.act.suggest], ...(room ? [['All screens', 'The wall by the entrance', () => app.wall()]] : []), ...(canFill() ? [['Full screen', '', fill]] : [])] })), more = createMore(app);
   const tour = createTour({ get status() { return status; }, get ids() { const a = inOrder(); return room && inside ? a.filter(reach) : a; }, monitor, tell: (...a) => app.tell(...a), leave: () => app.leaveTour(), visit: (id, o) => { last = id; if (room && inside) room.go(id, { then: 'look', ...o }); else openPage(id, o); } }); app.leaveTour = () => { if (monitor.full) shutPage(); else { room?.stopWalk(); room?.stepBack(); } };
@@ -108,7 +113,9 @@ export function start() {
   for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, e => e.preventDefault(), { passive: false }); document.addEventListener('contextmenu', e => { if (app.touch && !e.target.closest('input,textarea')) e.preventDefault(); });
 
   // ---------------- settings take effect
-  const apply = (p, k) => { document.documentElement.classList.toggle('big', p.big); body.classList.toggle('calm', calm()); audio.volume(p.volume/100); audio.mute(p.muted); if (k === 'notices' && !p.notices) news.off(); if (k === 'big' || k === 'calm' || k === 'all') monitor.redraw(); }; prefs.on(apply); apply(prefs.all);
+  const count = el('p', ''); count.id = 'count'; count.hidden = true; count.setAttribute('aria-hidden', 'true'); $('hint').after(count); let counting = 0;
+  const tally = on => { if (!!counting === on) return; clearInterval(counting); counting = on ? setInterval(() => { const text = document.hidden ? '' : countText(room?.speed?.()); if (count.textContent !== text) count.textContent = text; count.hidden = !text; }, 1000) : 0; if (!on) count.hidden = true; };
+  const apply = (p, k) => { tally(p.counter); document.documentElement.classList.toggle('big', p.big); body.classList.toggle('calm', calm()); audio.volume(p.volume/100); audio.mute(p.muted); if (k === 'notices' && !p.notices) news.off(); if (k === 'big' || k === 'calm' || k === 'all') monitor.redraw(); }; prefs.on(apply); apply(prefs.all);
 
   // ---------------- walking in, now or as soon as it is ready
   app.enter = () => { if (inside || !room) return; audio.start(); inside = true; wanted = null; body.classList.add('in'); room.enter(); app.dock(); panels.modal || ($('view').tabIndex = 0); if (app.touch && !store.get('shown')) { store.set('shown', true); app.tell('Left thumb walks, drag to look', 'Or tap the floor, a person or a screen.', null, 9000); } setTimeout(() => news.greet(), calm() ? 200 : 1400); };

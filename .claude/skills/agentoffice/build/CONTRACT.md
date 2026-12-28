@@ -14,14 +14,14 @@ Order of the building: floor 0 is the plaza and the lobby, the top floor is the 
 - `status.agents` holds everybody, `CAST[id]` and `ORDER` know every id before `onChange` runs (roles.js `adopt`). `everybody(status)` of seating.js is the steady list over all floors.
 
 ## Live feed
-- One document `live/feed`: `{ at, people: { <id>: { at, kind, now, recent: [{ at, kind, text }], steps, files } }, ended: [ids] }`. `kind` is `edit`, `run`, `read`, `look`, `think`, `talk`, `wait` or `done`. `now` is a short plain line ("Editing search.js", "Running the tests").
+- One document `live/feed`: `{ at, project, people: { <id>: { at, kind, now, recent: [{ at, kind, text }], steps, files } }, ended: [ids] }`. `kind` is `edit`, `run`, `read`, `look`, `think`, `talk`, `wait` or `done`. `now` is a short plain line ("Editing search.js", "Running the tests").
 - `scripts/office.py feed` makes it from what the agents of this session really do. A small helper agent, the front desk, sends it about every 45 seconds.
 - In the page: `status.feed`, and `feedOf(status, id)` (with `age` and `quiet`). Older than 3 minutes counts as quiet and is shown with its age.
-- `live/crew` gives a desk to every agent of the session, also to those who never reported anything.
+- `live/crew` gives a desk to every agent of the session, also to those who never reported anything. Its `project` is the name over the door (kept in `.agentoffice.json`; `named: false` when it is only the name of the folder, then nothing is hidden). While it is less than three hours old, the page hides desks, the office note and messages that carry another project's name. It deletes nothing.
 - `status.inbox` holds the messages, `status.send(message)` writes one.
 
 ## Messages from the founder
-- The page writes `inbox/<id>`: `{ to: <desk id> | 'everyone', kind: 'suggestion' | 'question' | 'pace' | 'pat', text, pace, at, state: 'new', by: 'founder' }`. The front desk passes it to the agent, then sets `state: 'passed'` and `passedAt`. The agent's own answer comes back as `state: 'answered'`, `reply`, `replyAt`.
+- The page writes `inbox/<id>`: `{ project, to: <desk id> | 'everyone', kind: 'suggestion' | 'question' | 'pace' | 'pat', text, pace, at, state: 'new', by: 'founder' }`. The front desk passes it to the agent, then sets `state: 'passed'` and `passedAt`. The agent's own answer comes back as `state: 'answered'`, `reply`, `replyAt`.
 - Typing to somebody: `sample` (Claude) answers at once in that person's voice, from their real record and live feed only. It may call the page function `pass_on` when the founder wants something changed. The page always shows the difference between that quick answer, "passed on" and the agent's own answer. Without `sample` the page says that the message goes to the agent and the answer will show here.
 - Actions with a real effect: pat on the back or coffee (work quicker), "take your time" (slow down, think more, check twice), thumbs up and high five (that was good, keep it so). Each says in one line what it does before it is sent.
 - A message can change the work. It can never grant permissions, spend money, delete, publish or send anything outside.

@@ -1,0 +1,404 @@
+{
+ "suit": "halflight_night_wip",
+ "space": "rest pose of the figure, metres; +x his left, +y up, +z front. Each blade turns about the axis through its joint, parent chest",
+ "order": "blade 1 is the top one when open; when shut 1 is the outermost layer next to the spine, 6 lies against the back",
+ "blades": {
+  "bladeL1": {
+   "joint": [
+    0.054,
+    1.524,
+    -0.206
+   ],
+   "axis": [
+    -0.06144,
+    0.16802,
+    0.98387
+   ],
+   "shut": 0,
+   "half": 1.0991,
+   "open": 2.19825,
+   "metal": 0.455,
+   "light": [
+    0.365,
+    2.1
+   ],
+   "direction_open": [
+    0.7814,
+    0.6105,
+    -0.1289
+   ]
+  },
+  "bladeL2": {
+   "joint": [
+    0.0628,
+    1.5,
+    -0.1948
+   ],
+   "axis": [
+    -0.04692,
+    0.18643,
+    0.98135
+   ],
+   "shut": 0,
+   "half": 0.9808,
+   "open": 1.96165,
+   "metal": 0.415,
+   "light": [
+    0.325,
+    2.55
+   ],
+   "direction_open": [
+    0.8987,
+    0.4191,
+    -0.1289
+   ]
+  },
+  "bladeL3": {
+   "joint": [
+    0.0716,
+    1.476,
+    -0.1836
+   ],
+   "axis": [
+    -0.03071,
+    0.20772,
+    0.97771
+   ],
+   "shut": 0,
+   "half": 0.8672,
+   "open": 1.73435,
+   "metal": 0.443,
+   "light": [
+    0.353,
+    1.95
+   ],
+   "direction_open": [
+    0.9681,
+    0.2146,
+    -0.1289
+   ]
+  },
+  "bladeL4": {
+   "joint": [
+    0.0804,
+    1.452,
+    -0.1724
+   ],
+   "axis": [
+    -0.011,
+    0.23413,
+    0.97214
+   ],
+   "shut": 0,
+   "half": 0.7541,
+   "open": 1.50812,
+   "metal": 0.403,
+   "light": [
+    0.313,
+    2.42
+   ],
+   "direction_open": [
+    0.9917,
+    0.0,
+    -0.1289
+   ]
+  },
+  "bladeL5": {
+   "joint": [
+    0.0892,
+    1.428,
+    -0.1612
+   ],
+   "axis": [
+    0.01424,
+    0.26823,
+    0.96325
+   ],
+   "shut": 0,
+   "half": 0.6418,
+   "open": 1.28355,
+   "metal": 0.431,
+   "light": [
+    0.341,
+    1.7
+   ],
+   "direction_open": [
+    0.9681,
+    -0.2146,
+    -0.1289
+   ]
+  },
+  "bladeL6": {
+   "joint": [
+    0.098,
+    1.404,
+    -0.15
+   ],
+   "axis": [
+    0.04853,
+    0.31451,
+    0.94801
+   ],
+   "shut": 0,
+   "half": 0.5309,
+   "open": 1.06172,
+   "metal": 0.391,
+   "light": [
+    0.301,
+    1.95
+   ],
+   "direction_open": [
+    0.8987,
+    -0.4191,
+    -0.1289
+   ]
+  },
+  "bladeR1": {
+   "joint": [
+    -0.054,
+    1.524,
+    -0.206
+   ],
+   "axis": [
+    -0.06144,
+    -0.16802,
+    -0.98387
+   ],
+   "shut": 0,
+   "half": 1.0991,
+   "open": 2.19825,
+   "metal": 0.455,
+   "light": [
+    0.365,
+    2.1
+   ],
+   "direction_open": [
+    -0.7814,
+    0.6105,
+    -0.1289
+   ]
+  },
+  "bladeR2": {
+   "joint": [
+    -0.0628,
+    1.5,
+    -0.1948
+   ],
+   "axis": [
+    -0.04692,
+    -0.18643,
+    -0.98135
+   ],
+   "shut": 0,
+   "half": 0.9808,
+   "open": 1.96165,
+   "metal": 0.415,
+   "light": [
+    0.325,
+    2.55
+   ],
+   "direction_open": [
+    -0.8987,
+    0.4191,
+    -0.1289
+   ]
+  },
+  "bladeR3": {
+   "joint": [
+    -0.0716,
+    1.476,
+    -0.1836
+   ],
+   "axis": [
+    -0.03071,
+    -0.20772,
+    -0.97771
+   ],
+   "shut": 0,
+   "half": 0.8672,
+   "open": 1.73435,
+   "metal": 0.443,
+   "light": [
+    0.353,
+    1.95
+   ],
+   "direction_open": [
+    -0.9681,
+    0.2146,
+    -0.1289
+   ]
+  },
+  "bladeR4": {
+   "joint": [
+    -0.0804,
+    1.452,
+    -0.1724
+   ],
+   "axis": [
+    -0.011,
+    -0.23413,
+    -0.97214
+   ],
+   "shut": 0,
+   "half": 0.7541,
+   "open": 1.50812,
+   "metal": 0.403,
+   "light": [
+    0.313,
+    2.42
+   ],
+   "direction_open": [
+    -0.9917,
+    0.0,
+    -0.1289
+   ]
+  },
+  "bladeR5": {
+   "joint": [
+    -0.0892,
+    1.428,
+    -0.1612
+   ],
+   "axis": [
+    0.01424,
+    -0.26823,
+    -0.96325
+   ],
+   "shut": 0,
+   "half": 0.6418,
+   "open": 1.28355,
+   "metal": 0.431,
+   "light": [
+    0.341,
+    1.7
+   ],
+   "direction_open": [
+    -0.9681,
+    -0.2146,
+    -0.1289
+   ]
+  },
+  "bladeR6": {
+   "joint": [
+    -0.098,
+    1.404,
+    -0.15
+   ],
+   "axis": [
+    0.04853,
+    -0.31451,
+    -0.94801
+   ],
+   "shut": 0,
+   "half": 0.5309,
+   "open": 1.06172,
+   "metal": 0.391,
+   "light": [
+    0.301,
+    1.95
+   ],
+   "direction_open": [
+    -0.8987,
+    -0.4191,
+    -0.1289
+   ]
+  }
+ },
+ "timing": "like body.js fins: v = smooth(late, 1, e), late = .05*(number-1); angle = open*v; light grows from 0 to its length with smooth(.45, 1, e)",
+ "lie": "shut and bent: turn every blade first about the side axis x of the chest by 0.40 * (pitch of hips against chest), at most 0.35 rad, lower ends towards the back. Measured: crouch, hips 32 degrees -> 12 to 14 degrees; standing, running, punching 0 to 4",
+ "light_shape": {
+  "width_full_metres": [
+   [
+    0,
+    0.05
+   ],
+   [
+    0.2,
+    0.112
+   ],
+   [
+    1,
+    0.0941
+   ]
+  ],
+  "width_note": "full width at that share of the length from light[0] to light[1]; straight between",
+  "panes_share_of_length": [
+   0,
+   0.16,
+   0.38,
+   0.66,
+   1
+  ],
+  "pane_gap": 0.012,
+  "slant": "both ends of every pane are cut aslant: a point y (-1..1 across) lies .72*y*half width further along the blade",
+  "colours": {
+   "pane 1 (at the metal)": "HOT",
+   "pane 2 and 3": "BLADE",
+   "pane 4 (the end)": "DIM",
+   "both edges, outer tenth": "CORE"
+  },
+  "palette": {
+   "HOT": {
+    "name": "blade light root",
+    "color": [
+     0.3,
+     0.11,
+     0.02
+    ],
+    "rough": 0.3,
+    "metal": 0,
+    "emit": [
+     2.1,
+     0.68,
+     0.07
+    ]
+   },
+   "BLADE": {
+    "name": "blade light",
+    "color": [
+     0.3,
+     0.11,
+     0.02
+    ],
+    "rough": 0.3,
+    "metal": 0,
+    "emit": [
+     0.88,
+     0.24,
+     0.018
+    ]
+   },
+   "DIM": {
+    "name": "blade light end",
+    "color": [
+     0.2,
+     0.06,
+     0.01
+    ],
+    "rough": 0.3,
+    "metal": 0,
+    "emit": [
+     0.36,
+     0.085,
+     0.006
+    ]
+   },
+   "CORE": {
+    "name": "blade core",
+    "color": [
+     1,
+     0.6,
+     0.22
+    ],
+    "rough": 0.3,
+    "metal": 0,
+    "emit": [
+     9.0,
+     3.4,
+     0.55
+    ]
+   }
+  },
+  "end": "cut aslant, not a point"
+ }
+}

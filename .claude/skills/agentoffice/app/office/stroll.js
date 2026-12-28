@@ -17,6 +17,8 @@ export function setRoom(floor, meta, name) { room = { floor, spots: meta?.spots 
 export const outside = team => team.filter(p => p.trip).length;
 
 // ---------------- choosing where to go. team: the others in the room
+// A way there and back always has all of its fields, for the same reason as a person does (motion.js)
+const trip = o => Object.assign({ goal: null, stage: '', t: 0, s: 0, v: 0, dir: 0, out: 0, side: 0, stand: null, exit: null, turn: null, ph: 0, gone: 0, drop: 0, sway: 0, way: null, feet: null, was: null, vx: 0, vz: 0, stay: 0, open: false, pace: 1.3, line: null, loop: false, seg: 0, u: 0, rest: 0, amp: 0, held: 0, steps: 0, say: 0, mine: false, hush: false, said: 0, twist: 0, still: 0, going: false, hurry: false }, o);
 export function maybe(p, team, player, only) {
   if (!room || p.trip || p.bench || p.cup.on || (!only && outside(team) >= 2)) return false; const s = p.c.desk.seat, r = p.r; if (player && hypot(player[0]-s[0], player[2]-s[2]) < 2.4) return false;
   const taken = team.filter(o => o.trip).map(o => o.trip.goal), goals = room.spots.filter(g => !taken.some(o => hypot(o.x-g.x, o.z-g.z) < 1.2)).map(g => ({ ...g, w: { coffee: 4, window: 1.4, books: .8, board: .9 }[g.kind] ?? 1 }));
@@ -27,8 +29,8 @@ export function start(p, goal) {
   const s = p.c.desk.seat, F = room.floor, to = atan2(goal.x-s[0], goal.z-s[2]), dear = a => abs(a)*.3+abs(wrap(to-p.home-a))*.4; let best = null;                    // the side of the chair that lies toward the goal; looking for a way takes a few milliseconds, so the first one that works is taken
   for (const a of [1.35, -1.35, 1.8, -1.8, 2.3, -2.3].sort((a, b) => dear(a)-dear(b))) { const y = p.home+a, ex = s[0]+sin(y)*EXIT, ez = s[2]+cos(y)*EXIT; if (F.space(ex, ez) < 0) continue; const way = F.route([ex, ez], [goal.x, goal.z]); if (way) { best = { a, way, ex, ez }; break; } }
   if (!best) return false; const y = p.home+best.a;
-  p.trip = { goal, stage: goal.kind === 'coffee' || (goal.kind === 'window' && p.r() < .5) ? 'cup' : 'turn', t: 0, s: 0, v: 0, dir: y, out: y, side: best.a, stand: [s[0]+sin(y)*AHEAD, s[2]+cos(y)*AHEAD], exit: [best.ex, best.ez], turn: null, ph: 0, gone: 0, drop: 0, sway: 0, way: best.way, feet: null, was: [s[0], s[2]], vx: 0, vz: 0,
-    stay: { coffee: 10.5, window: 14+p.r()*16, books: 9+p.r()*9, board: 10+p.r()*10, mate: 13+p.r()*12 }[goal.kind] ?? 10 };
+  p.trip = trip({ goal, stage: goal.kind === 'coffee' || (goal.kind === 'window' && p.r() < .5) ? 'cup' : 'turn', t: 0, s: 0, v: 0, dir: y, out: y, side: best.a, stand: [s[0]+sin(y)*AHEAD, s[2]+cos(y)*AHEAD], exit: [best.ex, best.ez], turn: null, ph: 0, gone: 0, drop: 0, sway: 0, way: best.way, feet: null, was: [s[0], s[2]], vx: 0, vz: 0,
+    stay: { coffee: 10.5, window: 14+p.r()*16, books: 9+p.r()*9, board: 10+p.r()*10, mate: 13+p.r()*12 }[goal.kind] ?? 10 });
   return true;
 }
 // Comes back at once, or stays seated if they have not got up yet
@@ -75,8 +77,8 @@ const FREE = { space: () => 1 };
 export function outdoors(p, o) {
   const path = o.walk, at = path?.[0] ?? o.stand ?? o.sit, yaw = path ? atan2(path[1][0]-at[0], path[1][1]-at[1]) : o.yaw ?? 0; p.place({ seat: [at[0], 0, at[1]], yaw: yaw-PI }); p.state = 'free'; p.bare = o.cup ? 1 : 2; p.plain = o.shade === false; p.cup.on = !!o.cup; p.cup.held = o.cup ? 1 : 0; for (const s of 'LR') { const h = p.hand[s]; h.via = 0; h.under = 1; }
   if (o.sit) { p.bench = true; p.begin('room'); return p; }
-  p.trip = { open: true, goal: { kind: path ? 'line' : 'post', who: o.with ?? null }, stage: path ? 'go' : 'stand', t: p.r()*9, s: 1, v: path ? .5 : 0, dir: yaw, out: yaw, turn: yaw, ph: p.r(), drop: 0, sway: 0, vx: 0, vz: 0, stay: 1e9, pace: o.pace ?? 1.3, line: path, loop: !!o.loop, seg: 0, u: 0, way: 1, rest: 0, amp: 0, was: [at[0], at[1]] };
-  const T = p.trip; if (path) { T.vx = sin(yaw)*T.v; T.vz = cos(yaw)*T.v; } T.going = false; T.still = 0; p.rise = stature(p); T.feet = p.foot.map(f => { const h = home(p, f, yaw); return { sg: f.sg, on: true, f: h, yaw: yaw+f.sg*.10, from: [0, 0], y0: 0, u: 1, th: 0, th0: 0, lift: 0, size: 0, a: [0, 0, 0] }; }); const q = o.with?.trip; if (q?.open) q.goal.who ??= p; p.begin('out', 1e9); if (path) for (let i = 0; i < 45; i++) open(p, T, 1/30, [], false, null); return p;       // the first steps happen before anybody looks
+  p.trip = trip({ open: true, goal: { kind: path ? 'line' : 'post', who: o.with ?? null }, stage: path ? 'go' : 'stand', t: p.r()*9, s: 1, v: path ? .5 : 0, dir: yaw, out: yaw, turn: yaw, ph: p.r(), drop: 0, sway: 0, vx: 0, vz: 0, stay: 1e9, pace: o.pace ?? 1.3, line: path, loop: !!o.loop, seg: 0, u: 0, way: 1, rest: 0, was: [at[0], at[1]], say: .5 });
+  const T = p.trip; if (path) { T.vx = sin(yaw)*T.v; T.vz = cos(yaw)*T.v; } T.going = false; T.still = 0; p.rise = stature(p); T.feet = p.foot.map(f => { const h = home(p, f, yaw); return { sg: f.sg, on: true, f: h, yaw: yaw+f.sg*.10, from: [-0, -0], y0: 0, u: 1, th: 0, th0: 0, lift: 0, size: 0, a: [-0, -0, -0] }; }); const q = o.with?.trip; if (q?.open) q.goal.who ??= p; p.begin('out', 1e9); if (path) for (let i = 0; i < 45; i++) open(p, T, 1/30, [], false, null); return p;       // the first steps happen before anybody looks
 }
 function open(p, T, dt, team, meet, player) {
   T.turn = null; const o = p.org; if (meet || !T.line || T.rest > 0) { halt(p, T, dt); T.rest -= dt; if (!meet && !T.line) { T.turn = T.out; if (T.goal.who) pair(p, T, dt); } if (T.feet) feet(p, T, dt); return; }
@@ -91,13 +93,15 @@ function pair(p, T, dt) {
   T.say = (T.say ?? .5)-dt; if (T.say < 0) { const quiet = !T.hush && p.r() < .25; T.hush = quiet; T.say = quiet ? 1+p.r()*2 : 1.6+p.r()*3.4; if (!quiet) { T.mine = !T.mine; if (p.r() < .6) (T.mine ? q : p).listen = 0; } } Q.mine = !T.mine; Q.say = T.say; Q.hush = T.hush; p.chat = T.mine && !T.hush ? T.say : 0; q.chat = !T.mine && !T.hush ? T.say : 0;
 }
 // On a bench: hands in the lap, now and then forearms on the thighs, a sip if there is a cup
-export function benched(p, D) {
+const LAP = { keys: 'lap', rest: 'lap', mouse: 'lap', foldA: 'claspA', foldB: 'claspB', arm: 'lap' };
+export function benched(p, D, busy) {
+  if (busy) { D.L = LAP[D.L] ?? D.L; D.R = LAP[D.R] ?? D.R; D.swivel = D.tilt = 0; D.lean *= .5; if (p.cup.on && !/^cup/.test(D.L)) D.L = 'cupChest'; return; }
   const A = p.act, k = A.t, left = A.d-k, sip = p.cup.on && A.r < .55 && k > 2 && k < 4.4, bend = A.name === 'bend'; D.swivel = D.twist = 0; D.tilt = bend ? 0 : .045; D.lean = bend ? .40 : .03; D.L = 'claspA'; D.R = 'claspB'; D.eyes = 'room'; if (bend) { D.chin = -.10; if (k%8 < 3) D.eyes = 'low'; } else if (A.name === 'sky') { D.eyes = 'up'; D.deep = 1.5; D.smile = .10; }
   if (p.cup.on) { D.L = sip ? 'cupMouth' : bend ? 'cupKnee' : 'cupChest'; D.R = 'lap'; if (sip) { D.eyes = 'low'; D.tip = smooth(2.5, 2.9, k)*smooth(4.3, 4, k); D.chin = .14*D.tip; D.lean = .03; } }
 }
 
 // ---------------- feet
-function plant(p, T) { T.feet = p.foot.map(f => ({ sg: f.sg, on: true, f: [f.at[0], f.at[2]], yaw: f.head, from: [0, 0], y0: 0, u: 1, th: 0, th0: 0, lift: 0, size: 0, a: [0, 0, 0] })); T.was = [p.org[0], p.org[2]]; T.still = 0; T.going = false; T.ph = 0; }
+function plant(p, T) { T.feet = p.foot.map(f => ({ sg: f.sg, on: true, f: [f.at[0], f.at[2]], yaw: f.head, from: [-0, -0], y0: 0, u: 1, th: 0, th0: 0, lift: 0, size: 0, a: [-0, -0, -0] })); T.was = [p.org[0], p.org[2]]; T.still = 0; T.going = false; T.ph = 0; }
 const home = (p, f, y) => { const c = cos(y), s = sin(y), x = f.sg*.108, z = -.030+f.sg*.012; return [p.org[0]+x*c+z*s, p.org[2]-x*s+z*c]; };
 function feet(p, T, dt) {
   const o = p.org, yaw = p.yaw, k = 1-exp(-15*dt); T.vx += ((o[0]-T.was[0])/dt-T.vx)*k; T.vz += ((o[2]-T.was[1])/dt-T.vz)*k; T.was[0] = o[0]; T.was[1] = o[2]; const v = hypot(T.vx, T.vz), go = T.stage !== 'dock' && (T.going ? v > .16 : v > .28), dir = v > .05 ? atan2(T.vx, T.vz) : T.dir, sx = sin(dir), sz = cos(dir), cy = cos(yaw), sy = sin(yaw); T.still = v < .12 ? T.still+dt : 0;
@@ -120,7 +124,7 @@ function feet(p, T, dt) {
   const lack = clamp(top-high, -.12, 0); T.drop = damp(T.drop, lack, lack < T.drop ? 16 : 9, dt); p.rise = high+T.drop; T.sway = T.amp*.020*cos(TAU*(T.ph-duty/2)); T.twist = T.amp*.11*cos(TAU*T.ph);
 }
 // How far a hand swings, forward and up. sg 1: left
-export const swing = (T, sg) => { const c = -sg*cos(TAU*(T.ph+.03)), a = T.amp ?? 0; return [0, .030*a*max(c, 0)+.012*a, .165*a*c+.03*a]; };
+export const swing = (T, sg, o) => { const c = -sg*cos(TAU*(T.ph+.03)), a = T.amp ?? 0; o[0] = 0; o[1] = .030*a*max(c, 0)+.012*a; o[2] = .165*a*c+.03*a; };
 
 // ---------------- what the rest of the body does on the way. D: the plan of motion.js for this moment
 export function manner(p, D, meet) {

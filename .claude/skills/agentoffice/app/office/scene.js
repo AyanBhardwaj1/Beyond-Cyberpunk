@@ -75,12 +75,12 @@ void main(){vec3 v=normalize(eye-P);vec3 n=dot(nrm,v)<0.?-nrm:nrm;float f=.045+.
 const SCREEN_FS = `uniform sampler2D img;uniform float gain,mask,op;uniform vec3 tint;in vec3 P;in vec2 q;out vec4 o;void main(){vec2 t=q*.5+.5;vec4 c=texture(img,vec2(t.x,1.-t.y));vec3 l=pow(c.rgb,vec3(2.2))*gain*tint;if(mask>2.5){o=vec4(l*c.a,c.a)*op;return;}if(mask>1.5){o=vec4(l,c.a)*op;return;}if(mask>.5){o=vec4(l*c.a,0.);return;}
 o=vec4(l+vec3(.004,.005,.007),1.);}`;
 
-const SHAFT_FS = `${ROOM}uniform sampler2D depth;uniform mat4 ivp;uniform vec3 eye;uniform float time;in vec2 uv;out vec4 o;
+const SHAFT_FS = `${ROOM}uniform sampler2D depth;uniform vec4 at;uniform mat4 ivp;uniform vec3 eye;uniform float time;in vec2 uv;out vec4 o;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-void main(){float z=texture(depth,uv).r;vec4 a=ivp*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=a.xyz/a.w,d=p-eye;float L=min(length(d),17.);d=normalize(d);
+void main(){float z=texture(depth,min(uv*at.xy,at.zw)).r;vec4 a=ivp*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=a.xyz/a.w,d=p-eye;float L=min(length(d),17.);d=normalize(d);
 float j=ign(gl_FragCoord.xy),s=0.;const int N=22;float st=L/float(N);for(int i=0;i<N;i++){vec3 q=eye+d*st*(float(i)+j);if(q.x>23.9||q.z<-14.9||q.x<0.||q.z>0.)break;s+=sunAt(q)*(.75+.25*sin(q.x*1.3+q.y*2.1+time*.12)*sin(q.z*1.1-time*.09));}
 float m=dot(d,SUN);float ph=.32+1.9*pow(max(m*.5+.5,0.),7.);o=vec4(SUNC*s*st*.0040*ph,1.);}`;
-const BLUR_FS = `uniform sampler2D src;uniform vec2 px;in vec2 uv;out vec4 o;void main(){vec3 c=vec3(0.);for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++)c+=texture(src,uv+(vec2(x,y)-.5)*px).rgb;o=vec4(c/16.,1.);}`;
+const BLUR_FS = `uniform sampler2D src;uniform vec4 at;uniform vec2 px;in vec2 uv;out vec4 o;void main(){vec3 c=vec3(0.);for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++)c+=texture(src,min((uv+(vec2(x,y)-.5)*px)*at.xy,at.zw)).rgb;o=vec4(c/16.,1.);}`;
 const MOTE_VS = `${ROOM}uniform mat4 vp;uniform vec3 eye;uniform float time,ph;out float A;float h(float n){return fract(sin(n)*43758.5453);}
 void main(){float i=float(gl_VertexID);vec3 s=vec3(h(i),h(i+31.7),h(i+77.1));vec3 bx=vec3(9.,3.6,9.);vec3 p=s*bx+vec3(sin(time*.11+i)*.3,-time*.018+sin(time*.17+i*2.)*.12,cos(time*.09+i*1.7)*.3);vec3 b=eye-bx*.5;b.y=0.;p=b+mod(p-b,bx);
 gl_Position=vp*vec4(p,1.);float d=distance(p,eye);A=sunAt(p)*SUNC.r/2.39*step(p.z,0.)*smoothstep(.35,1.1,d)*smoothstep(4.6,2.2,d)*(.35+.65*h(i+5.));gl_PointSize=clamp(ph*.0035/d,1.,5.);}`;
@@ -171,10 +171,11 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
   const count = () => { S.floors = [...own, ...plan.floors]; S.top = S.floors.at(-1)?.n ?? 1; }; count();
   const ready = f => { if (!f) return Promise.reject(new Error('There is no such floor.')); const sig = sigOf(f); let P = packs.find(p => p.sig === sig); if (!P) { P = { sig, floor: f, top: S.top, up: 0, looks: f.load ? {} : looks(f) }; packs.push(P); P.ready = build(P).then(() => { P.done = true; return P; }); P.ready.catch(() => { const i = packs.indexOf(P); if (i >= 0) packs.splice(i, 1); }); } else if (P.done && P.lit && !lights.has(P.lit)) P.ready = lightUp(P); P.used = ++turn; P.floor = f; return P.ready; };
   async function build(P) { const f = P.floor; if (f.load) { const [place] = await Promise.all([f.load(), shared]); P.place = place; P.env = place.env; Object.assign(P, tables(place.meta.materials ?? [], '')); return; }
-    const [R, , ...ms] = await Promise.all([room(f.room), shared, ...Object.values(P.looks).map(model)]); P.room = R; P.mesh = Object.fromEntries(Object.values(P.looks).map((l, i) => [l, ms[i]])); Object.assign(P, tables(R.meta.materials, f.style)); await breath(); if (!cabin) cabin = capture([2.6, 1.25, 1.13], 128, false, (vp, eye) => drawLift(vp, eye, none, 0));
+    // a room that does not load: the team sits in the studio, the places are the same
+    const [R, , ...ms] = await Promise.all([room(f.room).catch(e => { if (f.room === 'studio') throw e; return room('studio'); }), shared, ...Object.values(P.looks).map(model)]); P.room = R; P.mesh = Object.fromEntries(Object.values(P.looks).map((l, i) => [l, ms[i]])); Object.assign(P, tables(R.meta.materials, f.style)); await breath(); if (!cabin) cabin = capture([2.6, 1.25, 1.13], 128, false, (vp, eye) => drawLift(vp, eye, none, 0));
     await lightUp(P); }
   // the light and the reflections of this room in this style, seen from this height
-  async function lightUp(P) { const f = P.floor; P.up = city.up(f.n, P.top); P.light = await once(lights, P.lit = [f.room, f.style, f.n, P.top].join('|'), async () => { const far = outside(P); return { far, env: around(P, far), sh: {}, free() { G.free(this.env); G.free(this.far); } }; }); P.env = P.light.env; for (const s in f.seats) if (!P.light.sh[s]) { await breath(); P.light.sh[s] = probe(P, P.room.meta.desks[s]); } return P; }
+  async function lightUp(P) { const f = P.floor; P.up = city.up(f.n, P.top); P.light = await once(lights, P.lit = [P.room.name, f.style, f.n, P.top].join('|'), async () => { const far = outside(P); return { far, env: around(P, far), sh: {}, free() { G.free(this.env); G.free(this.far); } }; }); P.env = P.light.env; for (const s in f.seats) if (!P.light.sh[s]) { await breath(); P.light.sh[s] = probe(P, P.room.meta.desks[s]); } return P; }
   // From here on this is the floor you are on. S.meta, S.ids and S.cast stay the same objects, so whoever holds them sees the new floor.
   function set(P, same = false) { const f = P.floor, m = P.place?.meta ?? P.room.meta, { desks, collide } = S.meta, seats = f.seats ?? {}, old = S.now; if (old?.place && old !== P) old.place.leave?.();
     for (const k in desks) delete desks[k]; for (const k in S.meta) delete S.meta[k]; Object.assign(S.meta, m, { desks, collide, sign: signOf(f) }); collide.splice(0, collide.length, ...m.collide); for (const s in seats) desks[seats[s]] = m.desks[s]; S.ids.splice(0, S.ids.length, ...f.ids); for (const k in S.cast) delete S.cast[k];
@@ -182,7 +183,7 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
     Object.assign(S, { now: P, floor: f, place: P.place ?? null, M: P.room?.M ?? null, env: P.env }); P.used = ++turn; P.top = S.top; city.floor(f.n, S.top); tidy(); if (P.place && old !== P) P.place.enter?.(); heard.forEach(fn => fn(f, { same })); }
   // Gives back what neither this floor nor the one before needs
   function tidy() { const stay = packs.filter(p => p !== S.now && p.floor.key !== S.now.floor.key).sort((a, b) => b.used-a.used).slice(0, roomy() ? 1 : 0); for (const p of [...packs]) if (p !== S.now && !stay.includes(p) && p.done) { p.gone = true; packs.splice(packs.indexOf(p), 1); p.place?.free?.(); }
-    for (const [map, used] of [[rooms, p => p.floor.load ? [] : [p.floor.room]], [meshes, p => Object.values(p.looks)], [lights, p => p.lit ? [p.lit] : []]]) { const need = new Set(packs.flatMap(used)); for (const [k, v] of map) if (!need.has(k)) { map.delete(k); v.then(x => x.free(), () => {}); } } }
+    for (const [map, used] of [[rooms, p => p.floor.load ? [] : p.room ? [p.room.name] : [p.floor.room, 'studio']], [meshes, p => Object.values(p.looks)], [lights, p => p.lit ? [p.lit] : []]]) { const need = new Set(packs.flatMap(used)); for (const [k, v] of map) if (!need.has(k)) { map.delete(k); v.then(x => x.free(), () => {}); } } }
   const quad = () => { gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   // Lettering. paint: colour on a wall, which takes the light that is already there, so its tint is what the wall's colour is multiplied with
   const signs = vp => { for (const s of S.lift.signs) if (s.op && s.tex) { if (s.paint) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); G.use(pr.screen, { vp, c: s.c, ux: s.ux, uy: s.uy, img: s.tex, gain: s.gain, mask: s.mask, op: s.op, tint: s.tint }); quad(); if (s.paint) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } };
@@ -204,7 +205,7 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
       for (const [d, b] of bs) if (b.near > .02 && b.tex) { const z = v3.norm(v3.sub(eye, b.p)), x = v3.norm(v3.cross([0, 1, 0], z)), y = v3.cross(z, x), w = .17+.035*Math.min(d, 3); G.use(pr.screen, { vp, c: v3.mad(v3.add(b.p, [0, -.135-w*.2, 0]), z, .05), ux: v3.mul(x, w), uy: v3.mul(y, w/5), img: b.tex, gain: .85, mask: 2, op: b.near*b.size, tint: [1, 1, 1] }); quad(); }
       G.use(pr.mote, { vp, eye, time, ph }); gl.bindVertexArray(G.empty); gl.drawArrays(gl.POINTS, 0, 700); gl.depthMask(true); gl.disable(gl.BLEND);
     },
-    shafts({ vp, eye, time, post, tmp }) { if (S.lift.only) return null; if (S.now.place) return S.now.place.shafts?.({ vp, eye, time, post, tmp }) ?? null; G.bind(post.half); G.use(pr.shaft, { depth: post.scene.depth, ivp: m4.inv(vp), eye, time }); G.full(); G.bind(tmp); G.use(pr.blur, { src: post.half.tex, px: [1/post.half.w, 1/post.half.h] }); G.full(); return tmp.tex; },
+    shafts({ vp, eye, time, post }) { if (S.lift.only) return null; if (S.now.place) return S.now.place.shafts?.({ vp, eye, time, post }) ?? null; const { half, tmp } = post; G.bind(half, true); G.use(pr.shaft, { depth: post.scene.depth, at: post.scene.at, ivp: m4.inv(vp), eye, time }); G.full(); G.bind(tmp, true); G.use(pr.blur, { src: half.tex, at: half.at, px: [1/half.vw, 1/half.vh] }); G.full(); return tmp.tex; },
   });
 }
 // The nine surfaces of wood, plaster, cloth and stone, once for every part of the building: G.surf

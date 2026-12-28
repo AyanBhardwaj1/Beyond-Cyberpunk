@@ -217,9 +217,19 @@ No access to the online page: run `python3 SKILL/scripts/office.py serve` and op
 A wish about the office is a change to `app/`, for every project from then on. Nothing in the skill may name a particular project.
 
 1. Work in `app/`, then freeze a copy of the whole folder. Test and publish only that copy, so half-finished work of others never goes online.
-2. Quick checks without a browser, from this folder: `node scripts/wiring.test.cjs [APP]` (every import and name fits together), `node scripts/status.test.cjs`, `node scripts/office.test.cjs`, `node scripts/seating.test.mjs`, `node scripts/motion.test.mjs`.
+2. Quick checks without a browser, from this folder: `node scripts/wiring.test.cjs [APP]` (every import and name fits together), `node scripts/status.test.cjs`, `node scripts/office.test.cjs`, `node scripts/seating.test.mjs`, `node scripts/motion.test.mjs`, `node scripts/pace.test.mjs`, `node scripts/frame.test.mjs`, `node scripts/visitor.test.mjs`.
 3. The computer screens, pictures in seconds and no 3D room needed: `APP=<app folder> node scripts/desk.shot.cjs OUT .agentoffice/status.json "dex:live:1440x900:4" "iris:live:390x780t:4"` (desk, page, size with `t` for touch, seconds). It reports page errors and anything that sticks out.
 4. In the room: `floors`, `comfort`, `chat`, `arrival`, `city` and `you` `.test.cjs`. Each opens a browser of about 1 GB, so run at most two at a time.
 5. Look at the pictures yourself, on a computer size and a phone size. A passed test does not say that it looks good.
-6. `publish_files` with `slug`, `base_version` and only the changed files. Paths must match `list_files`. The database and its rules stay as they are. Pages of other projects get the change when their session publishes the new files.
-7. Commit exactly what went online, then renew the plugin folder and the copies in other projects from it: the whole folder, never single files.
+6. Keep it quick (see below), and set `VERSION` in `app/office/speed.js` to the name of this version.
+7. `publish_files` with `slug`, `base_version` and only the changed files. Paths must match `list_files`. The database and its rules stay as they are. Pages of other projects get the change when their session publishes the new files.
+8. Commit exactly what went online, then renew the plugin folder and the copies in other projects from it: the whole folder, never single files.
+
+### Keep it quick
+
+The founder walks through the office on an ordinary laptop, so speed comes before looks. For the worst view of a change: at most 350,000 triangles, 100 draw calls and 4 ms of script per picture. While somebody walks, nothing large is made, sent to the graphics chip or thrown away.
+
+- The picture finds its size by itself (`app/office/pace.js`): it starts small, goes straight to a smaller size when this computer is too slow, and grows only after ten steady seconds. Nobody has to choose a quality. High and Light are in the settings for those who want to.
+- Whoever stands still gets 30 pictures a second. Nothing is drawn behind a full page.
+- Whatever draws into a picture of its own or fills a buffer does so before the main picture begins (`before` and `step` in `app/office/main.js`). Interrupting it costs a lot on Apple chips.
+- A cloud computer draws in software and cannot tell how quick a real one is. Compare old and new there, view by view, and never promise a number. The true one comes from the founder: More, Settings, "Copy speed report", after walking around for ten seconds, pasted into the chat.

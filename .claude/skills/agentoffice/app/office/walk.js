@@ -5,7 +5,8 @@ export const ROOM = { w: 24, d: 15 }, WIDE = .27;       // the walker's radius, 
 export function createFloor(solid, { area = { x0: 0, x1: ROOM.w, z0: -ROOM.d, z1: 0 }, r = WIDE, cell = .15 } = {}) {
   const { x0: ax, x1: bx, z0: az, z1: bz } = area, nx = Math.round((bx-ax)/cell), nz = Math.round((bz-az)/cell), X = i => ax+(i+.5)*cell, Z = j => az+(j+.5)*cell, room = new Float32Array(nx*nz);
   // free space around a point beyond the walker's own width; below 0 means it does not fit
-  const edge = (x, z) => Math.min(x-ax-.35, bx-.4-x, bz-.35-z, z-az-.4)+.02, space = (x, z) => { let m = edge(x, z); for (const [x0, z0, x1, z1] of solid) { const q = Math.hypot(x-clamp(x, x0, x1), z-clamp(z, z0, z1))-r; if (q < m) m = q; } return m; };
+  const edge = (x, z) => Math.min(x-ax-.35, bx-.4-x, bz-.35-z, z-az-.4)+.02, box = Float64Array.from(solid.flat()), nb = box.length;
+  const space = (x, z) => { let m = edge(x, z); for (let i = 0; i < nb; i += 4) { const lim = m+r; if (lim <= 0) break; const dx = x < box[i] ? box[i]-x : x > box[i+2] ? x-box[i+2] : 0, dz = z < box[i+1] ? box[i+1]-z : z > box[i+3] ? z-box[i+3] : 0, d = dx*dx+dz*dz; if (d < lim*lim) m = Math.sqrt(d)-r; } return m; };
   // the same for every cell of the grid, but a box only counts for the cells close to it: further away than FAR makes no difference to the way
   const FAR = .8; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) room[j*nx+i] = Math.min(FAR, edge(X(i), Z(j)));
   for (const [x0, z0, x1, z1] of solid) { const e = r+FAR, i1 = Math.min(nx-1, Math.ceil((x1+e-ax)/cell)), j1 = Math.min(nz-1, Math.ceil((z1+e-az)/cell)); for (let j = Math.max(0, Math.floor((z0-e-az)/cell)); j <= j1; j++) { const z = Z(j), dz = z-clamp(z, z0, z1); for (let i = Math.max(0, Math.floor((x0-e-ax)/cell)); i <= i1; i++) { const x = X(i), dx = x-clamp(x, x0, x1), q = Math.sqrt(dx*dx+dz*dz)-r, n = j*nx+i; if (q < room[n]) room[n] = q; } } }

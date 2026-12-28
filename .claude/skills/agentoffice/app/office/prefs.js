@@ -2,14 +2,14 @@
 import { store } from './store.js';
 const media = q => { try { return globalThis.matchMedia?.(q).matches ?? false; } catch { return false; } };
 // calm null: follow the device's own setting for less motion
-export const DEFAULTS = { quality: 'auto', walk: 1, look: 1, invert: false, fov: 65, volume: 80, muted: false, calm: null, big: false, notices: true, arrive: 'outside', city: 'newyork', time: 'golden', weather: 'clear' };
+export const DEFAULTS = { quality: 'auto', walk: 1, look: 1, invert: false, fov: 65, volume: 80, muted: false, calm: null, big: false, notices: true, counter: false, arrive: 'outside', city: 'newyork', time: 'golden', weather: 'clear' };
 export const RANGE = { walk: [.5, 1.6], look: [.4, 2.2], fov: [50, 85], volume: [0, 100] }, QUALITY = ['auto', 'high', 'light'], ARRIVE = ['outside', 'floor'];
 // Whatever was stored, only values that make sense come through.
 export function tidy(o) {
   const p = { ...DEFAULTS }; if (!o || typeof o !== 'object') return p;
   if (QUALITY.includes(o.quality)) p.quality = o.quality; if (ARRIVE.includes(o.arrive)) p.arrive = o.arrive;
   for (const k in RANGE) if (Number.isFinite(o[k])) p[k] = Math.min(RANGE[k][1], Math.max(RANGE[k][0], o[k]));
-  for (const k of ['invert', 'muted', 'big', 'notices']) if (typeof o[k] === 'boolean') p[k] = o[k];
+  for (const k of ['invert', 'muted', 'big', 'notices', 'counter']) if (typeof o[k] === 'boolean') p[k] = o[k];
   // names from city.js, which leaves out what it does not know
   for (const k of ['city', 'time', 'weather']) if (typeof o[k] === 'string' && /^[a-z]{2,24}$/.test(o[k])) p[k] = o[k];
   if (typeof o.calm === 'boolean') p.calm = o.calm; return p;
@@ -23,6 +23,8 @@ export const prefs = {
 };
 export const calm = () => now.calm ?? media('(prefers-reduced-motion: reduce)');
 export const phone = () => media('(pointer: coarse)') && Math.min(globalThis.screen?.width ?? 1e4, globalThis.screen?.height ?? 1e4) < 900;
-// How finely to draw: cap on the screen's own pixels, share of them, edge samples, sun shafts, and pictures a second while you stand still
-export function drawing(level = now.quality, small = phone()) { const light = level !== 'high';
-  return light ? { light, dpr: small ? 1.25 : 2, scale: small ? .85 : 1, least: .55, samples: 2, shafts: false, rest: small ? 30 : 60 } : { light, dpr: level === 'high' ? 2 : 1.6, scale: 1, least: level === 'high' ? .8 : .5, samples: 4, shafts: true, rest: 60 }; }
+// How finely to draw. start, least, most: dots in the picture at first, at worst and at best; pace.js finds the right number in between. Then edge samples, sun shafts, and pictures a second while nothing moves
+export function drawing(level = now.quality, small = phone()) {
+  if (level === 'high') return { light: false, start: 2.4e6, least: .9e6, most: 3.8e6, samples: 2, shafts: true, rest: 30 };
+  return { light: true, start: small ? .6e6 : .9e6, least: .3e6, most: level === 'light' || small ? .9e6 : 1.9e6, samples: 2, shafts: false, rest: 30 };
+}

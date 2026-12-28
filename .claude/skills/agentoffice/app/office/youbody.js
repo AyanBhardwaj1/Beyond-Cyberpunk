@@ -75,7 +75,7 @@ export class Body {
         c: [.3, .34, .38, .42, .1], p: [0, 0, 0], q: [0, 0, 0, 1], pole: [0, -1, 0], dp: [0, 0, 0], dq: [0, 0, 0, 1], dc: [0, 0, 0, 0, 0], dk: 0, w: 0, fl: Array.from({ length: 3 }, () => [0, 0, 0]), ids: FINGERS.map(f => [1, 2, 3].map(i => B[f+i+s])), thumb: [1, 2, 3].map(i => B['thu'+i+s]), pose: new Float64Array(17) };
       this.feet.push({ s, sg, on: true, f: [0, 0], yaw: 0, from: [0, 0], y0: 0, u: 1, th: 0, th0: 0, lift: 0, q: [0, 0, 0, 1], a: [0, 0, 0], free: false }); }
     this.ankle = J[B.footL][1]; this.ball = [0, J[B.toeL][1]-this.ankle, J[B.toeL][2]-J[B.footL][2]];
-    Object.assign(this, { x: 0, z: 0, yaw: 0, yawV: 0, vx: 0, vz: 0, v: 0, acc: 0, t: 3, still: 0, going: false, turning: false, drop: 0, ph: 0, bobWas: 0, sway: 0, fresh: true, headY: 0, headP: 0, chestY: 0, chestP: 0, lean: 0, leanTo: 0, breath: 0, g: null, held: null, heldK: 0, blinkIn: 2, lids: .22, smile: .18, eyeY: 0, eyeP: 0, steps: 0, run: 0, F: { o: [0, 0, 0], q: [0, 0, 0, 1], sx: 1, sy: 1 }, reachOff: 0 });
+    Object.assign(this, { x: 0, z: 0, yaw: 0, yawV: 0, vx: 0, vz: 0, v: 0, acc: 0, t: 3, still: 0, going: false, turning: false, drop: 0, ph: 0, bobWas: 0, sway: 0, fresh: true, headY: 0, headP: 0, chestY: 0, chestP: 0, lean: 0, leanTo: 0, breath: 0, g: null, held: null, heldK: 0, blinkIn: 2, lids: .22, smile: .18, eyeY: 0, eyeP: 0, steps: 0, run: 0, offX: 0, offZ: 0, F: { o: [0, 0, 0], q: [0, 0, 0, 1], sx: 1, sy: 1 }, reachOff: 0 });
   }
   // Stands you somewhere at once
   put(x, z, yaw) { Object.assign(this, { x, z, yaw, yawV: 0, vx: 0, vz: 0, v: 0, acc: 0, fresh: false, going: false, turning: false }); for (const f of this.feet) { const h = this.home(f); f.on = true; f.f[0] = h[0]; f.f[1] = h[2]; f.yaw = yaw+f.sg*.13; f.th = f.lift = 0; f.u = 1; } }
@@ -110,14 +110,15 @@ export class Body {
     const lean = this.lean+this.leanTo+low*.35, tilt = clamp(-this.yawV*v*.012, -.12, .12), py = -(lerp(.10, .15, fast))*amp*cos(TAU*ph), roll = amp*.035*cos(TAU*(ph-duty/2))+idle*.020*shift, root = this.P[B.pelvis], rest = this.rest;
     let hy = rest[B.pelvis][1]-this.dip+bob-low*.80; this.chestY = I.fp ? wrap(I.yaw-this.yaw) : damp(this.chestY, clamp(wrap(I.yaw-this.yaw), -.9, .9)*.30*idle, 5, dt); const twist = clamp(this.chestY, -1.2, 1.2);
     keep(this.T[B.pelvis], qmul(qy(py+twist*.25), qmul(qz(-roll), qx(lean*.35))), 4); keep(this.T[B.spine], qmul(qy(-py*.6+twist*.35), qmul(qz(roll*.7+tilt*.5), qx(lean*.35+low*.25))), 4); keep(this.T[B.chest], qmul(qy(-py*1.1+twist*.40), qmul(qz(roll*.5+tilt*.5), qx(lean*.30+low*.25-.012-.010*br))), 4);
-    this.place(I, sway, hy, cy, sy); this.spine();
-    if (I.fp) { this.headTo(dt, I, twist, 1); this.spine(); const c = I.eye, h = this.eyes(), back = .035+.10*smooth(.25, 1.0, -I.pitch); root[0] += c[0]-h[0]-sin(I.yaw)*back; root[2] += c[2]-h[2]-cos(I.yaw)*back; root[1] += clamp(c[1]-h[1], -.5, .10); this.spine(); }
+    this.place(I, sway, hy, cy, sy); const at = [root[0], root[2]]; this.spine();
+    if (I.fp) { this.headTo(dt, I, twist, 1); this.spine(); const c = I.eye, h = this.eyes(), back = .035+.10*smooth(.25, 1.0, -I.pitch); root[0] += c[0]-h[0]-sin(I.yaw)*back; root[2] += c[2]-h[2]-cos(I.yaw)*back; root[1] += clamp(c[1]-h[1], -.5, lerp(.10, .015, amp)); this.spine(); }
     else this.headTo(dt, I, twist, 0);
+    this.offX = damp(this.offX, I.fp ? amp*(root[0]-at[0]) : 0, 9, dt); this.offZ = damp(this.offZ, I.fp ? amp*(root[2]-at[1]) : 0, 9, dt);   // hung from your eyes the hips are further back: the feet walk under the hips
 
     // ---------------- legs: the feet are where they are, the hips come down as far as the legs need
-    let top = 9; for (const f of feet) { this.foot(f); const L = this.leg[f.s], hip = this.fk(L.i), R = (L.l1+L.l2)*(f.on ? .996 : .999), h = min(hypot(hip[0]-f.a[0], hip[2]-f.a[2]), R*.995), y = f.a[1]+sqrt(R*R-h*h); if (f.on) top = min(top, y-hip[1]); }
-    this.drop = top < 0 ? min(this.drop*exp(-10*dt), top) : this.drop*exp(-10*dt); if (this.drop < -.0002) { root[1] += max(this.drop, -.30); this.spine(); }
-    for (const f of feet) { const L = this.leg[f.s], yw = lerp(f.yaw, this.yaw, .45); this.fk(L.i); this.solve(L, f.a, V(sin(yw)+f.sg*.10*cos(yw), .05, cos(yw)-f.sg*.10*sin(yw)), .9995); keep(this.Q[L.k], f.q, 4); keep(this.T[B['toe'+f.s]], qx(f.th > 0 ? -f.th*(f.on ? .92 : .35) : 0), 4); this.fk(B['toe'+f.s]); }
+    let top = 9; for (const f of feet) { this.foot(f); const L = this.leg[f.s], hip = this.fk(L.i), R = (L.l1+L.l2)*(f.on ? .996 : .999), h = min(hypot(hip[0]-f.a[0], hip[2]-f.a[2]), R*.995), y = f.a[1]+sqrt(R*R-h*h); const g = y-hip[1]; top = min(top, f.on ? g : min(g, 0)*smooth(.55, 1, f.u)); }
+    this.drop = max(top < 0 ? min(this.drop*exp(-10*dt), top) : this.drop*exp(-10*dt), this.drop-1.6*dt); if (this.drop < -.0002) { root[1] += max(this.drop, -.20); this.spine(); }
+    for (const f of feet) { const L = this.leg[f.s], yw = f.yaw+wrap(this.yaw-f.yaw)*.45; this.fk(L.i); this.solve(L, f.a, V(sin(yw)+f.sg*.10*cos(yw), .05, cos(yw)-f.sg*.10*sin(yw)), .9995); keep(this.Q[L.k], f.q, 4); keep(this.T[B['toe'+f.s]], qx(f.th > 0 ? -f.th*(f.on ? .92 : .35) : 0), 4); this.fk(B['toe'+f.s]); }
 
     // ---------------- arms
     this.frame(I); this.gesture(dt, I); for (let i = 0; i < 2; i++) this.reach(SIDES[i], 1-2*i, dt, I, v, amp, fast, lean);
@@ -134,14 +135,14 @@ export class Body {
   // ---------------- feet
   walk(dt, I, v, dir) {
     const feet = this.feet, was = this.ph, go = this.going ? v > .16 : v > .30; let bob = I.bob;
-    if (go && !this.going) { const s = sin(dir), c = cos(dir), a = feet.map(f => (f.f[0]-this.x)*s+(f.f[1]-this.z)*c), i = feet[0].on && feet[1].on ? (a[0] < a[1] ? 0 : 1) : feet[0].on ? 1 : 0; bob = I.setBob(TAU*frac(table(v, SPEED, DUTY)-i*.5+1)); this.bobWas = bob; }      // the foot that is further back steps first
+    if (go && !this.going) { const s = sin(dir), c = cos(dir), a = feet.map(f => (f.f[0]-this.x)*s+(f.f[1]-this.z)*c), i = feet[0].on && feet[1].on ? (a[0] < a[1] ? 0 : 1) : feet[0].on ? 1 : 0; bob = I.setBob(TAU*frac(table(v, SPEED, DUTY)-i*.5+1)); this.bobWas = bob; for (const f of feet) if (!f.on) { f.u = 0; keep(f.from, f.f, 2); f.y0 = f.yaw; f.th0 = f.th; } }      // the foot that is further back steps first
     this.going = go; this.duty = table(v, SPEED, DUTY); const dp = clamp((bob-this.bobWas)/TAU, 0, .25); this.bobWas = bob; this.ph = frac(bob/TAU); const { duty } = this, freq = max(table(v, SPEED, CADENCE)/2, dp/dt*.6, .4), sx = sin(dir), sz = cos(dir), cy = cos(this.yaw), sy = sin(this.yaw), wide = lerp(.108, table(v, SPEED, [.10, .085, .070, .060, .050, .042, .036, .030]), clamp(v/.8)), fast = this.run; void was;
-    for (const [i, f] of feet.entries()) { const o = feet[1-i], ph = f.ph = frac(this.ph+i*.5), hx = this.x+f.sg*wide*cy-.030*sy, hz = this.z-f.sg*wide*sy-.030*cy;
+    for (const [i, f] of feet.entries()) { const o = feet[1-i], before = f.on ? 0 : f.ph ?? 0, ph = f.ph = frac(this.ph+i*.5), hx = this.x+this.offX+f.sg*wide*cy-.030*sy, hz = this.z+this.offZ-f.sg*wide*sy-.030*cy;
       if (f.on) { const far = hypot(f.f[0]-hx, f.f[1]-hz), turn = abs(wrap(f.yaw-f.sg*.13-this.yaw)), h = this.home(f), err = hypot(f.f[0]-h[0], f.f[1]-h[2])+turn*.22;
-        if (go ? (ph >= duty && ph < .90) || (far > .74 && o.on) : o.on && err > (this.still > .12 ? .055 : .13) && err >= hypot(o.f[0]-this.home(o)[0], o.f[1]-this.home(o)[2])) { f.on = false; f.u = 0; keep(f.from, f.f, 2); f.y0 = f.yaw; f.th0 = f.th; f.size = err; } }
+        if (go ? (ph >= duty && ph < .90) || (far > .72 && (o.on || fast > .5 || o.u > .5 || far > .84)) : o.on && err > (this.still > .12 ? .055 : .13) && err >= hypot(o.f[0]-this.home(o)[0], o.f[1]-this.home(o)[2])) { f.on = false; f.u = 0; keep(f.from, f.f, 2); f.y0 = f.yaw; f.th0 = f.th; f.size = err; } }
       if (!f.on) {
-        const near = 1-f.u, rem = go ? (ph >= duty*.8 ? 1-ph : .3) : 0; f.u = go ? min(1, f.u+(rem <= dp || ph < duty*.5 && f.u > .5 ? 1 : near*dp/max(rem+dp, 1e-3)+(dp ? 0 : dt/.3))) : min(1, f.u+dt/(.24+.12*clamp((f.size ?? .2)/.3)));
-        const tau = go ? max(1-ph, 0)/freq : (1-f.u)*.3, ahead = go ? min(v*duty/freq*lerp(.40, .36, fast), .46) : 0, tx = hx+this.vx*tau+sx*ahead, tz = hz+this.vz*tau+sz*ahead, h = go ? null : this.home(f), gx = go ? tx : h[0]+this.vx*tau, gz = go ? tz : h[2]+this.vz*tau, m = go ? lerp((ease(f.u)+smooth(0, 1, f.u))*.5, f.u-.095*sin(TAU*f.u), fast) : ease(f.u);
+        const near = 1-f.u, late = go && before >= duty*.8 && ph < duty*.8, rem = go ? (ph >= duty*.8 ? 1-ph : .3) : 0; f.u = go ? min(1, f.u+(late || ph < duty*.5 && f.u > .5 ? 1 : near*dp/max(rem+dp, 1e-3)+(dp ? 0 : dt/.3))) : min(1, f.u+dt/(.24+.12*clamp((f.size ?? .2)/.3)));
+        const tau = go ? (late ? -ph : ph >= duty*.8 ? 1-ph : (1-f.u)*.3)/freq : (1-f.u)*.3, ahead = go ? min(v*duty/freq*lerp(.40, .36, fast), .46) : 0, tx = hx+this.vx*tau+sx*ahead, tz = hz+this.vz*tau+sz*ahead, h = go ? null : this.home(f), gx = go ? tx : h[0]+this.vx*tau, gz = go ? tz : h[2]+this.vz*tau, m = go ? lerp((ease(f.u)+smooth(0, 1, f.u))*.5, f.u-.095*sin(TAU*f.u), fast) : ease(f.u);
         f.f[0] = lerp(f.from[0], gx, m); f.f[1] = lerp(f.from[1], gz, m); f.yaw = f.y0+wrap(this.yaw+this.yawV*tau*.5+f.sg*(go ? .07 : .13)-f.y0)*m;
         const high = go ? lerp(.040, table(v, SPEED, [.03, .03, .035, .05, .10, .17, .25, .32]), clamp(v/1.2)) : .035+.05*clamp((f.size ?? 0)/.4); f.lift = high*sin(PI*Math.pow(f.u, lerp(.9, .72, fast)))**1.15;
         const land = go ? lerp(-.26, -.03, fast)*clamp(v/1.2) : 0, peak = go ? lerp(.95, 1.25, fast)*clamp(v/1.6, .3, 1) : .18, u = f.u; f.th = u < .22 ? lerp(f.th0, peak, smooth(0, .22, u)) : u < .80 ? lerp(peak, land-.05, smooth(.22, .80, u)) : lerp(land-.05, land, smooth(.8, 1, u));

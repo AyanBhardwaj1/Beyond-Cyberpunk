@@ -5,7 +5,7 @@ export function createGL(canvas) {
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('This graphics driver cannot render in HDR, which the office needs.');
   gl.getExtension('OES_texture_float_linear');
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-  const G = { gl, canvas, empty: gl.createVertexArray() };
+  const G = { gl, canvas, empty: gl.createVertexArray() }, COLOR = [gl.COLOR_ATTACHMENT0];
 
   G.program = (name, vs, fs) => {
     const p = gl.createProgram();
@@ -43,11 +43,17 @@ export function createGL(canvas) {
   };
   G.imageTex = (img, opt = {}) => G.tex(img.width, img.height, { internal: opt.internal ?? gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, data: img, ...opt });
   G.target = (tex, depth) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex.tex, 0); if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.tex, 0); return { fbo: f, tex, depth, w: tex.w, h: tex.h }; };
+  // The picture before it is graded: three small floats in four bytes, half of what the usual format takes. Where the driver cannot draw into that, the usual one.
+  const buffer = fmt => { const f = gl.createFramebuffer(), r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 2, fmt, 8, 8); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteRenderbuffer(r); return ok; };
+  G.slim = !!gl.getExtension('EXT_color_buffer_float') && buffer(gl.R11F_G11F_B10F); while (gl.getError()) {}
+  G.hdr = G.slim ? { internal: gl.R11F_G11F_B10F, format: gl.RGB } : { internal: gl.RGBA16F, format: gl.RGBA };
   G.msaa = (w, h, samples) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); const s = Math.min(samples, gl.getParameter(gl.MAX_SAMPLES)); const rb = [];
-    for (const [fmt, att] of [[gl.RGBA16F, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { const r = gl.createRenderbuffer(); rb.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, fmt, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, att, gl.RENDERBUFFER, r); }
+    for (const [fmt, att] of [[G.hdr.internal, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { const r = gl.createRenderbuffer(); rb.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, fmt, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, att, gl.RENDERBUFFER, r); }
     return { fbo: f, w, h, free() { rb.forEach(r => gl.deleteRenderbuffer(r)); gl.deleteFramebuffer(f); } }; };
   G.free = t => { if (!t) return; if (t.fbo) { gl.deleteFramebuffer(t.fbo); G.free(t.tex); G.free(t.depth); } else if (t.tex) gl.deleteTexture(t.tex); };
-  G.bind = (t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null); gl.viewport(0, 0, t ? t.w : canvas.width, t ? t.h : canvas.height); };
+  // A picture may fill only a part of its buffer: G.part(t, w, h). Then the buffers never have to be made anew while somebody walks. at: what a shader multiplies its place with to read that part, and where the part ends
+  G.part = (t, w, h) => { t.vw = Math.max(1, Math.min(t.w, w)); t.vh = Math.max(1, Math.min(t.h, h)); t.at = new Float32Array([t.vw/t.w, t.vh/t.h, (t.vw-.5)/t.w, (t.vh-.5)/t.h]); if (t.tex) t.tex.at = t.at; return t; };
+  G.bind = (t, fresh) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null); if (fresh) gl.invalidateFramebuffer(gl.FRAMEBUFFER, COLOR); gl.viewport(0, 0, t ? t.vw ?? t.w : canvas.width, t ? t.vh ?? t.h : canvas.height); };          // fresh: all of it is drawn over, so what was there need not be fetched
   G.full = () => { gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };          // fullscreen triangle, see FULL
   // attrs: [location, size, type, normalised, offset, integer]
   G.mesh = (verts, index, stride, attrs) => {
