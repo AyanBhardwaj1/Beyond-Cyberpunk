@@ -17,6 +17,9 @@ Units: metres, seconds, radians. y is up. Colours are linear, HDR. `yaw = 0` fac
 | `src/sound/**` | sound and music |
 | `src/ui/**` | interface |
 | `src/story/**` | story and missions |
+| `src/gear/**` | gadgets and rig systems |
+| `src/life/**` | traffic, crowds, moving city |
+| `src/foes/**` | machine enemies and bosses |
 | `src/body.js`, `assets/cast/**` except the hero, `tools/{figure,rig,cast_build,preview}.py` | characters |
 | `assets/cast/halflight.bin` and its entry in `cast.json`, `tools/hero_{suit,cast}.py` | hero suit |
 | `tools/hero_{form,hair,render,clay}.py` | hero head |
@@ -47,6 +50,9 @@ Read by others: `p, v, yaw, state` (`ground air glide wall ledge dash slide perc
 
 ## AI
 `W.ai.spawn(figure, p, opt) -> actor`, `W.ai.clearAll()`, `W.ai.noise(p, loudness, kind)`, `actor.alert` (0 calm, 1 fighting), `actor.mode`. `W.beat {bpm, phase 0..1, count}` is the Choir's shared pulse: combat, sound, effects and enemies all follow it.
+
+## Extra modules
+`W.life`, `W.foes`, `W.gear`, `W.story` are created in that order after the AI, right before `ready`. One that fails to load or start is left out with a warning, so look for "is not running" in the console. Each is `createX(W, load)` (may be async) returning `{ update(dt), draw?(vp, right, up), glow?(vp, right, up) }`. `update` runs only while playing, `draw` is for solid things (depth on), `glow` for blended light just before the effects. Update order: city, life, ai, foes, hero, gear, combat, story, fx. Everything they add must cost nothing while it is not on screen.
 
 ## Interface
 `W.settings {fov (multiplier), cameraMotion 0|.5|1, reduceMotion, music, effects, voice (0..1), quality 'auto'|'sharp'|'fast'}`; mouse sensitivity and inverted look are already applied in `W.input`. The hero camera starts with `if (W.ui.camera?.(dt)) return;` so the title can hold the view. `W.ui.prompt(action, text, p)` shows a key hint, call it every frame while it applies. `W.combat.target` (actor or null) gets the on-screen mark, `W.combat.prompt` is `{kind, actor}` or null. Set `W.fx.lowHealth = true` if effects draw the low-health look themselves.

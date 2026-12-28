@@ -10,7 +10,7 @@ const mac = /Mac/.test(navigator.platform ?? ''); let wheel = '';
 addEventListener('wheel', e => { wheel = e.deltaMode || (!e.deltaX && Math.abs(e.deltaY) >= 100 && Number.isInteger(e.deltaY)) ? 'mouse' : 'trackpad'; }, { passive: true });
 
 export function createKeys(W) {
-  let moved = -99; addEventListener('mousemove', e => { if (W.input.locked && (e.movementX || e.movementY)) moved = performance.now()/1000; }, { passive: true });
+  let moved = -99; addEventListener('mousemove', e => { if ((W.input.locked || W.input.refused) && (e.movementX || e.movementY)) moved = performance.now()/1000; }, { passive: true });
   const D = {
     pointer: () => W.settings.pointer !== 'auto' ? W.settings.pointer : wheel || (mac ? 'trackpad' : 'mouse'),
     // 'pad', 'keys' (keyboard alone), 'trackpad' or 'mouse'

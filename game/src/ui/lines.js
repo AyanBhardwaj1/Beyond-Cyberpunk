@@ -2,7 +2,7 @@
 // Each key is an event from ENGINE.md, or one of the moments ui.js works out for itself (marked *).
 // once: only the first time in a sitting. wait: seconds before that key may speak again. odds: chance of speaking at all.
 export const LINES = {
-  start: { once: 1, text: ["Halflight, Teo here. It's wet, it's late, and you're my whole board tonight."] },
+  start: { once: 1, text: ["Teo here. Wet night, and you're my whole board."] },
   glide: { once: 1, text: ['There go the fins. I looked away for one second.'] },
   skim: { once: 1, text: ["That sign got dimmer and you got faster. I'm choosing not to do the maths."] },
   chain: { wait: 420, text: ["Five signs without touching the ground. The power company thinks you're weather.", 'Still going. I had to stand up to watch this.'] },          // * five skims in a row
@@ -31,8 +31,9 @@ export const RETURNS = ["I've got you. Breathe in. You're back where it was quie
 // Decides when he speaks: never over somebody else, never twice in a hurry.
 export function createRadio(W) {
   const next = {}, turn = {}; let quiet = 0, pending = null, clock = 0, fallen = 0, still = 0, dimmed = false, hurt = false, wasFight = false, downs = 0, links = 0, linkT = 0, paused = 0;
-  const say = text => W.emit('say', { who: 'Teo', text, secs: 1.6+text.length*.058 });
-  function moment(key) { const l = LINES[key]; if (!l || (next[key] ?? 0) > clock || pending) return; next[key] = l.once ? Infinity : clock+l.wait; pending = { key, age: 0 }; }
+  const say = text => W.emit('say', { who: 'Teo', text, secs: 1.1+text.length*.05 });
+  const TASK = new Set(['lowLight', 'lowHealth', 'spotted', 'wet', 'slam', 'blackout']);     // while a mission runs it has the radio, and only these may cut in
+  function moment(key) { const l = LINES[key]; if (!l || (W.story && key === 'start') || (W.story?.now && !TASK.has(key)) || (next[key] ?? 0) > clock || pending) return; next[key] = l.once ? Infinity : clock+l.wait; pending = { key, age: 0 }; }
   for (const k of ['skim', 'drain', 'blackout', 'relight', 'spotted', 'lost', 'parry', 'takedown']) W.on(k, () => moment(k));
   W.on('respawn', e => { if (e?.wet) moment('wet'); }); W.on('glide', e => { if (e?.on) moment('glide'); }); W.on('land', e => { if ((e?.speed ?? 0) > 26) moment('slam'); }); W.on('down', e => { if (e?.actor?.team === 'choir') downs++; }); W.on('skim', () => { links = linkT > 0 ? links+1 : 1; linkT = 3; if (links === 5) moment('chain'); });
   W.on('say', d => { quiet = Math.max(quiet, (d?.secs ?? 3)+(d?.who === 'Teo' ? 7 : 1)); }); W.on('pause', () => { paused = performance.now(); }); W.on('resume', () => { if (paused && performance.now()-paused > 9e4) moment('back'); });

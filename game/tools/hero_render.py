@@ -52,8 +52,6 @@ def strands(P, mat, radius, off=HO):                           # P: (strands, po
     n, k, _ = P.shape; p = place((P.reshape(-1, 3)+np.array(off))); h = bpy.data.hair_curves.new('hair'); h.add_curves([k]*n); h.points.foreach_set('position', p.astype(np.float32).ravel()); r = np.tile(radius*np.interp(np.linspace(0, 1, k), [0, .6, 1], [1, .9, .22]), n); h.points.foreach_set('radius', r.astype(np.float32)); h.materials.append(mat); o = bpy.data.objects.new('hair', h); sc.collection.objects.link(o)
 def hairmat(mel, red=.35): m = bpy.data.materials.new('hair'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); h = t.nodes.new('ShaderNodeBsdfHairPrincipled'); h.parametrization = 'MELANIN'; h.inputs['Melanin'].default_value = mel; h.inputs['Melanin Redness'].default_value = red; h.inputs['Roughness'].default_value = .28; h.inputs['Radial Roughness'].default_value = .45; h.inputs['Random Color'].default_value = .25; h.inputs['Random Roughness'].default_value = .2; o = t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(h.outputs[0], o.inputs[0]); return m
 # ---- the head
-_NK = ax(union(cone((0, 1.700, -.026), (0, 1.560, -.038), .0555, .0625), cone((.056, 1.728, -.022), (.013, 1.560, .024), .0110, .0095), cone((.036, 1.715, -.070), (.052, 1.570, -.062), .0240, .0300), ellipsoid((0, 1.636, .0315), (.0105, .0130, .0100)), k=.018))
-skinf = lambda p: smin(HEADF(p), _NK(p+HO), .018)             # head and neck in one skin; the collar hides where it ends
 def tint(v):                                                   # skin colour of every point
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; g = lambda c, r: np.exp(-((x-c[0])**2+(y-c[1])**2+(z-c[2])**2)/r**2); col = np.tile(V(.600, .372, .268), (len(v), 1))
     def mix(c, k): nonlocal col; k = np.clip(k, 0, 1)[:, None]; col = col*(1-k)+V(*c)*k
@@ -73,7 +71,7 @@ def eyeball(s):                                                # rings round the
     x = np.linspace(-.0118, .0128, 24); y = LOL(x)+.00025; L_ = np.stack([x, y, np.sqrt(np.maximum((ER+.0001)**2-x**2-y**2, 1e-6))], 1)*V(1, 1, 1)+EYE; v, t, n = tube(L_*V(s, 1, 1), .00042*np.sin(np.linspace(.25, 2.9, 24)), 8); p, n = place(v+HO, n); obj('tear', p, t, pbr('tear', (.60, .40, .36), .06, 0, 1), n)
     v, t = mesh(ellipsoid((-.0136, -.0018, .0062), (.0024, .0019, .0022)), (-.018, -.006, .002), (-.009, .003, .010), .0005); v = (v+EYE)*V(s, 1, 1); p = place(v+HO); obj('caruncle', p, t, pbr('car', (.56, .25, .21), .22, 0, .6))
 def head_parts():
-    st = float(os.environ.get('HEAD_STEP', .0011 if FACE else .0018)); v, t, n = own('skin', skinf, ((-.125, -.175, -.135), (.125, .125, .125)), st); v2 = v+HO; keep = COLLAR(v2) > -.012; t = t[keep[t].any(1)]; p, q = place(v2, n); o = obj('head', p, t, MATS[SKIN], q); paint(o, tint(v))
+    st = float(os.environ.get('HEAD_STEP', .0011 if FACE else .0018)); v, t, n = own('skin', SKINF, ((-.125, -.175, -.135), (.125, .125, .125)), st); v2 = v+HO; keep = COLLAR(v2) > -.012; t = t[keep[t].any(1)]; p, q = place(v2, n); o = obj('head', p, t, MATS[SKIN], q); paint(o, tint(v))
     for s in (1, -1): eyeball(s)
     K = float(os.environ.get('HAIR', 1 if FACE else .5)); r = np.random.default_rng(11); w = .000066/np.sqrt(K); hm = hairmat(.96, .22)
     for q in hair.strands(r, int(26000*K), int(16000*K)): strands(q, hm, w)

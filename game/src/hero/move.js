@@ -168,7 +168,7 @@ export function createMove(W, H, R) {
     fence(); keepSafe(); };
 
   // ---------------------------------------------------------------- the end of the district: the further out, the slower outwards, then no further
-  const limit = (i, lo, hi, soft) => { const out = p[i] > hi ? p[i]-hi : p[i] < lo ? p[i]-lo : 0; if (!out) return; const s = Math.sign(out), k = 1-Math.abs(out)/soft; if (v[i]*s > 0) v[i] = s*Math.min(v[i]*s, Math.max(0, k)*T.edge.v); if (k <= 0 && (p[i]-S.was[i])*s > 0) p[i] = S.was[i]; };
+  const limit = (i, lo, hi, soft) => { const out = p[i] > hi ? p[i]-hi : p[i] < lo ? p[i]-lo : 0; if (!out) return; const s = Math.sign(out), k = 1-Math.abs(out)/soft; if (v[i]*s > 0) v[i] = s*Math.min(v[i]*s, Math.max(0, k)*T.edge.v); const d = (p[i]-S.was[i])*s; if (k <= 0 && d > 0 && d < 3) p[i] = S.was[i]; };      // (a jump of metres is a teleport: leave it alone)
   function fence() { const b = W.city.bounds; if (b && !S.kin) { const soft = H.grounded ? T.edge.walk : T.edge.fly; limit(0, b[0], b[2], soft); limit(2, b[1], b[3], soft); } S.was[0] = p[0]; S.was[2] = p[2]; }
 
   // ---------------------------------------------------------------- falling into water or out of the world costs a moment, not a life

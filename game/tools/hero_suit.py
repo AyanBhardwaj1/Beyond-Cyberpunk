@@ -7,7 +7,8 @@ SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE = range(7)
 FILL = union(cone((.129, 1.318, .030), (.108, 1.140, .050), .0245, .0260), ellipsoid((.070, 1.105, -.004), (.062, .130, .074)), k=.03); CHEST = ellipsoid((.092, 1.434, .030), (.098, .098, .080), (0, .10, 0)); STERN = union(cone((0, 1.530, .030), (0, 1.440, .071), .018), cone((0, 1.440, .071), (0, 1.310, .072), .018), k=.01)
 _bell = lambda p: (np.sqrt(p[..., 0]**2+(p[..., 2]+.026)**2)-np.interp(p[..., 1], [1.50, 1.54, 1.575, 1.605, 1.640, 1.70], [.8, .260, .135, .0850, .0660, .0600]))*.55
 SLAB = lambda p: p@V(.34, .12, .93)-.2965                       # planes the breast muscles flat, as broad plates rather than balls
-FORM = ax(sm(sm(both(sm(sm(both(sm(TORSO, FILL, .026), SLAB, .034), CHEST, .016), STERN, .020), ax(NECK()), .030), _bell, .012), ARM, .024), sm(LEG, FOOT, .02), .030))
+TRUNK_ = sm(sm(both(sm(TORSO, FILL, .026), SLAB, .034), CHEST, .016), STERN, .020); TRUNK_ = both(sm(TRUNK_, ax(NECK()), .030), _bell, .012)
+FORM = ax(sm(sm(TRUNK_, ARM, .024), sm(LEG, FOOT, .02), .030))
 G = lambda g: grow(FORM, g)
 def front(pts, g, back=False, r=.0022, n=4):                   # raised panel: an outline seen from the front (|x|, y), laid on the body
     q = poly(spline(pts, n)); reg = lambda p: q(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); side = (lambda p: p[..., 2]+.012) if back else (lambda p: .0-p[..., 2]); f = both(both(G(g), reg, r), side, .004); f.reg = lambda p: np.maximum(reg(p), side(p)); return f
@@ -27,7 +28,7 @@ C2 = lambda *q: [r for p in q for r in ([p[:2]]*2 if len(p) > 2 else [p])]      
 add('chestU', C2((.0095, 1.528, 1), (.060, 1.538), (.118, 1.549, 1), (.176, 1.506, 1), (.183, 1.463, 1), (.120, 1.4525), (.060, 1.4560), (.0095, 1.468, 1)), .0050); add('chestL', C2((.0095, 1.4615, 1), (.060, 1.4495), (.120, 1.4460), (.183, 1.4565, 1), (.179, 1.420), (.163, 1.383, 1), (.112, 1.3530), (.062, 1.3440, 1), (.0095, 1.3600, 1)), .0050)
 up, dn = off(FORK, .0085)[1:].tolist(), off(FORK, -.0085)[1:].tolist(); low = tdeg([(80, 1.076), (66, 1.030), (45, .990), (22, .955)]); flip = lambda q: [(-x, y) for x, y in q[::-1]]
 PARTS.append(('ribs', trunk([(.0085, up[0][1]+.016)]+up+[up[-1]]+tdeg([(93, 1.140), (98, 1.20), (96, 1.29), (88, 1.365), (88, 1.365), (70, 1.352), (56, 1.337), (33, 1.327), (14, 1.332), (5.5, 1.346), (5.5, 1.346)]), .0046), ((0, 1.09, -.10), (.20, 1.39, .14)), .0032, PLATE))
-def tone(name, q, z=(-.10, .14)): P = np.array(q); PARTS.append((name, trunk([r for d in q for r in ([tdeg([d[:2]])[0]]*2 if len(d) > 2 else tdeg([d]))], .0042, .0016), ((0, P[:, 1].min()-.02, z[0]), (.20, P[:, 1].max()+.02, z[1])), .0028, PLATE))
+def tone(name, q, z=(-.10, .14)): P = np.array([d[:2] for d in q]); PARTS.append((name, trunk([r for d in q for r in ([tdeg([d[:2]])[0]]*2 if len(d) > 2 else tdeg([d]))], .0042, .0016), ((0, P[:, 1].min()-.02, z[0]), (.20, P[:, 1].max()+.02, z[1])), .0028, PLATE))
 tone('abs0', [(2.2, 1.2965, 1), (9.5, 1.2855), (24, 1.2430, 1), (2.2, 1.2415, 1)]); tone('abs1', [(2.2, 1.2350, 1), (26, 1.2350, 1), (31.5, 1.2220), (31.5, 1.1840, 1), (2.2, 1.1805, 1)]); tone('abs2', [(2.2, 1.1740, 1), (31.5, 1.1775, 1), (30.5, 1.1220, 1), (2.2, 1.1180, 1)])
 tone('abs3', [(2.2, 1.1115, 1), (30.5, 1.1155, 1), (28, 1.040), (18, .985), (2.2, .948, 1)])
 for i in range(4): y = lambda a, d, i=i: float(np.interp(a, [31, 44, 62, 84], [1.239, 1.205, 1.160, 1.118]))-.0125-.0365*i-d; a0 = 35.5; tone(f'side{i}', [(a0, y(a0, 0), 1), (44, y(44, 0)), (62, y(62, 0)), (82-3*i, y(82-3*i, 0), 1), (80-3*i, y(80-3*i, .029), 1), (62, y(62, .029)), (44, y(44, .029)), (a0, y(a0, .029), 1)])

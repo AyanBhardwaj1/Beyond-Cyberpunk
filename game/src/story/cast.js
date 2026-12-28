@@ -27,9 +27,11 @@ export function createCast(W, X) {
   C.free = a => { live.delete(a); if (a.gone) return; let1(a); a.scripted = false; if (a.team === 'civ') { a.n.plan = 'stand'; a.n.stay = 6; a.n.planT = 0; a.n.scared = 0; a.n.doing = 'look'; if (!W.ai.civs.list.includes(a)) W.ai.civs.list.push(a); } };
   C.remove = a => { live.delete(a); if (C.carried === a) C.carried = null; if (C.falling === a) C.falling = null; if (!a.gone) W.ai.remove(a); };
 
-  C.hang = (a, p, yaw = 0) => { a.scripted = true; live.set(a, { how: 'hang', p: [...p], yaw, t: Math.random()*4 }); };
+  // back to standing somewhere, whatever happened to them before
+  C.put = (a, p, { yaw = 0, doing = 'idle' } = {}) => { if (C.carried === a) C.carried = null; if (C.falling === a) C.falling = null; live.delete(a); a.hidden = false; a.scripted = true; C.stop(a); let1(a); const g = floor(p, 1.5, 6); a.p[0] = p[0]; a.p[1] = g ? g.p[1]+.02 : p[1]; a.p[2] = p[2]; a.yaw = yaw; a.m.face = null; a.grounded = true; a.n.doing = doing; return a; };
+  C.hang = (a, p, yaw = 0) => { a.hidden = false; a.scripted = true; live.set(a, { how: 'hang', p: [...p], yaw, t: Math.random()*4 }); };
   C.drop = (a, { ground, push = [0, 0, 0], least = 8, most = 27, late } = {}) => { live.set(a, { how: 'fall', v: 1.5, x: push[0], z: push[2], t: 0, ground: ground ?? floor(a.p, 0)?.p[1] ?? 0, least, most, late, spin: (Math.random()-.5)*1.6 }); C.falling = a; a.grounded = false; W.emit('noise', { p: a.p, loud: .3, kind: 'cry' }); };
-  C.carry = a => { const s = live.get(a); live.set(a, { how: 'carry', t: 0, sx: 0, sz: 0, sy: s?.how === 'fall' ? -s.v*.045 : 0, still: 0, y0: a.p[1] }); if (C.falling === a) C.falling = null; C.carried = a; a.grounded = false; };
+  C.carry = a => { a.hidden = false; const s = live.get(a); live.set(a, { how: 'carry', t: 0, sx: 0, sz: 0, sy: s?.how === 'fall' ? -s.v*.045 : 0, still: 0, y0: a.p[1] }); if (C.falling === a) C.falling = null; C.carried = a; a.grounded = false; };
   C.lay = (a, p, yaw) => { if (C.carried === a) C.carried = null; live.delete(a); let1(a); if (p) { a.p[0] = p[0]; a.p[1] = p[1]; a.p[2] = p[2]; } if (yaw !== undefined) a.yaw = yaw; solid.push(a.p, a.r, a.h); a.grounded = true; };
 
   C.update = dt => {

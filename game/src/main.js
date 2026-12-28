@@ -14,24 +14,29 @@ import { createFx } from './fx/fx.js';
 import { createSound } from './sound/sound.js';
 import { createUI } from './ui/ui.js';
 const canvas = document.getElementById('view'), W = { time: 0, dt: 0, frame: 0, slow: 1, freeze: 0, actors: [], state: 'title', settings: { scale: 0, quality: 'auto' }, cam: { p: [0, 3, 0], dir: [0, 0, 1], fov: 1.05, near: .12, far: 900, roll: 0, vp: m4.id(), inv: m4.id() }, stats: { fps: 60, ms: 16, scale: 1 } };
-events(W);
+for (const n of ['life', 'foes', 'gear', 'story']) W[n] = { update() {} }; events(W);
 async function boot() {
   const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; W.post = createPost(G);
   { const d = Math.min(devicePixelRatio || 1, 2); W.stats.scale = Math.min(1, Math.sqrt(1.5e6/(innerWidth*innerHeight*d*d))); }      // start near the pixel budget, then adapt
   W.input = createInput(canvas, { onClick: () => W.emit('click'), playing: () => W.state === 'play', onLock: l => W.emit('lock', l) }); W.ui = createUI(W); W.light = createLight(W);
-  W.figures = await createFigures(W, load); W.city = await createCity(W, load); W.fx = await createFx(W, load); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); W.emit('ready');
+  W.figures = await createFigures(W, load); W.city = await createCity(W, load); W.fx = await createFx(W, load); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); await extras(load); W.emit('ready');
   if (!window.__manual) requestAnimationFrame(tick);
+}
+// systems the game can run without: one that fails to load or start is left out, and says so
+async function extras(load) {
+  const parts = { life: import('./life/life.js'), foes: import('./foes/foes.js'), gear: import('./gear/gear.js'), story: import('./story/story.js') }; for (const n in parts) parts[n].catch(() => {}); 
+  for (const n in parts) { try { W[n] = await (await parts[n])['create'+n[0].toUpperCase()+n.slice(1)](W, load); } catch (e) { console.warn(`${n} is not running: ${e.message}`); } }
 }
 export function size() { const q = W.stats.scale, d = Math.min(devicePixelRatio || 1, 2), w = Math.max(320, Math.round(innerWidth*d*q)), h = Math.max(180, Math.round(innerHeight*d*q)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; W.post.resize(w, h, 4); } }
 // one simulation step. hit-stop sets W.freeze (seconds), slow motion sets W.slow (1 = normal)
 export function step(real) {
   W.input.update(real); if (W.freeze > 0) W.freeze -= real; const dt = W.dt = W.state === 'play' ? real*W.slow*(W.freeze > 0 ? .02 : 1) : 0; W.time += W.state === 'pause' ? 0 : dt || real*.5; W.frame++;
-  W.city.update(dt); if (dt) { W.ai.update(dt); W.hero.update(dt); W.combat.update(dt); } W.fx.update(W.state === 'pause' ? 0 : dt || real*.5); W.light.update(dt); W.hero.camera(real); W.sound.update(real); W.ui.update(real);
+  W.city.update(dt); if (dt) { W.life.update(dt); W.ai.update(dt); W.foes.update(dt); W.hero.update(dt); W.gear.update(dt); W.combat.update(dt); W.story.update(dt); } W.fx.update(W.state === 'pause' ? 0 : dt || real*.5); W.light.update(dt); W.hero.camera(real); W.sound.update(real); W.ui.update(real);
 }
 export function render() {
   size(); const c = W.cam, f = v3.norm(c.dir); let up = [0, 1, 0]; if (c.roll) { const r = v3.norm(v3.cross(f, up)), u = v3.cross(r, f); up = v3.add(v3.mul(u, Math.cos(c.roll)), v3.mul(r, Math.sin(c.roll))); }
   const view = m4.view(c.p, f, up); m4.mul(m4.perspective(c.fov, canvas.width/canvas.height, c.near, c.far), view, c.vp); m4.inv(c.vp, c.inv = m4.inv(c.vp)); const right = [view[0], view[4], view[8]], top = [view[1], view[5], view[9]];
-  W.city.prepare?.(c); W.post.begin(); W.city.draw(c.vp, c); W.figures.draw(c.vp, W.actors); W.fx.draw(c.vp, right, top); W.post.resolve(); W.city.after?.(c); W.fx.after?.(c); W.post.finish({ time: W.time, exposure: W.cam.exposure ?? 1.5, bloom: .13, vignette: .42, saturation: 1.08, ...W.grade });
+  W.city.prepare?.(c); W.post.begin(); W.city.draw(c.vp, c); W.life.draw?.(c.vp, right, top); W.figures.draw(c.vp, W.actors); W.foes.draw?.(c.vp, right, top); W.gear.draw?.(c.vp, right, top); W.life.glow?.(c.vp, right, top); W.foes.glow?.(c.vp, right, top); W.gear.glow?.(c.vp, right, top); W.fx.draw(c.vp, right, top); W.post.resolve(); W.city.after?.(c); W.fx.after?.(c); W.post.finish({ time: W.time, exposure: W.cam.exposure ?? 1.5, bloom: .13, vignette: .42, saturation: 1.08, ...W.grade });
 }
 let last = 0, acc = 16; const seen = new Set(); function tick(t) { requestAnimationFrame(tick); try { frame(t); } catch (e) { if (!seen.has(e.message)) { seen.add(e.message); console.error(e); } } }
 function frame(t) { const real = clamp((t-last)/1000, .001, .05); last = t; const t0 = performance.now(); step(real); render(); acc += (real*1000-acc)*.05; W.stats.fps = 1000/acc; W.stats.ms = performance.now()-t0; autoScale(real); }

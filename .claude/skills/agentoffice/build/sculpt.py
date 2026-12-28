@@ -15,14 +15,14 @@ def grad(f, v, e): n = np.stack([f(v+e*np.eye(3)[i])-f(v-e*np.eye(3)[i]) for i i
 def fit_to(f, v, e, it=2):
     for _ in range(it): v = v-grad(f, v, e)*np.clip(f(v), -e*2, e*2)[:, None]*.85
     return v
-def reduce_(v, t, target, keep=None, factor=.012):
-    """Quadric decimation with Blender. keep: 0..1 per vertex, 1 keeps the most detail."""
+def reduce_(v, t, target, size=None, factor=.008):
+    """Quadric decimation with Blender. size: wanted edge length per vertex, so faces can be fine at the eyes and coarse under the hair."""
     if len(t) <= target: return v, t
     import bpy
     me = bpy.data.meshes.new('d'); me.from_pydata(v.tolist(), [], t.tolist()); o = bpy.data.objects.new('d', me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = target/len(t)
-    if keep is not None:
-        g = o.vertex_groups.new(name='k'); q = np.round(np.clip(1-keep, 0, 1)*20).astype(int)
-        for i in range(21): j = np.where(q == i)[0]; len(j) and g.add(j.tolist(), i/20, 'REPLACE')
+    if size is not None:
+        g = o.vertex_groups.new(name='k'); q = np.round((1-size.min()/size)*40).astype(int)
+        for i in range(41): j = np.where(q == i)[0]; len(j) and g.add(j.tolist(), i/40, 'REPLACE')
         m.vertex_group = 'k'; m.vertex_group_factor = factor
     g = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); g.calc_loop_triangles(); a = np.empty(len(g.vertices)*3); g.vertices.foreach_get('co', a); b = np.empty(len(g.loop_triangles)*3, np.int32); g.loop_triangles.foreach_get('vertices', b)
     bpy.data.objects.remove(o); return a.reshape(-1, 3), b.reshape(-1, 3)

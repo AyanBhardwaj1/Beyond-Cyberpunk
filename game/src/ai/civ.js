@@ -8,7 +8,7 @@ export function createCivs(X) {
   C.setup = a => { const n = a.n; n.scared = 0; n.doing = 'idle'; n.doT = 0; n.plan = ''; n.planT = 0; n.thank = false; n.scared0 = 0; };
   const spot = (r0, r1, from, y) => { for (let k = 0; k < 10; k++) { const p = pick(stops), d = flat(p, from); if (d > r0 && d < r1 && Math.abs(p[1]-y) < 16) return p; } return null; };
   function plan(a) { // what next
-    const n = a.n, r = rand(); n.planT = 0; n.doing = 'idle'; a.m.face = null; if (r < .60) { const p = spot(12, 58, a.p, a.p[1]); if (p) { n.plan = 'walk'; const o = nav.around(p, 0, 2.4, rand, walk.node(a)); const g = o >= 0 ? nav.pos(o) : p; walk.go(a, g[0], g[1], g[2], T.walk*(.85+(n.seed%10)*.035), .8); return; } }
+    const n = a.n, r = rand(); n.planT = 0; n.doing = 'idle'; n.sat = false; n.wall = n.spot = null; a.m.face = null; if (r < .60) { const p = spot(12, 58, a.p, a.p[1]); if (p) { n.plan = 'walk'; const o = nav.around(p, 0, 2.4, rand, walk.node(a)); const g = o >= 0 ? nav.pos(o) : p; walk.go(a, g[0], g[1], g[2], T.walk*(.85+(n.seed%10)*.035), .8); return; } }
     if (r < .84) { for (let i = 0; i < 9; i++) { const c = nav.around(a.p, 2, 20, rand, walk.node(a)); if (c >= 0 && nav.sheltered(c)) { n.plan = 'shelter'; const g = nav.pos(c); walk.go(a, g[0], g[1], g[2], T.walk*1.25, .5); n.stay = 9+rand()*14; return; } } }
     n.plan = 'stand'; n.stay = 3+rand()*6; walk.stop(a); n.doing = rand() < .4 ? 'rain' : 'look';
   }
@@ -29,7 +29,7 @@ export function createCivs(X) {
     if (dh > 60) n.watched = 0; else if (dh < 4 && H.grounded) { q[0] = H.p[0]; q[1] = H.p[1]+1.5; q[2] = H.p[2]; brain.look(a, q, .5); if (!n.greeted && !(H.crouch)) { n.greeted = true; n.watched = 1; if (rand() < .6) say(a, 'civ_watch', 0); } }
     const b = city.blockAt(a.p); if (b && b.power < .25) { if (!n.inDark) { n.inDark = true; n.startle = .7; n.wary = 12; say(a, 'civ_dark', 0); a.m.speed *= .7; } } else n.inDark = false;
     for (const g of brain.groups) if (!g.asleep && g.near < 90) for (const o of g.list) if (!o.dead && flat(o.p, a.p) < 4.5) { brain.look(a, o.p, .4); n.wary = 2; if (walk.done(a)) plan(a); else a.m.speed = T.wary*1.2; }      // give the Choir room
-    if (n.plan === 'walk') { if (walk.done(a)) plan(a); else if (rand() < dt*.012) say(a, 'civ_walk', 0); } else if (n.plan === 'shelter') { if (walk.done(a)) { if (n.doing !== 'shelter') { n.doing = 'shelter'; n.planT = 0; } if (n.planT > n.stay) plan(a); } } else if (n.planT > (n.stay ?? 0)) plan(a);
+    if (n.plan === 'walk') { if (walk.done(a)) plan(a); else if (rand() < dt*.012) say(a, 'civ_walk', 0); } else if (n.plan === 'shelter') { if (walk.done(a)) { if (!n.sat) { n.sat = true; const w = brain.wallNear(a); if (w && flat(w.p, a.p) < 4) { n.wall = w.yaw; n.spot = w.p; walk.go(a, w.p[0], w.p[1], w.p[2], T.walk, .2); return; } } if (n.wall !== null) a.m.face = n.wall; if (n.doing !== 'shelter' && n.doing !== 'sit') { n.doing = n.wall !== null && n.seed%5 < 2 ? 'sit' : 'shelter'; n.planT = 0; } if (n.planT > n.stay) plan(a); } } else if (n.planT > (n.stay ?? 0)) plan(a);
   };
   // keep a few people around the hero, always arriving and leaving out of sight
   C.update = dt => {

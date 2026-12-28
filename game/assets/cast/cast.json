@@ -1511,9 +1511,9 @@
   },
   "choir_lantern": {
    "file": "choir_lantern.bin",
-   "bytes": 493412,
-   "vertices": 11629,
-   "triangles": 13982,
+   "bytes": 493492,
+   "vertices": 11631,
+   "triangles": 13984,
    "height": 2.0878,
    "bones": [
     "root",
