@@ -60,7 +60,8 @@ def upgrade(path, id, m, bones, parent, wrong_hands=False):
         put(sel, [(hb, np.where(th, 1-wt, np.where(wrist, 1-fi, 1-w1))), (np.where(th, B['thu'+n], np.where(wrist, fb, b1)), np.where(th, wt, np.where(wrist, fi, w1*(1-w2)))), (np.where(wrist, 0, b2), np.where(wrist, 0, w1*w2))])
         for f, pts in zip(FING, F): J[f+'1'+n], J[f+'2'+n] = pts[0], pts[1]
         J['thu'+n] = t0; sel = ((a['m'] == PANTS) | (a['m'] == SHOE)) & (p[:, 0]*s >= 0); q = p[sel]; hip, knee, ank = V(s*.085, .545, 0), V(s*.114, .535, .435), V(s*.110, .100, .400); J['thigh'+n], J['shin'+n], J['foot'+n] = hip, knee, ank
-        ws = ss(-.055, .055, (knee[1]-q[:, 1])-(knee[2]-q[:, 2])); wh = ss(-.02, .12, q[:, 2]-hip[2])*np.maximum(ss(.0, .05, np.abs(q[:, 0])), ss(.14, .20, q[:, 2])); wf = np.where(a['m'][sel] == SHOE, 1, ss(.150, .100, q[:, 1])*0); o = np.ones(len(q), int)
+# trunk, thigh and shin share the skin along the line that halves the angle between them, so that hips and knees stay round when somebody stands up
+        ws = ss(-.085, .085, (knee[1]-q[:, 1])-(knee[2]-q[:, 2])); wh = ss(-.085, .105, (q[:, 2]-hip[2])-(q[:, 1]-hip[1]))*np.maximum(ss(.0, .05, np.abs(q[:, 0])), ss(.14, .20, q[:, 2])); wf = np.where(a['m'][sel] == SHOE, 1, ss(.150, .100, q[:, 1])*0); o = np.ones(len(q), int)
         put(sel, [(np.where(ws > .5, B['foot'+n], B['root'])*o, np.where(ws > .5, wf, (1-wh)*(1-ws))), (o*B['thigh'+n], (1-ws)*np.where(ws > .5, 1, wh)*(1-wf)), (o*B['shin'+n], ws*(1-wf))])
     for mat in (CHAIR, FRAME): sel = a['m'] == mat; low = p[sel][:, 1] < .33; put(sel, [(np.where(low, B['base'], B['chair']), 1.)])
     J['chair'] = V(0, .43, -.05); J['base'] = V(0, 0, 0); J['mug'] = CUP

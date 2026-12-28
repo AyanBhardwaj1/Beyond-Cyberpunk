@@ -1,4 +1,4 @@
-# For everyone building Beyond: Halflight
+# For everyone building Beyond: Cyberpunk
 
 1. Read `game/DESIGN.md` (the originality rule is absolute: no names, looks, symbols, gadgets, scenes or music from any existing comic, show, film or game), then `game/ENGINE.md` (the contract), then your own brief here.
 2. Change only the paths you own. The game must run after every save you make: other people test against the same folder. Work in a copy (`*.wip.js`) for risky changes and swap it in when it runs.
@@ -15,7 +15,7 @@ The user watches the real work in a 3D office. Page slug: `b26b9cc0-7e43-41fe-aa
 Load the tools with ToolSearch: `select:mcp__claude-artifacts__db_get,mcp__claude-artifacts__db_write`. If you have no such tools, skip reporting.
 First report: `db_get` your document. If it does not exist, `db_write` op `set` without `ifVersion`; if it does, op `set` with `ifVersion` from what you read. Later: read it, then op `update` with `ifVersion`. If the version changed, read again and resend once. Write only your own document, one write every two minutes at most.
 ```json
-{"id":"<desk>","agent":"<your name>","title":"","team":"","level":"lead|engineer","reportsTo":"chief or a desk","role":"","project":"Beyond: Halflight",
+{"id":"<desk>","agent":"<your name>","title":"","team":"","level":"lead|engineer","reportsTo":"chief or a desk","role":"","project":"Beyond: Cyberpunk",
  "state":"working|done|blocked|waiting|reviewing","task":"one line","detail":"a sentence or two","progress":0,"blocker":"","next":"",
  "log":[{"at":"UTC ISO time","text":"what happened"}],"subs":[{"name":"","task":"","state":"working"}],"screen":"blocks|path|pulse|radar|waves|chart|code",
  "say":{"hello":["a greeting in your own voice"],"chats":[["a question about your work",["your real answer"]]]},"updatedAt":"UTC ISO time"}

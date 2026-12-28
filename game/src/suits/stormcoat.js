@@ -45,7 +45,7 @@ const clips = {
 const m = (o, q) => ({ by, active: .07, arc: 1.3, lift: 0, ...o, ...q }), light = { kind: 'light', effect: 'stagger', windup: .105, recover: .27, free: .075, reach: 1.40, damage: 10.5, push: 3.6, stun: .72 }, heavy = { kind: 'heavy', effect: 'down', windup: .18, recover: .36, free: .12, reach: 1.45, damage: 21, push: 6, lift: 2.4, stun: 1.4, arc: 1.5 };
 
 export default async X => {
-  const { W, H, C } = X, draw = await X.part('draw'), T = await X.part('throws'), areas = await X.part('areas'), bolts = await X.part('bolts'), S = W.city.solid, coat = (await X.part('cloth')).make([1, 2, 3, 4].map(i => ({ names: [`tail${i}A`, `tail${i}B`], tip: .36, back: .03, free: i === 2 || i === 3 })), { g: 9.5, air: 2.9, pair: .10, floor: true }); let on = false, act = null, rod = null;
+  const { W, H, C } = X, draw = await X.part('draw'), T = await X.part('throws'), areas = await X.part('areas'), bolts = await X.part('bolts'), S = W.city.solid, coat = (await X.part('cloth')).make([1, 2, 3, 4].map(i => ({ names: [`tail${i}A`, `tail${i}B`], tip: .36, back: .03, free: i === 2 || i === 3 })), { g: 9.5, air: 2.9, lift: .5, pair: .10, floor: true }); let on = false, act = null, rod = null;
   // who is wet: under the open sky while it rains, or for eight seconds after his hands were on them
   const soaked = new WeakMap(), o = [0, 0, 0], UP = [0, 1, 0], rain = () => typeof W.fx?.rain === 'number' ? W.fx.rain : .6, sky = p => { o[0] = p[0]; o[1] = p[1]+2.1; o[2] = p[2]; return !S.cast(o, UP, 40); }, wet = e => (soaked.get(e) ?? -99) > W.time || rain() > .15 && sky(e.p), soak = e => { soaked.set(e, W.time+8); };
   // from one to the next, the nearest wet one each time, each once

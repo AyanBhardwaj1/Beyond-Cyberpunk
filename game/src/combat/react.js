@@ -9,6 +9,12 @@ export const standing = a => !a.act || !a.act.react || UP[a.act.name] === 1;
 export const lying = a => a.act?.name === 'lying', pinned = a => a.act?.pinned === true;
 const floored = a => a.act?.name === 'lying' || a.act?.name === 'splat';
 
+// where the limb that strikes is, sideways of the middle of whoever it meets, and how high. Asked at contact, only for a blow he makes himself with one hand or foot
+const LIMB = { handR: ['handR', 'handL'], handL: ['handL', 'handR'], footR: ['footR', 'footL'], elbowR: ['foreR', 'foreL'], kneeR: ['shinR', 'shinL'] }, met = { side: 0, up: 0, on: false };
+const limbAt = (from, to, o, dx, dz) => { met.on = false; const act = from?.act, b = from?.body, n = LIMB[act?.move?.limb]; if (!n || !b || act.name !== o.move) return met; const j = b.index[n[act.mirror ? 1 : 0]]; if (j === undefined) return met; b.evaluate();
+  const c = Math.cos(from.yaw), s = Math.sin(from.yaw), k = from.scale ?? 1, lx = b.wp[j*3]*k, lz = b.wp[j*3+2]*k, x = from.p[0]+lx*c+lz*s-to.p[0], z = from.p[2]+lz*c-lx*s-to.p[2]; if (x*x+z*z > .55*.55) return met;      // still on its way (a leap): the middle will do
+  met.side = clamp(z*dx-x*dz, -.24, .24); met.up = from.p[1]+b.wp[j*3+1]*k-to.p[1]; met.on = true; return met; };
+const SPOT = { high: .82, mid: .64, low: .18 };      // where a blow meets the body, in parts of its height
 export function createReact(W, C) {
   C.numb = 0;
   const weightOf = a => a.weight ?? FIGURES[a.figure]?.weight ?? 1, isHero = a => a === W.hero;
@@ -18,7 +24,7 @@ export function createReact(W, C) {
   const machine = {}, tellFoe = (a, name, secs, dx, dz, speed) => { a.foe.react?.(name, secs, dx, dz, speed); return machine; };
   C.react = (a, name, secs, dx = 0, dz = 0, face) => { if (a.foe) return tellFoe(a, name, secs, dx, dz);
     const old = a.act, front = FALLS[name] && (face ?? old?.face ?? 1) < 0; a.act = { react: true, name, clip: name === 'hurt_right' ? 'hurt_left' : front ? name+'_front' : name, mirror: name === 'hurt_right', face: face ?? old?.face ?? 1, aim: undefined, t: 0, secs: secs ?? REACTIONS[name].secs, dx, dz, y0: old?.react && old.y0 !== undefined && !a.grounded ? old.y0 : a.p[1], free: false, gravity: undefined, bowl: null, line: null, still: false };
-    a.seams = a.seams0 ?? 1; a.state = isHero(a) ? 'down' : name; C.pose.start(a, a.act, (name === 'lying' || name === 'out' ? .12 : name === 'rise' ? .1 : .05)*(a.figure === 'choir_lantern' ? 2 : 1)); return a.act;   // the tall lamp swings after them instead of snapping over
+    a.seams = a.seams0 ?? 1; a.state = isHero(a) ? 'down' : name; C.pose.start(a, a.act, (name === 'lying' || name === 'out' ? .12 : name === 'rise' || name === 'swung' ? .1 : .05)*(a.figure === 'choir_lantern' ? 2 : 1)); return a.act;   // the tall lamp swings after them instead of snapping over
   };
   const side = (a, dx, dz) => { const r = wrap(Math.atan2(-dx, -dz)-a.yaw); return Math.abs(r) < .9 ? 'hurt_front' : Math.abs(r) > 2.25 ? 'hurt_back' : r > 0 ? 'hurt_left' : 'hurt_right'; };
   // place: high, mid or low. force: 0..1. The clip gives the direction in four steps; the exact direction and the place are laid over it by pose.js
@@ -30,6 +36,7 @@ export function createReact(W, C) {
   // ---- one hit on a Choir member (or civilian, who are only ever pushed). o: { move, damage, push, lift, stun, kind, effect, beat, p }
   C.strike = (from, to, o, dx, dz) => {
     if (to.dead || to.act?.name === 'held' || to.act?.name === 'hoisted') return false; if (to.foe) return to.foe.struck?.(from, o, dx, dz) ?? false;
+    const own = to.crew?.struck?.(from, o, dx, dz); if (own !== undefined) return own;      // true: it met them, false: it did not. undefined: the usual rules
     const w = weightOf(to), beat = o.beat ? 1.5 : 1, heavy = o.kind !== 'light', floor = floored(to); let dmg = (o.damage ?? 0)*beat*(o.scale ?? 1); const stun = (o.stun ?? .4)*(o.beat ? 1.25 : 1);
     if (to.team !== 'choir') { to.v[0] += dx*2; to.v[2] += dz*2; return false; }
     // heavy figures keep going through light hits until their balance is gone
@@ -38,19 +45,20 @@ export function createReact(W, C) {
     const limit = Math.max(FIGURES[to.figure]?.poise ?? 0, (to.firm ?? 0)*3); to.poise = (to.poise ?? 0)+stun*(heavy ? 1.1 : .55)*(from === W.hero ? from.suit?.breaks ?? 1 : 1); const firm = limit > 0 && to.poise < limit && !(to.act?.react && UP[to.act.name] && to.act.name !== 'rise') && o.effect !== 'pin' || (numb > .55 && to.act?.move && to.act.left > 0);
     if (firm) dmg *= .85; if (to.act?.react && (to.act.name === 'dazzled' || to.act.name === 'parried')) dmg *= 1.25;
     to.hp -= dmg; to.flash = heavy ? .20 : .11; to.hurtAt = W.time; if (from === W.hero) to.alert = Math.max(to.alert ?? 0, 1);
-    const p = o.p ?? [to.p[0]-dx*(to.r ?? .34), to.p[1]+(o.low ? .3 : (to.h ?? 1.72)*.68), to.p[2]-dz*(to.r ?? .34)], out = to.hp <= 0;
+    const q = o.p ? met : limbAt(from, to, o, dx, dz), off = !o.p && q.on ? q.side : 0, tall = to.h ?? 1.72, usual = tall*(o.low ? .18 : SPOT[o.place] ?? .68), rim = Math.sqrt(Math.max(.01, (to.r ?? .34)**2-off*off)),
+      p = o.p ?? [to.p[0]-dx*rim-dz*off, to.p[1]+(q.on ? clamp(q.up, usual-tall*.16, usual+tall*.12) : usual), to.p[2]-dz*rim+dx*off], out = to.hp <= 0;      // on the skin, not inside the chest
     if (out) { to.dead = true; to.hp = 0; } let e = o.effect ?? 'stagger'; if (out && (e === 'stagger' || e === 'trip')) e = 'down';
     if (firm && !out) { if (heavy || !to.act) C.shove(to, dx, dz, (o.push ?? 0)*.35/w); if (heavy && !(to.act?.move)) C.stagger(to, .35, dx, dz, o.place, .4); }
     else {
       if (limit) to.poise = 0;
       if (e === 'pin') { to.v[0] = to.v[2] = 0; const r = C.lay(to, out, dx, dz, undefined, out ? 'asleep' : undefined); if (!out) { r.pinned = true; r.secs = .5; to.stun = .9; } }
-      else if (e === 'stagger' && !floor && to.grounded !== false) { to.v[0] = dx*(o.push ?? 2)/w; to.v[2] = dz*(o.push ?? 2)/w; C.stagger(to, stun/Math.sqrt(w), dx, dz, o.place, clamp((o.damage ?? 10)/22, .3, 1)); }
+      else if (e === 'stagger' && !floor && to.grounded !== false) { to.v[0] = dx*(o.push ?? 2)/w; to.v[2] = dz*(o.push ?? 2)/w; C.stagger(to, stun/Math.sqrt(w), dx, dz, o.place, clamp(.16+(o.damage ?? 10)/26, .3, 1)); }
       else if (e === 'trip' && to.grounded !== false && limit === 0) { to.v[0] = dx*1.6; to.v[2] = dz*1.6; to.stun = stun; C.react(to, 'tripped', .5, dx, dz, 1).aim = Math.atan2(-dx, -dz); }
       else if (e === 'trip') { to.v[0] = dx*2/w; to.v[2] = dz*2/w; C.stagger(to, stun/Math.sqrt(w), dx, dz, 'low', .7); }
       else if (e === 'launch' || (e === 'stagger' && !floor)) { const r = C.throwBody(to, o.push ?? 1, Math.max(o.lift ?? 3, 2.6), dx, dz); r.float = .5; }
       else C.throwBody(to, Math.max(o.push ?? 4, out ? 4.5 : 0), o.lift ?? 2.5, dx, dz, e === 'fling' || out);
     }
-    if (to.act?.react) { to.act.by = from; to.act.vault = o.over === true; } C.impact(from, to, o, p, dx, dz, dmg, out);
+    if (to.act?.react) { if (off && to.act.force) to.act.twist = clamp(off/.16, -1, 1); to.act.by = from; to.act.at = p; to.act.vault = o.over === true; } C.impact(from, to, o, p, dx, dz, dmg, out);
     if (out) C.finish(to, from, p);
     return true;
   };
@@ -72,6 +80,8 @@ export function createReact(W, C) {
 
   C.advanceReact = (a, dt) => {
     const r = a.act, n = r.name; r.t += dt; if (r.aim !== undefined) a.yaw += wrap(r.aim-a.yaw)*Math.min(1, dt*16);
+    if (n === 'swung' && W.hero?.act?.target !== a) { C.lay(a, false, r.dx, r.dz); return; }         // he was taken out of the throw (respawn, a scene): nobody holds them any more
+    if (r.keeper && W.hero?.act !== r.keeper) { C.lay(a, false, r.dx, r.dz); return; }                // the same for a takedown. Others who hold people (snare, scenes) set no keeper and are left alone
     if (n === 'held' || n === 'hoisted' || n === 'swung') return;                                   // the takedown places them
     if (n === 'hanging') { hang(a, r, dt); return; }
     if (n === 'out' && r.still) return;

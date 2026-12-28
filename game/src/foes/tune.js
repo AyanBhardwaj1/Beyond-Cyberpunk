@@ -20,7 +20,7 @@ export const MOVES = {
   cradle_set: { by: ['cradle'], windup: 1.6, swing: .34, active: .08, recover: .6, reach: 1.75, arc: 3.2, range: [0, 16], step: 0, damage: 19, push: 8, lift: 3, stun: .7, kind: 'heavy', parry: 'no' },
 };
 export const TUNE = {
-  cradle: { lock: 64, rise: 1.34, first: 1.6, turn: .908, near: 3.1, far: 8.8, meet: 2.8, every: [3.1, 3.6, 2.3], lift: [9, 11, 7.5], linger: 3.4, slew: 1.5, knocks: 3, top: 14.42, falls: 6 },
+  cradle: { lock: 64, rise: 1.34, first: 1.6, turn: .908, near: 3.2, wide: [1.5, 1.4], far: 8.8, meet: 2.8, slide: .9, rim: 3.2, every: [3.1, 3.6, 2.3], lift: [9, 11, 7.5], linger: 3.4, slew: 1.5, knocks: 3, top: 14.42, falls: 6 },
   conductor: { hp: 540, borders: [.68, .36], bpm: [96, 108, 132], closed: .30, open: 1.25, breath: 3, parried: 4, perfect: 6, circle: 2.7, lamp: 24, dark: 13, chord: 3, fallen: 9, hang: 10, catch: 1.6, saves: 3 },
   needle: { hp: 270, side: .55, top: 1.5, open: 1.5, over: 2, crawl: 2.6, quick: 6.2, zip: 21, range: 46, sight: 32, angle: .24, rest: [1.2, 2.1], shots: 3, pull: 27, dazed: [2.6, 3.4], stays: 90 },
   mule: { hp: 330, plate: 46, thick: .10, bare: 1.1, open: 1.7, walk: 2.3, stalk: 3.4, turn: 1.7, charge: 14.5, run: 21, range: 24, angle: .30, rest: [.9, 1.8], dazed: 3.8, parried: [2.2, 3.2], patience: 2.0, stays: 90 },
@@ -29,6 +29,7 @@ export const TUNE = {
 export const WORDS = {
   cradle: {
     p1: ['Person on the edge. Stay where you are. I am building you a floor.', 'Floor one. Floor two. Mind the gap.'], p2: ['Orders lost. Continuing with the last good ones.', 'I will hold the floors apart. Nobody is to go near the edge.'], p3: ['No more orders. Forty people. I counted thirty-one.', 'I am still listening. Is there anyone?'],
+    pull: 'Pull up to the light',
     lift: ['I have you in sight. Do not jump.', 'Basket coming down.', 'Step in, please.'], grab: ['There. I have you.', 'One person. Going down.'], put: ['You are safe here. Please wait for the others.'], set: ['Setting a floor. Stand clear.', 'Mind your heads.'], loose: ['That was holding something.', 'I do not need that to lift.'], fetch: ['Falling. Falling. I have you.'], under: ['There is a floor under you.', 'Floor here. Step on.'],
     knock: ['One.', 'Two. I hear you.', 'Three knocks. That is the call. Everyone is down?'], end: ['Then I can set the hook down. Thank you for telling me.'] },
   conductor: {

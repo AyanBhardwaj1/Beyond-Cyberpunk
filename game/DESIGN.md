@@ -6,8 +6,8 @@
 Everything here is ours: names, silhouettes, symbols, colours, story, music, levels. Do not
 reference, imitate or lightly rename characters, logos, costumes, gadgets, villains, scenes or
 plots from any existing comic, show, film or game. When a design starts to feel like a known
-character, change its shape, its colours and its reason for existing. Pointed helmet fins and wings are
-part of our hero; a bat emblem, scalloped wings or anybody else's logo or suit layout are not.
+character, change its shape, its colours and its reason for existing. Nobody may take an outline of one
+of our suits for somebody else's hero, from the front, the side or the back.
 
 ## The game
 **Hero.** Reid Calloway, 24 (he). Night-shift flying rescue medic and former test pilot of the *Catch
@@ -18,12 +18,11 @@ line on the board that Teo never closes. (Files, figure ids and storage keys sti
 old name of the game. That is on purpose: saved games depend on it. Players must never see it.)
 
 **Look.** White, black swept hair, blue eyes, square jaw, a classic leading-man face. 1.88 m, a gymnast's
-build: broad shoulders, narrow waist, real muscle. The rig is a skin-thin, near-black midnight flight suit,
-sleek and minimal, with fine panel lines and solar-orange light in its seams. The chest line runs straight
-down the breastbone and forks under the ribs: that fork is his mark. The helmet is a smooth dark shell with
-a black glass face, two slim angled lines of light, one vertical line, and two tall pointed fins swept back
-from the temples. On his back three folding kite ribs a side open into faceted wings of amber hard light.
-No cape, no animal emblem, no red.
+build: broad shoulders, narrow waist, real muscle. His own suit is being
+redesigned: near-black plates over a flight suit, amber light in the gaps. The helmet is a low closed wedge
+with a heavy brow, one amber slit broken twice, and blades that lie close to the skull. Broad stepped blades
+on the shoulders, and on his back six straight blades a side that open into wings of amber light. Until it
+is ready he starts in **Mantle**. No cape on his own suit, no tall points on the head, no animal emblem.
 
 **City.** Halcyon Reach, built in terraces over a flooded older city. Palette: deep teal night,
 sodium amber, coral and cyan signage, wet stone, warm windows. Not black and red.

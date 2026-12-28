@@ -6,6 +6,7 @@
 //   model()             true once it can be seen          spawn(p, { yaw, calm, level, route, group, hands }) -> actor          remove(actor)
 //   against             the id or the team it fights with ('choir'): gang fights are made of two that do not get on
 //   with                [ids] who comes along          lines  [what Teo says when it turns up]
+//   off                 the player does not want to meet it (set by roam.js from the panel)
 //   boss                { name, hunt }: it becomes a boss hunt, with a trail that ends at it          event*(c)  a whole event of its own, a generator as in crimes.js
 // `calm`: it does not know about him yet. `hands`: hold still until actor.scripted is false (only the Choir and people can).
 export function createCast(W) {
@@ -14,7 +15,7 @@ export function createCast(W) {
     add(k) { if (!k?.id || typeof k.spawn !== 'function') { console.warn('roam: a kind needs an id and spawn()'); return false; } const o = { level: 2, weight: 1, day: 1, night: 1, where: 'street', size: 1.5, group: [1, 2], name: k.id, ...k }; const i = list.findIndex(q => q.id === o.id); if (i >= 0) list[i] = o; else list.push(o); byId.set(o.id, o); C.changed?.(o); return true; },
     ok: k => { try { return !k.model || !!k.model(); } catch { return false; } },
     // one that fits: { where, level (about), max, boss, team, not }
-    pick({ where = 'street', level = 2, max = 9, boss = false, not = null, test = null } = {}) { const day = W.light.day?.k ?? 0; let sum = 0, got = null; for (const k of list) { if (!!k.boss !== boss || k.where !== where || k.level > max || k.id === not || !C.ok(k) || test && !test(k)) continue; const d = Math.abs(k.level-level), w = k.weight*(k.day*day+k.night*(1-day))/(1+d*d*1.4); if (w <= 0) continue; sum += w; if (rand()*sum < w) got = k; } return got; },
+    pick({ where = 'street', level = 2, max = 9, boss = false, not = null, test = null } = {}) { const day = W.light.day?.k ?? 0; let sum = 0, got = null; for (const k of list) { if (k.off || !!k.boss !== boss || k.where !== where || k.level > max || k.id === not || !C.ok(k) || test && !test(k)) continue; const d = Math.abs(k.level-level), w = k.weight*(k.day*day+k.night*(1-day))/(1+d*d*1.4); if (w <= 0) continue; sum += w; if (rand()*sum < w) got = k; } return got; },
     bring(k, p, o = {}) { if (typeof k === 'string') k = byId.get(k); if (!k) return null; let a = null; try { a = k.spawn(p, o); } catch (e) { console.warn(`roam: ${k.id} did not come: ${e.message}`); } if (a) { owner.set(a, k); a.roam = k.id; } return a; },
     take(a) { if (!a) return; const k = owner.get(a); owner.delete(a); if (a.gone) return; try { if (k?.remove) k.remove(a); else if (a.foe) W.foes.remove?.(a); else W.ai.remove(a); } catch (e) { console.warn('roam: could not take one away:', e.message); } },
     of: a => owner.get(a) ?? null, room: n => W.ai.room(n) };

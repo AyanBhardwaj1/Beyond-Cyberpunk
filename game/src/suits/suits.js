@@ -28,15 +28,16 @@
 // X: { W, H, T: H.tune, S: W.suits, C: W.combat, M: H.move, extra(name), socket(name, out), part(name) -> promise, sound(name, { p, gain, rate, after: seconds }), every(fn(dt, out)) once a picture before his moving parts are placed }
 // parts/<name>.js: export default (W, X) => ({ ..., update(dt), draw, glow, clear() }). One of each for all suits; clear() is called when a suit comes off.
 // The hero's numbers are read when a suit goes on and exactly those are put back when it comes off, so his tuning can change without anything here changing.
-import { ROWS } from './list.js';
+import { ROWS, FIRST } from './list.js';
 import { createLook } from './look.js';
-const KEY = 'beyond-halflight-suit', SECS = .75, PEAK = .46, HOLD = 6;      // how long the light runs, the share of it after which he is covered and the suit is changed, how long it waits there for a file that is slow to come
+// Tests of the wings and the launch in the simulator: FIRST_SUIT=halflight node test/sim.mjs flight. He then wears the oldest suit, without a model. A browser has no such thing, players always get FIRST
+const KEY = 'beyond-halflight-suit', SECS = .75, PEAK = .46, HOLD = 6, PATIENCE = 60;      // how long the light runs, the share of it after which he is covered and the suit is changed, how long it waits there for a file that is slow to come
 const PLAIN = { glide: true, wings: true, thrust: true, noise: 1, seen: 1, breaks: 1, above: 1, parry: 1, frail: 1, light: [1, .42, .08], set: null, clips: null, gait: null };
 
 export async function createSuits(W, load) {
   const H = W.hero, T = H.tune, C = W.combat, by = {}, kits = {}, undo = [], parts = {}, live = [], S = { list: [], favourites: [], now: null, chosen: 'halflight', why: '', change: 0, all: true, power: null, rows: ROWS }; let shown = false, ink = null;
-  const X = { W, H, T, S, C, M: H.move }, look = X.look = await createLook(W, load, X), run = { t: -1, to: null, from: PLAIN.light, done: true, held: 0 }, save = { v: 2, id: 'halflight', open: {}, count: {}, seen: {}, finish: {}, fav: null, all: true };
-  const keep = () => { save.id = S.chosen; save.all = S.all; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} }, hidden = r => !r || r.wip && !shown;
+  const X = { W, H, T, S, C, M: H.move }, first = ROWS.find(r => r.id === (globalThis.process?.env?.FIRST_SUIT ?? FIRST) && !r.wip) ?? ROWS[0], alone = first !== ROWS[0], look = X.look = await createLook(W, load, X), run = { t: -1, to: null, from: PLAIN.light, done: true, held: 0, hold: 0 }, save = { v: 2, id: first.id, open: {}, count: {}, seen: {}, finish: {}, fav: null, all: true };
+  const keep = () => { if (!alone || S.chosen !== ROWS[0].id) save.id = S.chosen; save.all = S.all; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} }, hidden = r => !r || r.wip && !shown || alone && r === ROWS[0];      // alone: he begins in another suit (FIRST in list.js), and the oldest one is neither offered nor seen, only his numbers stay the base of all
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && typeof o === 'object') for (const k in save) if (k !== 'v' && o[k] !== undefined && o[k] !== null) save[k] = o[k]; } catch {} S.all = save.all !== false;
   for (const r of ROWS) { by[r.id] = r; r.about = r.line; r.finish = Math.min(r.finishes.length-1, save.finish[r.id] | 0); const get = (k, g) => Object.defineProperty(r, k, { get: g, configurable: true, enumerable: true });
     get('open', () => S.all || !!r.free || !!save.open[r.id]); get('colours', () => r.finishes[r.finish].colours); get('favourite', () => S.favourites.includes(r.id)); get('state', () => S.chosen !== r.id ? 'ready' : S.now === r ? 'on' : 'coming'); }
@@ -62,12 +63,14 @@ export async function createSuits(W, load) {
 
   // ---- may he change, and the change itself
   const no = s => { S.why = s; return false; };
+  // in the middle of something that is soon over. While the game is paused that moment would never come: there he may choose, and the change waits for it when play goes on
+  const busy = () => S.power?.on && !S.power.loose || H.stun > 0 || H.act && !H.act.free || H.move.lost > 0;
   S.can = id => { S.why = ''; const r = by[id], c = W.story?.X?.cast, g = W.gear; if (id !== undefined && hidden(r)) return no('There is no such suit yet.'); if (r && !r.open) return no(r.how ?? 'Not earned yet.'); if (H.hp <= 0 || H.dead) return no('Not now.');
     if (C.engaged > 0) return no('Not in a fight.'); if (W.skiff?.on) return no('Step off the skiff first.'); if (c?.carried) return no('Set them down first.'); if (c?.falling) return no('Somebody is falling.');
-    if (g?.over > 0) return no('Wait until the overdrive has run out.'); if (g?.aiming || g?.kite || H.act?.gear) return no('Put the tool away first.'); if (S.power?.on && !S.power.loose || H.stun > 0 || H.act && !H.act.free || H.move.lost > 0) return no('In a moment.'); return true; };
+    if (g?.over > 0) return no('Wait until the overdrive has run out.'); if (g?.aiming || g?.kite || H.act?.gear) return no('Put the tool away first.'); if (busy() && W.state !== 'pause') return no('In a moment.'); return true; };
   S.set = id => { if (id === undefined || !S.can(id) || id === S.chosen) return false; if (kits[id]?.failed) delete kits[id]; const r = by[id], k = kit(r); S.chosen = id; keep(); look.fetch(r);
-    if (W.state !== 'play' && W.state !== 'pause') { run.t = -1; run.done = true; S.change = 0; if (k.ready) wear(k); else k.then(q => { if (S.chosen === id) q ? wear(q) : S.chosen = S.now.id; }); return true; }
-    if (run.done) { run.t = 0; run.from = H.suit.light; run.held = 0; } run.to = r; run.done = false; return true; };
+    if (W.state !== 'play' && W.state !== 'pause') { run.t = -1; run.done = true; S.change = 0; if (alone) Promise.all([k, look.fetch(r)]).then(([q]) => { if (S.chosen !== id) return; if (q?.ready && look.ready(r)) wear(q); else { S.chosen = S.now.id; S.why = 'It could not be loaded.'; keep(); } }); else if (k.ready) wear(k); else k.then(q => { if (S.chosen === id) q ? wear(q) : S.chosen = S.now.id; }); return true; }
+    if (run.done) { run.t = 0; run.from = H.suit.light; run.held = 0; run.hold = alone || W.state === 'pause' ? 6 : 0; } run.to = r; run.done = false; if (run.t === 0) run.held = 0; return true; };
   // a model that arrives after he put the suit on, or another finish: the light runs once more, from the moment he is nearly covered
   X.arrived = r => { if (S.now !== r || !run.done) return; if (W.state === 'play' && !H.hidden) { run.t = SECS*PEAK*.55; run.from = H.suit.light; run.to = r; run.done = false; run.held = 0; } else look.wear(on); };
   S.finish = (id, n) => { const r = by[id]; if (!r?.finishes[n]) return no('There is no such finish.'); if (r.finish === n) return true; r.finish = n; save.finish[id] = n; keep(); X.arrived(r); return true; };
@@ -84,10 +87,13 @@ export async function createSuits(W, load) {
   W.on('respawn', e => { if (e?.wet) count('wet'); hurt = true; }); W.on('land', e => { if (e.dive && top-H.p[1] > 80 && H.hp > 0) count('plunge'); });
   const watch = dt => { if (!asked && W.story?.X) { asked = true; told(); } const n = C.engaged; if (n > foes) { if (!foes) hurt = false; foes = n; } else if (!n && foes) { if (foes >= 4 && !hurt && H.hp > 0) count('clean'); foes = 0; } if (H.v[1] > -2) top = H.p[1]; if (H.state !== was) { if (H.state === 'perch' && H.p[1] > 40) count('perch'); was = H.state; } const v = H.gliding && H.vent > 3 ? vent+dt : 0; if (v > 1.5 && vent <= 1.5) count('vent'); vent = v; if ((kept += dt) > 20) { kept = 0; keep(); } };
 
+  // the light does not start yet: since he chose, something has begun in which he may not change, or (alone) the new suit is still on its way and he keeps the one he has on. -> true while he waits
+  const waits = dt => { if (alone) { const k = kit(run.to); if (k.failed || look.failed === run.to.id || (run.held += dt) > PATIENCE) { run.done = true; run.t = -1; S.chosen = S.now.id; S.why = 'It could not be loaded.'; keep(); return true; } if (!k.ready || !look.ready(run.to)) return true; } if (run.hold > 0 && S.can(run.to.id) !== true) { if (S.why === 'In a moment.') run.hold -= dt; return true; } run.held = 0; return false; };
+
   // ---- every step
   S.update = dt => {
-    if (run.t >= 0) { const real = dt/Math.max(.15, W.slow || 1)/(W.freeze > 0 ? .02 : 1), at = SECS*PEAK; run.t += real;      // slow motion and hit-stop do not hold the light up
-      if (!run.done && run.t >= at) { const k = kit(run.to); if (k.ready) { run.done = true; if (S.now === run.to) look.wear(k); else wear(k); } else if (k.failed || (run.held += real) > HOLD) { run.done = true; run.to = S.now; S.chosen = S.now.id; S.why = 'It could not be loaded.'; keep(); } else run.t = at; }
+    if (run.t === 0 && !run.done && waits(dt)) S.change = 0; else if (run.t >= 0) { const real = dt/Math.max(.15, W.slow || 1)/(W.freeze > 0 ? .02 : 1), at = SECS*PEAK; run.t += real;      // slow motion and hit-stop do not hold the light up
+      if (!run.done && run.t >= at) { const k = kit(run.to); if (k.ready && (!alone || look.ready(run.to))) { run.done = true; if (S.now === run.to) look.wear(k); else wear(k); } else if (k.failed || (run.held += real) > HOLD) { run.done = true; run.to = S.now; S.chosen = S.now.id; S.why = 'It could not be loaded.'; keep(); } else run.t = at; }
       if (run.t >= SECS && run.done) run.t = -1; S.change = run.t < 0 ? 0 : run.t/SECS; }
     if (H.state === 'tether' && !H.move.S?.tether) { H.state = 'air'; H.tether = null; }      // something took hold of him on the line and the line is gone: move.js would look for it as soon as he is free
     if (H.suit.glide === false && H.state === 'glide') { H.state = 'air'; if (H.gliding) { H.gliding = false; W.emit('glide', { on: false, p: H.p }); } }      // whoever put him on wings he does not have
@@ -102,6 +108,12 @@ export async function createSuits(W, load) {
   S.glow = (vp, right, up) => { ink?.begin(vp, right, up); on.glow?.(vp, right, up); for (let i = 0; i < live.length; i++) live[i].glow?.(vp, right, up); ink?.end(vp); if (run.t >= 0 && !H.hidden) look.sweep(vp, run.t/SECS, PEAK, run.from, kits[run.to.id]?.suit?.light ?? run.from); };
   S.look = look; S.numbers = () => undo.length/3; S.kit = id => kits[id]; S.save = save;      // for tests
 
-  { const k = await kit(by.halflight); wear(k, true); const r = by[save.id]; if (r && r.id !== 'halflight' && !hidden(r) && r.open) { S.chosen = r.id; look.fetch(r); const q = await kit(r); if (q) wear(q, true); else S.chosen = 'halflight'; } }
+  { const base = ROWS[0], may = r => r && r !== base && !hidden(r) && r.open; wear(await kit(base), true);
+    if (!alone) { const r = by[save.id]; S.chosen = base.id; if (may(r)) { S.chosen = r.id; look.fetch(r); const q = await kit(r); if (q) wear(q, true); else S.chosen = base.id; } }
+    // here the game waits for his model, because there is no other: the saved one, else the first, each tried twice, else whichever can be had
+    else { let got = false; const l = [by[save.id], first, ...ROWS].filter((r, i, a) => may(r) && a.indexOf(r) === i);
+      for (const r of l) { for (let n = 0; n < 2 && !got; n++) { S.chosen = r.id; if (kits[r.id]?.failed) delete kits[r.id]; const [q] = await Promise.all([kit(r), look.fetch(r)]); if (!q?.ready || !look.ready(r)) continue; wear(q, true); got = look.real(r); } if (got) break; }
+      // nothing to put on him: the page that says so, with its button to try again, and the game does not go on from here (the promise is never kept, so W.ready stays off)
+      if (!got) { S.chosen = base.id; const e = new Error('his suit did not arrive, and he does not go out without one.'); if (!W.ui?.fail) throw e; W.ui.fail(e); await new Promise(() => {}); } } }
   return S;
 }

@@ -6,6 +6,11 @@
 //   contact(attacker, H, act, move)   an attack reaches him: evaded, shielded, parried or hurt.   foeHooks is true: machines (actor.foe) are asked instead of posed:
 //     foe.struck(from, o, dx, dz) -> true if it landed, foe.advance(dt) while it has an attack act, foe.parried(perfect, dx, dz), foe.react(name, secs, dx, dz, speed)
 //   react(a, 'held'|'hoisted')   leaves the actor's position to the caller until a.act is cleared.   a.firm 0..1 keeps an actor on their feet against light hits
+//   figures                      hp, poise, weight, thick by figure. Other enemies add theirs before the first of them spawns
+//   actor.crew                   enemies with rules of their own, every field optional: options(a) their list; struck(from, o, dx, dz) -> true landed, false did not, undefined the usual;
+//                                parried(H, m, perfect) -> true: they did everything a parry does; big: treated like a brute; nerve: metres in which they falter at a perfect parry (3.5);
+//                                advance(act, dt) -> true: they moved themselves this frame of the attack, contact through contact()
+//   flying                       a list, empty by default, of things in the air aimed at somebody, seen by threats and parried like a blow (choir.js)
 //   setup(actor)                 hp and weight at spawn            options(actor) -> [{ name, min, max, windup }]  (shared, read only)
 //   attack(actor, name, {feint}) -> bool, lands on the beat        threats(actor) -> [{ from, t, name, parry }]    (shared, valid this frame)
 //   hit(from, to, opts)          one hit from outside              target, prompt, flow, shield, counter, numb     for the interface and effects
@@ -17,7 +22,7 @@
 //   slammed {actor,p,n,force}, floored {actor,p,speed}, caught {actor,p}, pinned {actor,p}, swish {p,kind}, empty {p}, crate {p,v} (a thrown crate hit something, or somebody was thrown into it),
 //   flow {p,n,tier} a finisher has been earned, finisher {p,kind,n} it starts, roped {actor,p} a line takes hold of one of them, haul {p,n} he pulls them in, weave {p,id} a tool inside a string. `parry` has how: 'parry_side'|'parry_over'|'parry_back'|'parry_two'|'parry_catch', `hit` has place and force 0..1. from is whoever threw them when somebody is thrown into a wall or into others
 import { clamp, wrap } from '../engine/math.js';
-import { MOVES, optionsOf } from './moves.js';
+import { MOVES, FIGURES, optionsOf } from './moves.js';
 import { createReact, lying } from './react.js';
 import { createPlayer } from './player.js';
 import { createChoir } from './choir.js';
@@ -26,16 +31,16 @@ import { CLIPS } from './clips.js';
 const len = (x, y, z = 0) => Math.sqrt(x*x+y*y+z*z);      // Math.hypot makes garbage on every call
 
 export function createCombat(W) {
-  const C = { foeHooks: true, clock: 0, target: null, prompt: null, hurtAt: -99, engaged: 0, moves: MOVES, clips: CLIPS }, own = { bpm: 100, phase: 0, count: 0 }, live = [], out = [], hint = { kind: '', actor: null }; let slowT = 0, slowK = 1, foes = 0, tick = 0;
+  const C = { foeHooks: true, clock: 0, target: null, prompt: null, hurtAt: -99, engaged: 0, moves: MOVES, clips: CLIPS, figures: FIGURES }, own = { bpm: 100, phase: 0, count: 0 }, live = [], out = [], hint = { kind: '', actor: null }; let slowT = 0, slowK = 1, foes = 0, tick = 0;
   C.beat = () => W.beat ?? own; C.beatIn = n => W.beat?.in ? W.beat.in(n) : (n-C.beat().phase)*60/C.beat().bpm;
   C.slowmo = (k, secs) => { if (slowT > 0 && slowK < k) return; slowK = k; slowT = secs; W.slow = k; };
   C.pose = createPoser(W, C); createReact(W, C); createPlayer(W, C); createChoir(W, C);
-  C.options = a => optionsOf(a.figure, a.lastMove);
-  C.threats = actor => { out.length = 0; let n = 0; for (const a of W.actors) { const r = a.act; if (!r?.move || r.target !== actor || r.feint || r.met || !r.move.swing || r.left < -r.move.active) continue; const e = live[n] ??= { from: null, t: 0, name: '', parry: 'yes' }; n++; e.from = a; e.t = Math.max(0, r.left); e.name = r.name; e.parry = r.move.parry; out.push(e); } return out; };
+  C.options = a => a.crew?.options?.(a) ?? optionsOf(a.figure, a.lastMove);
+  C.threats = actor => { out.length = 0; let n = 0; for (let i = 0, k = W.actors.length, l = k+C.flying.length; i < l; i++) { const a = i < k ? W.actors[i] : C.flying[i-k], r = a.act; if (!r?.move || r.target !== actor || r.feint || r.met || !r.move.swing || r.left < -r.move.active) continue; const e = live[n] ??= { from: null, t: 0, name: '', parry: 'yes' }; n++; e.from = a; e.t = Math.max(0, r.left); e.name = r.name; e.parry = r.move.parry; out.push(e); } return out; };
   C.hit = (from, to, o = {}) => { const d = o.dir ?? [to.p[0]-from.p[0], 0, to.p[2]-from.p[2]], l = len(d[0], d[2]) || 1; return to === W.hero ? false : C.strike(from, to, { effect: o.kind === 'light' || !o.kind ? 'stagger' : 'down', ...o }, d[0]/l, d[2]/l); };
 
   // keep bodies apart while combat owns one of the two. Only enemies give way: the hero belongs to the hero module
-  const apart = (H, dt) => { if (H.act?.hush) return; for (const a of W.actors) { if (a === H || a.team !== 'choir' || a.dead || (!a.act && !H.act) || (a.act?.react && !a.grounded) || lying(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = len(dx, dz), need = a.r+H.r+.06; if (d >= need || Math.abs(a.p[1]-H.p[1]) > 1.4) continue; const k = (need-d)*Math.min(1, dt*14), ux = d > .02 ? dx/d : Math.sin(H.yaw), uz = d > .02 ? dz/d : Math.cos(H.yaw); a.p[0] += ux*k; a.p[2] += uz*k; W.city.solid.push(a.p, a.r, a.h); } };
+  const apart = (H, dt) => { if (H.act?.hush) return; for (const a of W.actors) { if (a === H || a.team !== 'choir' || a.dead || (!a.act && !H.act) || (a.act?.react && !a.grounded) || lying(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = len(dx, dz), need = a.r+H.r+.06; if (d >= need || Math.abs(a.p[1]-H.p[1]) > 1.4) continue; const k = (need-d)*Math.min(1, dt*14), ux = d > .02 ? dx/d : Math.sin(H.yaw), uz = d > .02 ? dz/d : Math.cos(H.yaw); a.p[0] += ux*k; a.p[2] += uz*k; if (!a.foe?.machine) W.city.solid.push(a.p, a.r, a.h); } };      // machines keep out of walls themselves, and their own back is solid: pushed out of it they leapt 1.5 m in one frame
 
   C.update = dt => {
     const H = W.hero, real = Math.min(.05, dt/(W.slow*(W.freeze > 0 ? .02 : 1))); if (!H) return; tick++;

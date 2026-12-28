@@ -6,12 +6,12 @@ The founder wants an abundance of suits: 20, diverse, really good, each with its
 
 | # | Suit | Look (shape, colours) | Moves | Fights | Own ability |
 |---|---|---|---|---|---|
-| 1 | Halflight | amber light line, faceted light wings | full flight | balanced strings | light wings, drain |
+| 1 | Blackline (id `halflight`) | amber light line, faceted light wings | full flight | balanced strings | light wings, drain |
 | 2 | Mantle | slate plates, brass edges, cape of five stiff overlapping panels | glide only, steepest dive | slow, heavy, breaks guards | dive slam, cape turns shots |
 | 3 | Tideline | teal and white climber's kit, one shoulder guard with coiled light line | longest swings, wall double jump | fastest strings, two hooks on a line | pulls, trips, sweeps a group |
 | 4 | Ashen | layered ash-grey work coat, copper seams, square collar over a slotted copper plate | quiet, short coat glide | strikes from the dark | ember pins that ring and dazzle |
 | 5 | Ironwake | rust orange and gunmetal rescue frame, hydraulic arms, open cage over the shoulders | ground-shaking leaps, no glide | grabs, throws, lifts machines | tears cover loose and carries it as a ram |
-| 6 | Nightglass | smoked violet facets that shift with the view, narrow, high waist | short dashes that leave a mirror image | parry and riposte, fragile | three standing reflections that fight one blow each |
+| 6 | Nightglass | bottle green, furnace slag or smoke-and-pearl glass in large uneven broken pieces, dark edges, narrow, high waist | short dashes that leave a mirror image | parry and riposte, fragile | three standing reflections that fight one blow each |
 | 7 | Stormcoat | indigo oilskin with pale yellow lining, tall storm collar, conductor rods down the spine | rides updrafts, climbs in the rain | open-hand chains that jump from wet foe to wet foe | calls the lightning into a rod he has planted |
 | 8 | Longwatch | dark green and bone, long launcher on the back, one large lens | line from perch to perch over 120 m | distance: pins, nets, marks | marks five, resolves them in one breath |
 | 9 | Quickstep | burgundy and cream racing leathers, wheels in the boots, visor band | grinds rails, tram wires and kerbs | the faster he comes, the harder it lands | never-ending line: speed builds flow |
@@ -23,7 +23,7 @@ The founder wants an abundance of suits: 20, diverse, really good, each with its
 | 15 | Daybreak | coral and pale gold, broad light mantle, last to be earned | flight that leaves light behind | gives light instead of taking it | relights a street, foes lay down their arms |
 | 16 | Lattice | dark olive with white-blue hard-light struts, hexagon pack | builds steps in the air as he runs | cages, walls, ramps in the middle of a fight | a bridge of light 40 m long |
 | 17 | Rime | deep blue with frosted edges, breath mask, crystalline shoulder line | slides on the ice he makes | slows, freezes feet to the floor, shatters guards | freezes the rain over a square |
-| 18 | Loom | ochre and dark plum wraps, spools at the forearms | thread to any edge, hangs upside down | ties foes together: what hits one hits all | a web of threads across a street |
+| 18 | Loom | ochre and dark plum wraps, spools at the forearms | sits in a loop of thread he has tied between two edges, pulls himself along it | ties foes together: what hits one hits all | a curtain of straight, parallel threads across a street |
 | 19 | Portcullis | iron and moss green, two tall hinged shields on the arms | charges through, floats down on both shields | bashes, holds a line, protects people | a gate of light that nobody passes |
 | 20 | Murmur | graphite and mint, cloak of forty small drones | carried by the swarm | conducts: points, the swarm strikes | the swarm takes a shape: hand, wall, wave |
 
@@ -32,7 +32,7 @@ The founder wants an abundance of suits: 20, diverse, really good, each with its
 - Six open from the start (1, 2, 3, 4, 5, 9). The others are earned by missions, side quests, posts and lamp runs, with the way shown on the suit page. A setting "all suits open" gives everything at once and is ON while the founder tests.
 - Every suit: own stance, idle, run, at least 8 blows of its own, 2 finishers, 1 takedown, 1 counter, its ability with sound and light, 3 colour finishes. Build them on shared parts, not 20 separate systems.
 - Switch at any time out of a fight: suit page in the pause menu, hold H for a quick pick of up to eight favourites. Under a second, no loading stop. A suit's files are fetched only when it is first chosen. The choice is remembered.
-- Budget: Halflight plus one more suit in memory. Per suit at most 1.0 MB and 40,000 triangles near, a far version. Shared base body and skeleton, suits as parts on top.
+- Budget: Blackline plus one more suit in memory. Per suit at most 1.0 MB and 40,000 triangles near, a far version. Shared base body and skeleton, suits as parts on top.
 
 ## Who does what
 - Framework, switching, page data, balance and suits 2, 3, 4, 5, 7, 9, 12, 14, 19: suits engineer `a9d5317656dd16470`.
@@ -45,8 +45,9 @@ The full contract is the header of `src/suits/suits.js`; this is the short way t
 - **One row** in `src/suits/list.js`: name, one sentence, moves, fights, weak at, ability, three finishes, and `free` or the way to earn it. `wip: true` keeps it out of the game. For testing, `W.suits.peek(true)` shows the hidden ones until the next reload.
 - **One file** `src/suits/<id>.js`, fetched when he first chooses the suit. It returns what is worn (`wear`: glide, noise, how easily he is seen, bearing), the movement numbers (`tune`: functions of the normal value, so that new values of the movement engineer carry over), the blows and their poses (`moves`, `clips`), which normal blow each one replaces (`set`) and the `ability`. Taking the suit off puts every number back.
 - **Shared parts** in `src/suits/parts/`: `draw` lines and panes, `throws` things in flight, `areas` rings, sweeps and everybody in reach, `cloth` boards and tails, `rails` edges to ride on, `platforms`, `threads`, `decoys`, `limbs`. Length of a vector per frame: `len.js`, because Math.hypot makes garbage.
-- **The model** is an entry under `suits` in `assets/cast/cast.json`, always `mesh` and `size`, never `file` and `bytes`. Near and far version lie in one file. Bones the hero does not have become moving parts, twelve at most. Sockets and the ends of links are measured from the joint of their bone. The three finishes stand in the same order as in the row.
-- **Key** Z, on the pad Drain held plus Burst: the ability, `W.suits.power` for the interface.
+- **The model** is an entry under `suits` in `assets/cast/cast.json`, always `mesh` and `size`, never `file` and `bytes`. Near and far version lie in one file. Bones the hero does not have become moving parts. There is room for `W.figures.most` bones in all (40, soon 64), minus his own; the six of his fins are free too in a suit without wings. A part that is ever hidden (`X.extra(name).show = 0`) must not share a triangle with its neighbour, or that triangle stretches to the middle of the map. A part may also be placed freely (`m`, 16 numbers): Plumbline's weights fly that way, in the same draw as he does. Sockets and the ends of links are measured from the joint of their bone. The three finishes stand in the same order as in the row.
+- **Key** Z, on the pad Drain held plus Burst: the ability, `W.suits.power` for the interface. `loose: true` in the ability lets him change suits while it lasts, for one that waits for a second press.
+- **Open a suit** (take `wip` away) only after somebody has seen it working in a picture from the game.
 - **Earning**: `earn: { count, to }` or `earn: { mission }`. Counted from the first day, also while all suits are open: perfect, beat, hush, rescued, line, wet, plunge, clean, perch, vent, run and post (each run and each post once).
 
 ## Tests

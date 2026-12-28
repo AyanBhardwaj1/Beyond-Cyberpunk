@@ -22,7 +22,13 @@ export function drawPeople(G, pr, persons, s) {
     gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.split, m.type, 0);
     if (m.count > m.split) { gl.disable(gl.CULL_FACE); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); G.set(pr, { strand: 1 }); gl.drawElements(gl.TRIANGLES, m.count-m.split, m.type, m.split*m.wide); gl.colorMask(true, true, true, true); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.CULL_FACE); } }
   gl.disable(gl.CULL_FACE);
+  // whoever is on their feet, or on a bench, darkens the floor right under the shoes, and a little around them unless the place draws its own shadows (plain)
+  let on = false; for (const p of persons) { const T = p.trip?.feet, f = T ?? (p.bench ? p.foot : null); if (!p.visible || !f || (!T && !f[0].at)) continue; if (!on) { on = true; G.footShade ??= G.program('footshade', SHADE_VS, SHADE_FS); gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(G.empty); }
+    const a = p.shade ??= new Float32Array(8); for (let i = 0; i < 2; i++) { const g = f[i], y = T ? g.yaw : g.head, at = T ? g.f : g.at; a[i*4] = at[0]+.065*Math.sin(y); a[i*4+1] = at[T ? 1 : 2]+.065*Math.cos(y); a[i*4+2] = T ? g.lift : at[1]; a[i*4+3] = y; } G.use(G.footShade, { vp: s.vp, at: p.org, foot: a, body: p.plain ? 0 : .34 }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  if (on) { gl.depthMask(true); gl.disable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
 }
+const SHADE_VS = `uniform mat4 vp;uniform vec3 at;out vec2 q;void main(){q=at.xz+(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*.85;gl_Position=vp*vec4(q.x,.021,q.y,1.);}`;
+const SHADE_FS = `uniform vec3 at;uniform vec4 foot[2];uniform float body;in vec2 q;out vec4 o;void main(){float k=1.-body*exp(-dot(q-at.xz,q-at.xz)/.085);for(int i=0;i<2;i++){vec2 d=q-foot[i].xy;float s=sin(foot[i].w),c=cos(foot[i].w);d=vec2(d.x*c-d.y*s,d.x*s+d.y*c)/vec2(.055,.145);k*=1.-.66*exp(-dot(d,d)*.9)*exp(-foot[i].z*22.);}o=vec4(0.,0.,0.,1.-k);}`;
 // One centimetre of skin: small cells with pits where they meet, as slopes.
 function poreTile(G) {
   const N = 256, C = 17, r = rng(5), pt = Array.from({ length: C*C }, (_, i) => [(i%C+.15+.7*r())/C, ((i/C|0)+.15+.7*r())/C]), h = new Float32Array(N*N), { gl } = G;
@@ -74,7 +80,7 @@ if(M==2||M==12||M==15){                                                // hair, 
 if(M==3){                                                       // eyes: a clear cornea over a sunken iris
  vec3 ev=normalize(EV);float rr=length(EL.xy),cor=smoothstep(6.5,5.7,rr);vec3 R=refract(-ev,normalize(vec3(EL.xy*1.45,EL.z)),.74);float tt=(9.6-EL.z)/min(R.z,-.2);vec2 ip=mix(EL.xy,EL.xy+R.xy*max(tt,0.),cor);float ir=length(ip)/5.85,an=atan(ip.y,ip.x);
  float fib=n2(vec2(an*11.,ir*2.2))*.6+n2(vec2(an*27.,ir*4.+3.))*.5;vec3 ic=pal[3].rgb*(.70+1.5*fib*smoothstep(.28,.62,ir));ic=mix(ic,ic*vec3(1.6,1.25,.75)+vec3(.012,.008,.003),smoothstep(.62,.38,ir)*.65);ic*=1.-.80*smoothstep(.76,1.0,ir);ic=mix(ic,vec3(.003),smoothstep(.43,.38,ir));
- float lat=clamp(rr/14.,0.,1.),vein=smoothstep(.62,.80,n2(EL.xy*vec2(.55,2.1)+7.*n2(EL.xy*.7)))*smoothstep(6.5,11.,rr);vec3 sc=mix(vec3(.47,.462,.455),vec3(.58,.40,.36),smoothstep(.80,1.1,lat)*.7);sc=mix(sc,vec3(.52,.20,.16),vein*.30);sc*=vec3(.94,1.,1.10);alb=mix(sc,ic,smoothstep(1.06,.95,ir)*step(rr,7.5));
+ float lat=clamp(rr/14.,0.,1.),vein=smoothstep(.62,.80,n2(EL.xy*vec2(.55,2.1)+7.*n2(EL.xy*.7)))*smoothstep(6.5,11.,rr);vec3 sc=mix(vec3(.47,.462,.455),vec3(.58,.40,.36),smoothstep(.80,1.1,lat)*.7);sc=mix(sc,vec3(.52,.20,.16),vein*.30);sc*=vec3(.94,1.,1.10)*(1.-pal[3].w);alb=mix(sc,ic,smoothstep(1.06,.95,ir)*step(rr,7.5));
  float ly=H.y-eyeC.y,lid=mix(4.6,-3.8,clamp(face.w,0.,1.)),s=smoothstep(lid+1.2,lid-5.2,ly);ao=mix(.32,1.,s)*mix(1.,.5,smoothstep(9.5,15.,abs(EL.x)));vec3 nn=normalize(mix(n,normalize(P-(P-n)),0.));
  float w=.35;c=alb*(irr(normalize(n+v*.4))*ao*.95+SUNC*sun*ao*clamp((dot(n,SUN)+w)/(1.+w),0.,1.)*.85+KEYC*ao*.80*clamp((dot(n,key)+.5)/1.5,0.,1.));
  vec3 r=reflect(-v,n);float nv=max(dot(n,v),0.),F=.03+.6*pow(max(1.-nv,1e-5),5.);c+=textureLod(env,boxed(P,r,envC),.8).rgb*F*mix(.45,1.,s);c+=SUNC*sun*ggx(n,v,SUN,.16)*.05*3.14*s;float g=smoothstep(.9835,.9880,dot(r,normalize(v*.55+vec3(0.,.62,0.)+side*.52)));c+=vec3(1.9,1.8,1.65)*g*s*(.35+fill)*mix(.35,1.,cor);o=vec4(c,1.);return;}
@@ -104,4 +110,4 @@ float nv=max(dot(n,v),.03);vec3 dif=alb*(1.-met),f0=mix(vec3(F0),alb,met);c=dif*
 for(int i=0;i<2;i++){vec3 l=i==0?SUN:key,lc=i==0?SUNC*sv:KEYC*kv*.9;float nl=clamp((dot(n,l)+.12)/1.12,0.,1.);c+=dif*lc*nl*mix(1.,ao,.4)+f0*lc*3.14159*ggx(n,v,l,max(rough,.2))*ao*(1.+6.*fres(v,l));c+=sheen*mix(dif,vec3(dot(dif,vec3(.33))),.3)*lc*pow(max(1.-nv,1e-5),2.5)*.55*clamp(dot(n,l)*.6+.4,0.,1.)*ao;}
 c+=sheen*dif*irr(n)*pow(max(1.-nv,1e-5),3.)*ao*1.1;c+=textureLod(env,boxed(P,reflect(-v,n),envC),rough*6.5).rgb*(f0+(max(vec3(1.-rough),f0)-f0)*pow(max(1.-nv,1e-5),5.))*ao*(met>.5?1.1:.7);o=vec4(c,1.);}`;
 
-export { Person } from './motion.js';
+export { Person, setRoom } from './motion.js';

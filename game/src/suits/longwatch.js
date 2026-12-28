@@ -6,6 +6,7 @@
 // Own ability: marks up to five, holds his breath, and answers all of them.
 import { clamp } from '../engine/math.js';
 import { hyp } from './parts/len.js';
+import { Q, stroke } from './parts/pen.js';
 const GREEN = [.95, 1.60, .85], BONE = [1.55, 1.40, 1.10], TAU = Math.PI*2, FAR = 45, NEAR = 3.2, MAG = 5, LINE = 122, NETS = 6;
 // side on, the long thing low across the hip, both hands on it, the lens over the front shoulder
 const ST = { hip: [0, -.10, -.03], hr: [2, 48, 0], sp: [2, -6, 0], ch: [4, -10, 0], hd: [-4, -32, 0], fin: 0, R: { to: [.02, -.36, .30], w: [0, 0, 0] }, L: { to: [-.12, -.24, .58], w: [0, 0, 0] }, r: { at: [.10, -.30], pitch: 6, yaw: 56 }, l: { at: [.09, .30], yaw: 10 } }, AIR = { l: [36, 8, 0, 70], r: [6, 8, 0, 60] };
@@ -67,10 +68,11 @@ const SHOT = {
 
 export default async X => {
   const { W, H } = X, C = () => W.combat, S = W.city.solid, T = await X.part('throws'), D = await X.part('draw'), at_ = (await X.part('limbs')).at, one = [0, 0, 0], two = [0, 0, 0], tone = [...GREEN], ev = { shots: 0, landed: 0, nets: 0, darts: 0, lines: 0, marked: 0, metres: 0 };
-  const nets = Array.from({ length: NETS }, () => ({ a: null, t: 9 })), marks = [], flash = { t: 9, p: [0, 0, 0], big: 1 }, aim = { who: null, t: 0, far: 0 }; let on = false, mag = MAG, load = 0, third = 0, line = null, five = null, dartT = 0, close = 0, tick = 0, kick = 0, hold = 0, held = 0, look = 0, model = false, back = null, gun = null, barrel = null, iris = null, reel = null;
+  const hand = new Float64Array(4);      // the launcher in his hand 0..1, seconds it stays there, the kick of a shot, how far the lens is open
+  const nets = Array.from({ length: NETS }, () => ({ a: null, t: 9 })), marks = [], flash = { t: 9, p: [0, 0, 0], big: 1 }, aim = { who: null, t: 0, far: 0 }; let on = false, mag = MAG, load = 0, third = 0, line = null, five = null, dartT = 0, close = 0, tick = 0, model = false, back = null, gun = null, barrel = null, iris = null, reel = null;
   const thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post' || q.kind === 'canopy', snd = (n, p, gain, rate, wet = .2) => X.sound?.(n, { p, gain, rate, wet }), foe = a => a.team === 'choir' && !a.dead && !a.hidden && a.hp > 0, aware = a => (a.alert ?? 1) >= .6 && !(a.blind > 0);
   const net = a => { let q = nets[0]; for (let i = 0; i < NETS; i++) { if (nets[i].a === a) { q = nets[i]; break; } if (nets[i].t > q.t) q = nets[i]; } q.a = a; q.t = 0; ev.nets++; };
-  const mouth = o => X.socket('muzzle', o) || at_('handL', o), muzzle = big => { mouth(one); kick = 1; for (let i = 0; i < 3; i++) flash.p[i] = one[i]; flash.p[0] += Math.sin(H.yaw)*.3; flash.p[2] += Math.cos(H.yaw)*.3; flash.t = 0; flash.big = big; W.light.flash({ p: flash.p, color: tone, r: 5*big, power: 16*big, life: .12 }); };
+  const mouth = o => X.socket('muzzle', o) || at_('handL', o), muzzle = big => { mouth(one); hand[2] = 1; for (let i = 0; i < 3; i++) flash.p[i] = one[i]; flash.p[0] += Math.sin(H.yaw)*.3; flash.p[2] += Math.cos(H.yaw)*.3; flash.t = 0; flash.big = big; W.light.flash({ p: flash.p, color: tone, r: 5*big, power: 16*big, life: .12 }); };
   // what a shot does where it lands. From above it lands harder
   const landed = (o, a) => { const kind = o.kind, x = o.v[0], z = o.v[2], l = hyp(x, z) || 1, b = { ...SHOT[kind] }, up = H.p[1]-a.p[1]; if (kind !== 'dart' && (H.state === 'perch' || up > 5)) { b.damage *= 1.3; } if (kind === 'dart' && aware(a)) { Object.assign(b, SHOT.pin); }
     if (C().strike(H, a, b, x/l, z/l)) { C().count(H); ev.landed++; } if (b.effect === 'pin' && a.dead) { ev.darts++; W.emit('takedown', { to: a, p: [a.p[0], a.p[1]+1, a.p[2]], kind: 'dart' }); H.gain?.(8); } if (kind === 'net') { net(a); snd('servo', a.p, .5, 1.6); } else snd(kind === 'pin' ? 'clamp' : 'heavy0', a.p, kind === 'five' ? .7 : .5, kind === 'pin' ? 2.1 : 1.1); return false; };
@@ -95,10 +97,11 @@ export default async X => {
     if (I.hit('jump') || q.stuck > .3 || q.t > 6) { H.act = null; line = null; H.state = 'air'; H.v[1] = Math.max(H.v[1], 5); return; }
     q.v = Math.min(36, q.v+46*dt); const v = Math.min(q.v, 7+d*4); H.v[0] = x/d*v; H.v[1] = (y+up)/d*v; H.v[2] = z/d*v; H.yaw = Math.atan2(x, z); };
 
+  let calm = 0;
   // the launcher: on his back as long as nobody is about, in his hand as soon as somebody is
-  const carry = dt => { const a = H.act, want = (C().engaged ?? 0) > 0 || a?.shot || a?.loading || five || aim.who || a?.move && a.move.kind !== 'takedown'; hold = want ? 1.2 : hold-dt; const out = hold > 0 && !line; held += ((out ? 1 : 0)-held)*Math.min(1, dt*9); kick *= Math.max(0, 1-dt*11); look += ((aim.who || five ? 1 : .15)-look)*Math.min(1, dt*8);
-    if (!model) return; back.show = out ? 0 : 1; gun.show = barrel.show = out ? 1 : 0; barrel.slide = .22*clamp(held*1.3-.2)*(1-.6*kick); iris.turn = 1.2*look; if (line) reel.turn += dt*line.v*2.2; };
-  const mix = (a, b) => a+(b-a)*held;
+  const carry = dt => { const a = H.act, want = (C().engaged ?? 0) > 0 || a?.shot || a?.loading || five || aim.who || a?.move && a.move.kind !== 'takedown'; if (want || line) calm = 0; else if (++calm > 240) return; hand[1] = want ? 1.2 : hand[1]-dt; const out = hand[1] > 0 && !line; hand[0] += ((out ? 1 : 0)-hand[0])*Math.min(1, dt*9); hand[2] *= Math.max(0, 1-dt*11); hand[3] += ((aim.who || five ? 1 : .15)-hand[3])*Math.min(1, dt*8);
+    if (!model) return; back.show = out ? 0 : 1; gun.show = barrel.show = out ? 1 : 0; barrel.slide = .22*clamp(hand[0]*1.3-.2)*(1-.6*hand[2]); iris.turn = 1.2*hand[3]; if (line) reel.turn += dt*line.v*2.2; };
+  const mix = (a, b) => a+(b-a)*hand[0];
   const gait = {
     idle(r, t, c, also) { const g = c.guard, s = Math.sin(t*.6); also('hips', 0, .24+.24*g, 0); also('chest', .02+.012*s, -.06, 0); also('head', .0, -.16-.22*g+.20*Math.sin(t*.23)*(1-g), 0); r.arm('R', mix(.04, -.10-.30*g), .12, .15, mix(.28, 1.15)); r.arm('L', mix(.02, -.62-.30*g), mix(.10, .02), mix(.1, .5), mix(.32, .85)); r.fins(0); },
     walk(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', -.01, .10, 0); also('chest', .02, .03*s, 0); r.arm('R', mix(-.30*s, -.05-.05*s), .12, .15, mix(.35, 1.15)); r.arm('L', mix(.30*s, -.60+.05*s), mix(.10, .02), mix(.1, .5), mix(.35, .85)); r.fins(0); },
@@ -112,13 +115,13 @@ export default async X => {
   // the great finisher of the fight, in his own way: time enough for a full magazine
   W.on('burst', e => { if (!on || e.kind !== 'undertow') return; mag = MAG; load = 0; });
   return {
-    dress(real) { model = !!real; if (real) { back = X.extra('launcher'); gun = X.extra('launcherH'); barrel = X.extra('barrelH'); iris = X.extra('iris'); reel = X.extra('reel'); X.every(carry); } const l = H.suit?.light ?? GREEN, m = Math.max(l[0], l[1], l[2]) || 1; for (let i = 0; i < 3; i++) tone[i] = l[i]/m*1.6; },
+    dress(real) { calm = 0; model = !!real; if (real) { back = X.extra('launcher'); gun = X.extra('launcherH'); barrel = X.extra('barrelH'); iris = X.extra('iris'); reel = X.extra('reel'); X.every(carry); } const l = H.suit?.light ?? GREEN, m = Math.max(l[0], l[1], l[2]) || 1; for (let i = 0; i < 3; i++) tone[i] = l[i]/m*1.6; },
     wear: { glide: false, wings: false, noise: .8, seen: .9, parry: .9, frail: 1, gait, light: GREEN }, moves: MOVES, clips: CLIPS,
     tune: { launch: { vMax: v => v*.7, vMin: v => v*.85 }, dash: { cost: v => v*.8 } },
     set: { palm: 'lon_butt', palm_off: 'lon_bar', turn: 'lon_barrel', reap: 'lon_hook', elbow_back: 'lon_behind', heel_back: 'lon_mule', step_palm: 'lon_boot', leap_knee: 'lon_vault', both_palms: 'lon_recoil', wall_throw: 'lon_recoil', over: 'lon_nail', ledge_throw: 'lon_nail', lift_palm: 'lon_lift', air_palm: 'lon_air', air_turn: 'lon_airturn', air_drive: 'lon_stamp', counter: 'lon_answer', hush_back: 'lon_hush' },
     strike, ability,
     stand: { cloth: [.022, .050, .034], edge: [.66, .60, .48], light: GREEN },
-    on() { on = true; mag = MAG; load = 0; }, off() { on = false; stop(); if (H.act?.name === 'lon_line' || H.act?.shot) H.act = null; line = null; aim.who = null; for (let i = 0; i < NETS; i++) { nets[i].a = null; nets[i].t = 9; } }, stats: ev, parts: { throws: T },
+    on() { on = true; mag = MAG; load = 0; calm = 0; }, off() { on = false; stop(); if (H.act?.name === 'lon_line' || H.act?.shot) H.act = null; line = null; aim.who = null; for (let i = 0; i < NETS; i++) { nets[i].a = null; nets[i].t = 9; } }, stats: ev, parts: { throws: T },
     update(dt) {
       if (!model) carry(dt); const a = H.act; dartT -= dt; flash.t += dt; if (a?.name === 'lon_stamp' && a.struck && !a.fell) { a.fell = true; H.v[1] = -7; } ride(dt); for (let i = 0; i < NETS; i++) { const q = nets[i]; if (q.a && ((q.t += dt) > 2.6 || q.a.gone)) q.a = null; }
       if (a?.shot) { const was = a.phase; a.phase = Math.min(3, a.phase+dt*(a.phase < 1 ? 11 : 9)); if (!H.grounded && H.v[1] < -1.5) H.v[1] = -1.5; if (!a.done && a.phase >= 1 && was < 1) { a.done = true; if (foe(a.who)) { shoot(a.who, a.shot); if (--mag <= 0) load = 1.05; } } if (a.phase > 2) a.free = true; if (a.phase >= 3) H.act = null; }
@@ -127,15 +130,19 @@ export default async X => {
       // the lens looks for somebody ten times a second; people close by make him easy to hit
       if ((tick -= dt) <= 0) { tick = .1; let n = 0; const all = W.actors; for (let i = 0; i < all.length; i++) { const e = all[i]; if (foe(e) && hyp(e.p[0]-H.p[0], e.p[2]-H.p[2]) < 3 && Math.abs(e.p[1]-H.p[1]) < 2) n++; } close = n; H.suit.frail = 1+.14*n; const t = (C().engaged ?? 0) > 0 || H.crouch || H.state === 'perch' ? T.at(FAR, .34).who : null; aim.who = t && hyp(t.p[0]-H.p[0], t.p[2]-H.p[2]) > NEAR ? t : null; } aim.t = aim.who ? Math.min(1, aim.t+dt*8) : 0; },
     glow() {
-      if (!D || !H.body || H.hidden || W.state === 'title') return; const k = H.seams ?? 1, s = Math.sin(H.yaw), c = Math.cos(H.yaw);
-      if (flash.t < .10) { const f = 1-flash.t/.10, r = (.10+.22*(1-f))*flash.big, p = flash.p, g = f*f*5; for (let i = 0; i < 5; i++) { const w = i*1.257+.4, u = Math.cos(w)*r, v = Math.sin(w)*r; D.seg(p[0]+c*u*.2, p[1]+v*.2, p[2]-s*u*.2, p[0]+c*u+s*r*1.4, p[1]+v, p[2]-s*u+c*r*1.4, 2, tone[0]*g, tone[1]*g, tone[2]*g, .1); } }
-      if (line) { at_('handR', one); const g = .9, q = line.to; D.seg(one[0], one[1], one[2], q[0], q[1]+.1, q[2], 1.6, tone[0]*g, tone[1]*g, tone[2]*g, 0); }
+      if (!D || !H.body || H.hidden || W.state === 'title') return; const k = H.seams ?? 1; if (flash.t < .10) spark(); if (line) wire();
       // four corners round whoever the lens has, tighter while he holds his breath
       if (five) for (let i = 0; i < marks.length; i++) { if (marks[i].a.dead && marks[i].done) continue; corners(marks[i].a, .62-.20*clamp(five.t*4), marks[i].done ? .5 : 2.2, k); } else if (aim.who && aim.who.hp > 0) corners(aim.who, .74-.24*aim.t, .55*aim.t, k);
-      // five small lights at the left forearm: what is left in the magazine
-      at_('foreL', one); at_('handL', two); for (let i = 0; i < MAG; i++) { const u = .15+i*.16, x = one[0]+(two[0]-one[0])*u, y = one[1]+(two[1]-one[1])*u+.055, z = one[2]+(two[2]-one[2])*u, g = (i < mag && load <= 0 ? 1.7 : .12)*k; D.seg(x-s*.014, y, z-c*.014, x+s*.014, y, z+c*.014, 2, tone[0]*g, tone[1]*g, tone[2]*g, 0); }
-      for (let i = 0; i < NETS; i++) { const q = nets[i], a = q.a; if (!a) continue; const f = Math.min(1, q.t*7)*clamp((2.6-q.t)*2), low = a.act?.name === 'lying' || a.act?.name === 'out' || a.dead || a.act?.name === 'asleep', h = low ? .28 : 1.35, r = low ? .85 : .42, x = a.p[0], y = a.p[1]+.03, z = a.p[2], g = .8*f; for (let j = 0; j < 7; j++) { const w = j*.8976, w2 = w+1.2, w3 = w-1.2; D.seg(x+Math.sin(w)*r, y, z+Math.cos(w)*r, x+Math.sin(w2)*r*.35, y+h, z+Math.cos(w2)*r*.35, 1.2, BONE[0]*g, BONE[1]*g, BONE[2]*g, 0); D.seg(x+Math.sin(w)*r, y, z+Math.cos(w)*r, x+Math.sin(w3)*r*.35, y+h, z+Math.cos(w3)*r*.35, 1.2, BONE[0]*g, BONE[1]*g, BONE[2]*g, 0); } }
+      if (hand[0] > .1) lamps(k); for (let i = 0; i < NETS; i++) if (nets[i].a) mesh_(nets[i]);
     },
   };
-  function corners(a, r, g, k) { const e = W.cam.p, dx = a.p[0]-e[0], dz = a.p[2]-e[2], l = hyp(dx, dz) || 1, ux = dz/l, uz = -dx/l, x = a.p[0], y = a.p[1]+(a.act?.name === 'lying' ? .3 : (a.h ?? 1.72)*.58), z = a.p[2], h = r*1.35, m = r*.34, G = g*k*1.4; for (let i = 0; i < 4; i++) { const sx = i&1 ? 1 : -1, sy = i&2 ? 1 : -1, px = x+ux*sx*r, py = y+sy*h, pz = z+uz*sx*r; D.seg(px, py, pz, px-ux*sx*m, py, pz-uz*sx*m, 1.6, tone[0]*G, tone[1]*G, tone[2]*G, .5); D.seg(px, py, pz, px, py-sy*m, pz, 1.6, tone[0]*G, tone[1]*G, tone[2]*G, .5); } }
+  // each of these is small on purpose: the engine translates a small function much sooner than a large one, and only then its sums make no garbage
+  function ink(c, g, w, x) { Q[6] = w; Q[7] = c[0]*g; Q[8] = c[1]*g; Q[9] = c[2]*g; Q[10] = x; }
+  function spark() { const s = Math.sin(H.yaw), c = Math.cos(H.yaw), f = 1-flash.t/.10, r = (.10+.22*(1-f))*flash.big, p = flash.p; ink(tone, f*f*5, 2, .1); for (let i = 0; i < 5; i++) { const w = i*1.257+.4, u = Math.cos(w)*r, v = Math.sin(w)*r; Q[0] = p[0]+c*u*.2; Q[1] = p[1]+v*.2; Q[2] = p[2]-s*u*.2; Q[3] = p[0]+c*u+s*r*1.4; Q[4] = p[1]+v; Q[5] = p[2]-s*u+c*r*1.4; stroke(D); } }
+  function wire() { at_('handR', one); const q = line.to; ink(tone, .9, 1.6, 0); Q[0] = one[0]; Q[1] = one[1]; Q[2] = one[2]; Q[3] = q[0]; Q[4] = q[1]+.1; Q[5] = q[2]; stroke(D); }
+  // five small lights at the left forearm: what is left in the magazine. Only while he has the launcher in his hands
+  function lamps(k) { at_('foreL', one); at_('handL', two); const s = Math.sin(H.yaw)*.014, c = Math.cos(H.yaw)*.014, dx = (two[0]-one[0])*.16, dy = (two[1]-one[1])*.16, dz = (two[2]-one[2])*.16, full = load <= 0 ? mag : 0; let x = one[0]+dx*.94, y = one[1]+dy*.94+.055, z = one[2]+dz*.94; for (let i = 0; i < MAG; i++) { ink(tone, i < full ? 1.7*k : .12*k, 2, 0); Q[0] = x-s; Q[1] = Q[4] = y; Q[2] = z-c; Q[3] = x+s; Q[5] = z+c; stroke(D); x += dx; y += dy; z += dz; } }
+  function mesh_(q) { const a = q.a, cam = W.cam, p = a.p; if ((p[0]-cam.p[0])*cam.dir[0]+(p[2]-cam.p[2])*cam.dir[2] < 0) return; const n = a.act?.name, low = a.dead || n === 'lying' || n === 'out' || n === 'asleep', h = low ? .28 : 1.35, r = low ? .85 : .42, x = p[0], y = p[1]+.03, z = p[2]; ink(BONE, .8*Math.min(1, q.t*7)*clamp((2.6-q.t)*2), 1.2, 0);
+    for (let j = 0; j < 5; j++) { const w = j*1.2566; Q[0] = x+Math.sin(w)*r; Q[1] = y; Q[2] = z+Math.cos(w)*r; Q[3] = x+Math.sin(w+1.2)*r*.35; Q[4] = y+h; Q[5] = z+Math.cos(w+1.2)*r*.35; stroke(D); Q[3] = x+Math.sin(w-1.2)*r*.35; Q[5] = z+Math.cos(w-1.2)*r*.35; stroke(D); } }
+  function corners(a, r, g, k) { const e = W.cam.p, dx = a.p[0]-e[0], dz = a.p[2]-e[2], l = hyp(dx, dz) || 1, ux = dz/l, uz = -dx/l, x = a.p[0], y = a.p[1]+(a.act?.name === 'lying' ? .3 : (a.h ?? 1.72)*.58), z = a.p[2], h = r*1.35, m = r*.34, rx = ux*r, rz = uz*r, mx = ux*m, mz = uz*m; ink(tone, g*k*1.4, 1.6, .5); for (let i = 0; i < 4; i++) { const sx = i&1 ? 1 : -1, sy = i&2 ? 1 : -1, px = x+sx*rx, py = y+sy*h, pz = z+sx*rz; Q[0] = px; Q[1] = Q[4] = py; Q[2] = pz; Q[3] = px-sx*mx; Q[5] = pz-sx*mz; stroke(D); Q[3] = px; Q[4] = py-sy*m; Q[5] = pz; stroke(D); } }
 };

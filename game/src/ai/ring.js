@@ -38,7 +38,7 @@ export function createRing(X) {
       if (best) { send(best, opt); F.last = beat.count; if (!busy && L.length >= PACE.two && best.figure === 'choir_blade' && beat.count-F.two > 6 && rand() < PACE.twoOdds) second(best, opt, H, L); if (best.figure === 'choir_brute' && rand() < .3) say(best, 'brute', 0); } }
     // pretending: one at a time, and more of it behind his back while he is busy with somebody
     const hot = W.time-F.struck < 1.3; if (L.length < 2 || feints || W.time-F.feinted < .9 || rand() > (hot ? PACE.busy : PACE.feint+.12*beat.heat)) return;
-    let who = null, bs = -1e9, free = 0; for (const a of L) { if (!fit(a)) continue; free++; if ( a.figure === 'choir_lantern' || Math.abs(a.p[1]-H.p[1]) > 1.6) continue; const d = dist(a, H); if (d > 5) continue; const v = rand()*2-Math.max(0, d-3.6)+(hot && behind(a, H) ? 1.5 : 0); if (v > bs) { bs = v; who = a; } }
+    let who = null, bs = -1e9, free = 0; for (const a of L) { if (!fit(a)) continue; free++; if (a.figure === 'choir_lantern' || Math.abs(a.p[1]-H.p[1]) > 1.6) continue; const d = dist(a, H); if (d > 5) continue; const v = rand()*2-Math.max(0, d-3.6)+(hot && behind(a, H) ? 1.5 : 0); if (v > bs) { bs = v; who = a; } }
     if (!who || slow || free < 2) return; F.feinted = W.time;      // a feint keeps somebody busy for a second: never the only one who could attack
     const d = dist(who, H), l = options(who); if (l) for (const o of l) if (!thrown(who, o) && d >= o.min && d <= o.max+.5 && W.combat.attack(who, o.name, OPT)) return; who.n.feint = .34;
   };
@@ -50,6 +50,11 @@ export function createRing(X) {
   };
   const direct = a => { const n = a.n; if (--n.dt < 0) { n.dt = 9; const m = walk.node(a); n.dir = Math.abs(a.p[1]-c[1]) < 1.5 && (F.hero < 0 || nav.line(m, F.hero) || nav.line(F.hero, m)); } return n.dir; };
   // one fighter, every frame
+  // he is in sight and there is no way to him: nobody stands and stares. They look for a better place nearby, best one they could throw from, and keep their eyes on him
+  function restless(a, t, dt) {
+    const n = a.n; if ((n.roamT -= dt) > 0) { walk.drive(a, 0, 0); return; } n.roamT = 1+rand()*2; const at = walk.node(a); if (at < 0) return; let best = -1, bs = -1e9;
+    for (let i = 0; i < 3; i++) { const k = nav.around(a.p, 2.5, 9, rand, at); if (k < 0) continue; const p = nav.pos(k), v = rand()*1.5-Math.abs(hypot(p[0]-c[0], p[1]-c[1], p[2]-c[2])-9)*.3; if (v > bs) { bs = v; best = k; } }
+    if (best >= 0) { const p = nav.pos(best); walk.go(a, p[0], p[1], p[2], t.walk*1.5, .4); n.roam = true; } }
   F.move = (a, dt) => {
     const n = a.n, t = TYPE[a.figure], H = W.hero, dx = c[0]-a.p[0], dz = c[2]-a.p[2], d = hypot(dx, dz) || .01, ux = dx/d, uz = dz/d; n.roleT += dt; if (n.lost > 0) n.lost -= dt; if (n.daze > 0) n.daze -= dt; if (a.act) { if (n.role === 'go' && !a.act.move) n.role = ''; return; }
     const eyes = kept(), from = eyes ? H.p : mem.p; q[0] = from[0]; q[1] = from[1]+1.1; q[2] = from[2]; X.brain.look(a, q, .3); a.m.face = Math.atan2(q[0]-a.p[0], q[2]-a.p[2]); n.doing = 'fight';
@@ -60,7 +65,7 @@ export function createRing(X) {
     if (n.role === 'go') { const o = n.move, r = dist(a, H); if (r >= o.min && r <= o.max && Math.abs(wrap(a.m.face-a.yaw)) < .5) { const b = n.pair; if (b && b.n.pair === a && !b.dead && !b.act && b.n.role === 'go' && !b.n.set && n.roleT < 1.1) { n.set = true; walk.drive(a, 0, 0); return; }      // ready, waits for the other
       const ok = W.combat.attack(a, o.name); n.swing = W.time; if (ok && thrown(a, o)) F.shot = W.time; if (ok || n.roleT > 1.2) { n.role = 'back'; n.roleT = 0; if (ok) return; } } else if (n.roleT > 2.2) { n.role = ''; n.swing = W.time-3; } if (n.role === 'go' && d < 9 && direct(a)) { const s = r < o.min ? -t.walk*1.6 : t.run*clamp((r-o.max*.8)/1.4, .3, .9); walk.drive(a, ux*s, uz*s); return; } }
     if (n.role === 'back' && n.roleT > .9) n.role = ''; if (n.feint > 0) { n.feint -= dt; const s = n.feint > .16 ? 3.4 : -2.6; walk.drive(a, ux*s, uz*s); return; }
-    if (d > reach(a)+5.5 || !direct(a)) { const k = nav.descend(walk.node(a), out); if (k === 2 && a.grounded && hypot(out[0]-a.p[0], out[2]-a.p[2]) < 4.2) { walk.leap(a, out); return; } if (k) { a.m.face = null; const x = out[0]-a.p[0], z = out[2]-a.p[2], l = hypot(x, z) || 1; walk.drive(a, x/l*t.run, z/l*t.run, true); } else if (d < 30) walk.chase(a, H.p, ux, uz, d, t.run*.8); else walk.drive(a, 0, 0); return; }
+    if (d > reach(a)+5.5 || !direct(a)) { const k = nav.descend(walk.node(a), out); if (k === 2 && a.grounded && hypot(out[0]-a.p[0], out[2]-a.p[2]) < 4.2) { walk.leap(a, out); return; } if (k) { n.roam = false; if (n.roamT < .6) n.roamT = .6; a.m.face = null; const x = out[0]-a.p[0], z = out[2]-a.p[2], l = hypot(x, z) || 1; walk.drive(a, x/l*t.run, z/l*t.run, true); } else if (n.roam && a.m.mode === 1) return; else { n.roam = false; if (d > 30 || !walk.chase(a, H.p, ux, uz, d, t.run*.8)) restless(a, t, dt); } return; }
     // to the place in the ring, round the circle and never through the middle. The steps come on the beat
     const arc = clamp(wrap(n.slot-Math.atan2(-dx, -dz)), -1.1, 1.1)*d, rad = n.sr*(n.role === 'back' ? 1.15 : 1)-d, gap = hypot(arc, rad), hs = hypot(H.v[0], H.v[2]), with_ = eyes && hs > .8 && !F.flying && H.grounded !== false ? 1 : 0; if (n.wait > 0) { n.wait -= dt; walk.drive(a, 0, 0); return; } if (!with_ && Math.abs(arc) < .3 && Math.abs(rad) < .35) { walk.drive(a, 0, 0); n.bump = 0; return; }
     if (a.m.sp < .3 && gap > .7) { if ((n.bump = (n.bump ?? 0)+dt) > .45) { n.bump = 0; n.wait = .7+rand()*.6; } } else n.bump = 0;      // something is in the way: stop pushing at it

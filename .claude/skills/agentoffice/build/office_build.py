@@ -146,13 +146,15 @@ def cushion(material, x, y, z, sx, sy, sz, puff=.35, rot=(0, 0, 0), small=False,
     return add(bm, 'cushion', material, (x, y, z), rot, small, True)
 
 # ---------------------------------------------------------------- architecture
-def architecture():
-    box('oak', W/2, D/2, -.1, W+.6, D+.6, .1, 0, name='floor')
+def shell(floor='oak'):
+    """What every room of the tower shares: floor, ceiling, walls with the opening for the lift, windows."""
+    box(floor, W/2, D/2, -.1, W+.6, D+.6, .1, 0, name='floor')
     box('plaster', W/2, D/2, H, W+.6, D+.6, .15, 0, name='ceiling')
     # back wall (y=0): kitchen + books + elevator; left wall (x=0) dark feature wall
-    box('plaster', W/2, -.1, 0, W+.4, .2, H, 0, name='back')
+    # the back wall has a real opening for the lift, see lift_build.py for the cabin and its doors
+    x0, x1 = EX-LIFT_W/2, EX+LIFT_W/2; box('plaster', (x0-.2)/2, -.1, 0, x0+.2, .2, H, 0, name='back'); box('plaster', (x1+W+.2)/2, -.1, 0, W+.2-x1, .2, H, 0, name='back'); box('plaster', EX, -.1, LIFT_H, LIFT_W, .2, H-LIFT_H, 0, name='back')
     box('deepwall', -.1, D/2, 0, .2, D+.4, H, 0, name='left')
-    box('walnut', W/2, .012, 0, W, .024, .11, .004); box('walnut', .012, D/2, 0, .024, D, .11, .004)
+    box('walnut', (EX-1.3)/2, .012, 0, EX-1.3, .024, .11, .004); box('walnut', (EX+1.3+W)/2, .012, 0, W-EX-1.3, .024, .11, .004); box('walnut', .012, D/2, 0, .024, D, .11, .004)
     # window walls: slim steel mullions, low sill, header
     def glasswall(along_x):
         L = W if along_x else D; n = 10 if along_x else 6
@@ -164,6 +166,10 @@ def architecture():
             box('black', cx, cy, z, L if along_x else .13, .13 if along_x else L, h, .004, name='rail')
     glasswall(True); glasswall(False)
     box('concrete', W, D, 0, .55, .55, H, .01, name='corner', solid=True)
+    lift_front()
+
+def architecture():
+    shell()
     # ceiling: oak slat raft with warm light lines
     for i in range(64):
         slat(5.2+i*.22)
@@ -173,11 +179,14 @@ def architecture():
     # two concrete columns
     for x, y in ((6.05, 9.05), (17.6, 4.3)):
         box('concrete', x, y, 0, .5, .5, H, .03, name='column', solid=True)
-    # elevator in back wall
-    ex = 2.6
-    box('steel', ex, .03, 0, 1.75, .08, 2.45, .01); box('black', ex, .075, 0, .012, .012, 2.35, 0)
-    box('walnut', ex, .02, 0, 2.6, .06, 2.95, .01); box('brass', ex+1.12, .06, 1.1, .1, .03, .22, .008, small=True)
-    box('stripglow', ex, .07, 2.6, 1.7, .03, .03, 0)
+
+EX, LIFT_W, LIFT_H = 2.6, 1.6, 2.42      # the lift opening is the same in every room, so that one cabin fits all of them
+def lift_front():
+    """The frame of the lift: steel, set in a walnut panel, with a line of light above. The cabin and the doors are in lift.bin."""
+    w, h = LIFT_W/2, LIFT_H
+    for s in (-1, 1): box('steel', EX+s*(w+.0375), .03, 0, .075, .08, h, .004); box('walnut', EX+s*(w+.075+.2125), .02, 0, .425, .06, 2.95, .008)
+    box('steel', EX, .03, h, LIFT_W+.15, .08, .04, .004); box('walnut', EX, .02, h+.04, LIFT_W+.15, .06, 2.95-h-.04, .008)
+    box('brass', EX+1.12, .06, 1.1, .1, .03, .22, .008, small=True); box('stripglow', EX, .07, 2.6, 1.7, .03, .03, 0)
 
 def slat(x):
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
@@ -299,7 +308,7 @@ def desk(id, x, y, r, props, L=1.75):
     q = M(.29, -.17); cushion('ceramic', q[0], q[1], .747, .06, .105, .03, .4, (0, 0, r), True, 3)
     q = M(0, -.19); box(props.get('mat', 'leather'), q[0], q[1], .7468, .86, .34, .003, 0, (0, 0, r), small=True)
     # lamp
-    s = props.get('lamp', 1); a, b, c, d = M(s*(L/2-.16), .24), M(s*(L/2-.2), .22), M(s*(L/2-.12), .28), M(s*(L/2-.42), .1)
+    s = props.get('lamp', 1); a, b, c, d = M(s*(L/2-.16), .24), M(s*(L/2-.2), .22), M(s*(L/2-.12), .28), M(s*(L/2-.17), .04)       # the shade stands beside the screens, never in front of them
     cyl('brass', a[0], a[1], .747, .07, .014, small=True)
     tube('brass', [(*a, .755), (*c, 1.05), (*b, 1.24), (*d, 1.28)], .008)
     lathe('brass', [(.015, .07), (.05, .055), (.075, 0), (.07, 0), (.04, .05)], d[0], d[1], 1.215); lathe('lampglow', [(0, 0), (.035, .015), (.03, .04), (0, .05)], d[0], d[1], 1.215)
@@ -364,8 +373,8 @@ def desks():
     pendant(12.0, 12.3, 2.15); pendant(20.3, 6.2, 2.15)
 
 # ---------------------------------------------------------------- back wall
-def kitchen():
-    x0, L = 9.6, 3.6
+def kitchen(x0=9.6, island=True):
+    L = 3.6
     box('deepwall', x0, .33, 0, L, .62, .88, .006, solid=True); box('marble', x0, .35, .88, L+.04, .68, .035, .008)
     for i in range(6): box('brass', x0-L/2+.3+i*.6, .655, .72, .16, .012, .012, .003, small=True)
     for i in range(1, 6): box('black', x0-L/2+i*.6, .642, .04, .006, .004, .82, 0)
@@ -380,6 +389,7 @@ def kitchen():
     lathe('terracotta', [(0, 0), (.1, 0), (.17, .08), (.165, .08), (.09, .012)], x0+.55, .36, .915)
     for i in range(6): a = i*1.05; lathe(('mustard', 'b6', 'leaf2')[i % 3], [(0, -.036), (.026, -.026), (.037, 0), (.026, .026), (0, .034)], x0+.55+.07*math.cos(a)*(i > 0), .36+.07*math.sin(a)*(i > 0), .965+.03*(i == 0), 16)
     tube('brass', [(x0+1.25, .2, .915), (x0+1.25, .2, 1.2), (x0+1.25, .25, 1.27), (x0+1.25, .36, 1.26), (x0+1.25, .38, 1.2)], .012)
+    if not island: return
     # island with stools
     box('walnut', x0+.1, 2.45, 0, 2.3, .7, .98, .01, solid=True); box('marble', x0+.1, 2.45, .98, 2.55, .9, .04, .01)
     for i in range(3):
@@ -493,7 +503,8 @@ def camera(loc, look, fov=68):
     o.location = loc; o.rotation_euler = (Vector(look)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); scene.camera = o
 
 def proxies():
-    """Stand-ins for the people and chairs so the baked light has their soft shadows. Not exported."""
+    """Stand-ins for the people and chairs so the baked light has their soft shadows, and for the doors of the lift. Not exported."""
+    BIG.remove(box('concrete', EX, -.15, 0, LIFT_W+.1, .04, LIFT_H+.05, 0))
     for d in DESKS.values():
         x, y = d['seat']; r = d['yaw']; f = (-math.sin(r), math.cos(r))
         for px, py, z, sx, sy, sz in ((x, y, .44, .5, .5, .09), (x, y, .05, .5, .5, .03), (x-f[0]*.05, y-f[1]*.05, .52, .40, .26, .62), (x, y, 1.14, .19, .2, .26), (x+f[0]*.25, y+f[1]*.25, .5, .36, .5, .14), (x-f[0]*.24, y-f[1]*.24, .55, .46, .07, .55)):
@@ -555,7 +566,7 @@ def pack_uv1(o, floor=False):
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0012, area_weight=0, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode='OBJECT')
 
-def export(o, name, light=None):
+def export(o, name, light=None, lo=(-1., -1., -17.), hi=(26., 5., 1.)):
     """20-byte vertices: pos u16x3 + material u16, normal i8x4, uv0 i16x2 (1/512 m), uv1 u16x2 or light u8x4."""
     me = o.data; me.calc_loop_triangles(); n = len(me.loops)
     get = lambda src, attr, k, t=np.float32: (lambda a: (src.foreach_get(attr, a), a.reshape(-1, k))[1])(np.empty(len(src)*k, t))
@@ -565,7 +576,7 @@ def export(o, name, light=None):
     mi[:] = np.repeat(pm, lt)[np.argsort(np.concatenate([np.arange(a, a+b) for a, b in zip(ls, lt)]))]
     remap = np.array([MATLIST.index(m.name) for m in o.data.materials]); mi = remap[mi]
     P = co[lv]; P = np.stack([P[:, 0], P[:, 2], -P[:, 1]], 1); N = np.stack([nr[:, 0], nr[:, 2], -nr[:, 1]], 1)
-    lo, hi = np.array([-1., -1., -17.]), np.array([26., 5., 1.])
+    lo, hi = np.array(lo), np.array(hi)
     v = np.zeros(n, dtype=[('p', 'u2', 3), ('m', 'u2'), ('n', 'i1', 4), ('u', 'i2', 2), ('l', 'u2', 2)])
     v['p'] = np.round((P-lo)/(hi-lo)*65535); v['m'] = mi; v['n'][:, :3] = np.round(N*127)
     v['u'] = np.round(get(me.uv_layers['uv0'].uv, 'vector', 2)*512).clip(-32767, 32767)
@@ -577,7 +588,7 @@ def export(o, name, light=None):
     print(name, 'verts', len(uq), 'tris', idx.size//3)
     return dict(lo=lo.tolist(), hi=hi.tolist())
 
-def bake(fast):
+def bake(fast, size=(2048, 1312, 2048), samples=(220, 200, 200), more={}):
     os.makedirs(OUT, exist_ok=True); proxies()
     for o in BIG+SMALL: set_uv0(o)
     floor = next(o for o in BIG if o.name.startswith('floor')); rest = [o for o in BIG if o is not floor]
@@ -589,16 +600,16 @@ def bake(fast):
     if '--props' in sys.argv:
         for n in ('floor', 'room'): save_lightmap(n, np.load(f'{CACHE}/_{n}.npy'))
     else:
-        bake_lightmap(floor, 2048//k, 1312//k, 24 if fast else 220, 'floor')
-        bake_lightmap(big, 2048//k, 2048//k, 24 if fast else 200, 'room')
+        bake_lightmap(floor, size[0]//k, size[1]//k, 24 if fast else samples[0], 'floor')
+        bake_lightmap(big, size[2]//k, size[2]//k, 24 if fast else samples[1], 'room')
     ca = small.data.color_attributes.new('L', 'FLOAT_COLOR', 'CORNER'); small.data.color_attributes.active_color = ca; activate(small)
-    cycles(24 if fast else 200); scene.cycles.use_adaptive_sampling = False
+    cycles(24 if fast else samples[2]); scene.cycles.use_adaptive_sampling = False
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='VERTEX_COLORS')
     L = np.empty(len(small.data.loops)*4, np.float32); ca.data.foreach_get('color', L); L = L.reshape(-1, 4)[:, :3]
     b = export(floor, 'floor'); export(big, 'room'); export(small, 'props', L)
     yup = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]
     meta = dict(bounds=b, lmax=LMAX, sun=yup(SUN), size=[W, H, D], collide=[[c[0], round(-c[3], 3), c[2], round(-c[1], 3)] for c in COLL],
-        materials=[dict(name=k, color=v[0], rough=v[1], metal=v[2], emit=v[3], tex=v[4]) for k, v in MATS.items()],
+        materials=[dict(at=MATLIST.index(k), name=k, color=v[0], rough=v[1], metal=v[2], emit=v[3], tex=v[4]) for k, v in MATS.items()], **more,
         desks={k: dict(seat=yup((*d['seat'], 0)), kb=yup((*d['kb'], .765)), yaw=d['yaw'], screens=[dict(c=yup(s['c']), w=s['w'], h=s['h'], yaw=s['yaw']) for s in d['screens']]) for k, d in DESKS.items()})
     json.dump(meta, open(f'{OUT}/office.json', 'w'), indent=1)
 

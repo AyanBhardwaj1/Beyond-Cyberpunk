@@ -1,6 +1,7 @@
-// What stands around the plaza and is made here, without a file: the sky, our tower, the houses across the street, cars, people far off, wind in the trees.
+// What stands around the plaza and is made here, without a file: the sky, our tower, the houses across the street, wind in the trees. What moves is in street.js.
 import { FULL } from '../engine/gl.js';
 import { m4, rng } from '../engine/math.js';
+import { createStreet, POLES, POLE } from './street.js';
 
 export const AIR = `const vec3 SUN=vec3(.79428,.26807,-.54607);const vec3 SUNC=vec3(1.,.60,.30)*2.39;
 float hs(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float hs(vec3 p){return hs(p.xy+p.z*17.31+.7);}
@@ -15,63 +16,64 @@ const SKY_FS = `${AIR}uniform samplerCube sky;uniform mat4 ivp;uniform vec3 eye;
 // Houses and tower. S: kind, own number, how many rooms are lit, colour. kind 0 our tower, 1 bronze, 2 glass house, 3 stone house, 4 ground, 5 roof, 6 crown
 const FACE_VS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aU;layout(location=3) in vec4 aS;uniform mat4 vp;out vec3 P,N;out vec2 U;flat out vec4 S;void main(){P=aP;N=aN;U=aU;S=aS;gl_Position=vp*vec4(aP,1.);}`;
 export const ROOMS = `
+vec3 shop(vec2 u,vec3 P,vec3 N,vec3 d,vec3 rf,float seed){float W=6.;vec2 id=vec2(floor(u.x/W),seed);vec2 p=vec2(fract(u.x/W)*W,u.y);float a=hs(id),b=hs(id+3.7),dw=max(fwidth(u.x),.01);vec3 T=normalize(cross(vec3(0.,1.,0.),N)),r=vec3(dot(d,T),d.y,max(-dot(d,N),.02));vec3 warm=mix(vec3(1.,.66,.36),vec3(1.,.86,.68),b);
+if(p.y>3.35){vec3 k=a<.25?vec3(.035,.09,.08):a<.5?vec3(.16,.03,.025):a<.75?vec3(.03,.045,.09):vec3(.045,.035,.03);float t=smoothstep(.0,.06,p.x-1.1)*smoothstep(.0,.06,4.9-p.x-a*1.4)*step(3.62,p.y)*step(p.y,3.98)*step(.34,fract(p.x*(2.6+b)+.2));return k*1.4+warm*2.6*mix(t,.35*step(3.62,p.y)*step(p.y,3.98),clamp(dw*2.,0.,1.));}
+vec3 box=vec3(W,3.35,5.),t0=(step(vec3(0.),r)*box-vec3(p,0.))/(r+vec3(1e-4));float m=min(t0.x,min(t0.y,t0.z));vec3 q=vec3(p,0.)+r*m;vec3 c;
+if(m==t0.y)c=r.y>0.?vec3(.5)+3.5*step(abs(fract(q.z/1.6)-.5),.07)*step(abs(fract(q.x/1.5)-.5),.12):vec3(.20,.15,.11);
+else{vec2 g=m==t0.z?q.xy:vec2(q.z,q.y);float sh=step(.12,fract(g.y/.52));vec2 k=floor(vec2(g.x/.24,g.y/.52));float h=hs(k+id*7.);vec3 good=mix(vec3(.55,.42,.30),h<.3?vec3(.45,.10,.06):h<.55?vec3(.10,.22,.24):h<.8?vec3(.60,.48,.25):vec3(.62,.58,.52),.8);if(a<.36)c=mix(vec3(.16,.10,.06),mix(vec3(.42,.33,.25),good,.45)*(.6+.4*h),sh*step(g.y,2.6)*step(.1,fract(g.x/.24))*step(.25,hs(k+id*3.)));
+else if(a<.68){vec2 e=vec2(floor(g.x/.13),floor(g.x/1.9));float ln=.55+.5*hs(vec2(e.x,id.x)),on=step(g.y,1.75)*step(1.75-ln,g.y)*step(.2,fract(g.x/1.9))*step(.18,hs(e+id));vec3 cl=mix(vec3(.30,.27,.24),hs(e+id*5.)<.5?vec3(.07,.075,.09):vec3(.34,.12,.08),hs(e.yx+id));c=mix(vec3(.50,.43,.36),cl,on);}
+else c=g.y<1.1?vec3(.17,.095,.05):g.y<1.16?vec3(.6,.5,.4):mix(vec3(.10,.16,.14),vec3(.42,.36,.28),step(1.9,g.y));if(g.y>2.6)c=vec3(.42,.34,.27);}
+c*=1.25-.10*q.z;vec3 f=vec3(p,0.)+r*(1.1/r.z);if(a>=.68){vec3 l=vec3(p,0.)+r*(1.7/r.z);vec2 e=vec2(fract(l.x/1.5)-.5,(l.y-2.35)/1.5);c+=warm*5.*smoothstep(.085,.06,length(e))*step(.4,l.x)*step(l.x,W-.4);}float w=step(f.y,1.55)*(step(abs(f.x-W*(.24+.12*b)),.20)+step(abs(f.x-W*(.68+.1*a)),.26)*step(f.y,1.0));c*=1.-.72*clamp(w,0.,1.);float fr=max(step(abs(fract(p.x/2.+.0)-.5),.485)<.5?1.:0.,step(p.y,.32));vec3 o=mix(c*warm*1.35,vec3(.03,.026,.022),fr);return o+rf*.05;}
 // a room behind the window: walls, ceiling with lines of light, a few dark shapes
-vec3 inside(vec2 p,vec2 b,vec3 r,vec3 k,float lit){vec3 box=vec3(b,6.5),q0=vec3(p,0.),t=(step(vec3(0.),r)*box-q0)/(r+vec3(1e-4));float m=min(t.x,min(t.y,t.z));vec3 q=q0+r*m;float h=hs(k),on=step(hs(k+3.),lit),v;
-if(m==t.y)v=r.y>0.?.55+5.5*step(abs(fract(q.z/2.6+.2)-.5),.045)*step(.4,q.x)*step(q.x,b.x-.4):.16;else if(m==t.z){v=.50+.25*h;v*=1.-.6*step(abs(q.x/b.x-.3-.4*h),.10)*step(q.y,2.2);}else v=.42;v*=1.-.07*q.z;vec3 g=q0+r*(2.2/max(r.z,.05));v*=1.-.65*step(g.y,.8)*step(abs(g.x/b.x-.5),.38);vec3 w=mix(vec3(1.,.60,.30),vec3(1.,.80,.58),hs(k+7.));return w*v*mix(.05,.85,on);}
+vec3 inside(vec2 p,vec2 b,vec3 r,vec3 k,float lit){vec3 box=vec3(b,6.5),q0=vec3(p,0.),t=(step(vec3(0.),r)*box-q0)/(r+vec3(1e-4));float m=min(t.x,min(t.y,t.z));vec3 q=q0+r*m;float h=hs(k),on=max(step(hs(k+3.),lit),step(hs(vec2(k.y,k.z)+5.),.10))*(.55+.45*hs(k+11.)),v;
+if(m==t.y)v=r.y>0.?.55+5.5*step(abs(fract(q.z/2.6+.2)-.5),.045)*step(.4,q.x)*step(q.x,b.x-.4):.16;else if(m==t.z){v=.50+.25*h;v*=1.-.6*step(abs(q.x/b.x-.3-.4*h),.10)*step(q.y,2.2);}else v=.42;v*=1.-.07*q.z;vec3 g=q0+r*(2.2/max(r.z,.05));v*=1.-.65*step(g.y,.8)*step(abs(g.x/b.x-.5),.38);vec3 w=mix(vec3(1.,.60,.30),vec3(1.,.80,.58),hs(k+7.));return w*v*mix(.13,.62,on);}
 // smooth stripes: how much of the pixel lies on a line that covers a..b of every unit
 float line(float x,float a,float b,float w){w=max(w,1e-3);vec2 e=vec2(x-w*.5,x+w*.5),f=floor(e)*(b-a)+clamp(fract(e)-a,0.,b-a);return clamp((f.y-f.x)/w,0.,1.);}
 vec3 glass(vec3 P,vec3 N,vec2 U,vec3 d,vec3 refl,float mod_,float fl,float rooms,float seed,float lit,vec3 tint,vec2 w){vec3 T=normalize(cross(vec3(0.,1.,0.),N));vec3 r=vec3(dot(d,T),d.y,max(-dot(d,N),.02));float R=mod_*rooms;vec2 c=vec2(floor(U.x/R),floor(U.y/fl)),p=vec2(fract(U.x/R)*R,fract(U.y/fl)*fl);
-vec3 in_=inside(vec2(p.x,p.y),vec2(R,fl),r,vec3(c,seed),lit);float far=smoothstep(.35,1.6,max(w.y/fl,w.x/R));in_=mix(in_,vec3(1.,.68,.40)*.36*lit,far);
-float F=.17+.83*pow(1.-clamp(-dot(d,N),0.,1.),4.);vec3 c1=in_*tint*(1.-F)+refl*F;return c1;}`;
+vec3 in_=inside(vec2(p.x,p.y),vec2(R,fl),r,vec3(c,seed),lit);float far=smoothstep(.35,1.6,max(w.y/fl,w.x/R));in_=mix(in_,vec3(1.,.68,.40)*(.07+.34*lit),far);
+float F=.34+.66*pow(1.-clamp(-dot(d,N),0.,1.),3.);F*=.94+.12*hs(vec3(floor(U.x/mod_),c.y,seed+2.));vec3 c1=in_*tint*(1.-F)+refl*F;return c1;}`;
 const FACE_FS = `${AIR}${ROOMS}uniform vec3 eye;uniform samplerCube env;in vec3 P,N;in vec2 U;flat in vec4 S;out vec4 o;
 vec3 haze(vec3 c,vec3 d,float D){float f=1.-exp(-D*.00105*exp(-max(P.y,0.)/190.));return mix(c,air(normalize(vec3(d.x,max(d.y,0.)*.4+.03,d.z)))*.80,f);}
 void main(){vec3 d=P-eye;float D=length(d);d/=D;vec3 n=normalize(N);int k=int(S.x+.5);float sun=max(dot(n,SUN),0.);vec3 c,r=reflect(d,n);r.y=abs(r.y);vec2 w=max(fwidth(U),vec2(1e-4));
 if(k==0||k==2){vec3 rf=textureLod(env,r,k==0?.6:1.4).rgb;rf+=vec3(9.,4.8,2.2)*smoothstep(.985,.9995,dot(r,SUN));float fl=k==0?3.6:3.8,md=k==0?1.417:1.5;c=glass(P,n,U,d,rf,md,fl,k==0?4.:3.,S.y,S.z,k==0?vec3(.70,.80,.82):vec3(.62,.70,.72),w);
- float sl=line(U.y/fl,k==0?.0:.0,k==0?.085:.20,w.y/fl);vec3 sc=k==0?vec3(.20,.135,.08):mix(vec3(.10,.10,.11),vec3(.20,.17,.15),S.w);c=mix(c,sc*(amb(n)+SUNC*sun)+rf*.05,sl);if(k==2){float m=line(U.x/md,0.,.07,w.x/md);c=mix(c,vec3(.05)*(amb(n)+SUNC*sun),m);}}
+ float sl=line(U.y/fl,k==0?.0:.0,k==0?.085:.20,w.y/fl);vec3 sc=k==0?vec3(.20,.135,.08):mix(vec3(.10,.10,.11),vec3(.20,.17,.15),S.w);c=mix(c,sc*(amb(n)+SUNC*sun)+rf*.05,sl);if(k==2){float m=line(U.x/md,0.,.07,w.x/md);c=mix(c,vec3(.05)*(amb(n)+SUNC*sun),m);if(U.y<4.3)c=mix(vec3(.05),shop(U,P,n,d,rf,S.y),line(U.x/6.,.02,.98,w.x/6.));}}
 else if(k==1){float nv=max(-dot(d,n),0.);vec3 alb=vec3(.52,.32,.17);c=alb*(amb(n)*.55+SUNC*sun*.62)+alb*textureLod(env,r,3.2).rgb*.55+SUNC*pow(max(dot(r,SUN),0.),24.)*alb*2.;}
 else if(k==3){float wx=mix(2.1,3.2,hs(vec2(S.y,3.))),fl=3.5;vec3 al=S.w<.33?vec3(.34,.27,.20):S.w<.66?vec3(.27,.145,.095):vec3(.36,.33,.30);al*=.85+.3*hs(vec2(S.y,9.));float ww=line(U.x/wx,.24,.76,w.x/wx)*line(U.y/fl,.26,.82,w.y/fl)*step(U.y,1e4);vec3 rf=textureLod(env,r,2.).rgb;vec3 g=glass(P,n,U,d,rf,wx,fl,1.,S.y,S.z,vec3(.62,.66,.66),w);
- float gr=.93+.07*vn(U*vec2(1.3,5.));float led=line(U.y/fl,.0,.05,w.y/fl)*.35;c=al*gr*(1.+led)*(amb(n)+SUNC*sun);c=mix(c,g,ww);if(U.y<4.6){float s=line(U.x/5.5,.06,.94,w.x/5.5)*line(U.y/4.6,.10,.80,w.y/4.6);vec3 sh=vec3(1.,.70,.42)*(.55+.6*hs(vec2(floor(U.x/5.5),S.y)))*(.65+.35*vn(U*vec2(1.7,2.2)));c=mix(c*.8,sh+rf*.06,s);}}
+ float gr=.93+.07*vn(U*vec2(1.3,5.));float led=line(U.y/fl,.0,.05,w.y/fl)*.35;c=al*gr*(1.+led)*(amb(n)+SUNC*sun);c=mix(c,g,ww);if(U.y<4.3)c=mix(c*.6,shop(U,P,n,d,rf,S.y),line(U.x/6.,.035,.965,w.x/6.)*step(U.y,4.15));}
 else if(k==4){vec2 q=P.xz;float road=max(step(abs(q.y+67.),7.),max(step(abs(q.x+59.),7.),step(abs(q.x-141.),7.)*step(q.y,300.)));vec3 al=mix(vec3(.33,.30,.27),vec3(.060,.058,.060),road);float far=smoothstep(60.,20.,D);al*=1.-.12*far*max(line(q.x/1.2,.0,.02,w.x),line(q.y/.6,0.,.03,w.y))*(1.-road);if(q.x>58.&&q.y<-78.&&q.x<134.)al=mix(vec3(.085,.115,.04),vec3(.13,.15,.05),vn(q*.4));al*=.9+.2*vn(q*.35);float shade=smoothstep(.35,.65,vn(q*vec2(.03,.05)+4.));c=al*(amb(vec3(0.,1.,0.))+SUNC*.268*mix(.25,1.,shade));}
 else if(k==6){c=vec3(1.,.66,.36)*2.6;}
 else{c=vec3(.12,.115,.11)*(amb(n)+SUNC*sun);}
 o=vec4(haze(c,d,D),1.);}`;
 
 // Trees: one mesh for bark and leaves, many times. L: how far out in the crown, own number, stem to tip
-const TREE_VS = `layout(location=0) in vec3 aP;layout(location=1) in uint aM;layout(location=2) in vec4 aN;layout(location=3) in vec2 aU;layout(location=4) in vec4 aL;layout(location=5) in vec4 iA;layout(location=6) in vec2 iB;uniform mat4 vp;uniform vec3 lo,hi,mid;uniform float time;out vec3 P,N,L;flat out int M;out float H;
-void main(){vec3 p=mix(lo,hi,aP);float leaf=step(aL.z,.95),k=max(p.y-2.5,0.)*.012,t=time+iA.w*3.;H=p.y;p.xz+=vec2(sin(t*.9+p.y*.4),cos(t*.7+p.x*.5))*k*.8;p+=leaf*aL.z*.035*vec3(sin(t*5.+aL.y*40.),cos(t*6.1+aL.y*63.),sin(t*4.3+aL.y*91.));
+const TREE_VS = `layout(location=0) in vec3 aP;layout(location=1) in uint aM;layout(location=2) in vec4 aN;layout(location=3) in vec2 aU;layout(location=4) in vec4 aL;layout(location=5) in vec4 iA;layout(location=6) in vec2 iB;uniform mat4 vp;uniform vec3 lo,hi,mid;uniform float time;out vec3 P,N,L;out vec2 T;flat out int M;out float H;
+void main(){vec3 p=mix(lo,hi,aP);float leaf=step(aL.z,.95),k=max(p.y-2.5,0.)*.012,t=time+iA.w*3.;H=p.y;T=step(.01,aU);
+// a card is folded along its middle, and its tip hangs
+if(leaf>.5){float e=abs(T.x-T.y),up=sign(aN.y+.001);p+=aN.xyz*up*(e*.034-T.x*T.y*.050);}p.xz+=vec2(sin(t*.9+p.y*.4),cos(t*.7+p.x*.5))*k*.8;p+=leaf*aL.z*.035*vec3(sin(t*5.+aL.y*40.),cos(t*6.1+aL.y*63.),sin(t*4.3+aL.y*91.));
 float c=cos(iB.x),s=sin(iB.x);p*=iA.z;P=vec3(iA.x+c*p.x+s*p.z,p.y,iA.y-s*p.x+c*p.z);vec3 n=aN.xyz;if(leaf>.5)n=normalize(mix(n*sign(n.y+.001),normalize(p/iA.z-mid),.72));N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);L=aL.xyz;M=int(aM);gl_Position=vp*vec4(P,1.);}`;
-const TREE_FS = `${AIR}uniform vec3 eye;in vec3 P,N,L;in float H;flat in int M;out vec4 o;void main(){vec3 n=normalize(N),v=normalize(eye-P);vec3 c;if(L.z>.95){vec3 al=vec3(.105,.075,.052)*(.8+.4*vn(vec2(P.y*3.,atan(n.x,n.z)*6.)));c=al*(amb(n)+SUNC*max(dot(n,SUN),0.)*.75);}
-else{vec3 al=mix(vec3(.105,.150,.030),vec3(.30,.215,.045),smoothstep(.35,1.,L.y));al*=.75+.5*fract(L.y*7.3);float ao=mix(.30,1.,smoothstep(.25,1.,L.x)),nl=dot(n,SUN),tr=pow(max(dot(-v,SUN),0.),3.);c=al*(amb(n)*ao*.95+SUNC*ao*(max(nl*.7+.3,0.)*.80+(.35+1.6*tr)*smoothstep(.3,-.6,nl)*.55));c+=al*vec3(1.,.8,.3)*SUNC*tr*.8*ao;}o=vec4(c,1.);}`;
-
-// Cars and people: small shapes made below. A: part, how far along it. Cars: part 0 paint, 1 glass, 2 tyre, 3 lamp in front, 4 lamp at the back, 5 dark. People: 0 body, 1 head, 2 3 legs, 4 5 arms, 6 shoes
-const CAR_VS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aA;uniform mat4 vp;uniform vec4 at;out vec3 P,N;flat out int K;out vec3 Q;void main(){float s=at.w;Q=aP;P=vec3(at.x+aP.x*s,at.y+aP.y,at.z+aP.z*s);N=vec3(aN.x*s,aN.y,aN.z*s);K=int(aA.x+.5);gl_Position=vp*vec4(P,1.);}`;
-const CAR_FS = `${AIR}uniform vec3 eye,col;uniform samplerCube env;in vec3 P,N,Q;flat in int K;out vec4 o;void main(){vec3 n=normalize(N),d=normalize(P-eye);float sun=max(dot(n,SUN),0.),F=pow(1.-max(-dot(n,d),0.),4.);vec3 r=reflect(d,n);r.y=abs(r.y);vec3 e=textureLod(env,r,2.).rgb,c;
-if(K==0)c=col*(amb(n)+SUNC*sun*.8)+e*(.06+.7*F)+SUNC*pow(max(dot(r,SUN),0.),120.)*3.;else if(K==1)c=vec3(.012)+e*(.12+.8*F);else if(K==2)c=vec3(.018)*(amb(n)+SUNC*sun);else if(K==3)c=vec3(5.,4.2,3.2);else if(K==4)c=vec3(3.2,.16,.07);else c=vec3(.02)+e*.05;o=vec4(c,1.);}`;
-const MAN_VS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aA;layout(location=5) in vec4 iA;layout(location=6) in vec4 iB;uniform mat4 vp;uniform float time;out vec3 P,N;flat out int K;flat out vec4 C;out float T;
-vec3 rx(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x,v.y*c-v.z*s,v.z*c+v.y*s);}
-void main(){K=int(aA.x+.5);T=aA.y;float w=time*iB.y*4.3+iB.x*6.283,s=(K==2||K==5||K==6)?1.:-1.;if(K==6)s=aP.x>0.?1.:-1.;else s=aP.x>0.?1.:-1.;vec3 p=aP,n=aN;
-if(K==2||K==6){float a=sin(w)*s*.46,b=max(0.,cos(w)*s)*.85+.08;vec3 h=vec3(p.x,.90,0.),kn=vec3(p.x,.48,0.);if(p.y<.48){p=kn+rx(p-kn,b);n=rx(n,b);}p=h+rx(p-h,-a);n=rx(n,-a);}
-if(K==4){float a=-sin(w)*s*.40;vec3 h=vec3(p.x,1.40,0.),e=vec3(p.x,1.13,0.);if(p.y<1.13){p=e+rx(p-e,-.45);n=rx(n,-.45);}p=h+rx(p-h,-a);n=rx(n,-a);}
-p.y+=.022*abs(cos(w));p*=iB.z;float c=cos(iA.w),q=sin(iA.w);P=vec3(iA.x+c*p.x+q*p.z,iA.y+p.y,iA.z-q*p.x+c*p.z);N=vec3(c*n.x+q*n.z,n.y,-q*n.x+c*n.z);C=vec4(iB.w,iB.x,0.,0.);gl_Position=vp*vec4(P,1.);}`;
-const MAN_FS = `${AIR}in vec3 P,N;flat in int K;flat in vec4 C;in float T;out vec4 o;void main(){vec3 n=normalize(N);float h=C.x;vec3 top=h<.2?vec3(.035,.045,.075):h<.4?vec3(.30,.24,.17):h<.55?vec3(.22,.045,.035):h<.7?vec3(.06,.10,.09):h<.85?vec3(.42,.39,.35):vec3(.09,.085,.09),leg=fract(h*7.)<.5?vec3(.035,.038,.05):vec3(.10,.085,.065),skin=mix(vec3(.10,.05,.03),vec3(.50,.32,.24),fract(h*3.7)),hair=mix(vec3(.012),vec3(.13,.07,.03),fract(h*5.3));
-vec3 al=K==0?(T<.02?leg:top):K==1?(T>.5?hair:skin):K==2?leg:K==4?(T>.93?skin:top):vec3(.02);o=vec4(al*(amb(n)+SUNC*max(dot(n,SUN),0.)*.8),1.);}`;
+const TREE_FS = `${AIR}uniform vec3 eye;in vec3 P,N,L;in vec2 T;in float H;flat in int M;out vec4 o;
+// three leaves on a twig: x how far outside the outline, y how near to the middle rib, z which one
+vec3 one(vec2 p,vec2 a,vec2 b,float w,float k){vec2 d=b-a;float l=length(d);d/=l;float t=dot(p-a,d)/l,s=abs(dot(p-a,vec2(-d.y,d.x)));return vec3(s-w*sqrt(max(4.*t*(1.-t),0.))*(1.15-.55*t)+max(max(-t,t-1.),0.),s,k);}
+vec3 twig(vec2 q){vec2 p=vec2(q.x+q.y,q.x-q.y)*.5;vec3 a=one(p,vec2(.30,0.),vec2(1.,0.),.150,0.),b=one(p,vec2(.16,.02),vec2(.52,.47),.125,1.),c=one(p,vec2(.16,-.02),vec2(.52,-.47),.125,2.);if(b.x<a.x)a=b;if(c.x<a.x)a=c;float s=abs(p.y)-.012+max(p.x-.5,0.)*4.;if(s<a.x)a=vec3(s,.0,3.);return a;}
+void main(){vec3 n=normalize(N),v=normalize(eye-P);vec3 c;if(L.z>.95){vec3 al=vec3(.105,.075,.052)*(.8+.4*vn(vec2(P.y*3.,atan(n.x,n.z)*6.)));c=al*(amb(n)+SUNC*max(dot(n,SUN),0.)*.75);}
+else{vec3 w=twig(T);float E=length(fwidth(T));if(w.x>max(0.,E*1.6-.03))discard;n=normalize(n+vec3(sin(L.y*50.+w.z*2.),0.,cos(L.y*70.+w.z*2.))*.30);vec3 al=mix(vec3(.105,.150,.030),vec3(.30,.215,.045),smoothstep(.35,1.,L.y));al*=(.75+.5*fract(L.y*7.3))*(.86+.12*w.z)*(1.+.35*smoothstep(.016,.004,w.y)*smoothstep(.10,.02,E));float ao=mix(.30,1.,smoothstep(.25,1.,L.x)),nl=dot(n,SUN),tr=pow(max(dot(-v,SUN),0.),3.);c=al*(amb(n)*ao*.95+SUNC*ao*(max(nl*.7+.3,0.)*.80+(.35+1.6*tr)*smoothstep(.3,-.6,nl)*.55));c+=al*vec3(1.,.8,.3)*SUNC*tr*.8*ao;}o=vec4(c,1.);}`;
 
 // ---------------------------------------------------------------- shapes
 function facades(T) {
   const V = [], I = [], r = rng(41), n0 = () => V.length/12, put = (p, n, u, s) => V.push(...p, ...n, ...u, ...s);
   const quad = (a, b, c, d, n, ua, ub, uc, ud, s) => { const k = n0(); put(a, n, ua, s); put(b, n, ub, s); put(c, n, uc, s); put(d, n, ud, s); I.push(k, k+1, k+2, k, k+2, k+3); };
   // ---- our tower: a square with soft corners that turns a little and grows slimmer on its way up, with bronze fins that follow the turn
-  const FL = 3.6, floors = 64, M = 96, step = 2, half = T.half, top = floors*FL, tau = Math.PI*2;
+  const FL = 3.6, floors = 82, M = 96, step = 2, half = T.half, top = floors*FL, tau = Math.PI*2;
   const ring = (y, m) => { const k = y/top, w = half*(1-.30*k**1.25), rad = .5+w*.62*Math.min(1, k*1.5), a = .62*k**1.35, per = 8*(w-rad)+tau*rad; let s = (m/M)*per, L = 2*(w-rad), q = tau*rad/4, side = 0; const add = L+q; s = (s+L/2)%per; side = Math.floor(s/add); s -= side*add; let x, z, nx, nz;
     if (s < L) { x = -L/2+s; z = -w; nx = 0; nz = -1; } else { const b = (s-L)/rad; x = L/2+Math.sin(b)*rad; z = -w+rad-Math.cos(b)*rad; nx = Math.sin(b); nz = -Math.cos(b); } const e = side*Math.PI/2+a, c = Math.cos(e), t = Math.sin(e); return { p: [T.x+c*x-t*z, T.base+y, T.z+t*x+c*z], n: [c*nx-t*nz, .30*half/top*.8, t*nx+c*nz], u: per*(m/M) }; };
-  const per0 = 1.417*M, rows = floors/step; const glass = [0, 7, .70, 0], bronze = [1, 0, 0, 0];
+  const per0 = 1.417*M, rows = floors/step; const glass = [0, 7, .30, 0], bronze = [1, 0, 0, 0];
   for (let j = 0; j < rows; j++) for (let m = 0; m < M; m++) { const a = ring(j*step*FL, m), b = ring(j*step*FL, m+1), c = ring((j+1)*step*FL, m+1), d = ring((j+1)*step*FL, m), k = n0(), u0 = m*1.417, u1 = u0+1.417, v0 = j*step*FL, v1 = v0+step*FL; for (const [q, u, v] of [[a, u0, v0], [b, u1, v0], [c, u1, v1], [d, u0, v1]]) put(q.p, q.n, [u, v], glass); I.push(k, k+1, k+2, k, k+2, k+3); }
   const crown = top+13;
   for (let m = 0; m < M; m++) { let was = null; for (let j = 0; j <= rows+2; j++) { const y = j <= rows ? j*step*FL : top+(j-rows)*6.5, q = ring(y, m), deep = .55, half_ = .07, t = [-q.n[2], 0, q.n[0]], out = i => [q.p[0]+q.n[0]*i, q.p[1], q.p[2]+q.n[2]*i], sh = (p, i) => [p[0]+t[0]*i, p[1], p[2]+t[2]*i], now = { a: sh(out(j > rows ? -.1 : 0), -half_), b: sh(out(deep), -half_), c: sh(out(deep), half_), d: sh(out(j > rows ? -.1 : 0), half_), n: q.n, t };
       if (was) { const z = [0, 0], nt = t.map(x => -x); quad(was.a, was.b, now.b, now.a, nt, z, z, z, z, bronze); quad(was.b, was.c, now.c, now.b, q.n, z, z, z, z, bronze); quad(was.c, was.d, now.d, now.c, t, z, z, z, z, bronze); } was = now; } }
   const roof = n0(), R = Array.from({ length: M }, (_, m) => ring(top, m).p); put([T.x, T.base+top, T.z], [0, 1, 0], [0, 0], [6, 0, 0, 0]); R.forEach(p => put(p, [0, 1, 0], [0, 0], [6, 0, 0, 0])); for (let m = 0; m < M; m++) I.push(roof, roof+1+m, roof+1+(m+1)%M);
   // ---- houses
-  const house = (x, z, w, d, h, kind, turn = 0) => { const s = [kind, Math.floor(r()*900), .35+r()*.4, r()], blocks = h > 60 && r() < .75 ? [[w, d, 0, h*.62], [w*.78, d*.78, h*.62, h*.9], [w*.5, d*.5, h*.9, h]] : [[w, d, 0, h]]; if (h > 25) blocks.push([w*.3, d*.3, h, h+4+r()*5]);
+  const house = (x, z, w, d, h, kind, turn = 0) => { const s = [kind, Math.floor(r()*900), .20+r()*.28, r()], blocks = h > 60 && r() < .75 ? [[w, d, 0, h*.62], [w*.78, d*.78, h*.62, h*.9], [w*.5, d*.5, h*.9, h]] : [[w, d, 0, h]]; if (h > 25) blocks.push([w*.3, d*.3, h, h+4+r()*5]);
     blocks.forEach(([a, b, y0, y1], bi) => { const X = [x-a/2, x+a/2], Z = [z-b/2, z+b/2], k = bi === blocks.length-1 && h > 25 ? [5, 0, 0, 0] : s; quad([X[0], y0, Z[1]], [X[1], y0, Z[1]], [X[1], y1, Z[1]], [X[0], y1, Z[1]], [0, 0, 1], [0, y0], [a, y0], [a, y1], [0, y1], k); quad([X[1], y0, Z[0]], [X[0], y0, Z[0]], [X[0], y1, Z[0]], [X[1], y1, Z[0]], [0, 0, -1], [0, y0], [a, y0], [a, y1], [0, y1], k); quad([X[1], y0, Z[1]], [X[1], y0, Z[0]], [X[1], y1, Z[0]], [X[1], y1, Z[1]], [1, 0, 0], [0, y0], [b, y0], [b, y1], [0, y1], k); quad([X[0], y0, Z[0]], [X[0], y0, Z[1]], [X[0], y1, Z[1]], [X[0], y1, Z[0]], [-1, 0, 0], [0, y0], [b, y0], [b, y1], [0, y1], k); quad([X[0], y1, Z[0]], [X[1], y1, Z[0]], [X[1], y1, Z[1]], [X[0], y1, Z[1]], [0, 1, 0], [0, 0], [0, 0], [0, 0], [0, 0], [5, 0, 0, 0]); }); };
   // across the street, from the corner on the left to the park; low towards the sun
   let x = -52+2; for (const [w, h, k] of [[24, 46, 3], [21, 74, 2], [18, 38, 3], [15, 30, 3]]) { house(x+w/2, -79-15, w-.5, 30, h, k); x += w; }
@@ -80,47 +82,33 @@ function facades(T) {
   for (const [z, w, h, k] of [[4, 30, 58, 3], [38, 32, 112, 2], [76, 36, 76, 3]]) house(70+15, z, 30, w-2, h, k);
   for (const [a, w, h, k] of [[-34, 26, 70, 3], [-4, 28, 140, 2], [28, 30, 92, 3], [58, 26, 60, 3]]) house(a, 62, w-2, 40, h, k);
   for (let i = 0; i < 95; i++) { const a = r()*tau, D = 190+r()**1.4*520, px = 4+Math.cos(a)*D, pz = -30+Math.sin(a)*D, w = 24+r()*22, off = Math.abs(Math.atan2(Math.sin(a-Math.atan2(-.546, .794)), Math.cos(a-Math.atan2(-.546, .794)))); if (Math.abs(px+59) < 24 || Math.abs(px-141) < 24 || (Math.abs(pz+67) < 24)) continue; let h = 45+r()**2*190+D*.05; if (off < .62) h = Math.min(h, D*(.06+.10*(off/.62))); house(px, pz, w, w*(.8+.4*r()), h, r() < .45 ? 2 : 3); }
+  // ---- poles for the flags, and the covers in the street that steam
+  for (const [x, z] of POLES) for (let i = 0; i < 10; i++) for (const [ra, rb, y0, y1] of [[.13, .13, 0, .10], [.062, .036, .10, POLE], [.07, .02, POLE, POLE+.10]]) { const at = (k, q) => [Math.cos(k/10*tau)*q, Math.sin(k/10*tau)*q], a = at(i, ra), b = at(i+1, ra), c = at(i+1, rb), d = at(i, rb), m = at(i+.5, 1), z0 = [0, 0]; quad([x+a[0], y0, z+a[1]], [x+b[0], y0, z+b[1]], [x+c[0], y1, z+c[1]], [x+d[0], y1, z+d[1]], [m[0], 0, m[1]], z0, z0, z0, z0, bronze); }
+  for (const [x, z] of [[-6.5, -67], [22.5, -63.8]]) quad([x-.36, -.119, z+.36], [x+.36, -.119, z+.36], [x+.36, -.119, z-.36], [x-.36, -.119, z-.36], [0, 1, 0], [0, 0], [0, 0], [0, 0], [0, 0], [5, 0, 0, 0]);
   // ---- ground beyond the plaza, with the plaza left out
   const [gx0, gx1, gz0, gz1] = T.ground, E = 900, g = (a, b, c, d) => quad([a, -.02, d], [b, -.02, d], [b, -.02, c], [a, -.02, c], [0, 1, 0], [a, d], [b, d], [b, c], [a, c], [4, 0, 0, 0]); g(-E, gx0, -E, E); g(gx1, E, -E, E); g(gx0, gx1, -E, gz0); g(gx0, T.x-T.half, gz1, E); g(T.x+T.half-3, gx1, gz1, E); g(T.x-T.half, T.x+T.half-3, 13, E);
   return { verts: new Float32Array(V), index: new Uint32Array(I) };
 }
-// A mesh out of tubes: rings of n corners along a line, each with its own two radii
-function shaper() { const V = [], I = []; const tube = (rings, n, part) => { const k = V.length/8, m = rings.length; rings.forEach((q, j) => { for (let i = 0; i < n; i++) { const a = i/n*Math.PI*2, e = q.e ?? 1, c = Math.cos(a), s = Math.sin(a), sx = Math.sign(c)*Math.abs(c)**e, sy = Math.sign(s)*Math.abs(s)**e; V.push(...q.at(sx, sy), 0, 0, 0, typeof part === 'function' ? part(j, i, sx, sy) : part, q.t ?? j/(m-1)); } }); for (let j = 0; j < m-1; j++) for (let i = 0; i < n; i++) { const a = k+j*n+i, b = k+j*n+(i+1)%n; I.push(a, b, b+n, a, b+n, a+n); } for (const [j, o] of [[0, 1], [m-1, 0]]) for (let i = 1; i < n-1; i++) { const a = k+j*n; o ? I.push(a, a+i+1, a+i) : I.push(a, a+i, a+i+1); } };
-  const done = () => { const v = new Float32Array(V); for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t]*8, I[t+1]*8, I[t+2]*8], p = [0, 1, 2].map(k => v[b+k]-v[a+k]), q = [0, 1, 2].map(k => v[c+k]-v[a+k]), n = [p[1]*q[2]-p[2]*q[1], p[2]*q[0]-p[0]*q[2], p[0]*q[1]-p[1]*q[0]]; for (const o of [a, b, c]) for (let k = 0; k < 3; k++) v[o+3+k] += n[k]; } for (let o = 0; o < v.length; o += 8) { const l = Math.hypot(v[o+3], v[o+4], v[o+5]) || 1; v[o+3] /= l; v[o+4] /= l; v[o+5] /= l; } return { verts: v, index: new Uint32Array(I) }; }; return { tube, done }; }
-function carShape() {      // 4.5 m long, drives towards +x
-  const S = shaper(), N = 30, L = 4.5, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x-a)/(b-a))); return t*t*(3-2*t); }, rings = [];
-  for (let j = 0; j <= N; j++) { const k = j/N, x = -L/2+k*L, end = Math.min(1, Math.sqrt(Math.min(k, 1-k)*9)+.12), w = .92*(.80+.20*end), bot = .20+.12*(1-end), belt = .62+.22*end-.07*sm(.62, 1, k), roof = sm(.06, .36, k)*(1-sm(.50, .74, k)); rings.push({ t: k, at: (c, s) => { const up = s > 0, h = up ? belt+(1.42-belt)*roof*sm(.1, .95, s) : bot+(belt-bot)*(1+s), nar = up ? 1-.24*roof*s : 1-.05*(-s)**3; return [x, up ? Math.max(h, belt-.02+.03*s) : h, c*w*nar]; }, e: .55, roof }); }
-  S.tube(rings, 20, (j, i, c, s) => j < 1 ? 5 : s > .12 && s < .93 && rings[j].roof > .10 && Math.abs(j/N-.40) > .012 ? 1 : 0);
-  for (const x of [-1.38, 1.40]) for (const z of [-1, 1]) S.tube([-.12, .12].map(q => ({ at: (c, s) => [x+c*.335, .335+s*.335, z*.80+q] })), 14, 2);
-  for (const z of [-1, 1]) { S.tube([0, .05].map(q => ({ at: (c, s) => [L/2-.17+q, .66+s*.055, z*.62+c*.19], e: .5 })), 8, 3); S.tube([0, .05].map(q => ({ at: (c, s) => [-L/2+.06-q, .74+s*.05, z*.60+c*.22], e: .5 })), 8, 4); } return S.done(); }
-function manShape() {      // 1.75 m, walks towards +z
-  const S = shaper(), line = (pts, n, part) => S.tube(pts.map(([y, x, z, rx, rz], j) => ({ t: j/(pts.length-1), at: (c, s) => [x+c*rx, y, z+s*rz] })), n, part);
-  line([[.80, 0, 0, .165, .115], [.95, 0, 0, .17, .12], [1.12, 0, .005, .145, .105], [1.30, 0, .01, .185, .12], [1.42, 0, 0, .19, .10], [1.47, 0, 0, .09, .07], [1.52, 0, .005, .052, .055]], 10, 0);
-  line([[1.50, 0, .01, .05, .05], [1.55, 0, .025, .062, .075], [1.62, 0, .02, .076, .096], [1.69, 0, .01, .078, .10], [1.745, 0, 0, .055, .075], [1.765, 0, 0, .02, .03]], 10, 1);
-  for (const s of [-1, 1]) { line([[.92, s*.088, 0, .085, .095], [.70, s*.090, 0, .070, .080], [.48, s*.092, .005, .054, .060], [.28, s*.092, -.012, .050, .056], [.09, s*.092, -.01, .036, .042]], 8, 2); S.tube([[-.075, .040], [0, .048], [.09, .046], [.17, .030]].map(([z, r]) => ({ at: (c, q) => [s*.092+c*r, Math.max(.0, .042+q*.045), z] })), 8, 6); line([[1.41, s*.205, 0, .050, .055], [1.27, s*.225, -.005, .046, .050], [1.13, s*.235, -.01, .038, .042], [.98, s*.235, .0, .032, .036], [.90, s*.235, .005, .026, .030], [.80, s*.235, .01, .022, .034]], 7, 4); } return S.done(); }
-
 // ----------------------------------------------------------------
-export function createOutside(G, meta, trees) {
-  const { gl } = G, F = gl.FLOAT, pr = { bake: G.program('skybake', FULL, BAKE_FS), sky: G.program('sky2', FULL, SKY_FS), face: G.program('face', FACE_VS, FACE_FS), tree: G.program('tree', TREE_VS, TREE_FS), car: G.program('car', CAR_VS, CAR_FS), man: G.program('man', MAN_VS, MAN_FS) }, bufs = [];
+export function createOutside(G, meta, trees, small = false) {
+  const { gl } = G, F = gl.FLOAT, pr = { bake: G.program('skybake', FULL, BAKE_FS), sky: G.program('sky2', FULL, SKY_FS), face: G.program('face', FACE_VS, FACE_FS), tree: G.program('tree', TREE_VS, TREE_FS) }, bufs = [];
   const f = facades({ ...meta.tower, ground: meta.ground }), face = G.mesh(f.verts, f.index, 48, [[0, 3, F, false, 0], [1, 3, F, false, 12], [2, 2, F, false, 24], [3, 4, F, false, 32]]);
-  const small = [[0, 3, F, false, 0], [1, 3, F, false, 12], [2, 2, F, false, 24]], c = carShape(), car = G.mesh(c.verts, c.index, 32, small), h = manShape(), man = G.mesh(h.verts, h.index, 32, small);
+  const street = createStreet(G, AIR, { ground: meta.ground, small });
   // the sky once into a cube; reflections of rough things take its blurred steps
   const FACES = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]], N = 512, sky = { tex: gl.createTexture(), target: gl.TEXTURE_CUBE_MAP }, fbo = gl.createFramebuffer();
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(sky.target, sky.tex); gl.texStorage2D(sky.target, 10, gl.RGBA16F, N, N); gl.texParameteri(sky.target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(sky.target, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, N, N);
   FACES.forEach(([fx, fy, fz], i) => { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X+i, sky.tex, 0); G.use(pr.bake, { fx, fy, fz }); G.full(); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo); gl.bindTexture(sky.target, sky.tex); gl.generateMipmap(sky.target);
   const side = (vao, data, attrs, stride) => { const b = gl.createBuffer(); bufs.push(b); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); for (const [l, n, o] of attrs) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, F, false, stride, o); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); return b; };
   const woods = trees.map((m, k) => { const all = meta.trees.filter(t => t[3] === k).concat(extraTrees().filter((_, i) => i%3 === k)); side(m.vao, new Float32Array(all.flatMap(([x, z, s, , rot], i) => [x, z, s, i*1.7+k, rot, 0])), [[5, 4, 0], [6, 2, 16]], 24); return { m, n: all.length, b: meta.bounds[`tree${k}`] }; });
-  // traffic: two lanes each way, everybody at their own steady speed. People on the far pavement and at the edges of the plaza
-  const r = rng(9), PAINT = [[.42, .40, .38], [.030, .032, .036], [.28, .035, .025], [.035, .07, .13], [.50, .46, .38], [.10, .11, .12], [.55, .30, .05]], cars = Array.from({ length: 11 }, (_, i) => { const l = i%4; return { z: [-62.2, -65.3, -68.7, -71.8][l], dir: l < 2 ? 1 : -1, v: [9, 12, 12, 9][l], x0: (i*47+r()*20)%260, col: PAINT[i%PAINT.length] }; }), at = new Float32Array(4);
-  const PATHS = [[-76.6, 1], [-77.7, -1], [-75.9, 1], [-58.0, -1]], crowd = Array.from({ length: 30 }, (_, i) => { const [z, d] = PATHS[i%7 === 6 ? 3 : i%3]; return { z: z+(r()-.5)*.8, d, v: 1.15+r()*.4, x0: r()*190, far: i%7 === 6, h: .93+r()*.12, c: r(), ph: r() }; }), men = new Float32Array(crowd.length*8), menB = side(man.vao, men, [[5, 4, 0], [6, 4, 16]], 32);
-  const S = { sky, env: sky, cars, crowd,
+  const S = { sky, env: sky, street, light: null, cloth: null,      // light: the baked light on the paving. cloth: what is on the flags
     drawSky(vp, eye) { gl.depthFunc(gl.LEQUAL); gl.depthMask(false); G.use(pr.sky, { sky, ivp: m4.inv(vp), eye }); G.full(); gl.depthMask(true); gl.depthFunc(gl.LESS); },
     drawFar(vp, eye, env = S.env) { G.use(pr.face, { vp, eye, env }); face.draw(); },
     drawNear(vp, eye, time, moving = true) {
       for (const w of woods) { G.use(pr.tree, { vp, eye, time, lo: w.b.lo, hi: w.b.hi, mid: w.b.mid }); gl.bindVertexArray(w.m.vao); gl.drawElementsInstanced(gl.TRIANGLES, w.m.count, gl.UNSIGNED_INT, 0, w.n); }
-      if (!moving) return; G.use(pr.car, { vp, eye, env: S.env }); for (const q of cars) { at[0] = -126+((q.dir > 0 ? q.x0+time*q.v : 260-(q.x0+time*q.v)%260)%260); at[1] = -.13; at[2] = q.z; at[3] = q.dir; G.set(pr.car, { at, col: q.col }); car.draw(); }
-      let o = 0; for (const p of crowd) { const x = -90+((p.d > 0 ? p.x0+time*p.v : 190-(p.x0+time*p.v)%190)%190), keep = p.far && Math.abs(x-4) < 30 ? 0 : 1; men[o++] = x; men[o++] = keep ? 0 : -9; men[o++] = p.z; men[o++] = p.d*Math.PI/2; men[o++] = p.ph; men[o++] = p.v; men[o++] = p.h; men[o++] = p.c; } gl.bindBuffer(gl.ARRAY_BUFFER, menB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, men); G.use(pr.man, { vp, time }); gl.bindVertexArray(man.vao); gl.drawElementsInstanced(gl.TRIANGLES, man.count, gl.UNSIGNED_INT, 0, crowd.length); },
-    free() { for (const m of [face, car, man, ...trees]) m.free?.(); bufs.forEach(b => gl.deleteBuffer(b)); G.free({ tex: sky.tex }); for (const p of Object.values(pr)) gl.deleteProgram(p.p); } };
+      if (moving) street.draw(vp, eye, time, S.env, S.light, S.cloth); },
+    // last of all, with blending on
+    drawSoft: street.soft,
+    free() { street.free(); for (const m of [face, ...trees]) m.free?.(); bufs.forEach(b => gl.deleteBuffer(b)); G.free({ tex: sky.tex }); for (const p of Object.values(pr)) gl.deleteProgram(p.p); } };
   return S;
 }
 // the park at the corner towards the sun, and a few along the streets

@@ -60,9 +60,11 @@ export function createCast(W, X) {
       else if (s.how === 'fall') {
         // the fall keeps an eye on him: slower while he is far, faster when he is under it, so that they meet. It never stops and never hovers
         const dx = H.p[0]-a.p[0], dz = H.p[2]-a.p[2], d = hyp(dx, dz) || .01, toward = Math.max(.5, -((H.v[0]*dx+H.v[2]*dz)/d)), eta = clamp(d/toward, .3, 6), want = clamp((a.p[1]-(H.p[1]+H.v[1]*eta*.5+.6))/eta, s.least, s.most); s.v = Math.min(s.v+11*dt, damp(s.v, want, 1.6, dt));
-        const drift = d < 45 ? clamp(4.5-d*.1, 0, 3) : 0; s.x = damp(s.x, dx/d*drift, 1.5, dt); s.z = damp(s.z, dz/d*drift, 1.5, dt); if (solid.ray([a.p[0], a.p[1]+.8, a.p[2]], [Math.sign(s.x), 0, 0], 1.6)) s.x = 0; if (solid.ray([a.p[0], a.p[1]+.8, a.p[2]], [0, 0, Math.sign(s.z)], 1.6)) s.z = 0;
+        const drift = d < 45 ? clamp(4.5-d*.1, 0, 3)+(s.wide && d < s.near ? s.pull : 0) : 0; s.x = damp(s.x, dx/d*drift, 1.5, dt); s.z = damp(s.z, dz/d*drift, 1.5, dt); if (solid.ray([a.p[0], a.p[1]+.8, a.p[2]], [Math.sign(s.x), 0, 0], 1.6)) s.x = 0; if (solid.ray([a.p[0], a.p[1]+.8, a.p[2]], [0, 0, Math.sign(s.z)], 1.6)) s.z = 0;
         a.p[0] += s.x*dt; a.p[2] += s.z*dt; a.p[1] -= s.v*dt; a.v[0] = s.x; a.v[1] = -s.v; a.v[2] = s.z; a.yaw = wrap(a.yaw+s.spin*dt); act(a, 'thrown', .3+.5*(.5+.5*Math.sin(s.t*3.3)));
-        const reach = C.reach+hyp(H.v[0], H.v[1], H.v[2])*.035, dy = a.p[1]+.9-(H.p[1]+.9); if (d < reach && Math.abs(dy) < reach+.6 && H.hp > 0) { C.carry(a); C.caught?.(a, d); W.emit('caught', { actor: a, p: a.p, rescue: true }); continue; }
+        // within a mission (s.wide, set by M.catches) the line reaches farther in the air, and time slows once as he comes near, so that he can still steer. Standing beside somebody as they fall is not a catch
+        const reach = C.reach+hyp(H.v[0], H.v[1], H.v[2])*.035+(H.grounded ? 0 : s.wide ?? 0), dy = a.p[1]+.9-(H.p[1]+.9); if (s.wide && !s.slowed && !H.grounded && s.t > .4 && hyp(d, dy) < s.near) { s.slowed = true; W.combat.slowmo?.(.5, s.slow); }
+        if (!(s.wide && H.grounded && s.t < .9) && d < reach && Math.abs(dy) < reach+.6 && H.hp > 0) { C.carry(a); C.caught?.(a, d); W.emit('caught', { actor: a, p: a.p, rescue: true }); continue; }
         if (a.p[1] < s.ground+2.2) { live.delete(a); if (C.falling === a) C.falling = null; a.hidden = true; s.late?.(a); C.late?.(a); }
       } else if (s.how === 'carry') {
         // a light line from his chest to a harness under their arms: it swings behind his speed and shortens near the ground

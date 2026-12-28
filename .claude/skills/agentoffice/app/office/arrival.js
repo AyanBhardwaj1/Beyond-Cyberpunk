@@ -1,5 +1,6 @@
 // The arrival: the plaza in front of our tower and the lobby, floor 0. Shapes and light come from build/arrival_build.py; tower, city, cars and people far off from outside.js.
 import { m4, v3, clamp, damp, smooth } from '../engine/math.js';
+import { createPassers } from './passers.js';
 import { createOutside, AIR, ROOMS } from './outside.js';
 import { surfaces, dressed } from './scene.js';
 import { Person, personMesh, peopleProgram, drawPeople } from './people.js';
@@ -11,6 +12,7 @@ import { ageWords } from './work.js';
 import { calm, prefs } from './prefs.js';
 import { el, btn } from './ui.js';
 
+const PAVER = [.285, .254, .222];      // the wide paving a little darker than it was baked: it lies in the full evening sun
 const HALL = `const vec3 RMIN=vec3(-10.,0.,-18.),RMAX=vec3(18.,8.4,0.);
 vec3 boxed(vec3 p,vec3 r,vec3 c){vec3 q=clamp(p,RMIN+.02,RMAX-.02);vec3 a=(RMAX-q)/r,b=(RMIN-q)/r,m=max(a,b);float d=min(m.x,min(m.y,m.z));return q+r*d-c;}
 bool within(vec3 p){return p.x>-10.3&&p.x<18.05&&p.z>-18.05&&p.z<.3&&p.y<8.45;}`;
@@ -43,12 +45,12 @@ const CUBEF = `${AIR}${HALL}uniform samplerCube env,city;uniform vec3 eye,envC,c
 const WATER = `${AIR}${ROOMS}uniform samplerCube city;uniform vec3 eye;uniform vec4 tower;uniform float time;in vec3 P;in vec2 q;out vec4 o;
 float wave(vec2 p){return vn(p*1.7+time*vec2(.11,.07))*.5+vn(p*4.3-time*vec2(.13,.19))*.22+vn(p*11.+time*vec2(.31,-.22))*.07;}
 void main(){vec3 d=P-eye;float D=length(d);d/=D;float e=.05,w=wave(P.xz),k=.055/(1.+D*.035);vec3 n=normalize(vec3((w-wave(P.xz+vec2(e,0.)))/e*k,1.,(w-wave(P.xz+vec2(0.,e)))/e*k)),r=reflect(d,n);r.y=max(r.y,.01);vec3 c=textureLod(city,r,.8).rgb;float hw=tower.z,t=0.,y=0.;
-if(r.z>0.){for(int i=0;i<4;i++){t=(tower.y-hw-P.z)/r.z;y=P.y+r.y*t-tower.w;hw=tower.z*(1.-.30*pow(clamp(y/230.,0.,1.),1.25));}float x=P.x+r.x*t-tower.x;if(abs(x)<hw&&y<243.){if(y>0.){vec2 u=vec2(x+hw,y),px=max(fwidth(u),vec2(.02));px=min(px,vec2(3.));c=glass(P+r*t,vec3(0.,0.,-1.),u,r,air(reflect(r,vec3(0.,0.,-1.))),1.417,3.6,4.,7.,.70,vec3(.70,.80,.82),px);c=mix(c,vec3(.55,.33,.18),line(u.x/1.417,0.,.12,px.x/1.417)*.8);}else c=vec3(.62,.40,.23)*(.5+.5*smoothstep(-9.,-2.,y));}}
+if(r.z>0.){for(int i=0;i<4;i++){t=(tower.y-hw-P.z)/r.z;y=P.y+r.y*t-tower.w;hw=tower.z*(1.-.30*pow(clamp(y/295.,0.,1.),1.25));}float x=P.x+r.x*t-tower.x;if(abs(x)<hw&&y<308.){if(y>0.){vec2 u=vec2(x+hw,y),px=max(fwidth(u),vec2(.02));px=min(px,vec2(3.));c=glass(P+r*t,vec3(0.,0.,-1.),u,r,air(reflect(r,vec3(0.,0.,-1.))),1.417,3.6,4.,7.,.30,vec3(.70,.80,.82),px);c=mix(c,vec3(.55,.33,.18),line(u.x/1.417,0.,.12,px.x/1.417)*.8);}else c=vec3(.62,.40,.23)*(.5+.5*smoothstep(-9.,-2.,y));}}
 float F=.12+.88*pow(1.-max(-dot(d,n),0.),4.);vec2 g=abs(q);o=vec4(c*F+vec3(.006,.009,.010),1.);}`;
 const TILE = [1, 2, 1, 2, 3, .5, .3, .5, 2.2], ENVC = [4, 2.6, -10], WARM = '#ffe2bd', FACE = '"Big Shoulders Display","Arial Narrow",sans-serif', TEXT = 'Figtree,system-ui,sans-serif';
 const CSS = `#greet{position:fixed;z-index:3;left:50%;bottom:calc(112px + var(--sb));transform:translate(-50%,12px);width:min(92vw,600px);padding:14px 18px 16px;background:rgba(24,15,11,.90);border-radius:6px;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;font-size:1.0625rem;line-height:1.45}
 #greet.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}#greet b{display:block;color:var(--sun);font-weight:700;margin-bottom:2px}#greet p{margin:0}#greet div{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}#greet button,#skipup{padding:10px 18px;min-height:44px;border-radius:4px;background:rgba(255,240,220,.16);font-weight:600}#greet button:hover,#skipup:hover{background:rgba(255,240,220,.28)}
-#skipup{position:fixed;z-index:3;top:calc(66px + var(--st));right:calc(16px + var(--sr));background:rgba(24,15,11,.72);opacity:0;pointer-events:none;transition:opacity .4s}#skipup.on{opacity:1;pointer-events:auto}#skipup:hover{background:rgba(60,38,26,.9)}.paged #skipup,.paged #greet,.leaning #skipup,.leaning #greet,.talking #greet,.talking #skipup{opacity:0;pointer-events:none}.compact #skipup{top:calc(14px + var(--st))}.compact #greet{bottom:calc(var(--bar,64px) + 92px)}.flat #greet{bottom:calc(64px + var(--sb));padding:8px 14px 10px;font-size:.9375rem}`;
+#skipup{position:fixed;z-index:3;top:calc(66px + var(--st));right:calc(16px + var(--sr));background:rgba(24,15,11,.72);opacity:0;pointer-events:none;transition:opacity .4s}#skipup.on{opacity:1;pointer-events:auto}#skipup:hover{background:rgba(60,38,26,.9)}.paged #skipup,.paged #greet,.leaning #skipup,.leaning #greet,.talking #greet,.talking #skipup{opacity:0;pointer-events:none}.compact #skipup{top:calc(14px + var(--st))}.compact #greet{bottom:calc(var(--bar,64px) + 156px)}.flat #greet{bottom:calc(64px + var(--sb));padding:8px 14px 10px;font-size:.9375rem}.touch .flat #greet,.flat.touch #greet{width:min(600px,calc(100vw - 300px - var(--sl) - var(--sr)))}`;
 
 const nameOf = st => (st.office?.project || summary(st).projects[0] || 'Agent Office').slice(0, 40);
 // What the front desk says to somebody who comes in: only what the records really say.
@@ -60,14 +62,14 @@ export function greeting(st) {
   return { text: lines.join(' '), stuck, on: on.length, now: now.length };
 }
 
-export async function loadArrival(G, L, base, app) {
+export async function loadArrival(G, L, base, app, { small = false } = {}) {
   const { gl } = G, A = `${base}arrival/`, meta = await L.json(A+'arrival.json'), size = meta.bytes ?? {}, bin = n => L.bin(`${A}${n}.bin`, size[n] ?? 3e5), img = n => L.image(`${A}${n}.webp`, size[`${n}w`] ?? 2e5);
   const [ground, hallfloor, house, things, t0, t1, t2, gi, fi, hi] = await Promise.all([...['ground', 'hallfloor', 'house', 'things', 'tree0', 'tree1', 'tree2'].map(bin), ...['ground', 'hallfloor', 'house'].map(img), surfaces(G, L, base)]);
   const pr = { stat: G.program('arrival', VS, FS), glass: G.program('aglass', QUAD, GLASS), panel: G.program('apanel', QUAD, PANEL), cube: G.program('acube', CUBE, CUBEF), water: G.program('water', QUAD, WATER) };
   const stat = (b, vlit) => G.mesh(b.verts, b.index, 20, [[0, 3, gl.UNSIGNED_SHORT, true, 0], [1, 1, gl.UNSIGNED_SHORT, false, 6, true], [2, 4, gl.BYTE, true, 8], [3, 2, gl.SHORT, false, 12], vlit ? [4, 4, gl.UNSIGNED_BYTE, true, 16] : [4, 2, gl.UNSIGNED_SHORT, true, 16]]);
   const M = { ground: stat(ground), hallfloor: stat(hallfloor), house: stat(house), things: stat(things, true) }, lm = Object.fromEntries([['ground', gi], ['hallfloor', fi], ['house', hi]].map(([k, i]) => { const t = G.imageTex(i, { mips: k !== 'house' }); i.close(); return [k, t]; }));
-  const mA = new Float32Array(224), mB = new Float32Array(224); meta.materials.forEach((m, i) => { mA.set([...m.color, m.rough], i*4); mB.set([m.metal, m.emit, m.tex, TILE[m.tex]], i*4); });
-  const out = createOutside(G, meta, [t0, t1, t2].map(b => stat(b, true))), box = cubeMesh(G);
+  const mA = new Float32Array(224), mB = new Float32Array(224); meta.materials.forEach((m, i) => { mA.set([...(m.name === 'paver' ? PAVER : m.color), m.rough], i*4); mB.set([m.metal, m.emit, m.tex, TILE[m.tex]], i*4); });
+  const out = createOutside(G, meta, [t0, t1, t2].map(b => stat(b, true)), small), box = cubeMesh(G);
 
   // ---------------- reflections: the street from the plaza, the hall from its middle
   const FACES = [[[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [0, 0, 1]], [[0, -1, 0], [0, 0, -1]], [[0, 0, 1], [0, -1, 0]], [[0, 0, -1], [0, -1, 0]]];
@@ -75,17 +77,19 @@ export async function loadArrival(G, L, base, app) {
     gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, N, N); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); gl.viewport(0, 0, N, N); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, 1);
     FACES.forEach(([f, u], i) => { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X+i, t.tex, 0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); draw(m4.mul(m4.perspective(Math.PI/2, 1, .1, 900), m4.view(pos, f, u)), pos); if (read) { const p = new Float32Array(N*N*4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, p); px.push(p); } });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo); gl.deleteRenderbuffer(rb); if (read) { G.free(t); return px; } gl.bindTexture(t.target, t.tex); gl.generateMipmap(t.target); return t; };
-  let env = out.sky, city = out.sky;
+  out.light = lm.ground; let env = out.sky, city = out.sky;
   const drawStatic = (vp, eye, refl) => { const P = pr.stat; G.use(P, { vp, eye, surf: G.surf, env, city, mA, mB, envC: ENVC, lmax: meta.lmax, refl, vlit: 0 }); for (const k of ['ground', 'hallfloor', 'house']) { G.set(P, { lm: lm[k], lo: meta.bounds[k].lo, hi: meta.bounds[k].hi }); M[k].draw(); } G.set(P, { vlit: 1, lo: meta.bounds.things.lo, hi: meta.bounds.things.hi }); M.things.draw(); };
   city = capture([4, 7, -44], 256, false, (vp, eye) => { out.drawFar(vp, eye); out.drawSky(vp, eye); }); out.env = city; const round = (vp, eye) => { drawStatic(vp, eye, 0); out.drawFar(vp, eye); out.drawNear(vp, eye, 0, false); out.drawSky(vp, eye); }; env = capture(ENVC, 256, false, round);
 
   // ---------------- words on the building: the name over the doors, the name behind the desk, the directory
   const board = (w, h, mips = true) => { const cv = new OffscreenCanvas(w, h), cx = cv.getContext('2d'), t = G.tex(w, h, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, mips }); return { cv, cx, w, h, t, sent() { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, cv); if (mips) gl.generateMipmap(gl.TEXTURE_2D); } }; };
-  const sign = board(1536, 230), plate = board(1200, 216), dir = board(1560, 1050); let rows = [], told = '';
+  const sign = board(1536, 230), plate = board(1200, 216), cloth = board(400, 240), dir = board(1560, 1050); out.cloth = cloth.t; let rows = [], told = '';
   const fit = (cx, text, max, size, font) => { do { cx.font = `${font} ${size}px ${FACE}`; size -= 4; } while (cx.measureText(text).width > max && size > 24); };
   function write() { const st = app.status, name = nameOf(st), F = seating(st).floors.toReversed(), key = JSON.stringify([name, F.map(f => [f.n, f.name, f.ids.map(i => [i, deskOf(st, i)?.state])])]); if (key === told) return; told = key;
     let c = sign.cx; c.clearRect(0, 0, sign.w, sign.h); c.fillStyle = '#fff0dc'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.letterSpacing = '14px'; fit(c, name.toUpperCase(), sign.w-40, 236, 800); c.fillText(name.toUpperCase(), sign.w/2+7, sign.h-24); sign.sent();
     c = plate.cx; c.clearRect(0, 0, plate.w, plate.h); c.fillStyle = WARM; c.textAlign = 'center'; c.textBaseline = 'middle'; c.letterSpacing = '10px'; fit(c, name.toUpperCase(), plate.w-40, 190, 800); c.fillText(name.toUpperCase(), plate.w/2+5, plate.h/2+10); plate.sent();
+    // the flags carry the first letter of the project
+    c = cloth.cx; c.fillStyle = '#000'; c.fillRect(0, 0, cloth.w, cloth.h); c.fillStyle = '#fff'; c.fillRect(0, cloth.h-30, cloth.w, 12); c.textAlign = 'center'; c.textBaseline = 'middle'; c.letterSpacing = '0px'; c.font = `800 176px ${FACE}`; c.fillText([...name.toUpperCase()].find(q => /[\p{L}\p{N}]/u.test(q)) ?? '', cloth.w/2, cloth.h/2-8); cloth.sent();
     c = dir.cx; const W = dir.w, H = dir.h, X = 78; c.letterSpacing = '0px'; c.fillStyle = '#150e0b'; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillStyle = WARM; c.font = `800 104px ${FACE}`; c.fillText('Who is where', X, 138); c.textAlign = 'right'; c.font = `500 34px ${TEXT}`; c.fillStyle = '#c9ad8c'; const r = greeting(st); c.fillText(r.on ? `${r.on} at work${r.stuck.length ? `, ${r.stuck.length} stuck` : ''}` : 'Nobody is in yet', W-X, 130);
     const list = [...F.map(f => ({ n: f.n, name: f.name, ids: f.ids })), { n: 0, name: 'Lobby', ids: [], here: true }], top = 186, rh = Math.min(140, (H-top-34)/list.length); rows = [];
     list.forEach((f, i) => { const y = top+i*rh, m = y+rh*.5, big = Math.min(92, rh*.74); c.fillStyle = 'rgba(255,226,189,.16)'; c.fillRect(X, y, W-2*X, 2); c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = f.here ? '#ffb469' : WARM; c.font = `800 ${big}px ${FACE}`; c.fillText(f.n, X, m+4); c.font = `700 ${Math.min(46, rh*.36)}px ${TEXT}`; const on = f.ids.filter(id => busy(deskOf(st, id))), stuck = on.filter(id => deskOf(st, id).state === 'blocked'); const small = `500 ${Math.min(32, rh*.26)}px ${TEXT}`, nm = f.ids.map(id => CAST[id]?.name.split(' ')[0]).filter(Boolean), cut = (s, w) => { if (c.measureText(s).width <= w) return s; while (s && c.measureText(`${s}…`).width > w) s = s.slice(0, -1); return `${s.replace(/[\s,]+$/, '')}…`; };
@@ -101,9 +105,12 @@ export async function loadArrival(G, L, base, app) {
     gates.x.forEach((x, i) => [-1, 1].forEach((s, j) => { const p = flaps[i*2+j], w = gates.w/4-.012, a = lanes[i]*1.5, hinge = x+s*gates.w/2; p.ux = [Math.cos(a)*w, 0, Math.sin(a)*w]; p.c = [hinge-s*Math.cos(a)*w, .62, gates.z+(a ? Math.sin(a)*w : 0)]; p.uy = [0, .26, 0]; p.nrm = [Math.sin(a), 0, -Math.cos(a)]; p.body = 1.6; })); } place();
 
   // ---------------- somebody at the front desk
-  let host = null, hostName = 'Front desk', hostPr = null; const gone = { v: false };
+  let host = null, hiring = null, hostName = 'Front desk', hostPr = null; const gone = { v: false };
   async function hire() { const P = await L.json(base+'people/people.json'), st = app.status, real = Object.keys(st.agents).find(id => st.agents[id].job === 'frontdesk'), who = real ? CAST[real] : persona('reception', { job: 'frontdesk' }), look = P.people[who.look] ? who.look : ['juniper', 'iris', 'noor', ...Object.keys(P.people)].find(k => P.people[k]), b = await L.bin(`${base}people/${look}.bin`, 0); if (gone.v) return; const p = P.people[look], mesh = personMesh(G, b, p); await mesh.ready; if (gone.v) { mesh.free?.(); return; } hostPr = peopleProgram(G, HROOM); hostName = who.name;
     const d = meta.desk, sh = shOf(capture([d.seat[0], 1.25, d.seat[2]], 16, true, round), FACES); host = new Person({ id: real ?? 'reception', ...p, look, palette: dressed(p.palette, who.look === look ? who.shade ?? 0 : 2, 5), desk: d, mesh, sh }, P, 3); host.idle = false; }
+
+  // ---------------- people close by on the plaza, after the front desk is there
+  const blocks = meta.collide.concat(out.street.blocks), guests = createPassers(G, L, base, { gm: lm.ground, gr: meta.ground, env, blocks, small, light: p => shOf(capture(p, 16, true, round), FACES) });
 
   // ---------------- what the page shows here: a way straight up, and the words of the front desk
   let style = document.getElementById('arrivalcss'); if (!style) { style = el('style'); style.id = 'arrivalcss'; style.textContent = CSS; document.head.append(style); }
@@ -111,30 +118,30 @@ export async function loadArrival(G, L, base, app) {
   function greet() { const g = greeting(app.status); greeted = 1; words = g.text; shown = 0; away = 0; who.textContent = host ? `${hostName}, front desk` : 'Front desk'; acts.replaceChildren(...g.stuck.slice(0, 1).map(id => btn(`Take me to ${CAST[id].name.split(' ')[0]}`, () => { hush(); app.go(id); })), btn('Thanks', () => hush())); said.textContent = calm() ? words : ''; if (calm()) shown = words.length; box_.classList.add('on'); }
   const hush = () => { greeted = 2; box_.classList.remove('on'); if (host) { host.talking = false; host.focus = false; } };
 
-  const S = { n: 0, name: 'Lobby', meta: { bounds: meta.bounds, collide: meta.collide, desks: {}, materials: meta.materials.slice(0, 34) }, ids: [], cast: {}, env, city, out, start: { p: [4, 1.64, -55.5], yaw: 0, pitch: .09 }, front: { x: 2.6, z: -1.6, yaw: Math.PI, pitch: 0 }, area: { x0: -37, x1: 46, z0: -59.2, z1: 0 }, far: 900, look: { exposure: 1.12, bloom: .12, vignette: .36, saturation: 1.05 }, hire,
+  const S = { n: 0, name: 'Lobby', meta: { bounds: meta.bounds, collide: blocks, desks: {}, materials: meta.materials.slice(0, 34) }, ids: [], cast: {}, env, city, out, start: { p: [4, 1.64, -57.4], yaw: 0, pitch: .22 }, front: { x: 2.6, z: -1.6, yaw: Math.PI, pitch: 0 }, area: { x0: -37, x1: 46, z0: -59.2, z1: 0 }, far: 900, look: { exposure: 1.12, bloom: .12, vignette: .36, saturation: 1.05 }, hire,
     // behind the title: slowly along the pool, the tower in front
-    title: t => ({ p: [8.2+Math.sin(t*.05)*1.6, 1.72, -55.2+Math.sin(t*.037)*.8], yaw: -.05+.05*Math.sin(t*.06), pitch: .24+.03*Math.sin(t*.045), fov: 1.18 }),
+    title: t => ({ p: [8.2+Math.sin(t*.05)*1.6, 1.72, -57+Math.sin(t*.037)*.6], yaw: -.05+.05*Math.sin(t*.06), pitch: .34+.03*Math.sin(t*.045), fov: 1.18 }),
     draw({ vp, eye, time, persons = [], extra }) { gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); drawStatic(vp, eye, 1); const T = meta.tower, pool = meta.pool;
       G.use(pr.cube, { vp, eye, env, city, envC: ENVC, col: BRONZE, amt: 1 }); for (const b of bars) { G.set(pr.cube, b); box.draw(); }
-      out.drawFar(vp, eye); out.drawNear(vp, eye, time);
+      out.drawFar(vp, eye); guests.drawShadows(vp); out.drawNear(vp, eye, time); guests.draw(vp, eye);
       G.use(pr.water, { vp, eye, city, time, tower: S.tw, c: S.pc, ux: S.pu, uy: S.pv }); quad();
       if (host) { host.visible = v3.len(v3.sub(host.head, eye)) < 45; const all = persons.length ? persons.concat(host) : (S.one ??= [host]); drawPeople(G, hostPr, all, { vp, eye, env, envC: ENVC }); }
       out.drawSky(vp, eye); extra?.(vp, eye, env); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      G.use(pr.panel, { vp }); for (const p of PANELS) if (eye[2] < p.c[2]) { G.set(pr.panel, { c: p.c, ux: p.ux, uy: p.uy, img: p.t.t, gain: p.gain, solid: p.solid }); quad(); }
+      out.drawSoft(vp, eye, time); G.use(pr.panel, { vp }); for (const p of PANELS) if (eye[2] < p.c[2]) { G.set(pr.panel, { c: p.c, ux: p.ux, uy: p.uy, img: p.t.t, gain: p.gain, solid: p.solid }); quad(); }
       for (const g of clear) g.d = Math.hypot(g.c[0]-eye[0], g.c[1]-eye[1], g.c[2]-eye[2]); clear.sort((a, b) => b.d-a.d); G.use(pr.glass, { vp, eye, env, city, envC: ENVC }); for (const g of clear) { G.set(pr.glass, g); quad(); } gl.depthMask(true); gl.disable(gl.BLEND); },
-    shafts: () => null,
+    guests, shafts: () => null,
     update(dt, t, { me, cam, status } = {}) { const p = (me ?? cam).p, dz = p[2]-hz0, dx = p[0]-door.x, near = Math.abs(dx) < 3.4 && dz > -5.2 && dz < 4.4, was = open; wide = damp(wide, near ? 1 : 0, near ? 5 : 2.4, dt); open = smooth(0, 1, wide); if (was < .02 && open >= .02 && near) app.audio?.ui?.();
       gates.x.forEach((x, i) => { lanes[i] = damp(lanes[i], Math.abs(p[0]-x) < .62 && Math.abs(p[2]-gates.z) < 2.3 ? 1 : 0, 9, dt); }); place();
       const inHall = p[2] > hz0-.2 ? 1 : 0; S.look.exposure = damp(S.look.exposure, inHall ? 1.34 : 1.12, 1.6, dt); S.look.saturation = damp(S.look.saturation, inHall ? .92 : 1.03, 1.6, dt); S.look.vignette = inHall ? .40 : .34;
       if (here) up.classList.toggle('on', !!app.inside && p[2] < hz0-2 && !app.room?.lift?.busy);
-      const d = meta.desk.seat, far = Math.hypot(p[0]-d[0], p[2]-d[2]); if (host) { host.focus = !!me && inHall && far < 11 && greeted < 2 || far < 3.2; host.update(dt, t, (cam ?? me).p, far < 6); }
+      const d = meta.desk.seat, far = Math.hypot(p[0]-d[0], p[2]-d[2]); if (host) { host.focus = !!me && inHall && far < 11 && greeted < 2 || far < 3.2; host.update(dt, t, (cam ?? me).p, far < 6); } guests.update(dt, t, (cam ?? me).p);
       if (app.inside && here) { if (greeted === 0 && inHall && dz > 1.2) greet(); if (greeted === 1) { shown = Math.min(words.length, shown+dt*38); const s = words.slice(0, Math.ceil(shown)); if (said.textContent !== s) said.textContent = s; if (host) { host.talking = shown < words.length; host.speechTarget = host.talking && /[a-z]/i.test(words[Math.ceil(shown)-1] ?? '') ? .3+.5*Math.abs(Math.sin(t*17)) : 0; } if (shown >= words.length && (away += dt) > 11 || !inHall || p[2] > -5) hush(); } else if (greeted === 2 && far < 2.6 && Math.hypot(...(me?.v ?? [0, 0])) < .1 && (S.again = (S.again ?? 0)+dt) > .8) { greet(); S.again = -20; } } },
     // the directory takes you to a floor, the person at the desk greets you again
     tap(eye, dirv) { const hits = [], D = meta.directory, k = (D.c[2]-eye[2])/dirv[2]; if (k > 0 && k < 26) { const u = -(eye[0]+dirv[0]*k-D.c[0])/D.w+.5, v = .5-(eye[1]+dirv[1]*k-D.c[1])/D.h, r = u > 0 && u < 1 && rows.find(q => v >= q.y0 && v < q.y1); if (r && r.n) hits.push({ kind: 'directory', d: k, do: () => app.room?.lift?.go(r.n) }); }
       if (host) { const h = host.head, to = v3.sub(h, eye), d = v3.dot(to, dirv); if (d > 0 && d < 16 && v3.len(v3.mad(to, dirv, -d)) < .34) hits.push({ kind: 'person', d, do: () => greet() }); } return hits.sort((a, b) => a.d-b.d)[0] ?? null; },
     status: write, async relight() {}, get host() { return host; }, get open() { return open; }, get lanes() { return lanes; }, greet, get greeted() { return greeted; }, clear,
-    enter() { here = true; greeted = 0; app.plaza = true; write(); document.body.append(up, box_); if (!host) hire().catch(e => console.warn('Nobody at the front desk:', e)); }, leave() { here = false; up.remove(); box_.remove(); box_.classList.remove('on'); up.classList.remove('on'); },
-    free() { gone.v = true; S.leave(); out.free(); for (const m of [...Object.values(M), box]) m.free(); for (const t of [...Object.values(lm), env, city, sign.t, plate.t, dir.t]) G.free(t); host?.c.mesh.free?.(); for (const p of [...Object.values(pr), hostPr]) if (p) gl.deleteProgram(p.p); } };
+    enter() { here = true; greeted = 0; app.plaza = true; write(); document.body.append(up, box_); hiring ??= hire().catch(e => { hiring = null; console.warn('Nobody at the front desk:', e); }); hiring.then(() => gone.v || guests.start()); }, leave() { here = false; up.remove(); box_.remove(); box_.classList.remove('on'); up.classList.remove('on'); },
+    free() { gone.v = true; S.leave(); out.free(); guests.free(); for (const m of [...Object.values(M), box]) m.free(); for (const t of [...Object.values(lm), env, city, sign.t, plate.t, cloth.t, dir.t]) G.free(t); host?.free?.(); host?.c.mesh.free?.(); for (const p of [...Object.values(pr), hostPr]) if (p) gl.deleteProgram(p.p); } };
   const quad = () => { gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }, P = meta.pool; S.tw = [meta.tower.x, meta.tower.z, meta.tower.half, meta.tower.base]; S.pc = [(P.lo[0]+P.hi[0])/2, P.y, (P.lo[1]+P.hi[1])/2]; S.pu = [(P.hi[0]-P.lo[0])/2, 0, 0]; S.pv = [0, 0, (P.hi[1]-P.lo[1])/2];
   return S;
 }

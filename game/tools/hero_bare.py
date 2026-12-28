@@ -1,6 +1,6 @@
 """Reid's bare head as a file of its own: assets/cast/reid_head.bin and reid_head.json. For the title and story scenes; src/hero/bare.js joins it to the suit while the game runs.
 The shape is the face artist's (hero_hair.py, hero_form.py). Here it gets fewer triangles, eyes that turn, lids that close, and weights that keep the chin firm when he turns his head.
-BARE_OUT=<dir> nice -n 15 python hero_bare.py          needs assets/cast/halflight.bin, for the shade his collar throws on his neck"""
+BARE_OUT=<dir> nice -n 15 python hero_bare.py          needs halflight.bin and cast.json of the suit, for the shade his collar throws on his neck: from assets/cast, or from BARE_SUIT"""
 import sys, os, json
 import bpy                                                     # first: it brings mathutils along
 import numpy as np
@@ -9,7 +9,11 @@ import hero_form as hf
 import hero_hair as hh
 from hero_form import V, HEADF, EYE, ER, HO, UPL, LOL, SKINF, length, normals
 from figure import orient, strip, occlusion, write_bin
-HERE = os.path.dirname(os.path.abspath(__file__)); CAST = os.path.join(HERE, '..', 'assets', 'cast'); OUT = os.environ.get('BARE_OUT') or CAST
+HERE = os.path.dirname(os.path.abspath(__file__)); CAST = os.path.join(HERE, '..', 'assets', 'cast'); OUT = os.environ.get('BARE_OUT') or CAST; SUIT = os.environ.get('BARE_SUIT') or CAST
+import flesh, flesh_skin
+HS = flesh.HEAD_SIZE; world = lambda p: np.asarray(p)*HS+HO        # the head of the frozen body is a little larger than the one the face was made on
+EDGE = [1.600, .048, .1, 1.7, -.034]                           # the upper line of the suit's collar (hero_fabric.neck_y): height in front, rise to the sides, between these angles, about this z
+over = lambda w: w[:, 1]-EDGE[0]-EDGE[1]*S(np.abs(np.arctan2(w[:, 0], w[:, 2]-EDGE[4])), EDGE[2], EDGE[3])
 BONES = ['chest', 'neck', 'head', 'eyeL', 'eyeR', 'lids']; CHEST, NECK, HEAD, EYEL, EYER, LIDS = range(6)
 PALETTE = [dict(name='skin', color=list(hh.GAME_SKIN), rough=.46, metal=0., emit=[0, 0, 0])]+[dict(q) for q in hh.GAME_PALETTE]; SKIN = 0      # material m of hero_hair is entry m+1 here
 PALETTE[hh.IRIS+1].update(color=[.130, .330, .580], emit=[.012, .040, .078])              # under a brow at night the painted blue turned black, so his eyes carry a little light of their own
@@ -50,26 +54,27 @@ def lids():                                                    # modelled shut, 
     print('lids: turn %.3f rad, open they lie at most %.2f mm outside the skin' % (turn, inside.max()*1e3)); return out, turn
 
 def weights(p):                                                # p in head space. Whatever belongs to the head stays rigid; the neck twists between collar and jaw
-    y = p[:, 1]+HO[1]; h = 1-S(HEADF(p), .003, .034); h = np.maximum(h, S(y, 1.690, 1.725)); c = 1-S(y, 1.575, 1.625); W = np.zeros((len(p), len(BONES))); W[:, HEAD] = h; W[:, NECK] = (1-h)*(1-c); W[:, CHEST] = (1-h)*c; return W
+    y = world(p)[:, 1]; h = 1-S(HEADF(p), .003, .034); h = np.maximum(h, S(y, 1.690, 1.725)); f = flesh_skin.weights(world(p)); B = flesh_skin.B; W = np.zeros((len(p), len(BONES))); a, n = f[:, B['head']], f[:, B['neck']]      # below, as the cloth moves
+    W[:, HEAD] = h+(1-h)*a; W[:, NECK] = (1-h)*n; W[:, CHEST] = (1-h)*(1-a-n); return W
 
 def body():                                                    # the suit without helmet, to shade against
-    d = open(f'{CAST}/halflight.bin', 'rb').read(); nv, ni = np.frombuffer(d, '<u4', 2); a = np.frombuffer(d, np.uint8, nv*28, 16).reshape(nv, 28); t = np.frombuffer(d, '<u4', ni, 16+nv*28).reshape(-1, 3); p = a[:, :12].copy().view('<f4').astype(float)
-    h = json.load(open(f'{CAST}/cast.json'))['people']['halflight']['bones'].index('head'); on = ((a[:, 20:24] == h)*a[:, 24:28].astype(int)).sum(1) >= 250; q = p[t].mean(1); return p, t[~on[t].all(1) & ~((a[t[:, 0], 16] == 0) & (q[:, 1] > 1.596-.22*(q[:, 2]+.02)) & (np.abs(q[:, 0]) < .12))]
+    d = open(f'{SUIT}/halflight.bin', 'rb').read(); nv, ni = np.frombuffer(d, '<u4', 2); a = np.frombuffer(d, np.uint8, nv*28, 16).reshape(nv, 28); t = np.frombuffer(d, '<u4', ni, 16+nv*28).reshape(-1, 3); p = a[:, :12].copy().view('<f4').astype(float)
+    h = json.load(open(f'{SUIT}/cast.json'))['people']['halflight']['bones'].index('head'); on = ((a[:, 20:24] == h)*a[:, 24:28].astype(int)).sum(1) >= 250; q = p[t].mean(1); return p, t[~on[t].all(1) & ~((a[t[:, 0], 16] == 0) & (over(q) > 0) & (np.abs(q[:, 0]) < .12))]
 
 def build(face=2500, rays=40):
     P, T, N, M, W, base, count = [], [], [], [], [], 0, {}
     def put(name, v, t, n, m, w):
         nonlocal base
-        w = weights(v) if w is None else np.eye(len(BONES))[np.full(len(v), w)]; P.append(v+HO); T.append(np.asarray(t)+base); N.append(n); M.append(np.full(len(v), m+1)); W.append(w); base += len(v); count[name] = count.get(name, 0)+len(t)
-    low = lambda p: p[:, 1]+HO[1]-(1.600-.22*(p[:, 2]+HO[2]+.02))                     # height over the lower edge of the collar's inside
+        w = weights(v) if w is None else np.eye(len(BONES))[np.full(len(v), w)]; P.append(world(v)); T.append(np.asarray(t)+base); N.append(n); M.append(np.full(len(v), m+1)); W.append(w); base += len(v); count[name] = count.get(name, 0)+len(t)
     for v, t, n, m in hh.game_skin(tris=face):
-        v, t, below = hh.split(v, t, lambda p: -.004-low(p)); n = normals(SKINF, v, .0008); t, v, n = figure.compact(t[~below], v, n); put('face', v, t, n, m, None)       # the skin ends inside the collar
+        v, t, below = hh.split(v, t, lambda p: -.016-over(world(p))); n = normals(SKINF, v, .0008); t, v, n = figure.compact(t[~below], v, n)       # the skin ends 16 mm down inside the collar
+        k = (1-S(world(v)[:, 1], 1.655, 1.690))*(HEADF(v) > .004); w = world(v); q = figure.snap(flesh.FORM, w, 4, .008); fn = normals(flesh.FORM, q, .002); q -= fn*.0006; v = (w+(q-w)*k[:, None]-HO)/HS; n = unit(n+(fn-n)*k[:, None]); print('neck: at most %.1f mm from the face artist\'s form to the body' % (length(q-w)[k > .5].max(initial=0)*1e3)); put('face', v, t, n, m, None)
     for v, t, n, m, b in eyes(): put('eyes', v, t, n, m, b)
     L, turn = lids()
     for v, t, n, m, b in L: put('lids', v, t, n, m, b)
     for v, t, n, m in hh.game_brows(34): put('brows', v, t, n, m, HEAD)
     for v, t, n, m in hh.game_hair(): put('hair', v, t, n, m, HEAD)
     P, T, N, M, W = map(np.concatenate, (P, T, N, M, W)); bp, bt = body(); O = occlusion(P, N, np.concatenate([P, bp]), np.concatenate([T, bt+len(P)]), rays); O[W[:, LIDS] > 0] = .82      # the open lids are hidden, but shut they lie in the light
-    os.makedirs(OUT, exist_ok=True); write_bin(f'{OUT}/reid_head.bin', P, N, O, M, W, T); eye = lambda s: np.round(EYE*V(s, 1, 1)+HO, 5).tolist()
-    json.dump(dict(mesh='reid_head.bin', size=os.path.getsize(f'{OUT}/reid_head.bin'), vertices=len(P), triangles=len(T), bones=BONES, joints=dict(eyeL=eye(1), eyeR=eye(-1), lids=eye(0)), shut=round(turn, 4), palette=PALETTE), open(f'{OUT}/reid_head.json', 'w'), indent=1); print('reid_head', len(P), 'vertices', len(T), 'triangles', count)
+    os.makedirs(OUT, exist_ok=True); write_bin(f'{OUT}/reid_head.bin', P, N, O, M, W, T); eye = lambda s: np.round(world(EYE*V(s, 1, 1)), 5).tolist()
+    json.dump(dict(mesh='reid_head.bin', size=os.path.getsize(f'{OUT}/reid_head.bin'), vertices=len(P), triangles=len(T), bones=BONES, joints=dict(eyeL=eye(1), eyeR=eye(-1), lids=eye(0)), shut=round(turn, 4), edge=EDGE, palette=PALETTE), open(f'{OUT}/reid_head.json', 'w'), indent=1); print('reid_head', len(P), 'vertices', len(T), 'triangles', count)
 if __name__ == '__main__': build(*[int(a) for a in sys.argv[1:]])

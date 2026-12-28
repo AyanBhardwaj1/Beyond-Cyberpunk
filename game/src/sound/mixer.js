@@ -38,7 +38,9 @@ export function createMixer(ctx, bank) {
   // settings are 0..1. held = the game is paused: the city goes away, the band moves to the next room
   M.volumes = (s, held) => { const v = (x, d) => { x = x ?? d; if (x > 1) x /= 100; return x*x*1.5; }, e = v(s.effects, .8), t = held ? .09 : .16; kv.music.to(v(s.music, .8)*(held ? .5 : 1), t); kv.effects.to(held ? 0 : e, t); kv.over.to(e, .05); kv.voice.to(v(s.voice, .8), .05); };
   M.fade = (v, tau) => ko.to(v, tau); M.sink = (hz, g, tau) => { kf.to(hz, tau); kg.to(g, tau); }; M.hollow = (hz, tau) => kh.to(hz, tau);
-  M.duck = (which, to, hold, back = .18) => { const p = (which === 'music' ? duckM : duckW).gain, t = ctx.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(to, t, .012); p.setTargetAtTime(1, t+hold, back); };
+  // step back for a moment. The deeper, longer one wins, so a small blow cannot end what a finisher asked for. now = true ends it at once
+  const deep = { music: { to: 1, end: 0 }, world: { to: 1, end: 0 } };
+  M.duck = (which, to, hold, back = .18, now = false) => { const p = (which === 'music' ? duckM : duckW).gain, t = ctx.currentTime, d = deep[which]; if (!now && to > d.to && t+hold < d.end) return; d.to = to; d.end = t+hold; p.cancelScheduledValues(t); p.setTargetAtTime(to, t, .012); p.setTargetAtTime(1, t+hold, back); };
 
   // ---- passing sounds
   const born = n => { M.live += n; M.made += n; M.shots++; if (M.live > M.top) M.top = M.live; };

@@ -13,6 +13,29 @@ Ideas only: no code, clip or move was copied. The sources were read as search re
 - **Reaching moves the hand over from its own path** instead of replacing the path, so a strike lands on the body it is meant for. The idea of warping to a target: https://dev.epicgames.com/documentation/en-us/unreal-engine/pose-warping-in-unreal-engine
 - **Weight from springs driven by real acceleration** on back, head, arms and fins, instead of more clips. D. Rosen, GDC 2014: https://gdcvault.com/play/1020049/Animation-Bootcamp-An-Indie-Approach
 
+## In the gait (src/motion/gait.js)
+
+- **Steps grow first, then come quicker.** Up to about 7 m/s a runner gets faster mostly by longer steps, above that by more of them. Dorn, Schache and Pandy 2012: https://pubmed.ncbi.nlm.nih.gov/22573774/
+- **Contact and rhythm at a sprint.** Aim: contact .08 to .10 s, air .11 to .13 s, about 4.7 steps a second. Ours at 11.2 m/s, measured on the clip: up to build 15 .108 s on the ground, from build 16 .094 s, 4.4 steps a second. The numbers come from a search summary that did not say which page has which number; one of the pages listed: https://pmc.ncbi.nlm.nih.gov/articles/PMC8580521
+- **Upright at speed, leaning only to accelerate or in a curve.** On trunk position over the first steps: https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2022.1094163/pdf
+- **Arms against legs, the turn of the trunk with them.** On what the arm swing does: https://www.nsca.com/education/articles/nsca-coach/training-the-arm-swing-for-high-performance
+- **The clock follows the standing foot.** The phase is solved so that the foot that carries keeps its place while speed and stride change. Our own way of writing it; no source.
+- **Joint angles over the swing** (hip, knee, foot) are our own estimate, judged on film strips. No table of measured angles could be opened, so they are not a finding.
+
+- **In a sprint the foot lands nearer under the body** (from build 16): ball of the foot 48 cm ahead of the hips instead of 61, shin nearly upright, knee bent. That runners who land far ahead brake themselves is common knowledge in running; the distances are our own, judged on strips. No source could be opened.
+- **The braking step** (from build 16): the front leg goes out nearly straight, heel first, hips high and behind it, the next step shorter, then a small one to settle. Seen from everyday stops, our own estimate; no source.
+
+## In the feet, from build 16 (src/motion/feet.js)
+
+- **Stairs: the ground is looked up under the ball of the foot too,** a little ahead of a swinging foot, so the toes do not go into the next stair. Our own addition to the foot placement above; no source.
+- **A foot that has to step off is lifted first and then swung.** Found by measuring: an old height offset held it on the ground while it already moved. No source, a fault of ours repaired.
+- **Numbers go through typed arrays between functions,** so a step leaves about 50 to 80 bytes for the garbage collector instead of 740. How the engine keeps decimals, from knowledge; no page was opened.
+
+## In the skeleton (src/body.js, helper bones)
+
+- **Turn and bend taken apart,** so that a forearm or upper arm twists along its length and does not pinch. Known as swing-twist decomposition. Written from knowledge, no page was opened.
+- **Folded fins have a length of their own** (`rest`), so a rib can lie short on the back and grow when it opens. Asked for by the suit artist; no source.
+
 ## For the lists to Dex and Noor
 
 - **Buffered buttons and a moment of grace after an edge.** https://bugnet.io/blog/coyote-time-and-input-buffering-explained
@@ -21,8 +44,16 @@ Ideas only: no code, clip or move was copied. The sources were read as search re
 - **Whom a strike is meant for, from stick and view.** https://ravenwhisp.github.io/Ravenwhisp/blog/implementing-directional-target-selection-for-player-combat
 - **A camera that keeps a group in the picture.** https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineGroupFraming.html
 
+## Hits
+
+- **A blow comes through quickly, but not within one picture:** small changes at once, big ones over a few pictures (`punch`, `hitSpin`). Our own values, checked by `PART=hits` in the test.
+
+- **Feet stay out of the ground in every movement**, also while getting up, and a foot that is brought to its place goes there in a small arc (`clear`, `arc`; from build 17). Our own work, no source.
+- **Two who hold each other meet halfway between their shoulders,** each arm by its own length, and the one who is swung hangs from the hands (`clasp`; from build 17). Built on the two-bone reaching named above.
+
 ## Looked at and left out
 
+- **The two big hero games as a yardstick** (asked for by the founder): only their published principles, never their moves. Read as search summaries only, the pages themselves were not reachable: a movement starts out of the pose that is there, its length follows the distance, strikes run into each other. https://amara.org/subtitles/969aFDROorFp/en/1/download/Spider-Mans%20Animation%20The%20Zip%20To%20Point.en.txt
 - **Motion matching.** It needs a large library of recorded movement; we have a few dozen written clips. https://www.ubisoft.com/en-us/studio/laforge/news/6xXL85Q3bF2vEj76xmnmIu/introducing-learned-motion-matching
 - **Movement driven by the animation.** Movement here is code and stays so: buttons answer at once and the pose follows. No source, our own choice.
 - **A limit of 100 ms from button to picture** is often quoted; no source was found, so our limit of 3 pictures is the brief's, not a finding.

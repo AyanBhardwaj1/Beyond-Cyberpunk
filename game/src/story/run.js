@@ -2,12 +2,14 @@
 //   { id, name, line, place, p, r, call: [lines], cells, rides (the skiff may come), stages: [{ at: [x,y,z,yaw], fly: speed, lumen, set(M) {..}, *run(M) {..} }] }
 // run is a generator: `yield` waits a frame, `yield*` waits for one of the conditions below. A stage can always be started cold: set(M) puts the
 // people and things it needs in place when they are not there (after a retry, or when a saved night goes on).
-//   yield* M.reach(p, r, {secs, late})  M.wait(secs)  M.until(fn, secs)  M.hear(lines)  M.catches(a)  M.setDown(a, p, r)  M.hold(p, text, secs, r)
+//   yield* M.reach(p, r, {secs, late})  M.wait(secs)  M.until(fn, secs)  M.hear(lines)  M.catches(a)  (wider and slower after every miss)  M.setDown(a, p, r)  M.hold(p, text, secs, r)
 //   yield* M.beaten(list)  M.chase(a, ..)  M.found(p, r)  M.drained(block)       M.fail(text) goes back to the checkpoint; M.guard(fn) runs every frame
 import { clamp } from '../engine/math.js';
 const hyp = Math.hypot, dist = (a, b) => hyp(a[0]-b[0], a[1]-b[1], a[2]-b[2]), flat = (a, b) => hyp(a[0]-b[0], a[2]-b[2]);
+// catching somebody who falls: metres the line reaches farther in the air, at the first try, the second, the third and after that. With it time slows from farther away and for longer, and they fall slower and drift to him more
+const HELP = [1.2, 2.8, 5.5, 8];
 export function createRun(W, X) {
-  const H = W.hero, { cast, radio } = X, R = { on: null, stage: 0, goal: null, busy: false, t: 0 }; let gen = null, scope = null, kept = [], lasts = [], data = {}, fresh = true, failed = '', fading = null, muteT = 0, far = 0, best = 1e9;
+  const H = W.hero, { cast, radio } = X, R = { on: null, stage: 0, goal: null, busy: false, t: 0 }; let gen = null, scope = null, kept = [], lasts = [], data = {}, fresh = true, failed = '', fading = null, muteT = 0, far = 0, best = 1e9, missed = 0;
 
   // ---- moving him: a short blink of dark, borrowed from the hero's own way back from the water
   R.place = (at, fly = 0) => { const M = H.move, s = M.safe, g = fly ? null : W.city.solid.ground(at[0], at[1]+1.2, at[2], 4); if (!fly) { s.p[0] = at[0]; s.p[1] = g ? g.p[1] : at[1]; s.p[2] = at[2]; } s.yaw = at[3] ?? H.yaw; M.toSafe(); H.act = null; H.stun = 0;
@@ -50,7 +52,7 @@ export function createRun(W, X) {
     *until(f, secs = 1e9) { const t = R.t+secs; while (!f()) { if (R.t > t) return false; yield; } return true; },
     *hear(lines, o) { if (lines) radio.say(lines, o); while (radio.busy) { if (o?.or?.()) { radio.hush(); return false; } yield; } return true; },
     *reach(p, r = 4, { secs = 1e9, late, y = 1e9, land = false } = {}) { const t = R.t+secs; for (;;) { if (flat(p, H.p) < r && Math.abs(p[1]-H.p[1]) < y && (!land || H.grounded)) return true; if (R.t > t) { if (late) M.fail(late); return false; } yield; } },
-    *catches(a, late) { let caught = false; M.on('caught', e => { if (e.actor === a) caught = true; }); while (!caught) { if (cast.live.get(a)?.how !== 'fall' && !caught) { M.fail(late ?? 'Too late.'); yield; } yield; } W.combat.slowmo(.28, .55); W.light.flash({ p: a.p, color: [1, .62, .25], r: 12, power: 34, life: .5 }); W.fx?.spark?.('parry', a.p, [0, 1, 0]); H.shake?.(.35, [0, -1, 0]); H.lumen = Math.min(100, H.lumen+25); H.v[1] *= .35; },
+    *catches(a, late) { let caught = false, lost = false; const s = cast.live.get(a); if (s) { const n = Math.min(3, missed); s.wide = HELP[n]; s.near = 12+4*n; s.slow = .6+.6*n; s.pull = 1.5+1.5*n; s.least = Math.max(4.5, s.least-1.5*n); s.most = Math.max(s.least+4, s.most-3*n); } M.on('caught', e => { if (e.actor === a) caught = true; }); while (!caught) { if (cast.live.get(a)?.how !== 'fall' && !caught) { if (!lost) { lost = true; missed++; } M.fail(late ?? 'Too late.'); yield; } yield; } missed = 0; W.combat.slowmo(.28, .55); W.light.flash({ p: a.p, color: [1, .62, .25], r: 12, power: 34, life: .5 }); W.fx?.spark?.('parry', a.p, [0, 1, 0]); H.shake?.(.35, [0, -1, 0]); H.lumen = Math.min(100, H.lumen+25); H.v[1] *= .35; },
     // carry somebody to a place. Put down too early, they can be taken up again
     *setDown(a, p, r = 9, text = 'Take them up') { cast.place = { p, r }; scope.undo.push(() => { cast.place = null; }); for (;;) { if (cast.carried !== a) { if (flat(a.p, p) < r && Math.abs(a.p[1]-p[1]) < 1.6) { cast.place = null; return; } const d = dist(a.p, H.p); if (d < 2.4) { ask('use', text, a, 1.9); if (W.input.hit('use')) cast.carry(a); } } yield; } },
     // keep a key pressed beside something. Being hit or walking off starts it again

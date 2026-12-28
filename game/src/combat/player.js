@@ -1,7 +1,7 @@
 // Reid's side of the fight: what a press of strike, parry or burst turns into, and how he travels while doing it.
 // The hero module integrates H.v while H.act is set; this file only writes H.v, H.yaw, H.act.gravity and H.act.free.
 import { clamp, lerp, wrap } from '../engine/math.js';
-import { MOVES, roleOf } from './moves.js';
+import { MOVES, roleOf, bigOf } from './moves.js';
 import { createFinish } from './finish.js';
 import { standing, lying, pinned } from './react.js';
 const len = (x, y, z = 0) => Math.sqrt(x*x+y*y+z*z);      // Math.hypot makes garbage on every call
@@ -27,7 +27,7 @@ export const TUNE = {
 };
 
 export function createPlayer(W, C) {
-  const chain = { n: 0, until: -9, freeAt: -9, target: null, odd: false }, buf = { strike: -9, parry: -9, burst: -9, use: -9, dash: -9, last: -9, good: false }, one = [0, 0, 0], two = [0, 0, 0], dir = [0, 0, 0]; let clock = 0, emptyGuard = -9, runs = 0;
+  const chain = { n: 0, until: -9, freeAt: -9, target: null, odd: false }, buf = { strike: -9, parry: -9, burst: -9, use: -9, dash: -9, last: -9, good: false }, one = [0, 0, 0], two = [0, 0, 0], dir = [0, 0, 0]; let clock = 0, emptyGuard = -9, runs = 0, lent = false;
   C.chain = chain; C.counter = { from: null, until: -9 }; C.flow = 0; C.charge = 0; C.tier = 0; C.flowAt = -9; C.good = false; C.shield = 0; C.crate = null; C.quietHow = null;
   const UPRIGHT = { hurt_front: 1, hurt_back: 1, hurt_left: 1, hurt_right: 1, falter: 1, parried: 1, dazzled: 1 }, flat = (a, b) => len(a[0]-b[0], a[2]-b[2]), aware = a => (a.alert ?? 1) >= .6 && !(a.blind > 0);
   const stick = o => { const I = W.input, x = I.move[0], z = I.move[1], d = W.cam.dir, l = len(d[0], d[2]) || 1, fx = d[0]/l, fz = d[2]/l; o[0] = fx*z-fz*x; o[2] = fz*z+fx*x; return len(x, z); };
@@ -72,7 +72,7 @@ export function createPlayer(W, C) {
     if (H.state === 'slide' || (W.input.down('crouch') && (H.speed ?? len(H.v[0], H.v[2])) > 5)) return MOVES.sweep;
     if (C.counter.until > clock && C.counter.from === t) return MOVES.counter;
     if (n >= 3 && d < 4.2) {
-      const l = d || 1, big = t.figure === 'choir_brute' && (t.poise ?? 0) < .7 && standing(t) && t.act?.name !== 'parried', q = room(t, dx/l, dz/l); if (clock-c.freeAt > TUNE.held) return MOVES.lift_palm;
+      const l = d || 1, big = bigOf(t) && (t.poise ?? 0) < .7 && standing(t) && t.act?.name !== 'parried', q = room(t, dx/l, dz/l); if (clock-c.freeAt > TUNE.held) return MOVES.lift_palm;
       if (!big && q) return q === 'wall' ? (c.odd ? MOVES.wall_turn : MOVES.wall_throw) : q === 'rail' ? MOVES.rail_fold : q === 'crate' ? MOVES.prop_throw : MOVES.ledge_throw;
       if (d < 2.4 && standing(t) && backed(H, dx/l, dz/l)) return MOVES.wall_spring; return beat && !big ? MOVES.over : MOVES.both_palms; }
     if (turn > 2.1 && d < 2) return n%2 ? MOVES.heel_back : MOVES.elbow_back;
@@ -116,7 +116,8 @@ export function createPlayer(W, C) {
   const guard = H => { const late = C.pending(); if (late) { C.parry(H, late.from, late.move, false); return; } const t = C.soonest(H, .6); let behind = false; if (t) { const w = Math.atan2(t.p[0]-H.p[0], t.p[2]-H.p[2]); behind = Math.abs(wrap(w-H.yaw)) > 2 && !t.act.move.ray; if (!behind) H.yaw = w; } begin(H, MOVES.guard, t, { behind, window: (clock-emptyGuard < TUNE.tiredFor ? TUNE.tired : TUNE.parry)*(H.suit?.parry ?? 1) }); };
   const partner = (H, from, ux, uz) => { let best = null, l = .2; for (const a of W.actors) { const q = a.act; if (a === from || a.foe || a.dead || !q?.move || q.target !== H || q.feint || q.met || q.move.ray || q.move.parry !== 'yes' || q.left > l || q.left < -q.move.active) continue; const x = a.p[0]-H.p[0], z = a.p[2]-H.p[2], d = len(x, z) || 1; if (d < 3 && (x*ux+z*uz)/d < .35) { l = q.left; best = a; } } return best; };
   C.parry = (H, from, m, perfect) => {
-    const dx = from.p[0]-H.p[0], dz = from.p[2]-H.p[2], l = len(dx, dz) || 1, ux = dx/l, uz = dz/l, brute = from.figure === 'choir_brute', heavy = m.name === 'brute_crush' || m.name === 'brute_swing', side = chain.odd = !chain.odd, sx = side ? uz : -uz, sz = side ? -ux : ux; emptyGuard = -9;
+    if (from.crew?.parried?.(H, m, perfect) === true) return;                       // another kind of enemy with an answer of its own: it does all of it
+    const dx = from.p[0]-H.p[0], dz = from.p[2]-H.p[2], l = len(dx, dz) || 1, ux = dx/l, uz = dz/l, brute = bigOf(from), heavy = m.name === 'brute_crush' || m.name === 'brute_swing' || m.over === true, side = chain.odd = !chain.odd, sx = side ? uz : -uz, sz = side ? -ux : ux; emptyGuard = -9;
     const two = m.ray || from.foe ? null : partner(H, from, ux, uz), behind = !two && !m.ray && !from.foe && (H.act?.behind || Math.abs(wrap(Math.atan2(ux, uz)-H.yaw)) > 2.2), how = m.toss ? 'parry_catch' : two ? 'parry_two' : behind ? 'parry_back' : heavy || m.ray ? 'parry_over' : 'parry_side';
     if (!behind) H.yaw = Math.atan2(ux, uz); begin(H, MOVES[how], from, { mirror: side, perfect, dx: behind ? -ux : ux, dz: behind ? -uz : uz }); const back = brute && !perfect ? 5 : 1; H.v[0] = -ux*back; H.v[2] = -uz*back;
     const p = [H.p[0]+ux*.55, H.p[1]+1.25, H.p[2]+uz*.55];
@@ -130,7 +131,7 @@ export function createPlayer(W, C) {
     else { from.v[0] = -ux*3.6+sx*3.4; from.v[2] = -uz*3.6+sz*3.4; from.stun = 1.15; C.react(from, 'parried', 1.15, -ux, -uz); }
     C.counter.from = from; C.counter.until = clock+(perfect ? 1.3 : .95); chain.until = clock+1.2; chain.target = from; H.gain?.(perfect ? 14 : 5); C.flow++; C.flowAt = clock; C.charge = Math.min(TUNE.tiers[1], C.charge+1); C.numb = perfect ? 0 : C.numb*.5; W.freeze = Math.max(W.freeze, perfect ? .10 : .055); H.shake?.(perfect ? .3 : .16, [-ux, 0, -uz]);
     W.light.flash({ p, color: [1, .78, .42], r: perfect ? 10 : 6, power: perfect ? 24 : 11, life: perfect ? .24 : .14 }); W.emit('parry', { from, to: H, p, perfect: !!perfect, dir: [ux, 0, uz], how });
-    for (const a of W.actors) { if (a === from || a === two || a.team !== 'choir' || a.dead || a.foe) continue; const near = flat(a.p, H.p) < 8, r = a.act;
+    for (const a of W.actors) { if (a === from || a === two || a.team !== 'choir' || a.dead || a.foe) continue; const near = flat(a.p, H.p) < (a.crew ? a.crew.nerve ?? 3.5 : from.crew ? 0 : 8), r = a.act;      // the Choir feel each other, others are only startled when they stand close
       if (perfect && near && (a.alert ?? 1) >= .6 && !r?.react) { a.stun = .8; C.react(a, 'falter', .7+.05*(W.actors.indexOf(a)%4)); }                   // what one feels, all feel
       else if (!perfect && r?.move && r.target === H && !r.feint && r.left < .1 && r.left > -r.move.active && !r.met && r.move.parry === 'yes') { a.stun = .8; C.react(a, 'parried', .8); } }      // two at once: one guard takes both
     if (perfect) C.slowmo(.3, TUNE.slowParry);
@@ -143,12 +144,12 @@ export function createPlayer(W, C) {
     for (const a of W.actors) { if (a.team !== 'choir' || a.dead) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = len(dx, dz); if (d > reach || Math.abs(a.p[1]-H.p[1]) > 2.6 || !sees(H, a)) continue; const k = clamp(1.25-d/reach*.6, .5, 1); C.strike(H, a, { move: m.name, damage: m.damage*k, stun: m.stun, kind: m.kind, effect: m.effect, scale, push: m.push*k, lift: m.lift*k, quiet: true }, d ? dx/d : 1, d ? dz/d : 0) && m.hit?.(H, a, H.act, m); }
     const p = [H.p[0], H.p[1]+1, H.p[2]]; W.freeze = Math.max(W.freeze, .07); H.shake?.(.5, [0, -1, 0]); W.light.flash({ p: [p[0], H.p[1]+.25, p[2]], color: [1, .62, .25], r: 13, power: m.drop ? 20 : 28, life: .26 }); W.emit('burst', { p, r: reach, kind: m.name }); W.emit('noise', { p: H.p, loud: 14 }); };
   const flare = (H, m = MOVES.flare) => {
-    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || (a.act?.react && !standing(a))) continue; const d = flat(a.p, H.p); if (d > m.reach || Math.abs(a.p[1]-H.p[1]) > 5 || !sees(H, a)) continue; const s = m.stun*(a.figure === 'choir_brute' ? .7 : 1)*clamp(1.3-d/14, .7, 1); a.blind = s; if (!a.foe) a.stun = s; C.react(a, 'dazzled', s, (a.p[0]-H.p[0])/(d || 1), (a.p[2]-H.p[2])/(d || 1)); }
+    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || (a.act?.react && !standing(a))) continue; const d = flat(a.p, H.p); if (d > m.reach || Math.abs(a.p[1]-H.p[1]) > 5 || !sees(H, a)) continue; const s = m.stun*(bigOf(a) ? .7 : 1)*clamp(1.3-d/14, .7, 1); a.blind = s; if (!a.foe) a.stun = s; C.react(a, 'dazzled', s, (a.p[0]-H.p[0])/(d || 1), (a.p[2]-H.p[2])/(d || 1)); }
     const p = [H.p[0], H.p[1]+1.7, H.p[2]]; W.light.flash({ p, color: [1, .86, .6], r: 26, power: 140, life: .7 }); W.emit('burst', { p, r: m.reach, kind: 'flare' }); };
 
   // ---- silent takedowns
   const hush = (H, a, name) => {
-    const act = begin(H, MOVES[name], a, { hush: true }), S = W.city.solid, high = name !== 'hush_back'; a.v[0] = a.v[2] = 0; if (name !== 'hush_drop') C.react(a, name === 'hush_hoist' ? 'hoisted' : 'held', name === 'hush_hoist' ? 9 : 1.2, act.dx, act.dz);
+    const act = begin(H, MOVES[name], a, { hush: true }), S = W.city.solid, high = name !== 'hush_back'; a.v[0] = a.v[2] = 0; if (name !== 'hush_drop') C.react(a, name === 'hush_hoist' ? 'hoisted' : 'held', name === 'hush_hoist' ? 9 : 1.2, act.dx, act.dz).keeper = act;
     const look = high ? [(a.p[0]+H.p[0])/2, a.p[1]+1.6, (a.p[2]+H.p[2])/2] : [a.p[0], a.p[1]+1.15, a.p[2]], r = high ? 5.2 : 2.7; if (!H.shot) return;
     for (const s of [1, -1]) { const g = Math.atan2(act.dx, act.dz)+s*1.95, y = high ? .30 : .22, l = len(1, y), u = [Math.sin(g)/l, y/l, Math.cos(g)/l]; if (!S.ray(look, u, r+.3)) { H.shot({ p: look.map((q, i) => q+u[i]*r), look, fov: .82, time: name === 'hush_hoist' ? 1.3 : 1.05 }); break; } } };
   const hushed = (H, a, m) => { W.emit('takedown', { to: a, p: [a.p[0], a.p[1]+1, a.p[2]], kind: m.how }); C.finish(a, H, a.p); if (m.loud) W.emit('noise', { p: a.p, loud: m.loud }); H.gain?.(8); m.at?.(H, H.act, m); m.hit?.(H, a, H.act, m); };
@@ -158,7 +159,7 @@ export function createPlayer(W, C) {
   const air = { c: null, p: [0, 0, 0], v: [0, 0, 0], d: [0, 0, 0], yaw: 0, spin: 0, t: 0 }, let_go = (c, p, v) => { W.city.crate?.drop?.(c, p, v); C.crate = null; };
   const from = [0, 0, 0], smooth = x => { x = clamp(x); return x*x*(3-2*x); };
   C.canGrab = H => H.grounded && !air.c && !C.crate && !(H.act && !H.act.free) && !W.story?.X?.cast?.carried ? (c => c && C.pick(H, 14) ? c : null)(W.city.crate?.find?.(H.p, H.yaw, 1.9)) : null;      // E also lifts people and opens things, so only with somebody to throw at
-  const grab = H => { if (!C.canGrab(H)) return false; const c = W.city.crate?.take?.(H.p, H.yaw, 1.9); if (!c) return false; C.crate = c; const b = c.box?.c; from[0] = b ? b[0] : H.p[0]+Math.sin(H.yaw)*.8; from[1] = b ? b[1] : H.p[1]+.5; from[2] = b ? b[2] : H.p[2]+Math.cos(H.yaw)*.8; H.yaw = Math.atan2(from[0]-H.p[0], from[2]-H.p[2]); begin(H, MOVES.crate_lift, C.pick(H, 14)); return true; };
+  const grab = H => { if (!C.canGrab(H)) return false; const c = W.city.crate?.take?.(H.p, H.yaw, 1.9); if (!c) return false; C.crate = c; const b = c.box?.c; from[0] = b ? b[0] : H.p[0]+Math.sin(H.yaw)*.8; from[1] = b ? b[1] : H.p[1]+.5; from[2] = b ? b[2] : H.p[2]+Math.cos(H.yaw)*.8; air.p[0] = from[0]; air.p[1] = from[1]; air.p[2] = from[2]; H.yaw = Math.atan2(from[0]-H.p[0], from[2]-H.p[2]); begin(H, MOVES.crate_lift, C.pick(H, 14)); return true; };
   // it stays where it stands until his hands close on its sides, rises with them and rests on his palms overhead
   const hold = [0, 0, 0]; C.carry = H => {
     const c = C.crate, a = H.act, b = H.body, p = air.p; if (!c || !a) return; const tall = c.box?.h?.[1] ?? .4, sn = Math.sin(H.yaw), cs = Math.cos(H.yaw); let x = 0, y = 1.2, z = .5;
@@ -238,7 +239,7 @@ export function createPlayer(W, C) {
     if (a.struck) { a.gravity = undefined; const s = a.t-a.hitAt; a.left = -s; damp(H, 14, dt); if (s > .12) { release(a); const k = stick(dir); if (k > .3) { const v = 8.5+Math.min(2.5, a.fall*.12); H.v[0] = dir[0]/k*v; H.v[2] = dir[2]/k*v; H.yaw = Math.atan2(dir[0], dir[2]); done(H); return; } } if (s > m.active+m.recover) done(H); return; }      // with the stick held he is running again after an eighth of a second
     a.gravity = 0; if (a.t < a.wind) { if (!a.off) { damp(H, 1, dt); H.v[1] = 1.4; } else H.v[1] -= 14*dt; a.left = Math.max(.03, a.wind-a.t); return; }
     if (t && !t.dead) { const x = t.p[0]+t.v[0]*.1-H.p[0], z = t.p[2]+t.v[2]*.1-H.p[2], d = len(x, z) || 1, left = Math.max(.03, (H.p[1]-t.p[1])/FALL), s = Math.min(40, Math.max(0, d-.7)/left); if (d > .2) { a.dx = x/d; a.dz = z/d; } H.v[0] = a.dx*s; H.v[2] = a.dz*s; H.lookAt?.(t.p); } else { H.v[0] = a.dx*a.keep; H.v[2] = a.dz*a.keep; }
-    H.yaw += wrap(Math.atan2(a.dx, a.dz)-H.yaw)*Math.min(1, dt*10); H.v[1] = -FALL; a.left = .02;
+    H.yaw += wrap(Math.atan2(a.dx, a.dz)-H.yaw)*Math.min(1, dt*10); H.v[1] = -FALL; a.left = .02; const g = W.city.solid.ground(H.p[0], H.p[1]+.2, H.p[2], 6); a.near = g ? Math.max(0, H.p[1]-g.p[1])/FALL : 1;
     if (H.grounded) { a.struck = true; m.at?.(H, a, m); a.hitAt = a.t; a.left = 0; H.v[1] = 0; const fall = a.fall = Math.max(0, a.y0-H.p[1]); wave(H, m, m.reach+Math.min(2.4, fall*.1), 1+Math.min(1, fall*.05)); W.emit('land', { p: H.p, speed: FALL, slam: true }); } else if (a.t > 7) done(H); };
   const quietly = (H, a, m, t, dt) => {
     const l = Math.max(a.left, .016), s = clamp(-a.left/m.active); H.yaw += wrap(Math.atan2(a.dx, a.dz)-H.yaw)*Math.min(1, dt*18);
@@ -262,11 +263,14 @@ export function createPlayer(W, C) {
   C.updatePlayer = (H, dt) => {
     if (C.crate || air.c) C.updateCrate(H, dt); clock += dt; C.clock = clock; const I = W.input; if (C.shield > 0 && H.act?.name !== 'shield') C.shield = Math.max(0, C.shield-dt*7); if (H.hp <= 0) return;
     if (I.hit('strike')) { const b = C.beat(), gap = 60/b.bpm; buf.good = Math.min(b.phase, 1-b.phase)*gap <= TUNE.beat && clock-buf.last > TUNE.mash; buf.strike = buf.last = clock; }
-    if (I.hit('parry')) buf.parry = clock; if (I.hit('burst')) buf.burst = clock; if (I.hit('use')) buf.use = clock; if (I.hit('dash')) buf.dash = clock; X.keys(H);
+    if (I.hit('parry')) buf.parry = clock; if (I.hit('burst')) buf.burst = clock; if (I.hit('use')) buf.use = clock; if (I.hit('dash') || I.hit('jump')) buf.dash = clock;
+    const q0 = H.act, was = lent; lent = !!q0 && (!!q0.ride || !!q0.gear || !!q0.skiff || q0.name === 'held'); if (lent || was) { buf.strike = buf.parry = buf.burst = buf.use = buf.dash = -9; return; }      // on a machine, in its hands, at a tool or at the helm the buttons mean something else: the press that throws the Warden must not start a blow as well. Nor in the picture in which he comes free: the others may have run before this one
+    X.keys(H);
     if (C.flow && clock-C.flowAt > TUNE.flowFor) { C.flowAt = clock-TUNE.flowFor+.3; C.flow--; C.charge = Math.max(0, C.charge-1); C.tier = tier(); }
     if (H.act?.move) advance(H, dt); const a = H.act, open = !a || a.free;
-    // A blow can be broken off at any moment but the one of contact, for a guard or for a dodge. A throw that already has hold of someone cannot
-    const loose = a?.move && (a.role === 'gather' || a.role === 'weave' || a.move.kind === 'step' || (a.move.kind === 'light' ? a.left > .03 || a.left < -.02 : !a.hush && !a.move.group && a.move.limb && a.move.limb !== 'hold' && !a.from && (a.left > .07 || a.left < -.05)));
+    // A blow can be broken off at any moment but the one of contact, for a guard, a dodge or a jump. A throw that already has hold of someone cannot
+    const early = a?.role === 'flare' || a?.role === 'crate_hurl', loose = a?.move && (a.role === 'gather' || a.role === 'weave' || a.role === 'crate_lift' || early && a.left > .07 || a.move.kind === 'step' || (a.move.kind === 'light' ? a.left > .03 || a.left < -.02 : !a.hush && !a.move.group && a.move.limb && a.move.limb !== 'hold' && !a.from && (a.left > .07 || a.left < -.05)));
+    if (loose && !open && a.role === 'flare' && (clock-buf.dash < TUNE.guardBuffer || clock-buf.parry < TUNE.guardBuffer)) H.gain?.(suited(H, MOVES.flare).cost);      // the light he had gathered for it is his again
     if (clock-buf.dash < TUNE.guardBuffer && loose && !open) { buf.dash = -9; a.free = true; a.again = false; a.yielded = clock; return; }      // the hero module sees that he is free and dodges with the next step
     if (clock-buf.parry < TUNE.guardBuffer && (open || loose)) { if (a) a.again = false; buf.parry = -9; guard(H); }
     else if (!open || clock-a?.yielded < .05) return;

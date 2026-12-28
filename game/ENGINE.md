@@ -32,7 +32,7 @@ Units: metres, seconds, radians. y is up. Colours are linear, HDR. `yaw = 0` fac
 ## W, the shared world
 `W.time, W.dt, W.frame, W.slow` (1 normal, .3 slow motion), `W.freeze` (seconds of hit-stop), `W.state` (`title|play|pause|dead`), `W.G` (gl helpers), `W.input`, `W.cam {p, dir, fov, roll, exposure, vp, inv}`, `W.actors`, `W.hero`, `W.city`, `W.combat`, `W.ai`, `W.fx`, `W.sound`, `W.ui`, `W.light`, `W.figures`, `W.grade` (overrides for post.finish), `W.settings`, `W.stats {fps, ms, scale}`, `W.on(name, fn)`, `W.emit(name, data)`.
 
-Modules never import each other, only `engine/*`, `render/light.js` and `body.js`. The city may import all of `render/*` except figures, because one team owns both. Every module exports `createX(W, load)` and returns `{ update(dt), draw?(vp, right, up) }`. `dt` is 0 when not in play. Update order: city, ai, hero, combat, fx, light, camera, sound, ui. Draw order: city, figures, fx (blended, HDR), then post.
+Modules never import each other, only `engine/*`, `render/light.js`, `body.js` and `motion/gait.js` (a pure library like `body.js`). The city may import all of `render/*` except figures, because one team owns both. Every module exports `createX(W, load)` and returns `{ update(dt), draw?(vp, right, up) }`. `dt` is 0 when not in play. Update order: city, ai, hero, combat, fx, light, camera, sound, ui. Draw order: city, figures, fx (blended, HDR), then post.
 
 ## Actor
 `{ id, team: 'hero'|'choir'|'civ', figure: 'halflight'|'choir_blade'|'choir_brute'|'choir_lantern'|'civilian', p: feet [x,y,z], v, yaw, r, h, hp, maxHp, grounded, wall, body, hidden, flash 0..1 (white hit flash), seams (glow multiplier), state, stun (seconds), dead }`

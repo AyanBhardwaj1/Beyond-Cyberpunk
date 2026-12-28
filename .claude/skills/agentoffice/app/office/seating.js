@@ -7,7 +7,8 @@ const FULL = SLOTS.length, TOP = '(top)', TOPJOBS = new Set(['chief', 'pm', 'cse
 const TEAMS = ['Product', 'Engineering', 'Design', 'Art', 'Story', 'Data', 'Customers', 'Quality', 'People'];      // from just under the top floor downwards; teams with other names come after these
 // How a floor looks: see STYLES in styles.js. A team keeps its colours if nobody else has them.
 const LIKES = { __proto__: null, Leadership: 'emerald', Product: 'mustard', Engineering: 'cobalt', Design: 'terracotta', Art: 'blush', Story: 'plum', Data: 'slate', Customers: 'sand', Quality: 'sage', People: 'blush' }, STYLE = ['cobalt', 'terracotta', 'sage', 'plum', 'mustard', 'slate', 'sand', 'blush', 'emerald', 'petrol'];
-const ROOMS = { __proto__: null };      // team: room, once there is more than one room (assets/floors)
+// The rooms there are (build/rooms_build.py), and the one a team likes. Floors above each other never share a room.
+const ROOM = ['studio', 'lab'], ROOMS = { __proto__: null, Engineering: 'lab', Quality: 'lab', Data: 'lab', 'Agent Office': 'lab', Product: 'forum', Customers: 'forum', Design: 'forum', Story: 'forum' };
 const place = t => { const i = TEAMS.indexOf(t); return i < 0 ? TEAMS.length : i; }, by = (...f) => (a, b) => { for (const g of f) { const x = g(a), y = g(b); if (x < y) return -1; if (x > y) return 1; } return 0; };
 const bare = s => (s ?? '').replace(/ [A-H]$/, ''), hash = s => { let h = 7; for (const c of s) h = (h*31+c.charCodeAt(0)) >>> 0; return h; };
 
@@ -48,7 +49,8 @@ function chairs(f, had) {
   return seats;
 }
 function dress(floors) { const used = new Set(floors.map(f => f.style).filter(Boolean)); for (const f of [...floors].reverse()) { if (f.style) continue; if (f.only) { f.style = 'teal'; continue; } const team = f.key === TOP ? 'Leadership' : bare(f.groups[0]), like = LIKES[team]; const from = hash(f.key)%STYLE.length; f.style = like && !used.has(like) ? like : Array.from(STYLE, (_, i) => STYLE[(from+i)%STYLE.length]).find(s => !used.has(s) && !Object.values(LIKES).includes(s)) ?? Array.from(STYLE, (_, i) => STYLE[(from+i)%STYLE.length]).find(s => !used.has(s)) ?? STYLE[from]; used.add(f.style); }
-  for (const f of floors) f.room ??= ROOMS[f.key === TOP ? 'Leadership' : bare(f.groups[0])] ?? 'studio'; }
+  const like = f => { const r = f && (f.room ?? (f.only || f.key === TOP ? 'studio' : ROOMS[bare(f.groups[0])])); return ROOM.includes(r) ? r : null; };
+  for (let i = floors.length-1; i >= 0; i--) { const f = floors[i], up = floors[i+1]?.room, want = like(f), n = ROOM.length, from = hash(f.key)%n, free = Array.from(ROOM, (_, k) => ROOM[(from+k)%n]).filter(r => r !== up); f.room ??= want && want !== up ? want : free.find(r => r !== like(floors[i-1])) ?? free[0] ?? 'studio'; } }
 
 // What is written on the wall and in the lift: one or two words. The biggest team gives the name, the second one is added when both are short.
 const SHORT = { __proto__: null, 'Agent Office': 'Office tools' }, brief = g => { const t = SHORT[g] ?? g; return t.length > 16 ? t.split(/ (?:and|&) |, /)[0] : t; };

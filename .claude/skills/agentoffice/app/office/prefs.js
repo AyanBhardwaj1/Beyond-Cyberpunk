@@ -2,14 +2,14 @@
 import { store } from './store.js';
 const media = q => { try { return globalThis.matchMedia?.(q).matches ?? false; } catch { return false; } };
 // calm null: follow the device's own setting for less motion
-export const DEFAULTS = { quality: 'auto', walk: 1, look: 1, invert: false, fov: 65, volume: 80, muted: false, calm: null, big: false, notices: true, arrive: 'outside', city: 'newyork', time: 'golden', weather: 'clear' };
+export const DEFAULTS = { quality: 'auto', walk: 1, look: 1, invert: false, fov: 65, volume: 80, muted: false, calm: null, big: false, notices: true, counter: false, arrive: 'outside', city: 'newyork', time: 'golden', weather: 'clear' };
 export const RANGE = { walk: [.5, 1.6], look: [.4, 2.2], fov: [50, 85], volume: [0, 100] }, QUALITY = ['auto', 'high', 'light'], ARRIVE = ['outside', 'floor'];
 // Whatever was stored, only values that make sense come through.
 export function tidy(o) {
   const p = { ...DEFAULTS }; if (!o || typeof o !== 'object') return p;
   if (QUALITY.includes(o.quality)) p.quality = o.quality; if (ARRIVE.includes(o.arrive)) p.arrive = o.arrive;
   for (const k in RANGE) if (Number.isFinite(o[k])) p[k] = Math.min(RANGE[k][1], Math.max(RANGE[k][0], o[k]));
-  for (const k of ['invert', 'muted', 'big', 'notices']) if (typeof o[k] === 'boolean') p[k] = o[k];
+  for (const k of ['invert', 'muted', 'big', 'notices', 'counter']) if (typeof o[k] === 'boolean') p[k] = o[k];
   // names from city.js, which leaves out what it does not know
   for (const k of ['city', 'time', 'weather']) if (typeof o[k] === 'string' && /^[a-z]{2,24}$/.test(o[k])) p[k] = o[k];
   if (typeof o.calm === 'boolean') p.calm = o.calm; return p;

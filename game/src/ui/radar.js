@@ -59,7 +59,7 @@ export function createRadar(W, box) {
   return { get on() { return F.v > 0; }, clear() { F.cut(0); born.clear(); },
     // the next distance, as the key for it does
     range() { at = (at+1)%3; if (W.roam?.on) W.roam.range = FAR.roam[at]; tell = 2.4; wait = 0; },
-    update(dt, show, fight) { const H = W.hero, roam = !!W.roam?.on; if (!F.to(show && W.settings.radar !== false && W.city?.bounds ? 1 : 0, dt)) return; if (roam !== el.big) { el.big = roam; el.classList.toggle('big', roam); wide = -1; born.clear(); } if (wide !== innerWidth) { wide = innerWidth; measure(); wait = 0; } if (!size) return; map ??= plan(W, 1024, CLEAR);
+    update(dt, show, fight) { const H = W.hero, roam = !!W.roam?.on; if (!F.to(show && W.settings.radar !== false && W.city?.bounds ? 1 : 0, dt)) return; if (roam !== el.big) { el.big = roam; el.classList.toggle('big', roam); if (roam) W.roam.range = FAR.roam[at]; wide = -1; born.clear(); } if (wide !== innerWidth) { wide = innerWidth; measure(); wait = 0; } if (!size) return; map ??= plan(W, 1024, CLEAR);
       clock += dt; tell -= dt; const v = H.v ? Math.hypot(H.v[0], H.v[2]) : 0; zoom = damp(zoom, 1+clamp((v-14)/30)*.8, 1.4, dt); if ((listT -= dt) < 0) { listT = .25; list(H, roam, fight); if (born.size > 60) born.clear(); }
       // it turns as smoothly as the picture does, and rests when nothing moves
       const yaw = Math.atan2(W.cam.dir[0], W.cam.dir[2]); wait -= dt; if (wait > 0 && Math.abs(yaw-seenYaw) < .004 && Math.abs(H.p[0]-seenX)+Math.abs(H.p[2]-seenZ) < .12) return; wait = .1; seenYaw = yaw; seenX = H.p[0]; seenZ = H.p[2]; draw(H, roam); } };

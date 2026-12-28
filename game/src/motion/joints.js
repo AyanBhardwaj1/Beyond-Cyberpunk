@@ -9,9 +9,9 @@ export function turnOf(o, i, a, j, b, k) {
   let x = aw*bx+ax*bw+ay*bz-az*by, y = aw*by-ax*bz+ay*bw+az*bx, z = aw*bz+ax*by-ay*bx+az*bw, w = aw*bw-ax*bx-ay*by-az*bz; if (w < 0) { x = -x; y = -y; z = -z; w = -w; }
   const s = sqrt(x*x+y*y+z*z), f = s > 1e-6 ? 2*atan2(s, w)/s : 2; o[i] = x*f; o[i+1] = y*f; o[i+2] = z*f;
 }
-/** o = turn(x, y, z as a rotation vector) * q */
-export function turnBy(o, i, x, y, z, q, k) {
-  const a = sqrt(x*x+y*y+z*z), s = a > 1e-6 ? sin(a/2)/a : .5, w = cos(a/2); x *= s; y *= s; z *= s; const bx = q[k], by = q[k+1], bz = q[k+2], bw = q[k+3];
+/** o = turn * q. The turn is a rotation vector: three numbers in v from r on */
+export function turnBy(o, i, v, r, q, k) {
+  let x = v[r], y = v[r+1], z = v[r+2]; const a = sqrt(x*x+y*y+z*z), s = a > 1e-6 ? sin(a/2)/a : .5, w = cos(a/2); x *= s; y *= s; z *= s; const bx = q[k], by = q[k+1], bz = q[k+2], bw = q[k+3];
   o[i] = w*bx+x*bw+y*bz-z*by; o[i+1] = w*by-x*bz+y*bw+z*bx; o[i+2] = w*bz+x*by-y*bx+z*bw; o[i+3] = w*bw-x*bx-y*by-z*bz;
 }
 export const rateFor = secs => END/secs;
@@ -27,7 +27,7 @@ export class Joints {
   /** what is still being carried for a joint, in radians */
   left(i) { const x = this.x, k = i*3; return this.on[i] ? sqrt(x[k]*x[k]+x[k+1]*x[k+1]+x[k+2]*x[k+2]) : 0; }
 
-  /** raw: the first moment of a blow that lands, which must hit hard: no jump is softened then
+  /** raw: the first moment of a blow that lands, which must hit hard: only a pose far away from the last one gets the time it needs
       src to out. cut: seconds when a new clip begins with this frame, else 0. by: seconds until contact, by which it must be gone, else 0. dt is game time, real the time on screen: in a hit-stop the game stands nearly still but the difference still dies away */
   carry(src, out, dt, real, cut, by, raw = false) {
     const { b, q1, q2, s1, was, x, v, rate, on, late, force, seen, n } = this, S = src.q, O = out.q, help = b.isHelper, k60 = dt*60, longest = by > 0 ? max(.05, min(T.most, by)) : T.most; if (seen && !cut && this.rebased(S)) cut = T.least;
@@ -37,7 +37,7 @@ export class Joints {
         const d = min(1, abs(S[q]*s1[q]+S[q+1]*s1[q+1]+S[q+2]*s1[q+2]+S[q+3]*s1[q+3])), step = d < .99999 ? 2*acos(d) : 0; let secs = cut || force[i]; if (!secs && !raw && step > .12 && step > T.pop*k60 && step/dt > was[i]*1.7+6) secs = T.popFor; was[i] = step/dt;
         if (secs) {
           turnOf(x, r, q1, q, S, q); const a = sqrt(x[r]*x[r]+x[r+1]*x[r+1]+x[r+2]*x[r+2]); if (seen > 1) { turnOf(W3, 0, q1, q, q2, q); const g = 1/this.dt1; v[r] = W3[0]*g; v[r+1] = W3[1]*g; v[r+2] = W3[2]*g; } else v[r] = v[r+1] = v[r+2] = 0;
-          const y = rate[i] = END/min(longest, max(secs, min(T.least, secs), raw ? 0 : a/T.spin)), l = sqrt(v[r]*v[r]+v[r+1]*v[r+1]+v[r+2]*v[r+2]), m = y*(a+.18); if (l > m) { const f = m/l; v[r] *= f; v[r+1] *= f; v[r+2] *= f; } on[i] = late[i] = 1;
+          const y = rate[i] = END/min(longest, max(secs, min(T.least, secs), a/(raw ? T.hitSpin : T.spin))), l = sqrt(v[r]*v[r]+v[r+1]*v[r+1]+v[r+2]*v[r+2]), m = y*(a+.18); if (l > m) { const f = m/l; v[r] *= f; v[r+1] *= f; v[r+2] *= f; } on[i] = late[i] = 1;
         } else if (late[i]) {      // one frame later the new clip's own speed is known, and only the difference goes on
           late[i] = 0; turnOf(W3, 0, S, q, s1, q); const g = exp(-rate[i]*real)/real; v[r] -= W3[0]*g; v[r+1] -= W3[1]*g; v[r+2] -= W3[2]*g; const y = rate[i], a = sqrt(x[r]*x[r]+x[r+1]*x[r+1]+x[r+2]*x[r+2]), l = sqrt(v[r]*v[r]+v[r+1]*v[r+1]+v[r+2]*v[r+2]), m = y*(a+.18); if (l > m) { const f = m/l; v[r] *= f; v[r+1] *= f; v[r+2] *= f; }
         }
@@ -45,7 +45,7 @@ export class Joints {
       }
       if (on[i]) {
         const y = rate[i], e = exp(-y*real); let far = 0, fast = 0; for (let c = r; c < r+3; c++) { const j = v[c]+x[c]*y; x[c] = e*(x[c]+j*real); v[c] = e*(v[c]-j*y*real); far += x[c]*x[c]; fast += v[c]*v[c]; }
-        if (far < 1e-6 && fast < 4e-3) { on[i] = 0; x[r] = x[r+1] = x[r+2] = v[r] = v[r+1] = v[r+2] = 0; O[q] = S[q]; O[q+1] = S[q+1]; O[q+2] = S[q+2]; O[q+3] = S[q+3]; } else turnBy(O, q, x[r], x[r+1], x[r+2], S, q);
+        if (far < 1e-6 && fast < 4e-3) { on[i] = 0; x[r] = x[r+1] = x[r+2] = v[r] = v[r+1] = v[r+2] = 0; O[q] = S[q]; O[q+1] = S[q+1]; O[q+2] = S[q+2]; O[q+3] = S[q+3]; } else turnBy(O, q, x, r, S, q);
       } else { O[q] = S[q]; O[q+1] = S[q+1]; O[q+2] = S[q+2]; O[q+3] = S[q+3]; }
     }
     this.hips(src, out, dt, real, cut, longest);

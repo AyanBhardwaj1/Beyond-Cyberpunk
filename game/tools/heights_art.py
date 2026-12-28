@@ -67,16 +67,17 @@ def sella():
         b.line(curve(p, False), 6.5-1.5*t, w2=3.4)
     return a, b
 def moth():
-    """a night moth over a cup that a thin moon is pouring into"""
-    a, b = Art(), Art(); m = lambda pts: [(512-x, y) if len(q) < 3 else (512-x, y, 0) for q in pts for x, y in [q[:2]]]
-    fore = [(262, 236, 0), (300, 168), (372, 96), (470, 58), (500, 72), (486, 136), (440, 214), (372, 262), (300, 276), (262, 262, 0)]; hind = [(262, 262, 0), (320, 282), (392, 290), (428, 330), (410, 392), (376, 420), (366, 470), (344, 420), (300, 372), (264, 306, 0)]
+    """a night moth over a cup that a thin moon is pouring into. Its wings lie wide and round, so that it is a moth from any distance and never a pair of ears"""
+    a, b = Art(), Art(); m = lambda pts: [(512-p[0], *p[1:]) for p in pts]
+    fore = [(262, 196, 0), (316, 158), (390, 134), (456, 142), (496, 180), (502, 230), (472, 276), (410, 300), (336, 298), (262, 262, 0)]; hind = [(262, 250, 0), (330, 286), (400, 296), (444, 324), (450, 368), (418, 408), (364, 420), (314, 396), (280, 350), (262, 310, 0)]
     for w in (fore, hind): a.fill(curve(w)); a.fill(curve(m(w)))
-    a.fill(curve([(256, 176), (276, 200), (280, 250), (270, 330), (256, 386), (242, 330), (232, 250), (236, 200)])); [a.line(curve([(256+s*8, 186), (256+s*34, 140), (256+s*74, 116), (256+s*92, 126)], False), 7, w2=2) for s in (-1, 1)]
+    a.oval(256, 166, 21, 18); a.oval(256, 214, 33, 40); a.fill(curve([(228, 226), (256, 214), (284, 226), (287, 290), (276, 352), (256, 398), (236, 352), (225, 290)]))
     for s in (-1, 1):
-        q = lambda l: [(256+s*(x-256), y) for x, y in l]
-        for e in ((470, 74), (452, 158), (400, 232)): b.line(curve(q([(268, 240), (340, 190+(e[1]-74)*.25), e]), False), 5, w2=2)
-        for e in ((412, 318), (392, 396), (350, 420)): b.line(curve(q([(268, 268), (330, 300+(e[1]-318)*.2), e]), False), 4, w2=2)
-        x, y = q([(396, 150)])[0]; b.oval(x, y, 25, 25); b.oval(x, y, 17, 17, 0); b.oval(x, y, 9, 9); x, y = q([(364, 340)])[0]; b.oval(x, y, 18, 18); b.oval(x, y, 12, 12, 0); b.oval(x, y, 5, 5)
+        q = lambda l: [(256+s*(x-256), y) for x, y in l]; feel = curve(q([(264, 154), (288, 126), (324, 108), (360, 106)]), False); a.line(feel, 7, w2=3)          # feathered feelers, held out to the sides
+        for i in range(6, len(feel), 5): x, y = feel[i]; r = 15*(1-.55*i/len(feel)); a.line([(x, y), (x-s*2, y-r)], 4, w2=2); a.line([(x, y), (x+s*7, y+r*.8)], 4, w2=2)
+        b.line(curve(q([(306, 176), (318, 216), (306, 286)]), False), 6, w2=3); b.line(curve(q([(456, 158), (464, 200), (444, 244), (404, 284)]), False), 7, w2=4); b.line(curve(q([(476, 172), (484, 208), (466, 252), (430, 282)]), False), 3, w2=2); b.line(curve(q([(426, 326), (428, 364), (398, 394), (352, 400)]), False), 6, w2=3); b.line(curve(q([(266, 256), (330, 290), (410, 298)]), False), 5, w2=3)
+        x, y = q([(386, 210)])[0]; b.oval(x, y, 31, 31); b.oval(x, y, 21, 21, 0); b.oval(x, y, 11, 11); x, y = q([(364, 344)])[0]; b.oval(x, y, 21, 21); b.oval(x, y, 14, 14, 0); b.oval(x, y, 6, 6)
+    for i, y in enumerate((262, 286, 310, 334, 356)): w = 27-3*i; b.line(curve([(256-w, y-5), (256, y+3), (256+w, y-5)], False), 5)
     # moon, thread of milk, cup
     n = PW*SS; moon = Image.new('L', (PW*SS, PH*SS), 0); d = ImageDraw.Draw(moon); d.ellipse([(256-86)*SS, 440*SS, (256+86)*SS, 612*SS], fill=255); d.ellipse([(256-66)*SS, 412*SS, (256+106)*SS, 580*SS], fill=0); a.im = Image.fromarray(np.maximum(np.asarray(a.im), np.asarray(moon))); a.d = ImageDraw.Draw(a.im)
     a.line(curve([(222, 604), (240, 634), (250, 670), (252, 700)], False), 8, w2=5); a.fill([(150, 690), (362, 690), (344, 734), (306, 758), (206, 758), (168, 734)]); b.line([(160, 704), (352, 704)], 3); b.line(curve([(200, 744), (256, 750), (312, 744)], False), 3); return a, b

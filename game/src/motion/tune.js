@@ -8,6 +8,7 @@ export const T = {
   // joints
   least: .075,       // a carried difference is never shorter than this
   punch: .045,       // seconds for the change into being hit: that must be felt
+  hitSpin: 15,       // the same in the first moment of a hit: small changes come at once, a body that is flung round needs a few pictures
   spin: 21,          // a big difference takes longer, so that no joint has to turn faster than about this
   most: .24,         // and never longer than this
   pop: .30,          // a joint that turns further than this in one 60th without having been on its way jumped: that is carried over as well
@@ -28,12 +29,13 @@ export const T = {
   swing: .16,        // seconds in which a lifted foot finds back to the clip,
   swingFar: .60,     // or this many for every metre it is away,
   swingMost: .40,    // but never more than this
-  reachUp: .50,      // ground this much higher or lower than the feet still counts
+  ahead: .04, reachUp: .50,      // ground this much higher or lower than the feet still counts
   lift: .34,         // a foot this far from its place is brought there by the joints, not in a straight line
   takeOver: .15,     // seconds in which the ground takes over a foot that comes down
   sink: .34,         // how far the hips go down to let the lower foot stand
   pivotSink: .13,    // how far the hips go down over a foot he turns on
   whirl: 7,          // radians a second: turning faster than this, he turns on the foot that stands
+  look: .13,         // seconds ahead at which he sees the next stair
   climb: .75,        // share of a steady climb that the hips go along with at once
 
   // hands and feet that strike
@@ -52,3 +54,5 @@ export const T = {
   shift: { side: .016, sink: .006, fore: .007, roll: .018, slow: .85, fast: 2.1, ease: 2.5 },      // standing: metres and radians the weight goes from leg to leg, radians a second
   breath: { slow: 1.6, fast: 4.2, chest: .040, arms: .035, tire: .055, rest: .075 },
 };
+// this figure, this step: seconds, seconds without the hit-stop, seconds of a wanted cut, its speed over the ground, how much the left and the right hand are held. In an array, because decimals given to a function become objects
+export const NOW = new Float64Array(6);

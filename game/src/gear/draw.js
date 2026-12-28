@@ -30,13 +30,17 @@ const GHOST_FS = `uniform vec3 eye,tint,at;uniform float T,power,torn,rise,fogDe
 void main(){vec3 v=eye-wp;float d=length(v);v/=d;float f=1.-abs(dot(normalize(n),v)),y=wp.y-at.y;if(y>rise*2.1)discard;float seam=m==3u||m==7u?1.:0.,scan=.30+pow(.5+.5*sin((y*13.-T*1.3)*6.2832),4.)*1.05,band=exp(-pow((fract(y*.42-T*.62)-.5)*8.,2.)),fl=1.-.5*step(.93,h(floor(T*17.)))-.22*step(.8,h(floor(T*31.)+9.)),lip=exp(-pow((y-rise*2.1)*14.,2.))*step(rise,.985),out_=step(h(floor(y*60.)+floor(T*24.)),torn*.8);
 vec3 a=mix(tint,vec3(1.,.90,.72),.35*f);float g=((pow(f,1.8)*1.5+.34)*scan+.75*band*(.4+f)+pow(f,3.)*1.1+seam*2.6+lip*3.)*fl;o=vec4(a*g*power*(1.-out_)*exp(-d*fogDen*.6),(.42+.35*f)*min(power,1.)*(1.-out_));}`;
 export function createDraw(W) {
-  const { G } = W, { gl } = G, L = new Float32Array(SEGS*SF), P = new Float32Array(TRIS*3*TF), half_ = new Float32Array(2), D = { segs: 0, tris: 0, px: 1, small: 1, right: [1, 0, 0], top: [0, 1, 0], gain: 1, clock: 0, dropped: 0 }; let progs = null, lineVao, lineBuf, paneVao, paneBuf, ghostProg = null, solidProg = null;
+  const { G } = W, { gl } = G, L = new Float32Array((SEGS+1)*SF), P = new Float32Array(TRIS*3*TF), half_ = new Float32Array(2), D = { L: L.subarray(0, SEGS*SF), P, segs: 0, tris: 0, px: 1, small: 1, right: [1, 0, 0], top: [0, 1, 0], gain: 1, clock: 0, dropped: 0 }; let progs = null, lineVao, lineBuf, paneVao, paneBuf, ghostProg = null, solidProg = null;
   function setup() {
     progs = { line: G.program('gear lines', LINE_VS, LINE_FS), pane: G.program('gear panes', PANE_VS, PANE_FS) };
     lineVao = gl.createVertexArray(); gl.bindVertexArray(lineVao); lineBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf); gl.bufferData(gl.ARRAY_BUFFER, L.byteLength, gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, SF*4, i*16); gl.vertexAttribDivisor(i, 1); }
     paneVao = gl.createVertexArray(); gl.bindVertexArray(paneVao); paneBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, paneBuf); gl.bufferData(gl.ARRAY_BUFFER, P.byteLength, gl.DYNAMIC_DRAW); for (const [i, n, o] of [[0, 4, 0], [1, 4, 16], [2, 3, 32]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, TF*4, o); } gl.bindVertexArray(null);
   }
   // ---- lines. w: width in pixels, or below 0 in metres. xray: share of the light that shows through walls
+  // Without garbage: a number with a fraction gets a small box of its own when it is handed to a function the engine does not fold into its caller, up to 176 bytes for a line and 160 for a pane.
+  // So who draws many in every frame writes them straight into the lists D.L and D.P: src/suits/parts/pen.js does that and knows this layout (SF, TF, the order in D.seg and D.tri, the gain). Change them together.
+  // Or by hand, one line at a time: const o = D.slot(), then all sixteen numbers from D.data[o], colour times D.gain. When it is full, slot() gives a spare place that is never drawn
+  D.data = L; D.slot = () => D.segs >= SEGS ? (D.dropped++, SEGS*SF) : D.segs++*SF;
   D.seg = (ax, ay, az, bx, by, bz, w, r, g, b, xray = 0, a0 = 1, a1 = a0, dash = 0, speed = 0, lit = .5) => { if (D.segs >= SEGS) { D.dropped++; return; } const o = D.segs++*SF, k = D.gain; L[o] = ax; L[o+1] = ay; L[o+2] = az; L[o+3] = w; L[o+4] = bx; L[o+5] = by; L[o+6] = bz; L[o+7] = dash; L[o+8] = r*k; L[o+9] = g*k; L[o+10] = b*k; L[o+11] = xray; L[o+12] = a0; L[o+13] = a1; L[o+14] = speed; L[o+15] = lit; };
   D.line = (a, b, w, c, xray, a0, a1, dash, speed, lit) => D.seg(a[0], a[1], a[2], b[0], b[1], b[2], w, c[0], c[1], c[2], xray, a0, a1, dash, speed, lit);
   // part of a circle: middle, two unit arms, radius, from and to in radians

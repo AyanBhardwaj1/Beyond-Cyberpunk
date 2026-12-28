@@ -11,7 +11,7 @@ from rig import S as step_, pack_weights
 from figure import tube, spline, weld, occlusion, write_bin, read_bin, cull, _decimate
 GAME = os.path.normpath(os.environ.get('CAST_GAME') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'cast')); QUICK = 'quick' in sys.argv
 FORM, J0, HO, DEG = hs.FORM, hc.J, hf.HO, np.pi/180; SH, EL, WR, HI, KN, AN, TOE = hf.S, hf.E, hf.W, hf.H, hf.K, hf.A, hf.T      # his form as a distance field; head origin (eye line); joints of the left side
-LIMIT = dict(near=40000, bytes=1_000_000, bones=40, palette=16)
+LIMIT = dict(near=40000, bytes=1_100_000, bones=60, palette=16)
 def unit(v): v = np.asarray(v, float); return v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 def flip(v): return v*V(-1, 1, 1)
 def figure(id, pal, props=()):

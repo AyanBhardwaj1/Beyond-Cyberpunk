@@ -25,7 +25,13 @@ function compile(name) {
 const cache = new Map(), clipOf = n => { let c = cache.get(n); if (!c) { if (!CLIPS[n]) n = 'hurt_front'; cache.set(n, c = compile(n)); } return c; };
 const FLIP = new Float32Array(N).fill(1); for (const i of [HIP, ROT+1, ROT+2, ROT+4, ROT+5, ROT+7, ROT+8, ROT+10, ROT+11, SPIN+1, SPIN+2]) FLIP[i] = -1; for (let s = 0; s < 2; s++) { FLIP[HAND+s*HN+9] = FLIP[HAND+s*HN+10] = -1;  }
 const V = new Float32Array(N), M = new Float32Array(N), P3 = [0, 0, 0], POLE = [0, 0, 1];
-function sample(c, phase) { const p = c.p, n = p.length; let i = 0; while (i < n-1 && phase >= p[i+1]) i++; const a = c.o[i], b = c.o[Math.min(i+1, n-1)]; const k = i >= n-1 ? 0 : c.e[i+1](clamp((phase-p[i])/(p[i+1]-p[i]))); for (let j = 0; j < N; j++) V[j] = a[j]+(b[j]-a[j])*k; return V; }
+function part(c, phase, from, to) { const p = c.p, n = p.length; let i = 0; while (i < n-1 && phase >= p[i+1]) i++; const a = c.o[i], b = c.o[Math.min(i+1, n-1)]; const k = i >= n-1 ? 0 : c.e[i+1](clamp((phase-p[i])/(p[i+1]-p[i]))); for (let j = from; j < to; j++) V[j] = a[j]+(b[j]-a[j])*k; }
+// A blow travels from the ground up: feet and hips are lead ahead of the chest, the chest as much ahead of the arms, and everything has arrived at contact
+function sample(c, phase, lead = 0) {
+  if (!(lead > 0) || phase >= 1) { part(c, phase, 0, N); return; }
+  const chest = Math.min(.9995, phase+lead), hips = Math.min(.9995, phase+2*lead); part(c, hips, HIP, ROT+3); part(c, chest, ROT+3, ROT+9); part(c, phase, ROT+9, FOOT); part(c, hips, FOOT, FIN); part(c, phase, FIN, N); }
+const STEP = 1.4/60, BLOW = { light: 1, heavy: 1, throw: 1 };                       // about one and a half pictures from one part of the body to the next
+export function leadOf(act, ph) { const m = act.move; if (!m || act.react || ph >= 1 || !BLOW[m.kind] || m.drop || act.phase !== undefined) return 0; return m.swing ? ph < .8 ? 0 : Math.min(.05, STEP*.2/m.swing)*Math.min(1, (ph-.8)/.04) : Math.min(.2, STEP/act.wind)*Math.min(1, ph/.2); }
 function flip() { for (let j = 0; j < N; j++) M[j] = V[j]*FLIP[j]; for (let c = 0; c < HN; c++) { V[HAND+c] = M[HAND+HN+c]; V[HAND+HN+c] = M[HAND+c]; } for (let c = 0; c < FN; c++) { V[FOOT+c] = M[FOOT+FN+c]; V[FOOT+FN+c] = M[FOOT+c]; } for (let j = 0; j < HAND; j++) V[j] = M[j]; V[FIN] = M[FIN]; for (let c = 0; c < 3; c++) V[SPIN+c] = M[SPIN+c]; }
 
 const turn = (c, s) => { const x = P3[0]; P3[0] = x*c+P3[2]*s; P3[2] = P3[2]*c-x*s; };
@@ -40,33 +46,48 @@ function apply(R, t, c) {
   for (let s = 0; s < 2; s++) { const n = s ? 'R' : 'L', m = s ? -1 : 1, i = HAND+s*HN; R.arm(n, V[i+4], V[i+5], V[i+6], V[i+7]); R.rot('hand'+n, V[i+8], V[i+9], V[i+10]);
     if (V[i] > .002) { shoulder(R.body, n, hx, hy, hz); P3[0] = m*V[i+1]*d.arm; P3[1] = V[i+2]*d.arm; P3[2] = V[i+3]*d.arm; turn(cy, sy); P3[0] += S3[0]; P3[1] += S3[1]; P3[2] += S3[2]; R.hand(n, P3); R.ik('hand'+n, V[i]); }
     const j = FOOT+s*FN; R.leg(n, V[j+6], V[j+7], V[j+8], V[j+9]); if (V[j] > .002) { P3[0] = V[j+1]*k*m; P3[1] = V[j+2]*k; P3[2] = V[j+3]*k; turn(cy, sy); if (V[SPIN+1]) { const g = V[SPIN+1]+m*(V[j+5]*.6+.1); POLE[0] = Math.sin(g); POLE[2] = Math.cos(g); R.foot(n, P3, V[j+4], V[j+5]*m+V[SPIN+1], POLE); } else R.foot(n, P3, V[j+4], V[j+5]*m); R.ik('foot'+n, V[j]); } }
+  if (R.fist) { R.fist('L', c.fistL ?? .5); R.fist('R', c.fistR ?? .5); }
   R.fins(clamp(V[FIN]));
 }
 
-// How a body gives: away from the exact direction of the blow (gx to its left, gz forward), and first where it was hit. Quick in, slow out, with a small swing back
-const HITS = { high: [6, 10, 20, 30, 0], mid: [18, 16, 6, -12, -.05], low: [24, 4, -4, -14, -.10] };      // hips, spine, chest, head in degrees; how far the hips drop
+// How a body gives way: along the exact direction of the blow (gx to its left, gz forward), as far as its force, and first where it was hit.
+// To the head: the head goes, the chest follows two pictures later, then the hips. To the middle: it folds over the blow and the hips are pushed away. Low: the legs go and the rest tips towards the blow
+const HITS = { high: { turn: [7, 15, 16, 34], late: [.035, .028, .022, 0], push: .05, drop: 0 }, mid: { turn: [-14, -17, -12, -14], late: [0, .008, .016, .04], push: .15, drop: -.05 }, low: { turn: [-13, -4, 4, 8], late: [0, .02, .035, .05], push: .06, drop: -.10 } };
+const PEAK = .06, wave = t => t <= 0 ? 0 : t < PEAK ? (t /= PEAK)*t*(3-2*t) : Math.exp(-(t-PEAK)*4.8)*Math.cos(Math.min(3.14, (t-PEAK)*6.4));      // there in four pictures, upright again after a third of a second, with a small swing the other way
+const EASY = flatten(READY).o;
 function yieldTo(act) {
-  const h = HITS[act.place] ?? HITS.mid, t = act.t, k = act.force*(t < .05 ? t/.05 : Math.exp(-(t-.05)*6.5)*Math.cos((t-.05)*11))*D, mid = act.place === 'mid' && act.gz < 0 ? -1 : 1, f = act.gz*k, s = -act.gx*k, w = act.twist*k*14;
-  V[ROT] += f*h[0]*mid; V[ROT+2] += s*h[0]; V[ROT+3] += f*h[1]*mid; V[ROT+5] += s*h[1]; V[ROT+6] += f*h[2]; V[ROT+8] += s*h[2]; V[ROT+9] += f*h[3]; V[ROT+11] += s*h[3]; V[ROT+4] += w; V[ROT+7] += w; V[ROT+10] -= w*1.4; V[HIP+1] += h[4]*Math.max(0, k/D); V[HIP] += act.gx*.05*k/D; V[HIP+2] += act.gz*.05*k/D;
+  const h = HITS[act.place] ?? HITS.mid, F = act.force, t = act.t, w = act.twist*F*26*D; for (let j = 0; j < 3; j++) V[HIP+j] = EASY[HIP+j]+(V[HIP+j]-EASY[HIP+j])*(.45+.6*F);
+  for (let s = 0; s < 2; s++) { const i = HAND+s*HN; if (V[i] > .99) for (let j = 1; j < 4; j++) V[i+j] = EASY[i+j]+(V[i+j]-EASY[i+j])*(.5+.6*F); }      // a light touch does not throw the arms wide
+  for (let b = 0; b < 4; b++) { const k = F*wave(t-h.late[b])*h.turn[b]*D, i = ROT+b*3; V[i] += act.gz*k; V[i+2] -= act.gx*k; if (b === 1 || b === 2) V[i+1] += w*wave(t-h.late[b]); if (b === 3) V[i+1] -= w*1.3*wave(t-h.late[b]); }
+  const k = F*wave(t-h.late[0]); V[HIP] += act.gx*h.push*k; V[HIP+2] += act.gz*h.push*k; V[HIP+1] += h.drop*Math.max(0, k);
 }
 
 export function phaseOf(act) {
-  if (act.react) return clamp(act.t/act.secs); const m = act.move; if (act.hitAt === undefined && m.drop) return act.t < act.wind ? act.t/act.wind*.7 : .9;
+  if (act.react) return clamp(act.t/act.secs); const m = act.move; if (act.hitAt === undefined && m.drop) return act.t < act.wind ? act.t/act.wind*.7 : Math.max(.7+.2*clamp((act.t-act.wind)/.11), .9+.0995*(1-clamp((act.near ?? 1)/.075))-(act.near < .075 ? 0 : .2*(1-clamp((act.t-act.wind)/.11))));      // out of the leap into the fall, and in its last pictures the arms are already on their way down
   if (m.name === 'shield') return act.stop === undefined ? 1+Math.min(.99, act.t*2) : 2+clamp((act.t-act.stop)/m.recover); if (m.kind === 'guard') return act.t < m.active ? 1+act.t/m.active : 2+clamp((act.t-m.active)/m.recover);
   if (act.left > 0) { if (!m.swing) return clamp(1-act.left/act.wind, 0, .999); const rise = Math.min(.36, Math.max(.12, act.wind-m.swing-.04)); return act.left <= m.swing ? .8+.2*(1-act.left/m.swing) : act.t < rise ? .5*act.t/rise : .5+.3*clamp((act.t-rise)/Math.max(.01, act.wind-m.swing-rise)); }
   const s = -act.left; return s < m.active ? 1+s/m.active : 2+clamp((s-m.active)/m.recover);
 }
 
+// fingers: 1 closed, 0 loose, -1 flat. They follow from what the move touches with, and close or flatten over the last pictures before contact
+function fingers(act, ctx) {
+  const m = act.move; let l = .7, r = .7;                                          // a guard is lightly closed
+  if (act.react) l = r = act.name === 'out' ? .1 : .25;
+  else if (m) { const h = m.limb, k = act.left > 0 ? clamp(1-act.left/.10) : clamp(1+(act.left+m.active)/.12);      // 0 on the way, 1 around contact, 0 again afterwards
+    if (h === 'hold') l = r = act.left > 0 ? .1+.9*k : 1-.5*(1-k); else if (h === 'hands') l = r = -.6-.4*k; else if (h === 'handR') r = -.6-.4*k; else if (m.kind === 'guard' || m.kind === 'burst') l = r = -.8; else if (m.swing) l = r = .7+.3*k; }
+  ctx.fistL = act.mirror ? r : l; ctx.fistR = act.mirror ? l : r;
+}
+
 export function createPoser(W, C) {
-  const ctx = { tremble: 0, lift: 0 }, onFloor = (n, ph) => /^(lying|out|asleep)/.test(n) ? 1 : n.startsWith('rise') ? clamp(1-ph/.35) : 0;
+  const ctx = { tremble: 0, lift: 0, fistL: .5, fistR: .5 }, onFloor = (n, ph) => /^(lying|out|asleep)/.test(n) ? 1 : n.startsWith('rise') ? clamp(1-ph/.35) : 0;
   return {
     // remember how the body stands now, so the act can blend out of it
     start(a, act, secs) { const b = a.body; act.blendT = 0; act.blend = secs; if (!b) return; if (W.motion?.cut?.(a, secs, act)) { act.blend = 0; return; } if (!a.poseFrom) a.poseFrom = b.keep(); else a.poseFrom.copy(b.cur); },
     drive(a, dt) {
       const b = a.body, act = a.act; if (act.still && act.posed || !act.react && !act.move && act.phase === undefined) return; act.blendT = (act.blendT ?? 9)+dt; if (!b) return; const c = clipOf(act.clip); let ph = act.phase ?? phaseOf(act); if (c.loop && act.react) ph = (act.t/c.loop)%1;
-      sample(c, ph); if (act.mirror) flip(); if (act.force) yieldTo(act); ctx.tremble = act.move?.swing && act.left > act.move.swing ? .010*clamp(act.t/act.wind) : c.shake; ctx.lift = act.react ? (FIGURES[a.figure]?.thick ?? 0)*onFloor(act.clip, ph) : 0; const p = b.pose(apply, W.time, ctx); act.posed = true;
+      sample(c, ph, leadOf(act, ph)); if (act.mirror) flip(); if (act.force) yieldTo(act); ctx.tremble = act.move?.swing && act.left > act.move.swing ? .010*clamp(act.t/act.wind) : c.shake; ctx.lift = act.react ? (FIGURES[a.figure]?.thick ?? 0)*onFloor(act.clip, ph) : 0; fingers(act, ctx); const p = b.pose(apply, W.time, ctx); act.posed = true;
       if (act.blend > 0 && act.blendT < act.blend && a.poseFrom) { const k = act.blendT/act.blend; b.blend(a.poseFrom, p, k*k*(3-2*k)); }
     },
-    preview(b, name, ph, mirror, figure) { sample(clipOf(name), ph); if (mirror) flip(); ctx.tremble = 0; ctx.lift = (FIGURES[figure]?.thick ?? 0)*onFloor(name, ph); return b.pose(apply, 0, ctx); },
+    preview(b, name, ph, mirror, figure, lead) { sample(clipOf(name), ph, lead); if (mirror) flip(); ctx.tremble = 0; ctx.lift = (FIGURES[figure]?.thick ?? 0)*onFloor(name, ph); return b.pose(apply, 0, ctx); },
   };
 }

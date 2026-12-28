@@ -66,7 +66,7 @@ OPTIONAL DATA in a cast.json entry
           push [x,y,z]: metres the helper moves when the joint is bent by 90 degrees, in its parent's axes, growing with the angle and held from 130 degrees on.
           A helper on the joint of `of` goes with that joint; any other one turns about its own joint, under its own parent.
           curl { axis, fist, flat } instead of `of`: a finger. R.fist(side, k) closes it by fist (radians) at 1 and opens it by flat at -1; 0, the rest pose, is a loose hand. A held rod closes the hand by itself.
-  fins [{ bone, side: 1|-1, dir: [x,y,z] unit rest direction, fan: angle to swing out (radians), mid: angle of the middle rib, sweep, grow: length factor when open, late: 0..1 }]
+  fins [{ bone, side: 1|-1, dir: [x,y,z] unit rest direction, fan: angle to swing out (radians), mid: angle of the middle rib, sweep, grow: length factor when open, rest: length factor when folded (1), late: 0..1 }]
        Left out, bones named finL1..3 and finR1..3 get sensible values.
   sockets { name: [bone, [x,y,z]] }
   grip { L: [x,y,z], R: [x,y,z] }   rest direction of a held rod in each hand
@@ -153,7 +153,7 @@ export class Body {
       return { i, of, side: k.at(-1) === 'R' ? 1 : 0, curl: !!c, axis: !!ax, on: !c && hyp(...sub(at(k), at(h.of))) < 1e-4, push: !!h.push, n: Float64Array.of(h.mix ?? 0, h.twist ?? 0, ...u, ...(h.push || [0, 0, 0]).map(v => v*sc), c?.fist ?? 0, c?.flat ?? 0, 0) }; });      // n: mix, twist, axis, push, fist, flat, how far it is pushed now
     this.isHelper = new Uint8Array(n); this.helpers.forEach(h => this.isHelper[h.i] = 1);
     const fins = def.fins || def.bones.filter(b => /^fin[LR][123]$/.test(b)).map(b => { const k = +b[4]-1, s = b[3] === 'L' ? 1 : -1; return { bone: b, side: s, dir: [0, -1, 0], fan: [2.0, 1.52, 1.0][k], mid: 1.52, sweep: -.05, grow: 1, late: k*.08 }; });
-    this.fins = fins.filter(f => f.bone in I).map(f => ({ sweep: 0, grow: 1, late: 0, mid: f.fan, ...f, i: I[f.bone] })); this.stretch = []; for (const f of this.fins) this.stretch[f.i] = f.dir;
+    this.fins = fins.filter(f => f.bone in I).map(f => ({ sweep: 0, grow: 1, rest: 1, late: 0, mid: f.fan, ...f, i: I[f.bone] })); this.stretch = []; for (const f of this.fins) this.stretch[f.i] = f.dir;
     this.isProp = new Uint8Array(n); for (const p of def.props || []) this.isProp[I[p]] = 1;
     const leg = this.limb[2].la+this.limb[2].lb, arm = this.limb[0].la+this.limb[0].lb; this.dim = { scale: at('legL')[1]/.88, leg, arm, height: B ? at('head')[1]+((def.height ?? def.joints[I.head][1]+.23)-def.joints[I.head][1])*B.m[I.head*9+4] : def.height ?? at('head')[1]+.23, hipX: at('legL')[0], hipY: at('legL')[1], shoulderY: at('armL')[1], footX: at('footL')[0] };
     const low = /^(root|hips|leg|shin|foot|toe)/; this.LOWER = def.bones.filter((b, i) => low.test(b) && !this.isHelper[i]); this.UPPER = def.bones.filter((b, i) => !low.test(b) && !this.isHelper[i]); this.masks = new Map();
@@ -254,7 +254,7 @@ export class Body {
     const v = Math.min(1, Math.max(0, (k[o+2]-.03)/(.16-.03))), g = pitch > 0 ? -Math.min(pitch, 1.05)*(1-v*v*(3-2*v))/2 : 0; T4[0] = sin(g); T4[1] = T4[2] = 0; T4[3] = cos(g); slerp(q, t, q, t, T4, 0);      // toes flatten against the ground
   }
   local(q, i, par, world) { const w = this.wq, a = par*4; V4[0] = -w[a]; V4[1] = -w[a+1]; V4[2] = -w[a+2]; V4[3] = w[a+3]; qmul(q, i*4, V4, 0, world, 0); }
-  poseFins(p) { const e = clamp(p.open[0]), sp = p.open[1]; for (const f of this.fins) { const v = smooth(f.late, 1, e); N[0] = .16*sin(v*Math.PI)+f.sweep*v; N[1] = 0; N[2] = f.side*(f.mid+(f.fan-f.mid)*sp)*v; euler(T4, 0); p.q.set(T4, f.i*4); p.k[f.i] = 1+(f.grow-1)*v; } }
+  poseFins(p) { const e = clamp(p.open[0]), sp = p.open[1]; for (const f of this.fins) { const v = smooth(f.late, 1, e); N[0] = .16*sin(v*Math.PI)+f.sweep*v; N[1] = 0; N[2] = f.side*(f.mid+(f.fan-f.mid)*sp)*v; euler(T4, 0); p.q.set(T4, f.i*4); p.k[f.i] = f.rest+(f.grow-f.rest)*v; } }
 
   // ---- output
   evaluate() {

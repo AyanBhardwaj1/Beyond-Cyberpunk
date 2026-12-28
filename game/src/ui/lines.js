@@ -3,7 +3,7 @@
 // once: only the first time in a sitting. wait: seconds before that key may speak again. odds: chance of speaking at all.
 export const LINES = {
   start: { once: 1, text: ["Teo here. Wet night, and you're my whole board."] },
-  glide: { once: 1, text: ['There go the fins. I looked away for one second.'] },
+  glide: { once: 1, text: ['And there you go, gliding. I looked away for one second.'] },
   skim: { once: 1, text: ["That sign got dimmer and you got faster. I'm choosing not to do the maths."] },
   chain: { wait: 420, text: ["Five signs without touching the ground. The power company thinks you're weather.", 'Still going. I had to stand up to watch this.'] },          // * five skims in a row
   fast: { once: 1, text: ["You're doing a hundred and forty down a street I live near."] },                                                        // * over 40 m/s

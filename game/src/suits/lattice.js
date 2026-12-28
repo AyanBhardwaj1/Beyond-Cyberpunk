@@ -149,6 +149,8 @@ export default async X => {
     run(r, t, c, also) { const s = Math.sin(c.phase*TAU), k = H.grounded && P.on(H.floor) ? 1 : 0; also('hips', -.04, 0, 0); also('chest', -.05, 0, 0); r.arm('L', -.18+.42*s-.25*k, .34+.16*k, .1, .78-.30*k); r.arm('R', -.18-.42*s-.25*k, .34+.16*k, .1, .78-.30*k); r.rot('handL', -.55, 0, .15); r.rot('handR', -.55, 0, -.15); r.fins(0); },
     crouch(r, t, c, also) { r.arm('L', -.70, .20, .1, .60); r.rot('handL', -.5, 0, 0); r.fins(0); }, sneak(r, t, c, also) { r.arm('L', -.60, .24, .1, .60); r.rot('handL', -.5, 0, 0); r.fins(0); } };
 
+  // the great finisher of the fight, in his own way: eight frames stand up round the heap, and his steps are all there again
+  W.on('burst', e => { if (!(H.suit?.id === 'lattice') || e.kind !== 'undertow') return; steps = STEPS; for (let i = 0; i < 8; i++) { const g = i*.7854; mark(H.p[0]+Math.sin(g)*2.6, H.p[1]+.9, H.p[2]+Math.cos(g)*2.6, g, .55, .7); } });
   const suit = {
     wear: { glide: false, wings: false, noise: 1, seen: 1.05, gait, light: CLEAR },
     tune: { ground: { sprint: v => v*.98 }, jump: { v: v => v*.98 }, launch: { vMax: v => v*.72, vMin: v => v*.85 } },

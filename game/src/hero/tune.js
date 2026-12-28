@@ -10,13 +10,17 @@ export const T = {
     drainWalk: 2.4,    // speed while pulling light out of lamps
     accel: 52,         // push off from standing
     accelTop: 7,       // push left when close to top speed: the last few m/s have to be earned
-    brake: 38,         // slowing with the stick let go
+    brake: 24,         // slowing with the stick let go: two to three steps from a sprint
+    brakeFight: 38,    // the same in a fight, where he has to stand at once
+    brakeEdge: 60,     // and at most this hard when the floor ends before he would stand: he stops in front of the drop, if it can be done
     over: 3.2,         // slowing from above top speed (after a dash or a fast landing), gentle so speed is kept
     rampUp: .95,       // seconds of straight running from run to sprint
     rampDown: .30,     // seconds to lose the sprint
     turnSlow: 26,      // turning rate at a walk: next to instant
     turnFast: 6.2,     // turning rate at a sprint: you feel the weight
+    cut: 8.7, cutBrake: 21, cutFrom: .5, cutFull: 1.3,      // a sharp turn costs speed: down to this, this quickly, from this angle still to go (radians) and fully from that one
     skidAngle: 2.1,    // turning further than this at speed plants a foot and pushes back
+    spin: 15, spinFor: .34,   // turning round: radians per second of the hips, and how long he keeps to that
     skidSpeed: 6.5, skidBrake: 62,
     step: .48,         // kerbs and stairs up to this height are simply walked
   },
@@ -139,13 +143,16 @@ export const T = {
     fromRun: 9,        // running straight into a wall faster than this takes him up it
     turnUp: .62,       // share of the speed into a wall that becomes speed up it
     cling: .26, slip: 5.5,                   // hold on for a moment, then slip
+    wait: .5,          // he holds on this much longer while light gathers for a launch
     kickOut: 7.8, kickUp: 9.9, kickKeep: 1,
     again: .38,        // seconds before the same wall can be used again
     maxSame: 2,        // runs up the same wall without touching ground
     coyote: .12,
+    fast: 13,          // rising faster than this he does not take hold: a launch beside a wall carries him up along it
   },
 
-  ledge: { reach: 2.62, low: .42, mantle: 1.5, grabV: 14, climb: .36, swift: .30, quick: .24, out: 5.2, keep: 14, shimmy: 3.0, jumpUp: 10.2, auto: .08, toward: .5, leave: .22, off: 8, offUp: 5 },       // toward: how squarely the stick must point at a wall before he takes hold of its edge. leave: held this long sideways at the end of a ledge or away from the wall, he springs off (off and up, m/s). out: speed after a climb with the stick held, keep: most speed a quick step up hands back
+  ledge: { small: 4, smallK: 2.2, smallV: 3.4,      // a moving floor shorter than this (m) with nothing behind it: speed he comes up with per metre of floor, and at least
+    reach: 2.62, low: .42, mantle: 1.5, grabV: 14, climb: .36, swift: .30, quick: .24, out: 5.2, keep: 14, shimmy: 3.0, jumpUp: 10.2, auto: .08, toward: .5, leave: .22, off: 8, offUp: 5 },       // toward: how squarely the stick must point at a wall before he takes hold of its edge. leave: held this long sideways at the end of a ledge or away from the wall, he springs off (off and up, m/s). out: speed after a climb with the stick held, keep: most speed a quick step up hands back
   vault: { low: .5, high: 1.42, look: .13, time: .27, from: 3.2, drop: 2.4 },   // drop: he only hops over by himself when the floor behind is at most this much lower
 
   perch: { snap: 1.7, drop: 2.6, jump: 1.18, out: 11 },
@@ -171,10 +178,13 @@ export const T = {
     step: 1.5, far: 24, wide: 1.6 },   // looked for in rings this far apart, out to this far; so much floor on every side of it
 
   cam: {
+    easeUp: 90, easeUpV: 5, settle: 70,                       // how fast the camera's own speed may change up and down (m/s2, and more for every m/s it lacks); how softly it comes down on a floor
+    easeSide: 110, easeSideV: 7, catch: 10,                   // the same sideways, and how firmly it closes what it has fallen behind
+    slack: .15,        // the point it hangs from may move this much in a frame (metres) before the boom gives way
     dist: 4.3, distAir: 5.0, distFly: 5.7, distFast: 8.4,     // how far back: running, jumping, gliding, very fast
     height: 1.56, heightFly: 1.0, shoulder: .42,
     fov: 1.02, fovFast: 1.40, fast0: 9, fast1: 42,            // view widens between these speeds
-    ahead: .11, aheadMax: 3.4,                                // looks ahead of travel
+    ahead: .11, aheadMax: 3.4, aheadIn: 6.4,                                // looks ahead of travel
     roll: .30, rollWall: .13, rollRun: .035,
     pitchMin: -1.32, pitchMax: 1.12, rest: -.13, restFly: -.31,
     turnHelp: 1.55, helpAfter: .35,                           // turn towards travel when the hand is off the mouse: with keys alone he can run a whole route
@@ -184,7 +194,7 @@ export const T = {
     out: 3.0, in: 17, feelIn: 9,                              // easing back out after an obstacle, pulling in, and drawing in before a corner
     radius: .24, min: .95,
     bend0: .45, bend1: 1.25, swing: 4.5, swingUp: 22, inUp: 900, blind: 1.5, foresee: .2, leadIn: 4.5, follow: .45,         // sliding along a wall: from which angle (radians) the distance shrinks and where it is nearly nothing, how fast the boom may swing round a corner, how much the view turns after him
-    dip: .030, dipMax: .55, spring: 95, damp: 13,             // landing dip
+    dip: .030, dipMax: .55, spring: 95, damp: 13, dipIn: 18,             // landing dip
     shake: .062, shakeRoll: .030, decay: 1.9, freq: 17,
     fight: 5.7, fightSide: .85, fightTurn: .5, fightR: 13, fightPull: .22, fightPitch: -.24,
   },

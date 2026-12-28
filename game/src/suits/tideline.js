@@ -109,7 +109,7 @@ export default async X => {
   const ability = { name: 'Undertow', cost: 16, wait: 7, on: false, t: 0, seen: [],
     use: h => { if (!h.grounded || h.state === 'slide') return false; act = h.act = { name: 'td_undertow', clip: 'td_undertow', phase: 0, still: true }; ability.on = true; ability.t = 0; ability.seen.length = 0; X.sound('pull', { p: h.p, gain: .6, rate: 1.4 }); return true; } }, R = 6.2;
   let swept = 0; const SEE = { see: true }, touch = (e, d, ux, uz) => { const a = ability; if (a.seen.includes(e)) return; let g = Math.atan2(ux, uz)-H.yaw; while (g < 0) g += Math.PI*2; if (g > swept) return; a.seen.push(e); if (C.strike(H, e, { move: 'td_undertow', damage: 9, push: 1, lift: 1.5, stun: 1.5, kind: 'heavy', effect: 'trip', quiet: true }, ux, uz)) { C.count(H); pull(e, ux, uz, Math.max(0, d-1.6)*2.6, 2.2); cord(e, null, .5, 'R', .1); } };
-  const undertow = dt => { const a = ability, was = a.t; if (H.act !== act || H.hp <= 0) return stop(); a.t += dt; act.phase = a.t < .26 ? a.t/.26 : a.t < .76 ? 1+(a.t-.26)/.5 : 2+(a.t-.76)/.4; act.free = a.t > .9; const f = Math.exp(-9*dt); H.v[0] *= f; H.v[2] *= f; if (was < .26 && a.t >= .26) { areas.sweep(H.p, { r: R, yaw: H.yaw, turn: 6.5, secs: .56, high: .35, width: .09 }); W.emit('swish', { p: H.p, kind: 'throw' }); }
+  const undertow = dt => { const a = ability, was = a.t; if (H.act !== act || H.hp <= 0) return stop(); a.t += dt; act.phase = a.t < .26 ? a.t/.26 : a.t < .76 ? 1+(a.t-.26)/.5 : 2+(a.t-.76)/.4; act.free = a.t > .9; const f = Math.exp(-9*dt); H.v[0] *= f; H.v[2] *= f; if (was < .26 && a.t >= .26) { areas.sweep(H.p, { r: R, yaw: H.yaw, turn: 6.5, secs: .56, high: .35, width: .035 }); W.emit('swish', { p: H.p, kind: 'throw' }); }
     if (a.t >= .26 && a.t < .8) { swept = (a.t-.26)/.5*6.5; areas.hit(H.p, R, touch, SEE); }
     if (a.t > 1.16) stop(); }, stop = () => { ability.on = false; if (H.act === act && act) H.act = null; act = null; };
   W.on('jump', e => { if (on && e.wall) K.extra = 1; });
@@ -119,7 +119,6 @@ export default async X => {
     tune: {
       ground: { run: x(1.07), sprint: x(1.09), accel: x(1.15), rampUp: x(.8), turnFast: x(1.2) },
       jump: { v: x(1.07), airSpeed: x(1.2), air: x(1.23) },
-      launch: { from: 1e9, arm: 1e9, full: 2e9 },
       glide: { minOpen: 1e9, flapCost: 1e9 },
       tether: { range: x(1.5), minUp: 3, ahead: x(1.36), over: x(1.38), reel: x(1.4), winch: x(.5), steer: x(1.6), thrust: x(1.9), burn: x(.45), loss: x(.45), cost: x(.5), top: x(1.24), glideAt: 1e9 },
       wall: { v: x(1.2), accel: x(1.4), lift: x(1.18), g: x(.82), time: x(1.45), upV: x(1.25), upTime: x(1.6), maxSame: 4, kickOut: x(1.1), kickUp: x(1.11), again: x(.7), cling: .5, slip: 4 },

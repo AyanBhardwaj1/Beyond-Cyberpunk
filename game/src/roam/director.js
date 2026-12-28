@@ -4,13 +4,14 @@
 import { createCast } from './foes.js';
 import { CRIMES } from './crimes.js';
 const CASES = 8, DOTS = 24, HERE = 78, GONE = 165, flat = (a, b) => { const x = a[0]-b[0], z = a[2]-b[2]; return Math.sqrt(x*x+z*z); }, dist = (a, b) => { const x = a[0]-b[0], y = a[1]-b[1], z = a[2]-b[2]; return Math.sqrt(x*x+y*y+z*z); };
+const ALONE = 165;      // seconds after which a thing nobody comes near is over by itself
 export function createDirector(W, R) {
   const H = W.hero, solid = W.city.solid, foes = createCast(W), rand = () => W.ai.rand?.() ?? Math.random(), pick = l => l[Math.floor(rand()*l.length)], X = () => W.story?.X, nav = W.ai.nav, used = {};
-  const list = CRIMES.map(k => ({ on: true, ...k })), byId = new Map(list.map(k => [k.id, k])), D = { list, foes, W, cases: [], hot: null, wait: 12, count: 0, last: '', X: null }; let serial = 0, slow = 0, quietFor = 0, muteT = 0;
+  const list = CRIMES.map(k => ({ on: true, ...k })), byId = new Map(list.map(k => [k.id, k])), D = { list, foes, W, cases: [], hot: null, why: '', tried: '', wait: 12, count: 0, last: '', X: null }; let serial = 0, slow = 0, quietFor = 0, muteT = 0, since = 0, sinceBig = 0, again = 0; const past = ['', '', ''], BIG = new Set(['gangs', 'duel', 'boss', 'hostage', 'ambush', 'vehicle']);
   // ---- places. Roofs with room to stand are looked for a few a frame and then known for good
   const stops = W.city.points.patrols.flat().filter(p => p[1] < 16), perches = W.city.points.perches ?? [], roofs = []; let probe = 0;
   const room = (p, r) => { const g = solid.ground(p[0], p[1]+1, p[2], 3); if (!g || g.box?.kind === 'water') return false; for (let i = 0; i < 8; i++) { const a = i*.7854, q = solid.ground(p[0]+Math.sin(a)*r, g.p[1]+1.2, p[2]+Math.cos(a)*r, 2.4); if (!q || Math.abs(q.p[1]-g.p[1]) > .5 || q.box?.kind === 'water') return false; } return !solid.ray([p[0], g.p[1]+1.6, p[2]], [0, 1, 0], 6); };
-  const scout = n => { for (; n-- > 0 && probe < perches.length*3; probe++) { const p = perches[Math.floor(probe/3)], k = probe%3, a = rand()*6.283, d = 2+k*3.5, q = [p[0]+Math.sin(a)*d, p[1]+.3, p[2]+Math.cos(a)*d], g = solid.ground(q[0], q[1]+1, q[2], 5); if (!g || g.p[1] < 9 || g.p[1] > 78) continue; q[1] = g.p[1]; if (roofs.some(o => flat(o.p, q) < 9 && Math.abs(o.p[1]-q[1]) < 5)) continue; const r = room(q, 6) ? 6 : room(q, 4) ? 4 : room(q, 2.6) ? 2.6 : 0; if (r) roofs.push({ p: q, r }); } };
+  const scout = n => { for (; n-- > 0 && probe < perches.length*3; probe++) { const p = perches[Math.floor(probe/3)], k = probe%3, a = rand()*6.283, d = 2+k*3.5, q = [p[0]+Math.sin(a)*d, p[1]+.3, p[2]+Math.cos(a)*d], g = solid.ground(q[0], q[1]+1, q[2], 5); if (!g || g.p[1] < 9 || g.p[1] > 78) continue; q[1] = g.p[1]; if (roofs.some(o => flat(o.p, q) < 9 && Math.abs(o.p[1]-q[1]) < 5)) continue; const r = room(q, 6) ? room(q, 9) ? 9 : 6 : room(q, 4) ? 4 : room(q, 2.6) ? 2.6 : 0; if (r) roofs.push({ p: q, r }); } };
   const ahead = p => { const sp = Math.sqrt(H.v[0]*H.v[0]+H.v[2]*H.v[2]), fx = sp > 3 ? H.v[0]/sp : W.cam.dir[0], fz = sp > 3 ? H.v[2]/sp : W.cam.dir[2], d = flat(p, H.p) || 1; return ((p[0]-H.p[0])*fx+(p[2]-H.p[2])*fz)/d; };
   const free = (p, r = 34) => { for (const c of D.cases) if (c.busy && flat(c.p, p) < r && Math.abs(c.p[1]-p[1]) < 22) return false; for (const m of W.world?.marks ?? []) if (m.kind === 'post' && m.state === 'held' && m.p && flat(m.p, p) < 38) return false; return true; };
   const best = (l, at, r0, r1, tries, ok) => { let b = null, bs = -9; for (let k = 0; k < tries && l.length; k++) { const o = pick(l), p = at(o), d = flat(p, H.p); if (d < r0 || d > r1 || !free(p) || ok && !ok(o, p)) continue; const s = ahead(p)*(r1 < 120 ? 1.2 : .3)+rand(); if (s > bs) { bs = s; b = o; } } return b; };
@@ -28,7 +29,7 @@ export function createDirector(W, R) {
   const C = () => W.story?.X?.cast, able = a => !!a?.n && !!a.m && !a.gone, cast = { doing(a, clip, talk) { if (able(a)) C()?.doing(a, clip, talk); }, face(a, p) { if (able(a) && p) C()?.face(a, p); }, walk(a, to, speed, near) { if (able(a) && !a.dead) C()?.walk(a, to, speed, near); }, stop(a) { if (able(a)) { C()?.live.delete(a); C()?.stop(a); } }, course(a, l, f) { if (able(a)) C()?.course(a, l, f); }, get live() { return C()?.live ?? new Map(); } };
   // ---- a case, and what its generator may call. Everything it takes is given back in close()
   const make = i => {
-    const c = { id: i, p: [0, 0, 0], kind: '', name: '', level: 1, state: 'free', r: 0, icon: '', dist: 1e9, seen: false, hp: 1, busy: false, live: false, def: null, t: 0, life: 0, left: 0, gen: null, people: [], given: [], off: [], undo: [], called: false, gap: 0, result: '' };
+    const c = { id: i, p: [0, 0, 0], kind: '', name: '', level: 1, state: 'free', r: 0, icon: '', dist: 1e9, seen: false, hp: 1, busy: false, live: false, def: null, t: 0, life: 0, left: 0, gen: null, people: [], given: [], off: [], undo: [], called: false, gap: 0, lone: 0, result: '' };
     const f = c.focus = { spot: c, title: '', line: '', step: 0, steps: 0, t: 0, limit: 0, stakes: 0 };
     c.W = W; c.H = H; c.D = D; c.R = R; c.cast = cast; c.X = X; c.rand = rand; c.pick = pick; c.flat = flat; c.gone = false;
     c.line = (key, all) => { const u = used[key] ??= []; if (u.length >= all.length) u.length = 0; const l = all.map((_, i) => i).filter(i => !u.includes(i)), i = pick(l); u.push(i); return all[i]; };
@@ -55,24 +56,29 @@ export function createDirector(W, R) {
   const note = (text, pay) => { R.notes.push({ text, pay, at: W.time }); if (R.notes.length > 6) R.notes.shift(); };
 
   // ---- opening and closing
-  const open = (def, p, { near = false, called = false, level } = {}) => {
-    const c = D.cases.find(q => !q.busy); if (!c) return null; c.id = ++serial+1000; c.busy = true; c.live = false; c.def = def; c.kind = def.radar ?? def.id; c.name = def.name; c.icon = def.icon ?? ''; c.p[0] = p[0]; c.p[1] = p[1]; c.p[2] = p[2]; c.track = null; c.boss = null; const k = R.stats.won, top = k < 3 ? 2 : k < 8 ? 3 : 4; c.level = Math.max(def.level[0], Math.min(def.level[1], level ?? 1+Math.floor(rand()*top)));
-    c.t = c.gap = 0; c.life = 70+rand()*110; c.state = near || called ? 'open' : 'rumour'; c.r = near || called ? 0 : 26; c.seen = near || called; c.called = called; c.result = ''; c.left = 0; c.hp = 1; c.gen = null; const f = c.focus; f.title = def.name; f.line = ''; f.step = f.steps = f.t = f.limit = f.stakes = 0; D.count++; W.emit('roam', { kind: 'spot', spot: c }); return c; };
-  const enter = c => { c.live = true; c.t = 0; c.state = 'open'; c.r = 0; c.seen = true; c.gen = c.def.run(c); nav.need(c.p); };
+  const open = (def, p, { near = false, called = false, level, who } = {}) => {
+    const c = D.cases.find(q => !q.busy); if (!c) return null; c.id = ++serial+1000; c.busy = true; c.live = false; c.def = def; c.kind = def.radar ?? def.id; c.name = def.name; c.icon = def.icon ?? ''; c.p[0] = p[0]; c.p[1] = p[1]; c.p[2] = p[2]; c.track = null; c.boss = c.fight = null; c.want = who ?? null; const k = R.stats.won, top = k < 3 ? 2 : k < 8 ? 3 : 4; c.level = Math.max(def.level[0], Math.min(def.level[1], level ?? 1+Math.floor(rand()*top)));
+    c.t = c.gap = c.lone = 0; c.life = 70+rand()*110; c.state = near || called ? 'open' : 'rumour'; c.r = near || called ? 0 : 26; c.seen = near || called; c.called = called; c.result = ''; c.left = 0; c.hp = 1; c.gen = null; const f = c.focus; f.title = def.name; f.line = ''; f.step = f.steps = f.t = f.limit = f.stakes = 0; D.count++; W.emit('roam', { kind: 'spot', spot: c }); return c; };
+  const enter = c => { c.live = true; c.t = c.lone = 0; since = 0; if (BIG.has(c.def.id)) sinceBig = 0; c.state = 'open'; c.r = 0; c.seen = true; c.gen = c.def.run(c); nav.need(c.p); };
   const close = c => {
     for (const f of c.off.splice(0)) f?.(); for (const f of c.undo.splice(0).reverse()) try { f(); } catch (e) { console.warn('roam:', e.message); } const X_ = X();
     for (const a of c.people.splice(0)) { if (a.gone) continue; const far = c.gone || dist(a.p, H.p) > 90 || W.ai.civs.hidden(a.p) && dist(a.p, H.p) > 30; if (a.foe && !a.dead) { left.push(a); continue; } if (far && !a.dead) foes.take(a); else { a.scripted = false; a.expire = a.dead ? 30 : 12; if (a.foe) left.push(a); } }
     for (const a of c.given.splice(0)) { if (a.gone) continue; if (c.gone || dist(a.p, H.p) > 90) { X_?.cast.live.delete(a); W.ai.remove(a); } else { X_?.cast.live.delete(a); a.scripted = false; X_?.cast.free?.(a); a.expire = 25; } }
-    X_?.radio.who.clear(); c.gen = null; c.live = false; c.left = c.result === 'won' ? 5 : 3; if (!c.result || c.result === 'over') c.state = 'fading'; quietFor = 0; D.pace(); };
+    X_?.radio.who.clear(); c.gen = null; c.live = false; c.left = c.result === 'won' ? 5 : 3; if (!c.result || c.result === 'over') c.state = 'fading'; if (c.result === 'won' || dist(c.p, H.p) < 70) quietFor = 0; D.pace(); };
   const drop = c => { c.busy = false; c.state = 'free'; c.def = null; c.track = null; }, left = [];
   D.clear = () => { for (const c of D.cases) if (c.busy) { c.gone = true; if (c.live) close(c); drop(c); c.gone = false; } for (const a of left.splice(0)) foes.take(a); W.world?.trouble?.stop?.(); X()?.events.stop?.(); };
   const can = (def, near) => def.on && (!def.when || def.when(D, near)) && !D.cases.some(q => q.busy && q.def === def && def.id !== 'patrol');
-  const choose = near => { let sum = 0, got = null; const day = W.light.day?.k ?? 0; for (const d of list) { if (!can(d, near) || d.near === false && near || d.far === false && !near || d.id === D.last) continue; const w = d.weight*(1-day+(d.day ?? .7)*day); sum += w; if (rand()*sum < w) got = d; } return got; };
+  const choose = (near, big = false, free = false) => { let sum = 0, got = null; const day = W.light.day?.k ?? 0; for (const d of list) { if (!can(d, near) || d.near === false && near || d.far === false && !near || near && !free && past.includes(d.id) || big && !BIG.has(d.id)) continue; const w = d.weight*(1-day+(d.day ?? .7)*day); sum += w; if (rand()*sum < w) got = d; } return got; };
   // called by the player, or by the rhythm: near him
-  D.start = (id, o = {}) => { const def = byId.get(id); if (!def) return false; if (o.called) for (const c of D.cases) if (c.live && c.def === def) return false; const p = o.p ?? (def.at ? def.at(D) : place(def.where, def.r0 ?? 45, def.r1 ?? 110, def.size) ?? place(def.where, 30, 200, def.size)); if (!p) return false; const live = D.cases.filter(c => c.live); if (o.called && live.length > 1) return false; const c = open(def, p, { near: true, ...o }); if (!c) return false; D.last = def.id; if (dist(p, H.p) < HERE || def.wake === Infinity) enter(c); return c; };
-  D.pace = () => { const k = R.crime; D.wait = k < .02 ? 1e9 : (16+rand()*20)*(1.9-1.5*k)/(.35+.65*k); };
+  D.start = (id, o = {}) => { const def = byId.get(id); if (!def) return false; if (o.called) for (const c of D.cases) if (c.live && c.def === def) return false;
+    // the story's own small events look for their place themselves, and only one of them can be out at a time
+    let own = null; if (def.story) { const E = X()?.events; if (!E?.start || E.on) return false; let ok = false; for (let i = 0; i < 4 && !ok; i++) ok = E.start(def.story); if (!ok) return false; const m = []; E.marks?.(m); own = m[0]?.p ?? null; }
+    const p = o.p ?? own ?? (def.at ? def.at(D) : place(def.where, def.r0 ?? 45, def.r1 ?? 110, def.size) ?? place(def.where, 30, 200, def.size)); const live = D.cases.filter(c => c.live), c = !p || o.called && live.length > 1 ? null : open(def, p, { near: true, ...o }); if (!c) { if (def.story) X()?.events.stop(); return false; } D.last = def.id; past.shift(); past.push(def.id); since = quietFor = 0; if (BIG.has(def.id)) sinceBig = 0; if (dist(p, H.p) < GONE-20 || def.wake === Infinity) enter(c); return c; };
+  // at the usual setting (.6): 15 to 35 s of quiet after one is over, something new after 70 s at the latest unless he is in the middle of it, and a big one at least every five minutes
+  const rate = () => { const k = R.crime; return (1.9-1.5*k)/(.35+.65*k)/1.3514; };
+  D.pace = () => { D.wait = R.crime < .02 ? 1e9 : (15+rand()*20)*rate(); };
   // ---- the story's encounters and troubles sleep, or are asked for by name
-  D.begin = () => { R.notes.length = 0; quietFor = 0; D.wait = 9; D.last = ''; scout(40); X()?.run?.mute?.(true); }; D.end = () => { D.clear(); if (W.world?.trouble) W.world.trouble.wait = 20; const E = X()?.events; if (E) E.wait = 30; if (X()?.run?.on !== undefined && !X().run.on) X().run.mute?.(false); };
+  D.begin = () => { R.notes.length = 0; quietFor = since = 0; sinceBig = 170; past.fill(''); D.wait = 9; D.last = ''; scout(40); X()?.run?.mute?.(true); }; D.end = () => { D.clear(); if (W.world?.trouble) W.world.trouble.wait = 20; const E = X()?.events; if (E) E.wait = 30; if (X()?.run?.on !== undefined && !X().run.on) X().run.mute?.(false); };
   D.fell = () => { for (const c of D.cases) if (c.live) { c.lose(c.name+': they got away'); c.gone = false; } };
 
   const put = (S, o, n) => { let i = n; S[i] = o; while (i > 0 && S[i-1].dist > o.dist) { S[i] = S[i-1]; i--; } S[i] = o; return n+1; };
@@ -82,23 +88,24 @@ export function createDirector(W, R) {
     let k = 0; const all = W.actors; for (let i = 0; i < all.length && k < dots.length; i++) { const a = all[i]; if (a === H || a.dead || a.gone || a.hidden || a.asleep || a.team !== 'choir' && !a.foe) continue; const d = dist(a.p, H.p); if (d > reach) continue; const o = dots[k++]; o.actor = a; o.p = a.p; o.dist = d; const w = foes.of(a); o.name = w?.name ?? 'Choir'; o.level = w?.level ?? (a.figure === 'choir_blade' ? 1 : 2); o.kind = a.boss ? 'boss' : 'foe'; o.icon = w?.icon ?? ''; o.state = (a.alert ?? 0) >= .6 ? 'hot' : 'open'; o.hp = a.maxHp ? Math.max(0, a.hp/a.maxHp) : 1; n = put(S, o, n); }
     S.length = n; };
   // foes that a finished case left standing go when nobody looks
+  D.leave = a => { left.push(a); };
   const sweep = () => { for (let i = left.length-1; i >= 0; i--) { const a = left[i], d = a.gone ? 0 : dist(a.p, H.p); if (a.gone || a.dead && W.time-(a.downAt ??= W.time) > 25 || d > 110 || !a.dead && d > 55 && W.ai.civs.hidden(a.p)) { if (!a.gone) foes.take(a); left.splice(i, 1); } } };
 
   D.update = dt => {
     scout(1); foes.look(); const w = W.world; if (w?.trouble && w.trouble.wait < 1e5) w.trouble.wait = 1e6; const E = X()?.events; if (E) E.wait = 1e9;
     if ((muteT -= dt) < 0) { muteT = 2; X()?.run?.mute?.(true); }
-    const side = X()?.side, busy = !!(w?.busy === 'post' || w?.busy === 'run' || side?.on); let live = 0, hot = null;
+    const side = X()?.side, busy = !!(w?.busy === 'post' || w?.busy === 'run' || side?.on); let live = 0, held = 0, hot = null;
     for (const c of D.cases) { if (!c.busy) continue; c.t += dt;
       if (c.left > 0) { c.left -= dt; if (c.left < 1.2) c.state = 'fading'; if (c.left <= 0) drop(c); continue; }
       if (!c.live) { if (c.t > c.life) { c.left = 3; c.state = 'fading'; continue; } if (dist(c.p, H.p) < HERE && !busy) { let n = 0; for (const q of D.cases) if (q.live) n++; if (n < 1 || n < 2 && c.def.small) enter(c); } continue; }
       if (!c.result) live++; const f = c.focus; f.t += dt; let end = false; try { end = c.gen.next().done; } catch (e) { console.warn(`roam: ${c.def.id} stopped: ${e.message}`); if (globalThis.__sim || globalThis.__manual) console.warn(e.stack); c.lose(''); end = true; }
-      if (!end) { c.gap = dist(c.track ?? c.p, H.p) > GONE ? c.gap+dt : 0; if (c.gap > 7) { c.lose(`${c.name}: over without you`); c.gone = true; end = true; } if (c.result && c.t > (c.over ??= c.t+(c.def.tail ?? 9))) end = true; } if (end) { close(c); c.gone = false; c.over = undefined; continue; }
-      if (!c.result) { c.state = c.known(c.people) ? 'hot' : 'open'; if (!hot || dist(c.p, H.p) < dist(hot.p, H.p)) hot = c; } }
+      if (!end) { c.gap = dist(c.track ?? c.p, H.p) > GONE ? c.gap+dt : 0; if (c.gap > 7) { c.lose(`${c.name}: over without you`); c.gone = true; end = true; } c.lone = dist(c.track ?? c.p, H.p) > 45 && !c.known(c.people) ? c.lone+dt : 0; if (c.lone > ALONE && !c.result) { c.lose(`${c.name}: over without you`); end = true; } if (c.result && c.t > (c.over ??= c.t+(c.def.tail ?? 9))) end = true; } if (end) { close(c); c.gone = false; c.over = undefined; continue; }
+      if (!c.result) { c.state = c.known(c.people) ? 'hot' : 'open'; if (c.state === 'hot' || !(c.def.id === 'patrol' || c.gap > 0 || c.t > 25 && dist(c.p, H.p) > 90)) held++; if (!hot || dist(c.p, H.p) < dist(hot.p, H.p)) hot = c; } }
     D.hot = hot; R.focus = hot && !hot.def.silent && hot.focus.title ? hot.focus : null; if (hot?.focus.limit) hot.focus.stakes = Math.min(1, hot.focus.t/hot.focus.limit);
     if (!live && side?.roam) side.update?.(dt, null);
     if ((slow -= dt) < 0) { slow = .25; know(); sweep(); if (R.crime > .02) { let far = 0; for (const c of D.cases) if (c.busy && !c.live && !c.left) far++; if (far < 1+Math.round(R.crime*4) && rand() < .12) { const d = choose(false); if (d) { const p = d.at ? d.at(D, true) : place(d.where, 100, 260, d.size); if (p) open(d, p); } }
-      // the rhythm: after a stretch of quiet something starts close to him. Never while he is fighting, falling or in somebody else's story
-      if (!live && !busy && !(W.combat?.engaged > 0) && H.hp > 0) { quietFor += .25; if (quietFor > D.wait) { const d = choose(true); if (d && D.start(d.id)) quietFor = 0; else quietFor -= 2; } } } } };
+      // the rhythm: after a stretch of quiet something starts close to him. Never while he is fighting, falling or in somebody else's story. A patrol that has not seen him, or something he has left far behind, does not count as company
+      const r = rate(), late = since > 70*r; since += .25; sinceBig += .25; D.why = busy ? 'busy' : W.combat?.engaged > 0 ? 'fight' : live > 1 ? 'two' : held && !late ? 'held' : quietFor <= D.wait && !late ? 'pause' : 'looking'; if ((!held || late) && live < 2 && !busy && !(W.combat?.engaged > 0) && H.hp > 0) { quietFor += .25; if ((quietFor > D.wait || late) && (again -= .25) < 0) { again = 1.5; const big = sinceBig > 240*r, d = (big ? choose(true, true, true) : null) ?? choose(true) ?? choose(true, false, true); D.tried = d?.id ?? 'none'; if (d) D.start(d.id, big && BIG.has(d.id) ? { level: 3+(rand() < .35 ? 1 : 0) } : {}); } } } } };
   D.draw = (vp, r, t) => { for (const c of D.cases) if (c.live && c.draw) c.draw(vp, r, t); }; D.glow = D.draw && ((vp, r, t) => { for (const c of D.cases) if (c.live && c.glow) c.glow(vp, r, t); });
   foes.changed = k => { if (k.event && !byId.has(k.id)) { const d = { id: k.id, name: k.name, level: [k.level, k.level], where: k.where, size: k.size, weight: k.weight, on: true, run: k.event }; list.push(d); byId.set(d.id, d); } };
   return D;

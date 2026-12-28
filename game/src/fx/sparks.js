@@ -26,14 +26,21 @@ const SPARK_FS = `in vec2 q;in vec3 col;flat in float chip;out vec4 o;void main(
 export const KIND = { star: 0, glass: 1, ring: 2, kite: 3, glow: 4, shell: 6 };
 const SHAPE_VS = `layout(location=0) in vec4 A;layout(location=1) in vec4 B;layout(location=2) in vec4 C;layout(location=3) in vec4 D;layout(location=4) in vec4 E;${COMMON}out vec2 q;flat out vec4 c,e;
 void main(){float t=T-A.w,u=t/B.w;gl_Position=vec4(2.,2.,2.,1.);if(t<0.||u>1.)return;float g=1.-pow(1.-u,3.);float s=mix(E.x,E.y,g);q=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);vec3 X=B.xyz,Y=C.xyz;
-if(C.w!=2.&&C.w!=3.){float a=D.w*6.2832,x=cos(a),y=sin(a);if(C.w==6.){x=1.;y=0.;}X=camR*x+camU*y;Y=camU*x-camR*y;}
+if(C.w!=2.&&C.w!=3.){float a=D.w*6.2832,x=cos(a),y=sin(a);if(C.w==6.||C.w==1.&&E.z>=1.){x=1.;y=0.;}X=camR*x+camU*y;Y=camU*x-camR*y;}
 vec3 p=A.xyz+(X*q.x+Y*q.y)*s;c=vec4(D.rgb*clear(A.xyz)*smoothstep(.4,1.6,distance(A.xyz,eye)),D.w);e=vec4(C.w,u,E.z,s);gl_Position=vp*vec4(p,1.);gl_Position.z-=.0012*gl_Position.w*step(1.5,C.w)*step(C.w,3.5);}`;
 const SHAPE_FS = `${CRACK}in vec2 q;flat in vec4 c,e;out vec4 o;
+float jag(float x,float s){float i=floor(x);return mix(ch(i,s),ch(i+1.,s),x-i)-.5;}
 float h(float n){return fract(sin(n*91.345+c.w*47.13)*4751.123);}
 void main(){float r=length(q),u=e.y,a=0.,hide=0.;int K=int(e.x+.5);if(r>1.42)discard;
 if(K==0){if(r>1.)discard;float g=atan(q.y,q.x);for(int i=0;i<7;i++){float n=float(i),A=(n+h(n)*.8)*.8976-3.1416,d=abs(atan(sin(g-A),cos(g-A)))*r,L=.35+.65*h(n+9.);a+=smoothstep(.055*(1.-u*.7)*(1.-r/L),0.,d)*step(r,L)*(1.-r/L);}a=a*1.6+exp(-r*r*46.)*3.+exp(-r*7.)*.55;a*=pow(1.-u,1.4)*smoothstep(1.,.7,r);}
-else if(K==1){if(r>1.)discard;vec4 k=crack(q,c.w);float px=fwidth(r)*1.05,ray=smoothstep(max(.0075,px),0.,k.x)*step(r,k.w)*(1.-r/k.w*.85),web=smoothstep(max(.006,px),0.,k.y)*step(r,.8),grow=smoothstep(u*5.+.15,u*5.-.05,r),sheen=pow(ch(k.z,c.w),5.)*step(u*1.3,ch(k.z+3.,c.w))*(.3+.7*fract(k.x*9.+r));
-a=(ray*1.5+web*.75+sheen*.34)*grow*(1.-r*.75)+exp(-r*r*150.)*1.6*(1.-u);a*=pow(1.-u,1.3);}
+else if(K==1){if(r>1.)discard;float f=floor(e.z),m=smoothstep(1.,.82,r),x=0.,W=max(.011,fwidth(r)*1.3),s=c.w;vec2 p=q;if(fract(e.z)>.25)p.x=-p.x;
+if(f==1.){float b=p.x+.30*p.y+.16*p.y*p.y+.08+.10*jag(p.y*5.+9.,s);m*=smoothstep(-.05,.02,b);x=smoothstep(W,0.,abs(b))*smoothstep(.95,.1,abs(p.y));p=vec2(p.x*.80,p.y*1.15);}
+else if(f==2.){float b=p.y+.26*abs(p.x)-.02+.11*jag(p.x*5.+9.,s);m*=smoothstep(-.05,.02,b);x=smoothstep(W,0.,abs(b))*smoothstep(1.,.2,abs(p.x));p=vec2(p.x*.75,p.y*1.2);}
+else if(f==3.){float g=r*2.4-.5*u;m*=1.7*smoothstep(.12,.34,r)*(.12+.88*smoothstep(-.45,.30,p.y+.35*p.x));p=mat2(cos(g),sin(g),-sin(g),cos(g))*p;}
+else if(f==4.){x=smoothstep(W,0.,abs(q.x+.13*jag(q.y*6.+9.,s)))*smoothstep(1.,.15,abs(q.y))*1.3;s=fract(s+.37*step(0.,q.x));p=vec2(abs(q.x)-.44,q.y)*1.35;}
+else if(f==5.){float R=1.-.62*(1.-pow(1.-u,2.5)),g=r*1.5+u*4.;m=smoothstep(R,R-.12,r);float w=(atan(q.y,q.x)+3.1416)*1.1141+u*3.+s*7.,i=mod(floor(w),7.),v=fract(w);x=smoothstep(W*1.3,0.,abs(r-R*(.46+.46*ch(i,s))-.05*v))*smoothstep(0.,.25,v)*smoothstep(1.,.6,v)*step(.25,ch(i+20.,s))*1.3;p=mat2(cos(g),sin(g),-sin(g),cos(g))*q*.9;m*=.55*smoothstep(.75,.2,r/R);}
+r=length(p);vec4 k=crack(p,s);float px=fwidth(length(q))*1.05,ray=smoothstep(max(.0075,px),0.,k.x)*step(r,k.w)*(1.-r/k.w*.85),web=smoothstep(max(.006,px),0.,k.y)*step(r,.8),grow=smoothstep(u*5.+.15,u*5.-.05,r),sheen=pow(ch(k.z,s),5.)*step(u*1.3,ch(k.z+3.,s))*(.3+.7*fract(k.x*9.+r));
+a=((ray*1.5+web*.75+sheen*.34)*max(0.,1.-r*.75)+exp(-r*r*150.)*1.6*(1.-u))*grow*m+x*1.1;a*=pow(1.-u,1.3);}
 else if(K==2){float g=atan(q.y,q.x),n=.5+.5*sin(g*7.+c.w*30.)*sin(g*19.+c.w*11.),m=.5+.5*sin(g*83.+c.w*60.)*sin(g*131.-c.w*17.),w=max(e.z*(1.-u*.5),fwidth(r)*1.2),d=r-(.88-w);
 a=smoothstep(w,0.,abs(d))*(.16+1.1*n*n)+smoothstep(.13,0.,d)*step(0.,d)*m*m*n*.40+smoothstep(-.62,0.,d)*step(d,0.)*(pow(m*n,3.)*.55+.012);a*=pow(1.-u,1.7);}
 else if(K==3){float n=mix(1.,1.24,u),A=abs(q.x),B=abs(q.y),d=pow(pow(A,n)+pow(B,n),1./n)-(1.-e.z*1.5),w=max(e.z*(1.-u*.6),fwidth(d)*1.2),k=pow(max(A,B),4.);a=smoothstep(w,0.,abs(d))*(.05+1.1*k)+smoothstep(-.30,0.,d)*step(d,0.)*.07*k;a*=pow(1.-u,1.7);}

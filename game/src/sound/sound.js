@@ -15,7 +15,7 @@ import { createMachines } from './machines.js';
 import { createTools, HEARS } from './tools.js';
 import { createCrowd } from './crowd.js';
 import { NAMES, make } from './bank.js';
-const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'rescued', 'taken', 'story', 'crate', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost', 'leap', 'skiff', 'tram', 'machine', 'gear', 'crowd', 'boss', 'bell'];
+const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'rescued', 'taken', 'story', 'crate', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost', 'leap', 'skiff', 'tram', 'machine', 'gear', 'crowd', 'boss', 'bell', 'finisher', 'roped', 'haul', 'flow', 'weave'];
 
 // the bank is computed once, in a worker if the page allows one, otherwise in small helpings here
 function fill(S) {

@@ -26,7 +26,7 @@ export function createGL(canvas) {
     for (const k in vals) {
       const u = P.u[k], v = vals[k]; if (!u) continue;
       switch (u.type) {
-        case gl.FLOAT: u.size > 1 ? gl.uniform1fv(u.loc, v) : gl.uniform1f(u.loc, v); break;
+        case gl.FLOAT: typeof v === 'object' ? gl.uniform1fv(u.loc, v) : gl.uniform1f(u.loc, v); break;      // a number that changes every frame is best kept in a Float32Array of one: read by name it becomes a new object each time
         case gl.FLOAT_VEC2: gl.uniform2fv(u.loc, v); break; case gl.FLOAT_VEC3: gl.uniform3fv(u.loc, v); break; case gl.FLOAT_VEC4: gl.uniform4fv(u.loc, v); break;
         case gl.FLOAT_MAT4: gl.uniformMatrix4fv(u.loc, false, v); break; case gl.INT: case gl.BOOL: gl.uniform1i(u.loc, v); break;
         default: gl.activeTexture(gl.TEXTURE0+u.unit); gl.bindTexture(v.target, v.tex); gl.uniform1i(u.loc, u.unit);
