@@ -14,33 +14,34 @@
 //   blows    (Choir) beats after the first contact at which it strikes again, e.g. [1]
 //   parry    'yes' | 'perfect' (only a perfect parry works) | 'no' (evade it)
 //   hop      (Choir) low enough to jump over        quake  (Choir) metres of ground wave, felt only with feet on the ground
+//   limb     what touches the other at contact: handR footR elbowR kneeR hands feet, or 'hold' (he has hold of them). Named for the clip as written: with act.mirror it is the other side
 //   safe     the hero cannot be hurt during it        back  thrown behind him        clip  name in clips.js if not the move's own        mirror  play it left-right
 export const MOVES = {
   // ---- Halflight: the chain. Open hands, turns and trips: he moves people, he does not batter them
-  palm:        { by: ['halflight'], windup: .11, active: .05, recover: .24, free: .10, reach: 1.25, arc: 1.0, damage: 9,  push: 2.2, lift: 0,   stun: .50, kind: 'light', effect: 'stagger' },
-  palm_off:    { by: ['halflight'], windup: .11, active: .05, recover: .24, free: .10, reach: 1.25, arc: 1.0, damage: 9,  push: 2.2, lift: 0,   stun: .50, kind: 'light', effect: 'stagger', clip: 'palm', mirror: true },
-  turn:        { by: ['halflight'], windup: .14, active: .06, recover: .24, free: .11, reach: 1.20, arc: 1.4, damage: 11, push: 2.8, lift: 0,   stun: .60, kind: 'light', effect: 'stagger' },
-  reap:        { by: ['halflight'], windup: .15, active: .07, recover: .26, free: .13, reach: 1.25, arc: 1.3, damage: 10, push: 1.2, lift: 1.5, stun: .90, kind: 'light', effect: 'trip' },
-  elbow_back:  { by: ['halflight'], windup: .10, active: .05, recover: .24, free: .10, reach: 1.20, arc: 1.2, damage: 10, push: 2.6, lift: 0,   stun: .55, kind: 'light', effect: 'stagger', back: true },
-  heel_back:   { by: ['halflight'], windup: .13, active: .06, recover: .26, free: .12, reach: 1.50, arc: 1.0, damage: 12, push: 5.0, lift: 0,   stun: .65, kind: 'light', effect: 'stagger', back: true },
+  palm:        { by: ['halflight'], limb: 'handR', windup: .11, active: .05, recover: .24, free: .10, reach: 1.25, arc: 1.0, damage: 9,  push: 2.2, lift: 0,   stun: .50, kind: 'light', effect: 'stagger' },
+  palm_off:    { by: ['halflight'], limb: 'handR', windup: .11, active: .05, recover: .24, free: .10, reach: 1.25, arc: 1.0, damage: 9,  push: 2.2, lift: 0,   stun: .50, kind: 'light', effect: 'stagger', clip: 'palm', mirror: true },
+  turn:        { by: ['halflight'], limb: 'handR', windup: .14, active: .06, recover: .24, free: .11, reach: 1.20, arc: 1.4, damage: 11, push: 2.8, lift: 0,   stun: .60, kind: 'light', effect: 'stagger' },
+  reap:        { by: ['halflight'], limb: 'footR', windup: .15, active: .07, recover: .26, free: .13, reach: 1.25, arc: 1.3, damage: 10, push: 1.2, lift: 1.5, stun: .90, kind: 'light', effect: 'trip' },
+  elbow_back:  { by: ['halflight'], limb: 'elbowR', windup: .10, active: .05, recover: .24, free: .10, reach: 1.20, arc: 1.2, damage: 10, push: 2.6, lift: 0,   stun: .55, kind: 'light', effect: 'stagger', back: true },
+  heel_back:   { by: ['halflight'], limb: 'footR', windup: .13, active: .06, recover: .26, free: .12, reach: 1.50, arc: 1.0, damage: 12, push: 5.0, lift: 0,   stun: .65, kind: 'light', effect: 'stagger', back: true },
   // closing the gap
-  step_palm:   { by: ['halflight'], windup: .19, active: .06, recover: .24, free: .11, reach: 1.30, arc: 1.0, damage: 11, push: 3.5, lift: 0,   stun: .55, kind: 'light', effect: 'stagger' },
-  leap_knee:   { by: ['halflight'], windup: .31, active: .08, recover: .28, free: .13, reach: 1.25, arc: 1.0, damage: 14, push: 5.5, lift: 1.0, stun: .75, kind: 'light', effect: 'stagger', leap: 1 },
+  step_palm:   { by: ['halflight'], limb: 'handR', windup: .19, active: .06, recover: .24, free: .11, reach: 1.30, arc: 1.0, damage: 11, push: 3.5, lift: 0,   stun: .55, kind: 'light', effect: 'stagger' },
+  leap_knee:   { by: ['halflight'], limb: 'kneeR', windup: .31, active: .08, recover: .28, free: .13, reach: 1.25, arc: 1.0, damage: 14, push: 5.5, lift: 1.0, stun: .75, kind: 'light', effect: 'stagger', leap: 1 },
   // endings: which one depends on rhythm (on the beat, held back, or neither) and on what is around
-  both_palms:  { by: ['halflight'], windup: .21, active: .08, recover: .34, free: .20, reach: 1.45, arc: 1.2, damage: 20, push: 9,   lift: 3.2, stun: 1.2, kind: 'heavy', effect: 'down' },
-  over:        { by: ['halflight'], windup: .24, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 24, push: 12,  lift: 4.2, stun: 1.5, kind: 'throw', effect: 'fling', safe: true },
-  lift_palm:   { by: ['halflight'], windup: .20, active: .08, recover: .30, free: .14, reach: 1.30, arc: 1.2, damage: 14, push: 1.0, lift: 8.2, stun: 1.3, kind: 'heavy', effect: 'launch', rise: 6.8 },
-  wall_throw:  { by: ['halflight'], windup: .22, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 18, push: 13,  lift: 1.8, stun: 1.6, kind: 'throw', effect: 'fling', clip: 'both_palms', safe: true },
-  ledge_throw: { by: ['halflight'], windup: .24, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 10, push: 9,   lift: 3.0, stun: 1.6, kind: 'throw', effect: 'fling', clip: 'over', safe: true },
-  counter:     { by: ['halflight'], windup: .17, active: .09, recover: .30, free: .16, reach: 1.25, arc: 1.6, damage: 26, push: 11,  lift: 3.4, stun: 1.5, kind: 'throw', effect: 'fling', safe: true },
-  pin:         { by: ['halflight'], windup: .26, active: .10, recover: .30, free: .16, reach: 1.15, arc: 3.2, damage: 24, push: 0,   lift: 0,   stun: 1.6, kind: 'heavy', effect: 'pin', low: true, safe: true },
+  both_palms:  { by: ['halflight'], limb: 'hands', windup: .21, active: .08, recover: .34, free: .20, reach: 1.45, arc: 1.2, damage: 20, push: 9,   lift: 3.2, stun: 1.2, kind: 'heavy', effect: 'down' },
+  over:        { by: ['halflight'], limb: 'hold', windup: .24, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 24, push: 12,  lift: 4.2, stun: 1.5, kind: 'throw', effect: 'fling', safe: true },
+  lift_palm:   { by: ['halflight'], limb: 'handR', windup: .20, active: .08, recover: .30, free: .14, reach: 1.30, arc: 1.2, damage: 14, push: 1.0, lift: 8.2, stun: 1.3, kind: 'heavy', effect: 'launch', rise: 6.8 },
+  wall_throw:  { by: ['halflight'], limb: 'hands', windup: .22, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 18, push: 13,  lift: 1.8, stun: 1.6, kind: 'throw', effect: 'fling', clip: 'both_palms', safe: true },
+  ledge_throw: { by: ['halflight'], limb: 'hold', windup: .24, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 10, push: 9,   lift: 3.0, stun: 1.6, kind: 'throw', effect: 'fling', clip: 'over', safe: true },
+  counter:     { by: ['halflight'], limb: 'hold', windup: .17, active: .09, recover: .30, free: .16, reach: 1.25, arc: 1.6, damage: 26, push: 11,  lift: 3.4, stun: 1.5, kind: 'throw', effect: 'fling', safe: true },
+  pin:         { by: ['halflight'], limb: 'hands', windup: .26, active: .10, recover: .30, free: .16, reach: 1.15, arc: 3.2, damage: 24, push: 0,   lift: 0,   stun: 1.6, kind: 'heavy', effect: 'pin', low: true, safe: true },
   // air
-  air_palm:    { by: ['halflight'], windup: .12, active: .06, recover: .22, free: .10, reach: 1.45, arc: 1.4, damage: 10, push: 1.2, lift: 3.0, stun: .80, kind: 'light', effect: 'launch', air: true },
-  air_turn:    { by: ['halflight'], windup: .15, active: .07, recover: .24, free: .11, reach: 1.45, arc: 1.6, damage: 12, push: 1.6, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true },
-  air_drive:   { by: ['halflight'], windup: .18, active: .08, recover: .30, free: .18, reach: 1.45, arc: 1.6, damage: 22, push: 3,   lift: -13, stun: 1.5, kind: 'heavy', effect: 'fling', air: true },
-  swoop:       { by: ['halflight'], windup: .42, active: .08, recover: .32, free: .18, reach: 1.35, arc: 1.4, damage: 20, push: 9,   lift: 2.6, stun: 1.2, kind: 'heavy', effect: 'down', air: true },
+  air_palm:    { by: ['halflight'], limb: 'handR', windup: .12, active: .06, recover: .22, free: .10, reach: 1.45, arc: 1.4, damage: 10, push: 1.2, lift: 3.0, stun: .80, kind: 'light', effect: 'launch', air: true },
+  air_turn:    { by: ['halflight'], limb: 'footR', windup: .15, active: .07, recover: .24, free: .11, reach: 1.45, arc: 1.6, damage: 12, push: 1.6, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true },
+  air_drive:   { by: ['halflight'], limb: 'hands', windup: .18, active: .08, recover: .30, free: .18, reach: 1.45, arc: 1.6, damage: 22, push: 3,   lift: -13, stun: 1.5, kind: 'heavy', effect: 'fling', air: true },
+  swoop:       { by: ['halflight'], limb: 'feet', windup: .42, active: .08, recover: .32, free: .18, reach: 1.35, arc: 1.4, damage: 20, push: 9,   lift: 2.6, stun: 1.2, kind: 'heavy', effect: 'down', air: true },
   slam:        { by: ['halflight'], windup: .16, active: .10, recover: .42, free: .26, reach: 4.5,  arc: 3.2, damage: 24, push: 6.5, lift: 3.6, stun: 1.2, kind: 'heavy', effect: 'down', drop: true, safe: true },
-  sweep:       { by: ['halflight'], windup: .10, active: .34, recover: .28, free: .30, reach: 1.45, arc: 1.9, damage: 12, push: 2.4, lift: 2.6, stun: 1.0, kind: 'light', effect: 'down', slide: 9 },
+  sweep:       { by: ['halflight'], limb: 'footR', windup: .10, active: .34, recover: .28, free: .30, reach: 1.45, arc: 1.9, damage: 12, push: 2.4, lift: 2.6, stun: 1.0, kind: 'light', effect: 'down', slide: 9 },
   // guard
   guard:       { by: ['halflight'], windup: 0, active: .24, recover: .18, free: .24, kind: 'guard' },
   parry_side:  { by: ['halflight'], windup: 0, active: .10, recover: .26, free: .07, kind: 'guard', safe: true },
@@ -55,7 +56,7 @@ export const MOVES = {
   hush_drop:   { by: ['halflight'], windup: .55, active: .20, recover: .45, free: .40, reach: 1.2, arc: 3.2, damage: 999, kind: 'takedown', effect: 'out', hold: .25, safe: true, loud: 3, how: 'above' },
   hush_hoist:  { by: ['halflight'], windup: .55, active: .90, recover: .35, free: .85, reach: 9,   arc: 3.2, damage: 999, kind: 'takedown', effect: 'hoist', safe: true, loud: 0, how: 'perch' },
   // crates, only if the city offers them
-  crate_lift:  { by: ['halflight'], windup: .22, active: .10, recover: .12, free: .10, kind: 'throw' },
+  crate_lift:  { by: ['halflight'], windup: .20, active: .24, recover: .10, free: .24, kind: 'throw' },
   crate_hurl:  { by: ['halflight'], windup: .20, active: .08, recover: .30, free: .16, damage: 26, push: 9, lift: 3, stun: 1.45, kind: 'throw', effect: 'down' },
 
   // ---- The Choir. Contact always lands on the beat; the body tells you first, then the cords brighten

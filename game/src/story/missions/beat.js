@@ -1,10 +1,10 @@
 // 4. Market Time. A box that keeps a crowd in step, and people who do not tire while it runs. The only blows it feels are the ones on its own beat.
-const BOX = [60, 0, -119], GATE = [60, 0, -134], NEED = 16, CY = [.25, 1.5, 1.8], AMBER = [2.4, 1.15, .3];
+const BOX = [60, 0, -119], GATE = [58.6, 0, -134.6], NEED = 16, CY = [.25, 1.5, 1.8], AMBER = [2.4, 1.15, .3];
 const WAVES = [['choir_blade', 'choir_blade', 'choir_blade'], ['choir_blade', 'choir_lantern'], ['choir_brute', 'choir_blade'], ['choir_blade', 'choir_blade'], ['choir_brute'], ['choir_blade', 'choir_blade']], DOORS = [[80, 0, -113], [36, 0, -113], [62, 0, -138], [34, 0, -132]];
 const box = M => { const b = M.who('box', () => M.X.things.make('relay', BOX, { scale: 1.35 })); b.p[0] = BOX[0]; b.p[1] = BOX[1]; b.p[2] = BOX[2]; return b; };
 const ring = (M, k = 1) => { const b = M.get('box'); if (!b || b.gone) return; b.seams = 1.9*k; M.W.fx?.wave?.(b.p, 17*k, 27, CY, { width: .8 }); if (k > .5) M.W.light.flash({ p: [b.p[0], 1.6, b.p[2]], color: [.3, .9, 1], r: 9, power: 13*k, life: .28 }); };
 export const beat = {
-  id: 'beat', name: 'Market Time', line: 'There is a clock with feet under the market lights.', place: 'Halyard Market', p: [60, 3, -130], r: 17, cells: 3, end: 'The box has stopped. So has the market.', go: 'Halyard Market. The box under the lights.',
+  id: 'beat', spots: [GATE], name: 'Market Time', line: 'There is a clock with feet under the market lights.', place: 'Halyard Market', p: [60, 3, -130], r: 17, cells: 3, end: 'The box has stopped. So has the market.', go: 'Halyard Market. The box under the lights.',
   call: ["Teo: I can hear Tamsin's box from here. The whole market's tapping its feet. The fishmonger's in tears.", 'Reid: How many Choir?', "Teo: All of them, I think. They don't get tired, she said. You do. I've got it in writing."],
   after: ["Teo: Bel's had the back off that box. She's made a face I haven't seen before.", "Bel: There's a lifting motor in here the size of a plum. I've put wings on it. It answers to the rig, mostly."],
   stages: [
@@ -12,7 +12,7 @@ export const beat = {
       *run(M) {
         const l = M.get('ring'), b = M.get('box'); M.on('beat', () => ring(M, .8)); M.guard(dt => { b.seams = Math.max(.35, b.seams-dt*3.2); for (const a of l) M.cast.face(a, b.p); }); M.voice('Choir', l[0]); M.goal('The box they are standing round.', b.p);
         M.say(["Teo: That's her clock, then. With feet.", "Reid: It's a Meridian box.", "Teo: You can't see that from there.", 'Reid: I wore one.'], { after: .6 }); yield* M.until(() => l.some(a => M.dist(a.p, M.H.p) < 8 || a.hp < a.maxHp), 60); } },
-    { at: [60, 0, -132, 0], lumen: 75, set(M, fresh) { box(M).seams = 1; if (!fresh || !M.get('ring')?.some(a => !a.gone)) M.set('ring', WAVES[0].map((f, i) => M.foe(f, M.stand([BOX[0]+(i-1)*3, 0, BOX[2]+2.5])))); },
+    { at: [60, 0, -131.4, 0], lumen: 75, set(M, fresh) { box(M).seams = 1; if (!fresh || !M.get('ring')?.some(a => !a.gone)) M.set('ring', WAVES[0].map((f, i) => M.foe(f, M.stand([BOX[0]+(i-1)*3, 0, BOX[2]+2.5])))); },
       *run(M) {
         const { H, W, cast } = M, b = M.get('box'), all = [...M.get('ring')]; let load = 0, off = 0, wave = 1, nag = 0, gap = 0, broke = false; M.fight(all); M.goal('Hit when the box does.', b.p); if (M.fresh) M.say(['Choir: You are late, and you are loud.', "Reid: I've been told."], { after: .1 });
         M.undo(() => { W.combat.numb = 0; }); M.on('beat', () => { if (!broke) ring(M, 1-load/NEED*.55); }); M.guard(dt => { if (!broke) W.combat.numb = 1; b.seams = Math.max(broke ? 0 : .3, b.seams-dt*3.2); });
@@ -22,7 +22,7 @@ export const beat = {
         // it stops, and with it everything it was holding up
         broke = true; W.combat.numb = 0; M.done('It stopped.'); W.combat.slowmo(.25, .9); W.fx?.wave?.(b.p, 46, 30, AMBER, { width: 2.4 }); W.light.flash({ p: [b.p[0], 2, b.p[2]], color: [1, .62, .25], r: 24, power: 70, life: 1 }); H.shake?.(.5, [0, -1, 0]); H.gain?.(30); for (const a of all) if (!a.dead && !a.gone) { const x = a.p[0]-b.p[0], z = a.p[2]-b.p[2], d = Math.hypot(x, z) || 1; W.combat.stagger(a, 2.6, x/d, z/d); }
         M.say(["Teo: Oh, that's horrible. That's what quiet sounds like."], { after: .8 }); yield* M.wait(1); const up = () => all.filter(a => !a.dead && !a.gone); if (up().length > 1) M.goal('Finish it.', b.p); yield* M.until(() => up().length <= 1, 70); const last = up(); M.calm(last); M.set('last', last[0] ?? null); } },
-    { at: [60, 0, -126, 0], lumen: 75, set(M) { box(M).seams = 0; let a = M.get('last'); if (!a || a.gone) { a = M.set('last', M.foe('choir_blade', M.stand([57, 0, -121]), { hands: true })); a.peace = true; } M.voice('Choir', a); M.cast.doing(a, 'kneel'); },
+    { at: [57.4, 0, -126.6, .35], lumen: 75, set(M) { box(M).seams = 0; let a = M.get('last'); if (!a || a.gone) { a = M.set('last', M.foe('choir_blade', M.stand([57, 0, -121]), { hands: true })); a.peace = true; } M.voice('Choir', a); M.cast.doing(a, 'kneel'); },
       *run(M) {
         const { cast, H } = M, a = M.get('last'), b = M.get('box'); M.done(''); M.guard(() => M.attend(a)); M.goal('One of them is still here.', a.p); yield* M.until(() => M.dist(a.p, H.p) < 4.5, 40); M.done('');
         yield* M.hear(["Choir: I can't hear them. Where did they go?", "Reid: They're all still there. So are you.", 'Choir: My feet have stopped.', "Reid: That's allowed.", 'Choir: What do I do now?', 'Reid: Sit down. Be cold for a bit. Then go home.'], { after: .3 });

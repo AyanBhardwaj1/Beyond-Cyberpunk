@@ -1,6 +1,7 @@
 // What is on screen while playing. Nothing stays longer than it is needed.
 // The gauge, the target mark and the stealth arc share one shape: his helmet, two curved halves around a line of light.
 import { clamp, damp, smooth } from '../engine/math.js';
+const DONE = { post: 'open', look: 'lit', find: 'done' };      // marks of the open city that need no pointing at any more
 import { strokes } from './night.js';
 const SIDE = 'M-16 103C-36 96 -48 73 -48 46C-48 21 -35 3 -16 -2', OTHER = 'M16 103C36 96 48 73 48 46C48 21 35 3 16 -2';
 // opacity that eases, and really leaves when it reaches nothing
@@ -33,7 +34,7 @@ export function createHud(W, root) {
   const ticks = []; let open = 1, sure = 0, arcWait = 0;
   function drawArc(H, dt, fight) {
     let near = false, most = 0; ticks.length = 0; for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.hidden || a.state === 'down') continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = Math.hypot(dx, dz); if (d > 34) continue; near = true; const s = clamp(a.alert ?? 0); if (s > most) most = s; if (s > .06 && ticks.length < 12) ticks.push(clamp(Math.atan2(dx*B.r[0]+dz*B.r[2], dx*B.f[0]+dz*B.f[2])/2.4, -1, 1), s); }
-    const want = near && !fight && (H.crouch || most > .04 || (H.stealth ?? 0) > .35); arcWait = want ? 1.4 : arcWait-dt; if (!arc.to(arcWait > 0 && !fight && !U.titled && boss.left <= 0 && !W.world?.run ? 1 : 0, dt)) return;
+    const want = near && !fight && (H.crouch || most > .04 || (H.stealth ?? 0) > .35); arcWait = want ? 1.4 : arcWait-dt; if (!arc.to(arcWait > 0 && !fight && !U.titled && boss.left <= 0 && !W.world?.run && race.hold <= 0 ? 1 : 0, dt)) return;
     open = damp(open, 1-clamp(H.stealth ?? 0), 7, dt); sure = damp(sure, most, 9, dt); let sum = Math.round(open*60)+Math.round(sure*60)*100; for (let i = 0; i < ticks.length; i++) sum += Math.round((ticks[i]+2)*30)*(i*7919+10007); if (sum === arcWas) return; arcWas = sum; ac.clearRect(0, 0, 200, 74); const half = 74, rise = 4+open*21, y = 48, path = (k, up = 0) => { ac.beginPath(); for (let i = -10; i <= 10; i++) { const t = i/10*k; ac[i === -10 ? 'moveTo' : 'lineTo'](100+t*half, y-rise*(1-t*t)-up); } };
     ac.lineWidth = 9; ac.strokeStyle = 'rgba(5,20,25,.8)'; path(1); ac.stroke(); ac.lineWidth = 3.2+open*1.2; ac.strokeStyle = `rgba(243,237,226,${(.74+open*.26).toFixed(2)})`; path(1); ac.stroke();
     if (sure > .02) { ac.lineWidth = 5; ac.strokeStyle = sure > .92 ? '#ff8169' : '#ffb45c'; path(Math.min(1, sure)); ac.stroke(); }
@@ -48,8 +49,12 @@ export function createHud(W, root) {
     sx(bossHp, hp); sx(bossHurt, boss.slow); const open = clamp(d.open ?? 0); sx(bossOpen, open); boss.flash = Math.max(0, boss.flash-dt*1.4); const lit = open >= 1 || (boss.flash > 0 && !W.settings.reduceMotion); if (lit !== boss.lit) bossEl.classList.toggle('lit', boss.lit = lit); }
 
   // ---- a lamp run (W.world.run): the clock, the next lamp, and the three wicks that burn down as the time does
-  const raceF = fader($('.race'), 8, 2), raceTime = $('.race b'), raceGate = $('.race span'), wicks = all('.race i'), race = { t: -1, gate: -1, wicks: -1 };
-  function drawRace(dt) { const r = W.world?.run; if (!raceF.to(r ? 1 : 0, dt) || !r) return; const t = Math.floor((r.t ?? 0)*10); if (t !== race.t) { race.t = t; const s = Math.floor(t/10); raceTime.textContent = `${Math.floor(s/60)}:${s%60 < 10 ? '0' : ''}${s%60}.${t%10}`; } if (r.gate !== race.gate) { race.gate = r.gate; const s = r.run?.best > 0 && r.gate > 1 ? r.split ?? 0 : 0; raceGate.textContent = `Lamp ${Math.min(r.gate, r.of)} of ${r.of}${Math.abs(s) < .05 ? '' : `, ${Math.abs(s).toFixed(1)} s ${s < 0 ? 'ahead' : 'behind'}`}`; } if (r.wicks !== race.wicks) { race.wicks = r.wicks; for (let i = 0; i < 3; i++) wicks[i].classList.toggle('out', i >= r.wicks); } }
+  const raceF = fader($('.race'), 8, 2), raceTime = $('.race b'), raceGate = $('.race span'), wicks = all('.race i'), race = { t: -1, gate: -1, wicks: -1, hold: 0 };
+  const wick = n => { race.wicks = n; for (let i = 0; i < 3; i++) wicks[i].classList.toggle('out', i >= n); };
+  function drawRace(dt) { const r = W.world?.run; race.hold -= dt; if (r) race.hold = 0; if (!raceF.to(r || race.hold > 0 ? 1 : 0, dt) || !r) return; const t = Math.floor((r.t ?? 0)*10); if (t !== race.t) { race.t = t; const s = Math.floor(t/10); raceTime.textContent = `${Math.floor(s/60)}:${s%60 < 10 ? '0' : ''}${s%60}.${t%10}`; } if (r.gate !== race.gate) { race.gate = r.gate; const s = r.run?.best > 0 && r.gate > 1 ? r.split ?? 0 : 0; raceGate.textContent = `Lamp ${Math.min(r.gate, r.of)} of ${r.of}${Math.abs(s) < .05 ? '' : `, ${Math.abs(s).toFixed(1)} s ${s < 0 ? 'ahead' : 'behind'}`}`; } if (r.wicks !== race.wicks) wick(r.wicks); }
+
+  // the end of a run stays on the clock for a moment. Its words and those of a lit post are already in large letters, so the same news does not stand in the corner as well
+  W.on('world', d => { const run = d?.kind === 'run' && d.state === 'done'; if (!run && !(d?.kind === 'post' && d.state === 'open')) return; U.objective({ text: '', state: 'done' }); if (!run) return; const s = Math.round((d.time ?? 0)*10)/10; race.t = race.gate = -1; race.hold = 3.6; raceTime.textContent = `${Math.floor(s/60)}:${(s%60).toFixed(1).padStart(4, '0')}`; raceGate.textContent = d.first ? 'First time through' : d.better ? 'Your best yet' : `Your best is ${(d.best ?? 0).toFixed(1)} s`; wick(d.wicks ?? 0); });
 
   // ---- the tool in hand, beside the gauge: only while it matters. The ring he picks from is drawn in the world by src/gear
   const toolEl = $('.held'), toolF = fader(toolEl, 9, 4), toolFill = $('.held i'), toolKey = $('.held b'), toolName = $('.held span'), toolSign = $('.held path'), over = all('.over'), tool = { left: 0, id: '', short: false, wait: '', over: -1, on: false };
@@ -86,7 +91,7 @@ export function createHud(W, root) {
     if (!o.f.to(on && q ? 1 : 0, dt) || !q) return; o.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; if (kind !== o.kind) o.el.dataset.k = o.kind = kind; const bare = !tell && Math.abs(x-w/2) < w/6 && Math.abs(y-h/2) < h/6; if (bare !== o.bare) o.el.classList.toggle('bare', o.bare = bare); const r = Math.round(d); if (r !== o.far) { o.far = r; o.text.textContent = r+' m'; } }
   const known = new Set(), near = [null, null]; function drawPlaces(H, dt) { const st = W.story, M = st?.marks, on = !!st?.now; P.show -= dt; P.around -= dt; let goalAt = P.where, kind = 'goal'; near[0] = near[1] = null; let d0 = 1e9, d1 = 1e9; const look = W.input.down('sense') || P.around > 0;
     if (M) for (const m of M) { if (!m?.p) continue; if (m.kind === 'goal') { if (on) goalAt = m.p; continue; } if (m.kind === 'call' && !on) { goalAt = m.p; kind = 'call'; continue; } if (m.kind === 'event' && !known.has(m.id)) { known.add(m.id); P.around = Math.max(P.around, 7); } const d = Math.hypot(m.p[0]-H.p[0], m.p[2]-H.p[2]); if (m.kind === 'log' ? d > 70 : on && m.kind === 'call') continue; if (d < d0) { near[1] = near[0]; d1 = d0; near[0] = m; d0 = d; } else if (d < d1) { near[1] = m; d1 = d; } }
-    if (look && !on && W.world?.marks) for (const m of W.world.marks) { if (!m?.p || !m.known || (m.kind === 'post' && m.state === 'open')) continue; const d = Math.hypot(m.p[0]-H.p[0], m.p[2]-H.p[2]); if (d > 220) continue; if (d < d0) { near[1] = near[0]; d1 = d0; near[0] = m; d0 = d; } else if (d < d1) { near[1] = m; d1 = d; } }
+    if (look && !on && W.world?.marks) for (const m of W.world.marks) { if (!m?.p || !m.known || m.kind === 'trouble' || DONE[m.kind] === m.state) continue; const d = Math.hypot(m.p[0]-H.p[0], m.p[2]-H.p[2]); if (d > 220) continue; if (d < d0) { near[1] = near[0]; d1 = d0; near[0] = m; d0 = d; } else if (d < d1) { near[1] = m; d1 = d; } }
     mark(places[0], goalAt, !!goalAt && (on || kind === 'call' || P.show > 0) && (!fight || P.clock > 0), kind, P.show > 0, H, dt, true); for (let i = 0; i < 2; i++) { const m = near[i]; mark(places[i+1], m?.p, !!m && look && !fight, m?.kind ?? '', true, H, dt, false); } }
   const U = {
     box, spot, S, basis, titled: false, get goal() { return P.over ? '' : P.text; }, get fighting() { return fight; },
@@ -100,7 +105,7 @@ export function createHud(W, root) {
     learned() { done = .001; },                                                                                 // the line beside the hint fills, then it goes
     // one prompt at a time. What combat offers goes before anything else, and stands above the mark on the same person
     ask(html, p, rank = 0, actor = null) { if (rank < P.askRank) return; P.askRank = rank; P.askNext = html; P.at = p; P.askFrom = actor; P.askLeft = .2; },
-    clear() { for (const f of [gauge, arc, aim, goal, ask, hint, edge]) f.cut(0); for (const o of blows) o.f.cut(0); for (const o of places) o.f.cut(0); wake = 0; bossF.cut(0); raceF.cut(0); toolF.cut(0); boss.left = tool.left = 0; },
+    clear() { for (const f of [gauge, arc, aim, goal, ask, hint, edge]) f.cut(0); for (const o of blows) o.f.cut(0); for (const o of places) o.f.cut(0); wake = 0; bossF.cut(0); raceF.cut(0); race.hold = 0; toolF.cut(0); boss.left = tool.left = 0; },
     update(dt, playing) {
       const H = W.hero; if (!H) return; box.style.display = playing ? '' : 'none'; if (!playing) return; basis(); let hot = false; for (const a of W.actors) if (a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .95 && Math.abs(a.p[0]-H.p[0])+Math.abs(a.p[2]-H.p[2]) < 40) { hot = true; break; } fight = hot;
       drawGauge(H, dt, hot); drawArc(H, dt, hot); drawAim(H, dt); drawBlows(H, dt); drawBoss(dt); drawRace(dt); drawTool(H, dt);

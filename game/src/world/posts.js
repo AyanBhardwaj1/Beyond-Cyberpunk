@@ -4,7 +4,9 @@
 import { clamp, damp, smooth, rng } from '../engine/math.js';
 import { SITES } from './sites.js';
 import { TRICKS } from './tricks.js';
+import { DEVICES } from './devices.js';
 import { AMBER, CORAL } from './kit.js';
+import { feastCords } from './night.js';
 const HELD = .302, WAKE = 88, SLEEP = 124, NOTICE = 42, SHOUT = 8, BACK = 260, FINS = 5, TALL = 3.35, flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]), dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
 // a round foot on three toes, a glass column, five bent plates that close round it, and a crown the cords come down to
 export function still(S) {
@@ -21,14 +23,14 @@ export function createPosts(X) {
 
   // ---- building the places, once
   const cords = []; SITES.forEach((site, n) => {
-    const p = site.at, g = solid.ground(p[0], p[1]+1.2, p[2], 6), base = [p[0], site.landing ? site.landing.y : g ? g.p[1] : p[1], p[2]], rand = rng(700+n*31), o = { n, site, id: site.id, name: site.name, p: base, top: [base[0], base[1]+3.0, base[2]], open: '', item: K.item(mesh, base, rand()*6, { reach: 210 }), things: null, trick: null, guards: [], down: [], groups: [], awake: false, hot: 0, rung: false, seen: false, told: false, turn: 99, k: 0, splay: 0, away: 0, folk: [], folkT: 0, held: 0, busy: false, lamps: null, warm: 0, solids: [], mark: { id: 'post-'+site.id, kind: 'post', p: [base[0], base[1]+2.5, base[2]], name: site.name, state: 'held', how: '', known: false } };
-    list.push(o); X.marks.push(o.mark); solid.add({ c: [base[0], base[1]+1.55, base[2]], h: [.62, 1.55, .62], yaw: o.item.yaw, kind: 'crate', block: site.blocks[0] }); o.trick = TRICKS[site.trick]?.(X, o) ?? null; const extra = site.cords ?? [];
+    const p = site.at, g = solid.ground(p[0], p[1]+1.2, p[2], 6), base = [p[0], site.deck ?? site.landing?.y ?? g?.p[1] ?? p[1], p[2]], rand = rng(700+n*31), o = { n, site, id: site.id, name: site.name, p: base, top: [base[0], base[1]+3.0, base[2]], open: '', item: K.item(mesh, base, rand()*6, { reach: 210 }), things: null, trick: null, guards: [], down: [], groups: [], awake: false, hot: 0, rung: false, seen: false, told: false, turn: 99, k: 0, splay: 0, away: 0, folk: [], folkT: 0, held: 0, busy: false, lamps: null, warm: 0, solids: [], mark: { id: 'post-'+site.id, kind: 'post', p: [base[0], base[1]+2.5, base[2]], name: site.name, state: 'held', how: '', known: false } };
+    list.push(o); X.marks.push(o.mark); solid.add({ c: [base[0], base[1]+1.55, base[2]], h: [.62, 1.55, .62], yaw: o.item.yaw, kind: 'crate', block: site.blocks[0] }); o.trick = (TRICKS[site.trick] ?? DEVICES[site.trick])?.(X, o) ?? null; const extra = site.cords ?? site.masts ?? [];
     // cords: up to eight edges and house walls round the place, well spread, with a clear way to the crown
     const A = [], add = q => { const a = Math.atan2(q[0]-base[0], q[2]-base[2]), d = flat(q, base); if (d < 7 || A.some(b => Math.abs(Math.atan2(Math.sin(b.a-a), Math.cos(b.a-a))) < .44)) return; const w = [q[0], q[1], q[2]], u = [(o.top[0]-q[0])/d*.4, 0, (o.top[2]-q[2])/d*.4]; w[0] += u[0]; w[2] += u[2]; if (!solid.clear([o.top[0], o.top[1]+.2, o.top[2]], w)) return; A.push({ a, p: w }); };
     for (const q of extra) add(q); const good = city.points.perches.filter(q => { const d = flat(q, base), h = q[1]-base[1]; return d > 9 && d < 58 && h > 3 && h < 27; }).map(q => ({ q, s: Math.abs(q[1]-base[1]-12)*.7+Math.abs(flat(q, base)-20)*.5+rand()*4 })).sort((a, b) => a.s-b.s); for (const { q } of good) { if (A.length >= 8) break; add(q); }
     for (let i = 0; i < 16 && A.length < 6; i++) { const a = i*2.39996+n, d = [Math.sin(a), 0, Math.cos(a)], y = base[1]+7+rand()*7, h = solid.ray([base[0], y, base[2]], d, 40); if (h) add([h.p[0], y, h.p[2]]); }
-    o.anchors = A; for (const c of A) { const l = dist(o.top, c.p); cords.push({ post: n, a: o.top, b: c.p, sag: .5+l*.055, seed: rand()*30 }); }
-  }); const hung = K.cords(cords);
+    o.trick?.late?.(); o.anchors = A; for (const c of A) { const l = dist(o.top, c.p); cords.push({ post: n, a: o.top, b: c.p, sag: .5+l*.055, seed: rand()*30 }); }
+  }); const hung = K.cords([...cords, ...feastCords(W)]);
 
   // ---- the block's light
   const dimOf = (o, l) => o.site.dark && dist(l.p, o.p) < o.site.dark.r ? o.site.dark.k : HELD;
@@ -55,8 +57,8 @@ export function createPosts(X) {
     const n = W.ai.nav.node(o.p, 5, 3); let got = 0; for (let i = 0; i < 8 && got < 2; i++) { if (choir() >= 17 || !W.ai.room(1)) break; const m = W.ai.nav.around(o.p, 20, 40, X.rand, n); if (m < 0) continue; const q = W.ai.nav.pos(m); if (i < 6 && !W.ai.civs.hidden(q)) continue; const a = W.ai.spawn('choir_blade', q, { yaw: Math.atan2(H.p[0]-q[0], H.p[2]-q[2]), group: W.ai.group({ kind: 'patrol', home: q, loop: [q, [...o.p]] }) }); a.still = o.id; a.slot = -1; o.guards.push(a); o.groups.push(a.group); W.ai.brain.spot(a); got++; }
   }
   // a beam from the crown that keeps him in sight for a while. It is one of the torches the enemies see by, so it gives him away and lights the rain like theirs do
-  const eye = { p: [0, 0, 0], d: [0, -1, 0], on: 0, range: 34, angle: .17, kind: 'lamp', actor: null, sure: true };
-  function glare(o, dt) { const on = o.glare > 0 && !o.open; if (on) o.glare -= dt; eye.on = damp(eye.on, on ? 1 : 0, 6, dt); if (on && !W.ai.torches.includes(eye)) W.ai.torches.push(eye); if (!on && eye.on < .02) { eye.on = 0; const i = W.ai.torches.indexOf(eye); if (i >= 0) W.ai.torches.splice(i, 1); o.glare = 0; } eye.p[0] = o.top[0]; eye.p[1] = o.top[1]+.35; eye.p[2] = o.top[2]; const x = H.p[0]-eye.p[0], y = H.p[1]+1-eye.p[1], z = H.p[2]-eye.p[2], l = Math.hypot(x, y, z) || 1, k = 1-Math.exp(-2.1*dt), D = eye.d; D[0] += (x/l-D[0])*k; D[1] += (y/l-D[1])*k; D[2] += (z/l-D[2])*k; const m = Math.hypot(D[0], D[1], D[2]) || 1; D[0] /= m; D[1] /= m; D[2] /= m; }
+  const eye = { p: [0, 0, 0], d: [0, -1, 0], on: 0, range: 34, angle: .17, kind: 'lamp', actor: null, sure: true, of: null };
+  function glare(o, dt) { if (eye.of && eye.of !== o && eye.of.glare > 0) return; eye.of = o; const on = o.glare > 0 && !o.open; if (on) o.glare -= dt; eye.on = damp(eye.on, on ? 1 : 0, 6, dt); if (on && !W.ai.torches.includes(eye)) W.ai.torches.push(eye); if (!on && eye.on < .02) { eye.on = 0; const i = W.ai.torches.indexOf(eye); if (i >= 0) W.ai.torches.splice(i, 1); o.glare = 0; } eye.p[0] = o.top[0]; eye.p[1] = o.top[1]+.35; eye.p[2] = o.top[2]; const x = H.p[0]-eye.p[0], y = H.p[1]+1-eye.p[1], z = H.p[2]-eye.p[2], l = Math.hypot(x, y, z) || 1, k = 1-Math.exp(-2.1*dt), D = eye.d; D[0] += (x/l-D[0])*k; D[1] += (y/l-D[1])*k; D[2] += (z/l-D[2])*k; const m = Math.hypot(D[0], D[1], D[2]) || 1; D[0] /= m; D[1] /= m; D[2] /= m; }
 
   // ---- opening it
   function open(o, how) {
@@ -67,7 +69,7 @@ export function createPosts(X) {
   }
   P.open = open;
   // after a save was read or thrown away
-  P.restore = () => { for (const o of list) { const v = X.sv.posts[o.id], how = v ? v === 2 ? 'quiet' : 'loud' : ''; if (how === o.open) continue; if (o.awake) rest(o); o.open = how; o.turn = 99; o.warm = how ? 1 : 0; o.mark.state = how ? 'open' : 'held'; o.mark.how = how; o.seen = !!how; if (!o.lamps) gather(o); for (const e of o.lamps) if (how) e.l.charge = 1; else e.l.charge = Math.min(e.l.charge, e.k); o.down.length = 0; } if (!P.begun) { P.begun = true; for (const o of list) { if (!o.lamps) gather(o); if (!o.open) for (const e of o.lamps) { e.l.charge = e.k; e.l.power = e.k+.01; } } city.dirty = true; } };
+  P.restore = () => { for (const o of list) { const v = X.sv.posts[o.id], how = v ? v === 2 ? 'quiet' : 'loud' : ''; if (how === o.open) continue; if (o.awake) rest(o); o.trick?.reset?.(); o.open = how; o.turn = 99; o.warm = how ? 1 : 0; o.mark.state = how ? 'open' : 'held'; o.mark.how = how; o.seen = !!how; if (!o.lamps) gather(o); for (const e of o.lamps) if (how) e.l.charge = 1; else e.l.charge = Math.min(e.l.charge, e.k); o.down.length = 0; } if (!P.begun) { P.begun = true; for (const o of list) { if (!o.lamps) gather(o); if (!o.open) for (const e of o.lamps) { e.l.charge = e.k; e.l.power = e.k+.01; } } city.dirty = true; } };
 
   // ---- afterwards: people under the lanterns, and a tune. The tune is made of the piano notes the sound desk already has
   const TUNE = [0, -1, 7, -1, 12, 11, 7, -1, 3, -1, 7, 10, -1, 7, 3, -1, -2, -1, 5, -1, 10, 9, 5, -1, -4, -1, 3, 8, 7, 3, 2, -1], BASS = [-12, -12, -14, -16];
@@ -85,10 +87,11 @@ export function createPosts(X) {
       o.turn += dt; o.warm = damp(o.warm, o.open && o.turn > .25 ? 1 : 0, o.turn < 3 ? 3 : 8, dt); o.trick?.update?.(dt, d); if (o.glare !== undefined && (o.glare > 0 || eye.on > 0)) glare(o, dt);
       if (o.open) { if (tick) folk(o, d, .25); if (d < 62) play(o, d); continue; }
       if (tick) {
-        for (const a of o.guards) if (a.n) a.n.gloom = 0;      // they keep their hands off the lamps: the dark is what they are here for
+        for (const a of o.guards) { if (a.n) a.n.gloom = 0;      // they keep their hands off the lamps: the dark is what they are here for
+          if (!a.dead && !a.gone && a.p[1] < -3.6) { a.wet = (a.wet ?? 0)+.25; if (a.wet > 1) { a.wet = 0; W.fx?.splash?.([a.p[0], -2.85, a.p[2]], 1.4); W.combat.hit(H, a, { kind: 'heavy', effect: 'down', damage: 999, push: 0, lift: 0, stun: 1 }); } } }      // whoever is in the canal has had enough of it
         if (!o.awake) { if (!mission && d < WAKE && (d > 34 || W.ai.civs.hidden(o.p)) && !W.ai.rescue) wake(o); }
         else if (mission || d > SLEEP) { o.away += .25; if (d > SLEEP || o.guards.every(a => a.gone || a.dead || flat(a.p, H.p) > 40 && W.ai.civs.hidden(a.p)) || o.away > 12) { rest(o); o.away = 0; } } else o.away = 0;
-        const on = o.awake && !mission && (df < NOTICE && Math.abs(o.p[1]-H.p[1]) < 24 || angry(o)); if (on && P.engaged !== o && !P.engaged && X.idle('post')) { P.engaged = o; o.told = true; o.mark.known = true; X.goal('The Choir drinks the light of '+o.name+'.', { p: o.mark.p }); if (!o.seen) { o.seen = true; X.say(o.site.words.see, .6); } } else if (P.engaged === o && (mission || df > NOTICE+26 && !angry(o))) let_(o);
+        const on = o.awake && !mission && (df < NOTICE && Math.abs(o.p[1]-H.p[1]) < 16 || angry(o)); if (on && P.engaged !== o && !P.engaged && X.idle('post')) { P.engaged = o; o.told = true; o.mark.known = true; X.goal('The Choir drinks the light of '+o.name+'.', { p: o.mark.p }); if (!o.seen) { o.seen = true; X.say(o.site.words.see, .6); } } else if (P.engaged === o && (mission || df > NOTICE+26 && !angry(o))) let_(o);
         // a fight that goes on with somebody at the back is a fight with somebody at the bell
         if (o.hot && !o.rung) { if (!angry(o)) o.hot = 0; else if (W.time-o.hot > SHOUT && o.guards.some(a => !a.dead && !a.gone && a.mode === 'fight' && dist(a.p, H.p) > 3.4)) ring(o); }
       }

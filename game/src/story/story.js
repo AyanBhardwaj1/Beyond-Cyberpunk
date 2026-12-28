@@ -13,9 +13,11 @@ import { createRigWork } from './rig.js';
 import { createLogs } from './logs.js';
 import { createEvents } from './events.js';
 import { createThings } from './things.js';
-import { MISSIONS, TOOLS } from './missions.js';
+import { MISSIONS as NIGHT, TOOLS } from './missions.js';
 const KEY = 'beyond-halflight-story', flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]);
 export function createStory(W) {
+  // a mission that needs a machine the ward does not have is left out; one that is still being built only shows itself to its own test
+  const MISSIONS = NIGHT.filter(m => (!m.needs || m.needs(W)) && (!m.wip || window.__wip || globalThis.process?.env?.WIP));
   const H = W.hero, X = { W }, empty = () => ({ v: 1, done: [], at: null, stage: 0, cells: 0, rig: [], logs: [], met: [], seen: 0 }); let save = empty(), on = false, call = null, rest = 0, wrote = '';
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 1 && Array.isArray(s.done)) save = { ...empty(), ...s }; } catch {}
   X.save = save; X.missions = MISSIONS; const write = () => { const t = JSON.stringify(save); if (t === wrote) return; wrote = t; try { localStorage.setItem(KEY, t); } catch {} };
@@ -35,12 +37,14 @@ export function createStory(W) {
   function ring() { const m = nextUp(); if (!m) { rest = 1e9; return; } call = m; if (m.call && save.seen < MISSIONS.indexOf(m)+1) { X.radio.say(m.call); save.seen = MISSIONS.indexOf(m)+1; write(); } W.emit('objective', { text: m.go ?? m.place, state: 'start', p: m.p, id: 'call' }); X.tell('call', { name: m.name, p: m.p }); X.changed(); }
   let away = 0;
   function roam(dt) {
-    if (call) { const d = Math.hypot(call.p[0]-H.p[0], (call.p[1]-H.p[1])*.7, call.p[2]-H.p[2]); if (d < (call.r ?? 14) && H.hp > 0 && !events.on && !W.world?.busy && W.ai.eyes.k < .99) { run.start(call, 0, false); return; } away += dt; if (away > 75 && d > 60 && !events.on) { away = 0; W.ui?.hud?.recall?.(8); } }
+    if (call) { const d = Math.hypot(call.p[0]-H.p[0], (call.p[1]-H.p[1])*.7, call.p[2]-H.p[2]); if (d < (call.r ?? 14) && H.hp > 0 && !events.on && !W.world?.busy && W.folk?.busy !== 'talk' && W.ai.eyes.k < .99) { run.start(call, 0, false); return; } away += dt; if (away > 75 && d > 60 && !events.on) { away = 0; W.ui?.hud?.recall?.(8); } }
     else if (!X.radio.busy && !events.on && (rest -= dt) < 0) { away = 0; ring(); }
     events.update(dt, call);
   }
-  S.begin = ({ fresh = false } = {}) => { on = true; if (fresh) S.reset(); const m = save.at && MISSIONS.find(q => q.id === save.at); if (m) run.start(m, save.stage); else if (!save.done.length) run.start(MISSIONS[0], 0); else { rest = 3; X.changed(); } };
-  S.start = (id, stage = 0) => { const m = MISSIONS.find(q => q.id === id); if (!m) return false; on = true; call = null; X.radio.hush(); run.start(m, stage); return true; };
+  // a saved night goes on in the middle of a mission. Its machine may still be on the way, and nobody should fight something that cannot be seen: he waits for it, six seconds at most
+  function resume(m) { const go = () => { if (on && !run.on && save.at === m.id) run.start(m, save.stage); }; if (!m.model || !W.foes?.here || W.foes.here(m.model)) return go(); rest = 99; Promise.race([W.foes.ready(), new Promise(r => setTimeout(r, 6000))]).then(go, go); }
+  S.begin = ({ fresh = false } = {}) => { on = true; if (fresh) S.reset(); const m = save.at && MISSIONS.find(q => q.id === save.at); if (m) resume(m); else if (!save.done.length) run.start(MISSIONS[0], 0); else { rest = 3; X.changed(); } };
+  S.start = (id, stage = 0) => { const m = MISSIONS.find(q => q.id === id) ?? NIGHT.find(q => q.id === id); if (!m) return false; on = true; call = null; X.radio.hush(); run.start(m, stage); return true; };
   S.retry = () => run.retry(); S.leave = () => { if (!run.on) return; save.at = null; save.stage = 0; run.stop(); write(); rest = 14; X.changed(); };
   S.reset = () => { if (run.on) run.stop(); events.stop(); rig.clear(); for (const k in save) delete save[k]; Object.assign(save, empty()); S.saved = false; call = null; rest = 0; logs.look(); rig.look(); write(); X.changed(); };
   // tools of the rig: earned during a night, all there when no night is being played (tests, a sandbox)

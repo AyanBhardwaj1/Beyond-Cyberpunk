@@ -1,5 +1,5 @@
 // 2. Counting In. A clerk on his knees in a court with no lights, and people who hear what each other hears. Quiet work.
-const BLOCK = 25, COURT = [-109, 7, 36], ROOF = [-97, 26.6, 21], OUT = [-57, 7, 27], SECS = 200;
+const BLOCK = 25, COURT = [-109, 7, 36], ROOF = [-97, 27, 21], OUT = [-57, 7, 27], SECS = 200;
 const loops = [[[-121, 7, 31], [-100, 7, 31], [-100, 7, 42.5], [-121, 7, 42.5]], [[-100, 7, 39], [-92, 7, 44.5], [-112, 7, 44.5], [-122, 7, 35]]];
 const dole = M => M.who('dole', () => M.civ(M.stand(COURT), { voice: 'Dole' }));
 // the gang, made once and made again after a retry
@@ -11,16 +11,16 @@ function gang(M) {
 }
 const kneel = (M, grip = .15) => { const a = dole(M); M.voice('Dole', a); if (M.cast.carried !== a) M.cast.put(a, M.stand(COURT), { yaw: 1.4, doing: 'captive' }); a.mode = 'captive'; a.n.plan = 'captive'; a.n.grip = grip; return a; };
 export const court = {
-  id: 'court', name: 'Counting In', line: 'Thimble Court. One clerk. No lights.', place: 'Thimble Court', p: ROOF, r: 13, cells: 2, end: 'Dole is out of the count.', go: 'Thimble Court. Come in over the roofs.',
+  id: 'court', spots: [ROOF, OUT, COURT], name: 'Counting In', line: 'Thimble Court. One clerk. No lights.', place: 'Thimble Court', p: ROOF, r: 13, cells: 2, end: 'Dole is out of the count.', go: 'Thimble Court. Come in over the roofs.',
   call: ["Teo: A lamp clerk called Dole hasn't come home. His sister says he went to ask the Choir for a receipt.", 'Reid: He did what?', "Teo: He's very thorough. Thimble Court. It's gone dark, and it's humming."],
   after: ["Teo: His sister's got him. She's shouting at him. It's the nicest thing I've heard all night.", "Bel: There's an ambulance skiff under a sheet behind your kitchen. Does it run?", 'Reid: Not since the programme.', 'Bel: Give me a minute.', 'Bel: It runs.'],
   stages: [
-    { at: [-98, 26.4, 22.6, -.68], lumen: 60, set(M) { kneel(M); gang(M); M.dark(BLOCK); },
+    { at: [-98, 26.2, 23.2, -.68], lumen: 60, set(M) { kneel(M); gang(M); M.dark(BLOCK); },
       *run(M) {
         const { H, W } = M; M.goal('Listen to the court.', COURT); M.say("Teo: One of them sees you, they all see you. So let's have none of them see you.", { after: .6 }); let t = 0, heard = false, seen = false; M.on('spotted', () => { seen = true; });
         yield* M.until(() => { t += W.dt; if (W.input.down('sense')) heard = true; if (t > 7 && !heard) M.ask('sense', 'Listen', [COURT[0], COURT[1]+4, COURT[2]], 0); return heard || seen || t > 24 || (M.flat(H.p, COURT) < 13 && H.p[1] < 14); });
         if (heard && !seen) { yield* M.wait(1.1); M.say(['Reid: Five. And one on his knees.', 'Teo: Being counted in. If they finish, he hums with the rest of them.']); } } },
-    { at: [-98, 26.4, 22.6, -.68], lumen: 60, set(M, fresh) { if (!fresh || !M.get('dole')) kneel(M); gang(M); M.dark(BLOCK); },
+    { at: [-98, 26.2, 23.2, -.68], lumen: 60, set(M, fresh) { if (!fresh || !M.get('dole')) kneel(M); gang(M); M.dark(BLOCK); },
       *run(M) {
         const { H, W } = M, a = M.get('dole'), all = M.get('gang'); let left = SECS, loud = false; M.goal('Take Dole out of the count. Unseen.', a.p);
         M.guard(dt => { left -= dt*(loud ? 7.5 : 1); a.n.grip = Math.min(1, .15+.85*(1-left/SECS)); if (left <= 0) M.fail('The count ended. Dole is one of them now.'); });

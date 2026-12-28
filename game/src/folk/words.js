@@ -1,5 +1,6 @@
 // What people say. "R:" is Reid, everything else is whoever he is talking to. Short, dry, odd, kind. Nobody explains what can be seen.
 // The twelve with names: talks are had in order, one a visit. A talk may ask a favour, and the next one waits until it is done.
+//   { say: [...], after: 'home' }   only once that mission of the story is done (W.story.X.save.done); small talk until then
 //   favour: { kind: 'carry', to: name, at: p, what }     take it to somebody, who then says `then`
 //           { kind: 'fetch', at: p, thing, what }        it lies at p (on a roof); bring it back, then `back` is said
 export const PEOPLE = {
@@ -24,7 +25,7 @@ export const PEOPLE = {
     ['Fourth floor, that side. Somebody hums along every night. Always flat.', "R: I'll listen for it.", "Don't tell them. They'd stop."],
     ["My brother's with the Choir. Eleven years he couldn't hold a tune.", 'R: And now?', "Perfect pitch. That's how I know it isn't him."],
     ['If you meet him. Tall, bad haircut. Not on the left side, he has a tooth.', "R: I'll go right.", "You're all right, you know."],
-    ['He came by. Stood at the back. Clapped in the wrong place.', 'R: Is that good?', 'I nearly dropped the thing.'] ] },
+    { say: ['He came by. Stood at the back. Clapped in the wrong place.', 'R: Is that good?', 'I nearly dropped the thing.'], after: 'home' } ] },
   yusra: { name: 'Yusra', place: 'Halyard Market', look: { build: 'average', parts: { head: 'abe', hair: 'rain', top: 'raincoat', bottom: 'loose', shoes: 'boots' }, colours: { top: [.40, .42, .11], hat: [.40, .42, .11], trim: [.028, .030, .036] } }, talks: [
     ['You land, I sweep. It works.', 'R: I could land somewhere else.', 'And what would I say at home?'],
     ['You know what falls down from the heights? Receipts.', 'R: Anything good?', 'Nine hundred for a chair. One chair.'],

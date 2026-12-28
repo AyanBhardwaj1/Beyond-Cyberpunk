@@ -58,7 +58,7 @@ export function createLight(W) {
   const put = (i, p, r, c, k) => { P[i*4] = p[0]; P[i*4+1] = p[1]; P[i*4+2] = p[2]; P[i*4+3] = r; C[i*3] = c[0]*k; C[i*3+1] = c[1]*k; C[i*3+2] = c[2]*k; };
   // moonDir is the direction the bake uses (MOON in tools/city_scene.py): keep the two the same, or baked and live shadows disagree
   // moonGain: how much brighter moonlight is shown than it was baked. It reaches walls, water and people through uniforms(); clouds and effects read moonCol itself
-  const L = { skyGain: 1.7, pools: 0, rimCol: [.46, .80, 1], moonGain: 1.8, flashes: [], moonDir: [-.4607, .6801, .5704], moonCol: [.20, .30, .42], skyCol: [.030, .055, .085], groundCol: [.022, .020, .026], fogCol: [.020, .040, .058], fogDen: .0042, wet: 1,
+  const L = { skyGain: 1.1, pools: .05, rimCol: [.46, .80, 1], moonGain: 2.2, flashes: [], moonDir: [-.4607, .6801, .5704], moonCol: [.20, .30, .42], skyCol: [.030, .055, .085], groundCol: [.022, .020, .026], fogCol: [.020, .040, .058], fogDen: .0042, wet: 1,
     // short-lived lights (sparks, dashes, muzzle light): W.light.flash({p, color, r, power, life})
     flash: f => { L.flashes.push({ life: .2, age: 0, r: 8, power: 1, color: [1, .6, .25], ...f }); },
     update: dt => { let k = 0; for (let i = 0; i < L.flashes.length; i++) { const f = L.flashes[i]; f.age += dt; if (f.age < f.life) L.flashes[k++] = f; } L.flashes.length = k; crowd(); },

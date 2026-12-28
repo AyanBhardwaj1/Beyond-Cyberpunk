@@ -11,8 +11,9 @@ function* escort(M, a, pts, watch, words) {
     if (M.flat(a.p, q) < 1.7) { i++; going = false; } yield;
   } cast.stop(a);
 }
+const NEEDLE = [95, 23.6, -4];
 export const home = {
-  id: 'home', name: 'Teo Goes Out', line: 'Two hundred metres. He has done harder things. He cannot think of one.', place: 'Nine Doors', p: [112, 3, -86], r: 15, cells: 3, end: 'He read it out. All of it.', go: "Nine Doors. Teo's front step.",
+  id: 'home', model: 'needle', spots: [NEEDLE, ...LEGS.flat()], name: 'Teo Goes Out', line: 'Two hundred metres. He has done harder things. He cannot think of one.', place: 'Nine Doors', p: [112, 3, -86], r: 15, cells: 3, end: 'He read it out. All of it.', go: "Nine Doors. Teo's front step.",
   call: ["Bel: I can wire the box from the market to the Bellwether mast. Then whatever goes in comes out in every neck in the Choir.", 'Reid: So we read them the report.', "Bel: It only opens for a dispatcher. In person. Meridian were very keen on in person.", 'Teo: Ah.', "Teo: I'll, um. I'll get my coat."],
   after: ["Teo: I walked home by myself. Well, Bel was there. But she was ahead. Mostly I was by myself.", 'Reid: How was it?', 'Teo: Enormous.'],
   stages: [
@@ -23,7 +24,7 @@ export const home = {
     { at: [84, 0, -52, 0], lumen: 80, set(M, fresh) { const a = teo(M, LEGS[0][1]); if (!fresh || M.dist(a.p, LEGS[0][1]) > 12) M.cast.put(a, LEGS[0][1], { yaw: 0 }); post(M, 1); },
       *run(M) {
         const { cast } = M, a = M.get('teo'); let m = []; M.goal('Clear his way. He walks when nobody is watching.', a.p); if (M.fresh) M.say(["Teo: That's a tree. I'd forgotten about trees.", "Reid: You're doing well.", "Teo: I'm doing it. Let's not rate it."], { after: 1 });
-        let sent = false; M.guard(() => { if (!sent && post(M, 1).every(b => b.dead || b.gone)) { sent = true; m = M.machine('needle', M.stand([95, 24, -4], 5), { yaw: -1.57, at: [84, 7, 2], instead: ['choir_lantern', 'choir_blade'] }); if (!m[0].foe) M.fight(m); M.say(m[0].foe ? ['Teo: Reid. There\'s something walking down the side of that building. The side.', 'Reid: Window surveyor. It throws a line of light. Stay under the awning.', "Teo: I live here now."] : ['Teo: More of them. On the steps.']); M.goal('Take care of it.', m[0].p); } });
+        let sent = false; M.guard(() => { if (!sent && post(M, 1).every(b => b.dead || b.gone)) { sent = true; m = M.machine('needle', M.stand(NEEDLE, 5), { yaw: -1.57, at: [84, 7, 2], instead: ['choir_lantern', 'choir_blade'] }); if (!m[0].foe) M.fight(m); M.say(m[0].foe ? ['Teo: Reid. There\'s something walking down the side of that building. The side.', 'Reid: Window surveyor. It throws a line of light. Stay under the awning.', "Teo: I live here now."] : ['Teo: More of them. On the steps.']); M.goal('Take care of it.', m[0].p); } });
         yield* escort(M, a, LEGS[1], () => [...post(M, 1), ...m], ['Teo: Three. One of them is the size of a wardrobe.', "Teo: I'll wait here. I'm good at waiting. I'm a professional."]); yield* M.beaten(m); } },
     { at: [84, 7, 34, 0], lumen: 85, set(M, fresh) { const a = teo(M, LEGS[1][2]); if (!fresh || M.dist(a.p, LEGS[1][2]) > 12) M.cast.put(a, LEGS[1][2], { yaw: 0 }); post(M, 2); },
       *run(M) {

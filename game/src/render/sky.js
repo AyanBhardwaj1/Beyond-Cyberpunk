@@ -10,9 +10,9 @@ import { createGlints } from './glints.js';
 import { createHaze } from './haze.js';
 export { MOON, WET, FOG };
 // Clouds are painted into a panorama a thin slice at a time, about one panorama every two seconds, and two finished ones are mixed. So a frame pays almost nothing for them.
-const CLOUD = `uniform vec3 fogCol,moonDir,moonCol;uniform float time,ward;in vec2 uv;out vec4 o;${N3}${TINT}
+const CLOUD = `uniform vec3 fogCol,moonDir,moonCol;uniform float time,ward,open;in vec2 uv;out vec4 o;${N3}${TINT}
 const float B=430.,H=380.;
-float shape(vec3 p,int n,float clear){vec3 q=vec3(p.x+time*3.1,p.y*1.6,p.z+time*1.7)/540.;float a=.5,s=0.;for(int i=0;i<n;i++){s+=a*n3(q);q=q*2.13+vec3(7.3,3.1,5.7);a*=.5;}float h=(p.y-B)/H;return clamp((s/(1.-exp2(-float(n)))-.665+.23*n3(vec3(p.xz/1500.,time*.004+3.))-clear)*6.,0.,1.)*smoothstep(0.,.14,h)*smoothstep(1.,.30,h);}
+float shape(vec3 p,int n,float clear){vec3 q=vec3(p.x+time*3.1,p.y*1.6,p.z+time*1.7)/540.;float a=.5,s=0.;for(int i=0;i<n;i++){s+=a*n3(q);q=q*2.13+vec3(7.3,3.1,5.7);a*=.5;}float h=(p.y-B)/H;return clamp((s/(1.-exp2(-float(n)))-.665-.22*open+.23*n3(vec3(p.xz/1500.,time*.004+3.))-clear)*6.,0.,1.)*smoothstep(0.,.14,h)*smoothstep(1.,.30,h);}
 vec3 below(vec2 p){float r=length(p);return vec3(1.,.50,.18)*(.10+.50*ward*exp(-r*r/4e5))+vec3(1.,.36,.22)*.14*exp(-dot(p-vec2(900.,520.),p-vec2(900.,520.))/5e5)+vec3(.14,.72,.86)*.24*exp(-dot(p-vec2(-1000.,300.),p-vec2(-1000.,300.))/6e5)+vec3(.12,.60,.72)*.10*exp(-dot(p-vec2(200.,-900.),p-vec2(200.,-900.))/9e5);}
 void main(){float a=uv.x*6.2831853,y=sin(pow(uv.y,1.6129)*1.5707963),r=sqrt(max(0.,1.-y*y));vec3 d=vec3(sin(a)*r,y,cos(a)*r);float dy=y+.045*exp(-y*9.),t0=B/dy,t1=(B+H)/dy,T=1.;vec3 c=vec3(0.),M=normalize(moonDir);const int K=14;float ds=min((t1-t0)/float(K),110.);
 float md=max(dot(d,M),0.),ph=.35+1.9*pow(md,9.)+7.*pow(md,90.),clr=.10*smoothstep(.93,.998,md);
@@ -31,14 +31,14 @@ export function createSky(W, C) {
   const { G } = W, { gl } = G, air = createAir(W), DW = air.soft ? 768 : 2048, DH = air.soft ? 224 : 512, SLICES = 128;
   const cloud = G.program('cloud', FULL, CLOUD), sky = G.program('sky', FULL, SKY), moon = createMoon(W, C, air), line = createSkyline(W, C), wet = createWet(W, C, air, LIGHT), haze = createHaze(W, C, air), glints = createGlints(W, C, SLOPE);
   const dome = [0, 1, 2].map(() => G.target(G.tex(DW, DH, { wrap: gl.REPEAT }))); let slice = 0, seen = null, into = null;
-  const common = { vp: null, inv: null, eye: null, fogCol: null, fogDen: 0, moonDir: null, moonCol: null, time: 0, nearFar: new Float32Array(2), domeA: dome[0].tex, domeB: dome[1].tex, phase: 0, ripple: air.ripple, grain: air.grain, ward: 1, rainy: .6, pix: .001, wet: 1 };
+  const common = { vp: null, inv: null, eye: null, fogCol: null, fogDen: 0, moonDir: null, moonCol: null, time: 0, nearFar: new Float32Array(2), domeA: dome[0].tex, domeB: dome[1].tex, phase: 0, ripple: air.ripple, grain: air.grain, ward: 1, open: 0, rainy: .6, pix: .001, wet: 1 };
   // slices a..b of the panorama, as it will look at time t
   const paint = (into, a, b, t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, into.fbo); gl.viewport(0, 0, DW, DH); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); const x0 = Math.round(a/SLICES*DW), x1 = Math.round(b/SLICES*DW); gl.scissor(x0, 0, x1-x0, DH); const now = common.time; common.time = t; G.use(cloud, common); G.full(); common.time = now; gl.disable(gl.SCISSOR_TEST); };
   const refresh = cam => { const L = W.light, d = L.moonDir; common.fogCol = L.fogCol; common.fogDen = L.fogDen; common.moonDir = d; common.moonCol = L.moonCol; common.wet = L.wet ?? 1; common.time = W.time; common.eye = cam.p; common.nearFar[0] = cam.near; common.nearFar[1] = cam.far; common.pix = 2*Math.tan(cam.fov/2)/G.canvas.height; const r = W.fx?.rain; common.rainy = wet.uniforms.rainy = typeof r === 'number' ? r : .6; };
   const TURN = 2.2; let start = 0, era = 0; refresh(W.cam); paint(dome[0], 0, SLICES, 0); paint(dome[1], 0, SLICES, TURN);
-  const S = { air, glints, moon, haze, wet, line, common, stats: { draws: 0 }, uniforms: { ...moon.uniforms, ripple: air.ripple, rainy: .6 },
+  const S = { open: 0, air, glints, moon, haze, wet, line, common, stats: { draws: 0 }, uniforms: { ...moon.uniforms, ripple: air.ripple, rainy: .6 },
     prepare(cam) {
-      refresh(cam); S.uniforms.rainy = common.rainy; let s = 0, n = 0; for (const b of C.blocks) { s += b.power; n++; } common.ward = n ? s/n : 1;
+      refresh(cam); S.uniforms.rainy = common.rainy; let s = 0, n = 0; for (const b of C.blocks) { s += b.power; n++; } common.ward = n ? s/n : 1; common.open = S.open;
       const want = Math.max(0, Math.min(1, (W.time-start)/TURN)); common.phase = want; const to = Math.min(SLICES, Math.ceil(want*SLICES)); if (to > slice && !(air.soft && to-slice < 16 && to < SLICES)) { const end = Math.min(to, slice+(air.soft ? SLICES : 12)); paint(dome[2], slice, end, (era+2)*TURN); slice = end; }
       if (want >= 1 && slice >= SLICES) { dome.push(dome.shift()); common.domeA = dome[0].tex; common.domeB = dome[1].tex; common.phase = 0; start = W.time; slice = 0; era++; }
       moon.update(); haze.update(cam); wet.update(cam); },

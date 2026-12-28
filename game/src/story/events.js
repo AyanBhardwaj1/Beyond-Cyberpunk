@@ -68,7 +68,7 @@ export function createEvents(W, X) {
   E.kinds = Object.keys(KINDS);
   E.update = dt => {
     if (gen) { E.t += dt; if (H.hp <= 0) { E.stop(); return; } if (gen.next().done) { clear(); E.wait = LEAST+rand()*(MOST-LEAST); } return; }
-    if (W.combat.engaged > 0 || H.hp <= 0 || radio.busy || W.ai.rescue || W.world?.busy) return; if ((E.wait -= dt) > 0) return; if (W.actors.length > 25) { E.wait = 5; return; }
+    if (W.combat.engaged > 0 || H.hp <= 0 || radio.busy || W.ai.rescue || W.world?.busy || W.folk?.busy) return; if ((E.wait -= dt) > 0) return; if (W.actors.length > 25) { E.wait = 5; return; }
     const l = E.kinds.filter(k => k !== E.last); while (l.length) { const i = Math.floor(rand()*l.length); if (E.start(l[i])) return; l.splice(i, 1); } E.wait = 8;
   };
   return E;

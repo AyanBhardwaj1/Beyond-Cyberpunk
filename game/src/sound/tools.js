@@ -1,6 +1,6 @@
 // The gadgets. Events: gear { id, kind, p, ... } as listed at the top of each file in src/gear. Every tone is taken from the chord of the moment.
 // HEARS lists the tools covered here; src/gear keeps its own stand-in sounds quiet for those.
-import { clamp } from '../../engine/math.js';
+import { clamp } from '../engine/math.js';
 export const HEARS = { ring: true, lure: true, snare: true, kite: true };
 export function createTools(W, M, mus, rig) {
   const { ctx, bus } = M, K = mus.K, now = () => ctx.currentTime, vary = (a = .05) => 1+(Math.random()-.5)*2*a, X = { heard: {}, wire: false }, C = rig.chime, hum = rig.hum, pan = p => p ? M.spot(p, 12)[0]*.6 : 0, no = () => { M.shot('tick', { gain: .26, rate: .6 }); M.shot('tick', { gain: .20, rate: .5, at: now()+.07 }); };

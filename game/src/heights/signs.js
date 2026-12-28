@@ -18,7 +18,7 @@ if(kind==0){ // SELLA TIDE: her hair is the tide
 else if(kind==1){ // NIGHTMILK: a moth, a thin moon, a cup
  float w=sz.x,hh=w*1.5;vec2 u=vec2(q.x,(p.y-(sz.y-hh)*.72)/hh);float beat=.70+.30*cos(T*2.1+.6*sin(T*.7)),wing=step(.445,u.y);vec2 f=vec2(.5+(u.x-.5)/mix(1.,beat,wing*smoothstep(.02,.10,abs(u.x-.5))),u.y+.010*sin(T*2.1)*wing);
  float A=on(pic(1,0,f),s),L=on(pic(1,1,f),s);vec3 cream=vec3(1.,.90,.74);c=A*mix(mix(t,cream,.55)*(.40+.55*smoothstep(.95,.5,u.y)),cream*1.5,1.-wing)*(.55+.45*beat);c=mix(c,vec3(.02),L*.9*wing)+L*(1.-wing)*cream;c+=vec3(1.,.55,.18)*L*.30*wing;
- float thread=smoothstep(.02,.0,abs(u.x-.485))*step(.10,u.y)*step(u.y,.21);c+=cream*thread*1.4*step(.5,fract(u.y*30.+T*3.));float r=length((u-vec2(.5,.30))*vec2(1.,1.5));c+=t*.10*exp(-r*5.)+t*.012;}
+ float thread=smoothstep(.02,.0,abs(u.x-.485))*step(.10,u.y)*step(u.y,.21);c+=cream*thread*1.4*step(.5,fract(u.y*30.+T*3.));float r=length((u-vec2(.5,.30))*vec2(1.,1.5));c+=t*.05*exp(-r*5.)+t*.008;}
 else if(kind==2){ // EEL COUNTER: it winds up the wall and never arrives
  float n=max(1.,floor(sz.y/(sz.x*1.5)+.5));vec2 u=vec2(q.x+sin(q.y*sz.y*.21-T*1.4)*.035,fract(q.y*n));float A=pic(3,0,u),L=pic(3,1,u);float in_=on(A,s);c=t*in_*(.35+.9*(1.-smoothstep(.5,.85,A)))+mix(t,vec3(1.),.6)*on(L,s)*1.6;float up=fract(q.y*1.3-T*.16);c*=.55+.9*smoothstep(.75,1.,up);c+=t*.010;}
 else if(kind==3){ // MERIDIAN LIFT: a turning globe of thin lines, and one car that goes straight up through it

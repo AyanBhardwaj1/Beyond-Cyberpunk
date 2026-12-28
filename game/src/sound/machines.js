@@ -1,5 +1,5 @@
 // Meridian's machines: servos, clamps and iron, never a breath. Events: machine { kind, what, k, p, actor }.
-import { clamp } from '../../engine/math.js';
+import { clamp } from '../engine/math.js';
 const SIZE = { warden: 1, needle: 1.15, mule: .72, cradle: .5, conductor: 1 };
 export function createMachines(W, M, mus, rig) {
   const { ctx } = M, K = mus.K, vary = (a = .05) => 1+(Math.random()-.5)*2*a, now = () => ctx.currentTime, X = { heard: {} }, side = p => p ? M.spot(p)[0]*.6 : 0;

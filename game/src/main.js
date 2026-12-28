@@ -18,7 +18,7 @@ for (const n of ['heights', 'life', 'folk', 'foes', 'gear', 'skiff', 'world', 's
 const paint = () => W.ui?.loading?.();      // gives the browser one frame, so that the loading screen can say what comes next
 async function boot() {
   const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; for (const l of ['city/ward', 'cast/cast']) load.ahead(`./assets/${l}.json`); W.post = createPost(G);
-  { const d = Math.min(devicePixelRatio || 1, 2); W.stats.scale = Math.min(1, Math.sqrt(1.5e6/(innerWidth*innerHeight*d*d))); }      // start near the pixel budget, then adapt
+  W.stats.scale = budget();      // start near the pixel budget, then adapt
   W.input = createInput(canvas, { onClick: () => W.emit('click'), playing: () => W.state === 'play', onLock: l => W.emit('lock', l) }); W.ui = createUI(W); W.light = createLight(W);
   await paint(); W.figures = await createFigures(W, load); await paint(); W.city = await createCity(W, load); await paint(); W.fx = await createFx(W, load); await paint(); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); await extras(load); W.unused = load.drop(); W.ready = true; W.emit('ready');
   if (!window.__manual) requestAnimationFrame(tick);
@@ -28,6 +28,8 @@ async function extras(load) {
   const parts = { heights: import('./heights/heights.js'), life: import('./life/life.js'), folk: import('./folk/folk.js'), foes: import('./foes/foes.js'), gear: import('./gear/gear.js'), skiff: import('./skiff/skiff.js'), world: import('./world/world.js'), story: import('./story/story.js') }; for (const n in parts) parts[n].catch(() => {}); 
   for (const n in parts) { await paint(); try { W[n] = await (await parts[n])['create'+n[0].toUpperCase()+n.slice(1)](W, load); } catch (e) { console.warn(`${n} is not running: ${e.message}`); } }
 }
+// the share of the screen's own pixels that makes about 1.5 million, which is what an M1 Air is asked for
+const budget = () => { const d = Math.min(devicePixelRatio || 1, 2); return Math.min(1, Math.sqrt(1.5e6/(innerWidth*innerHeight*d*d))); };
 export function size() { const q = W.stats.scale, d = Math.min(devicePixelRatio || 1, 2), w = Math.max(320, Math.round(innerWidth*d*q)), h = Math.max(180, Math.round(innerHeight*d*q)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; W.post.resize(w, h, 4); } }
 // one simulation step. hit-stop sets W.freeze (seconds), slow motion sets W.slow (1 = normal)
 export function step(real) {
@@ -43,6 +45,6 @@ export function render() {
 let last = 0, acc = 16; const seen = new Set(); function tick(t) { requestAnimationFrame(tick); try { frame(t); } catch (e) { if (!seen.has(e.message)) { seen.add(e.message); console.error(e); } } }
 function frame(t) { const real = clamp((t-last)/1000, .001, .05); last = t; const t0 = performance.now(); step(real); render(); acc += (real*1000-acc)*.05; W.stats.fps = 1000/acc; W.stats.ms = performance.now()-t0; autoScale(real); }
 // keep 60 fps by trading resolution, in small steps
-let calm = 0, cap = 1, hold = 0, wait = 45; function autoScale(real) { if (W.settings.scale) { W.stats.scale = W.settings.scale; return; } calm += real; hold -= real; if (calm < 1.2) return; const s = W.stats; if (s.fps < 54 && s.scale > .45) { if (hold <= 0) wait = Math.min(600, wait*2); cap = s.scale*.95; hold = wait; s.scale = Math.max(.45, s.scale*.9); calm = 0; } else if (s.fps > 59 && s.ms < 7 && calm > 5) { const n = Math.min(hold > 0 ? cap : 1, s.scale*1.06); if (n > s.scale*1.015) { s.scale = n; calm = 0; } } }
+let calm = 0, cap = 1, hold = 0, wait = 45; function autoScale(real) { if (W.settings.scale) { W.stats.scale = Math.max(.35, Math.min(1, budget()*W.settings.scale)); return; } calm += real; hold -= real; if (calm < 1.2) return; const s = W.stats, P = W.post; if (s.fps < 54 && P?.save?.()) calm = 0; else if (s.fps < 54 && s.scale > .45) { if (hold <= 0) wait = Math.min(600, wait*2); cap = s.scale*.95; hold = wait; s.scale = Math.max(.45, s.scale*.9); calm = 0; } else if (s.fps > 59 && s.ms < 7 && calm > 5) { if (P?.treat?.()) { calm = 0; return; } const n = Math.min(hold > 0 ? cap : 1, s.scale*1.06); if (n > s.scale*1.015) { s.scale = n; calm = 0; } } }
 window.game = { W, step, render, run(n, dt = 1/60) { for (let i = 0; i < n; i++) step(dt); render(); }, press: a => W.input.virtual.add(a), release: a => W.input.virtual.delete(a), tap(a) { W.input.virtual.add(a); step(1/60); W.input.virtual.delete(a); step(1/60); }, move(x, z) { W.input.virtualMove = x === null ? null : [x, z]; } };
 boot().catch(e => { console.error(e); W.ui?.fail ? W.ui.fail(e) : document.body.append(Object.assign(document.createElement('p'), { textContent: e.message, style: 'position:fixed;inset:auto 24px 24px;color:#fff' })); });

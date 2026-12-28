@@ -1,7 +1,7 @@
 // Everything that flies, rolls or floats past, and the Lark under him.
 // The five that matter most to the ear right now each get a voice: an engine, a tone in the key of the score, a bend in pitch as they pass.
 // Read, never written: W.life.trams / air / boats, machines among W.actors, W.gear.kite and lure, W.skiff { p, v, on, boost, brake, scrape }.
-import { clamp, damp, smooth } from '../../engine/math.js';
+import { clamp, damp, smooth } from '../engine/math.js';
 const KIND = {                       // loop, its speed, metres at half loudness, loudness, top, tone (midi, 0 = none), its share, furthest metre
   lifter: ['fan', .68, 17, .85, 1500, 33, .30, 130], hopper: ['fan', 1.45, 9, .42, 3200, 45, .16, 75], drone: ['fan', 3.4, 5, .30, 8000, 0, 0, 42], skiff: ['fan', 1.85, 11, .46, 4200, 50, .22, 90],
   tram: ['roll', 1, 10, 1.05, 5200, 38, .24, 80], barge: ['putt', .82, 8, .75, 1500, 0, 0, 55], boat: ['putt', 1.3, 6, .48, 2400, 0, 0, 45], warden: ['fan', 1.12, 10, .70, 3600, 47, .26, 75], cradle: ['roll', .42, 16, .8, 900, 26, .45, 90], mule: ['lamp', .55, 10, .75, 1700, 33, .40, 65], needle: ['lamp', 1.35, 8, .45, 3800, 52, .26, 60], machine: ['lamp', .8, 8, .55, 2400, 38, .30, 60], kite: ['fan', 4.3, 4, .34, 9000, 0, 0, 70], lure: ['lamp', 1.6, 5, .40, 3000, 64, .30, 30] };
@@ -35,7 +35,8 @@ export function createMovers(W, M, mus, rig, drama) {
     boost() { if (!M.gate('lboost', .25)) return; M.shot('launch', { gain: .55, rate: 1.05, wet: .4 }); rig.hum(K.near(45), K.near(57), .5, .10, { up: .08, open: 7 }); }, near(e) { if (M.gate('lnear', .12)) M.shot('swing2', { gain: .6, rate: 1.25*vary(.1), pan: near(e.p), wet: .15 }); }, step() { M.shot('fold', { gain: .3, rate: .85 }); }, nospace() { M.shot('tick', { gain: .3, rate: .6 }); M.shot('tick', { gain: .22, rate: .5, at: now()+.08 }); }, bump(e) { if (!M.gate('lbump', .2)) return; const k = clamp((e.speed ?? 10)/28, .3, 1); M.shot('clamp', { gain: .8*k, rate: .7, wet: .4 }); M.shot('iron1', { gain: .5*k, rate: .8, wet: .4 }); },
     load() { M.shot('clamp', { gain: .5, rate: 1.1, wet: .3 }); M.shot('exhale', { gain: .5, rate: .95, at: now()+.1 }); rig.hum(K.near(57), K.near(62), .9, .05, { a: .15, up: .4, open: 3, wet: .6 }); }, unload(e) { M.shot('fold', { p: e.p, gain: .5, rate: .8, wet: .3 }); }, tow() { M.shot('dash1', { gain: .5, rate: .9, wet: .3 }); M.shot('clamp', { gain: .45, rate: 1.5, at: now()+.12, wet: .4 }); }, scan() { M.shot('wave', { gain: .5, rate: 1.4, hp: 250, wet: .6 }); rig.chime(2, .16, -.3, .1); rig.chime(5, .16, .3, .22); },
     home() { rig.hum(K.near(50), K.near(62), 1, .05, { a: .1, up: .4, open: 3, wet: .8 }); }, scrape() { if (M.gate('lscr', .3)) M.shot('clamp', { gain: .4, rate: 1.3, wet: .2 }); }, light() { M.shot('ignite0', { gain: .4, wet: .3 }); }, cable() { M.shot('dash1', { gain: .35, rate: 1.4 }); } };
-  X.on.skiff = e => (SK[e.kind] ?? (() => { if (M.gate('lx', .2)) M.shot('servo', { gain: .16, rate: 1.3 }); }))(e); X.on.tram = e => { const p = e.p; if (p) ding(p, 1, e.kind !== 'go'); };
+  X.on.skiff = e => (SK[e.kind] ?? (() => { if (M.gate('lx', .2)) M.shot('servo', { gain: .16, rate: 1.3 }); }))(e); X.on.bell = e => { if (!M.gate('cart', .4)) return; for (let i = 0; i < 2; i++) M.shot('gong', { p: e.p, ref: 7, gain: .34-.08*i, rate: K.hz(K.near(88-3*i))/1175, at: now()+i*.13, wet: .3 }); };       // a handcart, and he is in its way
+  X.on.tram = e => { const p = e.p; if (p) ding(p, 1, e.kind !== 'go'); };
 
   X.update = (dt, G) => {
     if (!G.playing) { if (seats.length) for (const s of [...seats]) leave(s); lgk.to(0, .08); return; } lark(dt);

@@ -1,6 +1,6 @@
 // The people of the ward: a murmur that is nobody's words, louder with every head, and what they do when he comes past.
 // Read: W.folk.around, .fear, .busker { p, on }; W.life.crowd.n; civilians among W.actors when there is nothing better. Event: crowd { kind, p, n }.
-import { clamp, damp, smooth } from '../../engine/math.js';
+import { clamp, damp, smooth } from '../engine/math.js';
 export function createCrowd(W, M, mus) {
   const { ctx, bus } = M, K = mus.K, X = { n: 0, fear: 0, on: {} }, f = M.filt('lowpass', 2600, .5), fk = M.knob(f.frequency), hp = M.filt('highpass', 270, .6), g = M.gain(0), gk = M.knob(g.gain, 0), s = M.loop('murmur'), rk = M.knob(s.playbackRate, 1), w = M.gain(.35), vary = (a = .05) => 1+(Math.random()-.5)*2*a; M.chain(s, f, hp, g, bus.world); g.connect(w); w.connect(bus.wet);
   // a second room of the same voices, slower and further off, so that nobody recognises the loop

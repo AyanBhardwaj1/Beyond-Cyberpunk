@@ -4,7 +4,7 @@
 //   plain   0  nothing special
 //   skin    1  soft light that bleeds a little red past the edge of shadow, an oily sheen
 //   cloth   2  soft falloff and a dusty edge in its own colour. Also: wrap, stitching, top, bottom, accent
-//   suit    3  flight suit, rubber, soles: a fine ripstop weave up close, a thin clear skin that catches lamps
+//   suit    3  flight suit, rubber, soles: a fine weave of hexagons, 7 mm wide, up close, a thin clear skin that catches lamps
 //   gloss   4  leather, porcelain: a coloured base under a clear coat
 //   metal   5
 //   glass   6  black visor: mirrors the lamps and a hint of lit windows
@@ -19,23 +19,23 @@ const KINDS = [['light', null], ['skin', /skin|lip|face/], ['hair', /hair|brow|l
 const ID = { plain: 0, skin: 1, cloth: 2, suit: 3, gloss: 4, metal: 5, glass: 6, hair: 7, eye: 8, light: 9 }, FAST = 1.006, CROWD = 6, SPOTS = 8;      // the last three are shared with engine/post.js
 const kindOf = p => ID[p.kind] ?? ((p.emit ?? [0]).some(x => x > 0) ? 9 : ID[KINDS.find(([, re]) => re?.test(p.name ?? ''))?.[0]] ?? 0);
 const VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=5) in float A;layout(location=2) in uvec4 M;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;uniform mat4 bones[40];uniform float kinds[16];
-out vec3 wp,n,rp,rn,strand;out float shut;flat out int mat,kind;
+out vec3 wp,rp,rn,strand;centroid out vec3 n;out float shut;flat out int mat,kind;
 void main(){mat4 m=bones[B.x]*K.x+bones[B.y]*K.y+bones[B.z]*K.z+bones[B.w]*K.w;vec4 w=m*vec4(P,1.);wp=w.xyz;n=mat3(m)*N;rp=P;rn=N;shut=A;mat=int(M.x)&15;kind=int(kinds[mat]+.5);strand=kind==7?mat3(m)*(vec3(P.x*1.5,-.55,-1.)-N*dot(vec3(P.x*1.5,-.55,-1.),N)):vec3(0.);gl_Position=vp*w;}`;
 const FS = `${LIGHT}
-in vec3 wp,n,rp,rn,strand;in float shut;flat in int mat,kind;uniform vec4 pal[16];uniform vec4 glow[16];uniform float flash,seams,moving,edge;out vec4 o;
+in vec3 wp,rp,rn,strand;centroid in vec3 n;in float shut;flat in int mat,kind;uniform vec4 pal[16];uniform vec4 glow[16];uniform float flash,seams,moving,edge;out vec4 o;
 float hash(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
 float wave(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 float sheen2(vec3 T,vec3 H,float e){float d=dot(T,H);return pow(max(1.-d*d,0.),e*.5)*smoothstep(-1.,0.,d);}
 void main(){vec3 N=normalize(n),V=normalize(eye-wp);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec4 a=pal[mat],g=glow[mat];vec3 alb=a.rgb;float rough=a.a,metal=g.a,nv=max(dot(N,V),0.),dist=distance(eye,wp);
 // detail in the surface itself, only while the eye can resolve it
-float fine=0.,fw=length(fwidth(rp));if(kind==3||kind==2){float f=smoothstep(.0045,.0012,fw);if(f>0.){vec3 b=abs(normalize(rn));vec2 q=b.x>b.y&&b.x>b.z?rp.zy:b.y>b.z?rp.xz:rp.xy;if(kind==3){vec2 w=abs(fract(q*vec2(150.,150.)+vec2(0.,.5*floor(q.x*150.)))-.5);fine=f*(smoothstep(.36,.5,max(w.x,w.y))-.25);rough=clamp(rough+fine*.16,.05,1.);alb*=1.+.5*fine;}
+float fine=0.,fw=length(fwidth(rp));if(kind==3||kind==2){float f=smoothstep(.0045,.0012,fw);if(f>0.){vec3 b=abs(normalize(rn));vec2 q=b.x>b.y&&b.x>b.z?rp.zy:b.y>b.z?rp.xz:rp.xy;if(kind==3){const vec2 R=vec2(1.,1.7320508);q*=150.;vec2 x=mod(q,R)-R*.5,y=mod(q-R*.5,R)-R*.5;x=abs(dot(x,x)<dot(y,y)?x:y);fine=f*(smoothstep(.36,.5,max(x.x,dot(x,vec2(.5,.8660254))))-.25);rough=clamp(rough+fine*.16,.05,1.);alb*=1.+.5*fine;}
 else{fine=f*(wave(q*vec2(420.,420.))+.6*sin(q.x*1500.)*sin(q.y*1500.)-.5);alb*=1.+.22*fine;}}}
 if(kind==2||kind==1)alb*=.90+.20*wave(rp.xy*31.+rp.z*17.);
 // a highlight never gets smaller than the bend of the surface inside one pixel, so nothing glitters
 vec3 nx=dFdx(N),ny=dFdy(N);float bend=min(.5*(dot(nx,nx)+dot(ny,ny)),.20);rough=sqrt(sqrt(min(rough*rough*rough*rough+bend,1.)));
 // a line of light thinner than a pixel or two burns less, or every step of its edge would be full white
 if(kind==9){vec3 c=g.rgb*seams*(.55+.45*nv)*mix(1.,.30,smoothstep(.0010,.0085,fw));c+=ambient(N)*.04;c*=1.+flash*2.;o=vec4(fogged(c,wp),1.+moving);return;}
-float ao=clamp(shut,0.,1.),occ=mix(1.,ao,.55),grz=pow(1.-nv,4.);vec3 S=kind==7?normalize(strand+vec3(1e-4)):vec3(0.),back=vec3(0.),c;float str=kind==7?wave(vec2(atan(rp.x,rp.z+.02)*46.,rp.y*9.))-.5:0.;
+float ao=clamp(shut,0.,1.),occ=mix(1.,ao,.55),grz=pow(1.-max(nv,.08),2.6);vec3 S=kind==7?normalize(strand+vec3(1e-4)):vec3(0.),back=vec3(0.),c;float str=kind==7?wave(vec2(atan(rp.x,rp.z+.02)*46.,rp.y*9.))-.5:0.;
 // soft light
 vec3 E=ambient(N);if(kind==1)E=mix(E,ambient(normalize(N+V*.6)),vec3(.45,.2,.12));c=alb*(1.-metal)*E*ao;
 c+=glossy(N,V,alb,kind==7?.55:rough,metal)*(kind==2?.35:kind==7?.5:1.)*ao;
@@ -93,7 +93,7 @@ export async function createFigures(W, load) {
   F.draw = (vp, actors) => {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); own.vp = vp; const t = F.stats; t.draws = t.tris = 0; const px = .5*W.G.canvas.height/Math.tan((W.cam.fov ?? 1)/2), e = W.cam.p; gather(vp, actors);
     for (const a of actors) { if (a.hidden || a.faded > .98 || !seen(vp, a.p[0], a.p[1]+(a.h ?? 1.8)*.5, a.p[2], reach(a))) continue; const m = F.meshOf(a); if (!m || m.count === 0) continue; F.palette(a); own.bones = F.matrices(a); own.pal = a.pal; own.glow = a.glow; own.kinds = a.kinds; own.flash = a.flash ?? 0; own.seams = a.seams ?? 1;
-      const d = Math.max(.5, Math.hypot(a.p[0]-e[0], a.p[1]+1-e[1], a.p[2]-e[2])), k = a.swift*px/d; own.moving = k < .35 ? 0 : (FAST-1)*Math.min(1, (k-.35)/.9); own.edge = a === W.hero ? 1.25 : .75;
+      const d = Math.max(.5, Math.hypot(a.p[0]-e[0], a.p[1]+1-e[1], a.p[2]-e[2])), k = a.swift*px/d; own.moving = k < .35 ? 0 : (FAST-1)*Math.min(1, (k-.35)/.9); own.edge = a === W.hero ? 1.7 : .8;
       focus[0] = a.p[0]; focus[1] = a.p[1]+1; focus[2] = a.p[2]; G.use(prog, W.light.uniforms(focus)); G.set(prog, own); const thin = a.faded > .02; if (thin) { gl.enable(gl.SAMPLE_COVERAGE); gl.sampleCoverage(1-a.faded, false); } m.draw(); if (thin) gl.disable(gl.SAMPLE_COVERAGE); t.draws++; t.tris += m.count/3; } };
   F.drawDepth = (vp, actors) => { cast.vp = vp; for (const a of actors) { if (a.hidden) continue; cast.bones = F.matrices(a); const m = F.meshOf(a); if (!m) continue; G.use(depth, cast); m.draw(); } };
   return F;

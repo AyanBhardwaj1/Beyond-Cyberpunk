@@ -127,16 +127,17 @@ export function createPlayer(W, C) {
   const from = [0, 0, 0], smooth = x => { x = clamp(x); return x*x*(3-2*x); };
   C.canGrab = H => H.grounded && !air.c && !C.crate && !(H.act && !H.act.free) && !W.story?.X?.cast?.carried ? (c => c && C.pick(H, 14) ? c : null)(W.city.crate?.find?.(H.p, H.yaw, 1.9)) : null;      // E also lifts people and opens things, so only with somebody to throw at
   const grab = H => { if (!C.canGrab(H)) return false; const c = W.city.crate?.take?.(H.p, H.yaw, 1.9); if (!c) return false; C.crate = c; const b = c.box?.c; from[0] = b ? b[0] : H.p[0]+Math.sin(H.yaw)*.8; from[1] = b ? b[1] : H.p[1]+.5; from[2] = b ? b[2] : H.p[2]+Math.cos(H.yaw)*.8; H.yaw = Math.atan2(from[0]-H.p[0], from[2]-H.p[2]); begin(H, MOVES.crate_lift, C.pick(H, 14)); return true; };
-  const carry = (H, a, dt) => {                                                    // between the palms, whatever the pose does
-    const c = C.crate, l = H.hands?.[0], r = H.hands?.[1], k = a?.move === MOVES.crate_lift ? clamp(1-a.left/a.wind) : 1, f = .72*(1-k)+.12, s = smooth(k/.5), g = smooth((k-.4)/.6), p = air.p;      // from where it stood, up in front of him, into the hands
-    p[0] = lerp(from[0], H.p[0]+Math.sin(H.yaw)*f, s); p[1] = lerp(from[1], H.p[1]+.5+1.75*smooth(k), s); p[2] = lerp(from[2], H.p[2]+Math.cos(H.yaw)*f, s);
-    if (l && r && Number.isFinite(l[0]+r[0])) { p[0] = lerp(p[0], (l[0]+r[0])/2, g); p[1] = lerp(p[1], (l[1]+r[1])/2+.22, g); p[2] = lerp(p[2], (l[2]+r[2])/2, g); }
-    air.yaw = H.yaw; W.city.crate.move?.(c, p, air.yaw, 0); };
+  // it stays where it stands until his hands close on its sides, rises with them and rests on his palms overhead
+  const hold = [0, 0, 0]; C.carry = H => {
+    const c = C.crate, a = H.act, b = H.body, p = air.p; if (!c || !a) return; const tall = c.box?.h?.[1] ?? .4, sn = Math.sin(H.yaw), cs = Math.cos(H.yaw); let x = 0, y = 1.2, z = .5;
+    if (b) { b.evaluate(); const l = b.index.handL*3, r = b.index.handR*3, w = b.wp; x = (w[l]+w[r])/2; y = (w[l+1]+w[r+1])/2; z = (w[l+2]+w[r+2])/2; }
+    const up = smooth((y-.8)/.7); z += .14*(1-up); y += up*(tall+.10); hold[0] = H.p[0]+x*cs+z*sn; hold[1] = H.p[1]+y; hold[2] = H.p[2]-x*sn+z*cs;
+    const w = a.move === MOVES.crate_lift ? smooth((a.t-a.wind*.8)/.14) : 1; for (let i = 0; i < 3; i++) p[i] = lerp(from[i], hold[i], w); air.yaw = H.yaw; W.city.crate.move?.(c, p, air.yaw, 0); };
   C.hurl = (H, t, a) => {                                                          // flat and hard, arriving where the target will be
     const c = C.crate, p = air.p, v = air.v; if (!c) return; C.crate = null; const x = (t ? t.p[0]+t.v[0]*.25 : H.p[0]+a.dx*9)-p[0], y = (t ? t.p[1]+1 : H.p[1]+.3)-p[1], z = (t ? t.p[2]+t.v[2]*.25 : H.p[2]+a.dz*9)-p[2], d = Math.hypot(x, z) || 1, secs = Math.max(.12, d/19);
     v[0] = x/secs; v[2] = z/secs; v[1] = y/secs+7*secs; air.c = c; air.t = 0; air.spin = 0; H.shake?.(.12, [v[0]/20, 0, v[2]/20]); W.emit('swish', { p, kind: 'throw' }); };
   C.updateCrate = (H, dt) => {
-    if (C.crate) { const m = H.act?.move; if (m === MOVES.crate_lift || m === MOVES.crate_hurl) carry(H, H.act, dt); else { one[0] = one[1] = one[2] = 0; let_go(C.crate, air.p, one); } }
+    if (C.crate) { const m = H.act?.move; if (m !== MOVES.crate_lift && m !== MOVES.crate_hurl) { one[0] = one[1] = one[2] = 0; let_go(C.crate, air.p, one); } }
     const c = air.c, p = air.p, v = air.v; if (!c) return; air.t += dt; v[1] -= 14*dt; air.spin += dt*7; const l = Math.hypot(v[0], v[1], v[2]) || 1, d = air.d; d[0] = v[0]/l; d[1] = v[1]/l; d[2] = v[2]/l; let end = air.t > 3;
     for (const e of W.actors) { if (e.team !== 'choir' || e.dead) continue; const x = e.p[0]-p[0], z = e.p[2]-p[2], y = p[1]-e.p[1]; if (x*x+z*z > .72*.72 || y < -.2 || y > (e.h ?? 1.8)+.4) continue; const m = MOVES.crate_hurl, h = Math.hypot(d[0], d[2]) || 1; C.strike(H, e, { move: m.name, damage: m.damage, push: m.push, lift: m.lift, stun: m.stun, kind: m.kind, effect: m.effect, quiet: true }, d[0]/h, d[2]/h); end = true; break; }
     const q = end ? null : W.city.solid.ray(p, d, l*dt+.35); if (q) { end = true; p[0] = q.p[0]; p[1] = q.p[1]; p[2] = q.p[2]; } else if (!end) { p[0] += v[0]*dt; p[1] += v[1]*dt; p[2] += v[2]*dt; }

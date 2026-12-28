@@ -50,7 +50,7 @@ export function createStage(W, R, bake, kit) {
   const tilts = [0, 0, 0], frameOf = (t, o) => { const [x, y, z] = t ?? tilts, cx = cos(x), sx = sin(x), cy = cos(y), sy = sin(y), cz = cos(z), sz = sin(z); o[0] = cy*cz+sy*sx*sz; o[1] = -cy*sz+sy*sx*cz; o[2] = sy*cx; o[4] = cx*sz; o[5] = cx*cz; o[6] = -sx; o[8] = -sy*cz+cy*sx*sz; o[9] = sy*sz+cy*sx*cz; o[10] = cy*cx; };
   const mid = [0, 0, 0], tiltFor = (f, s) => { const a = s === 'M' ? f.layer.L : f.layer[s]; return (a && a.w > .4 ? a.c.tilt?.[s] : null) ?? f.clip.tilt?.[s] ?? null; };
   // ---- everything about one person into the row. dist picks the level of detail
-  S.put = (f, row, lod) => {
+  S.put = (f, row, lod, cast) => {
     const O = R.rows, o = row*STRIDE, c = f.clip, s = f.size, cy = cos(f.yaw)*s, sy = sin(f.yaw)*s, [px, py, pz] = f.p; table(c, f.u, T);
     if (f.old) { table(f.old, f.ou, T2); const k = f.mix*f.mix*(3-2*f.mix); for (let q = 0; q < FULL; q++) T[q] = T2[q]+(T[q]-T2[q])*k; }
     const l = f.layer.L, r = f.layer.R; if (l) { if (l.under) arm(l.under, 0); arm(l, 0); } if (r) { if (r.under) arm(r.under, 1); arm(r, 1); }
@@ -66,7 +66,8 @@ export function createStage(W, R, bake, kit) {
     O.set(f.colours, o+COLOUR); const L = f.light, n = L.now; O[o+SKY] = n[0]; O[o+SKY+1] = n[1]; O[o+SKY+2] = n[2]; O[o+SKY+3] = n[3]; O[o+LAMP] = n[4]; O[o+LAMP+1] = n[5]; O[o+LAMP+2] = n[6]; O[o+LAMP+3] = n[7]; O[o+LEAN] = n[8]; O[o+LEAN+1] = n[9]; O[o+LEAN+2] = n[10]; O[o+MISC] = f.seed; O[o+MISC+1] = f.wet; O[o+MISC+2] = f.screen; O[o+MISC+3] = f.fade;
     for (let i = 0; i < 2; i++) { const q = o+SPOT+i*8, w = L.lamp[i], k = w ? w.power*w.gain*L.k[i] : 0; O[q+3] = k > .001 ? w.r : 0; if (k > .001) { O[q] = w.p[0]; O[q+1] = w.p[1]; O[q+2] = w.p[2]; O[q+4] = w.color[0]*k; O[q+5] = w.color[1]*k; O[q+6] = w.color[2]*k; } }
     for (const x of f.pieces) R.add(row, x[min(lod, x.length-1)]); if (f.hands) for (const k of ['L', 'R']) { const x = f.hands[k][grips(H[k]) || k === 'R' && H.B === 'cart' ? 1 : 0]; if (x) R.add(row, x[min(lod, x.length-1)]); } for (const k in H) if (H[k]) { const t = things[H[k]]; if (t) { if (lod > 0 && t.length === 2 && lod > 1) continue; R.add(row, t[min(lod, t.length-1)]); } }
-    const w = f.low ? .42 : .30; R.shade(px+L.sx*.55, py+.012, pz+L.sz*.55, (f.low ? .55 : .62)*min(1, f.fade), abs(L.sx)+abs(L.sz) > .01 ? L.sx*.55+Math.sign(L.sx || 1)*w*abs(L.sx)/(hypot(L.sx, L.sz)) : w, abs(L.sx)+abs(L.sz) > .01 ? L.sz*.55+Math.sign(L.sz || 1)*w*abs(L.sz)/(hypot(L.sx, L.sz)) : 0, w);
+    if (cast) { for (const x of f.pieces) R.cast(row, x[x.length-1]); if (H.R === 'umbrella') R.cast(row, things.umbrella[things.umbrella.length-1]); }
+    const w = f.low ? .42 : .30; R.shade(px+L.sx*.55, py+.012, pz+L.sz*.55, (f.low ? .74 : .88)*min(1, f.fade), abs(L.sx)+abs(L.sz) > .01 ? L.sx*.55+Math.sign(L.sx || 1)*w*abs(L.sx)/(hypot(L.sx, L.sz)) : w, abs(L.sx)+abs(L.sz) > .01 ? L.sz*.55+Math.sign(L.sz || 1)*w*abs(L.sz)/(hypot(L.sx, L.sz)) : 0, w);
   };
   // a thing that stands by itself: a stool, a table, a ladder. Only its first bone is used
   S.stand = (f, row, lod) => { const O = R.rows, o = row*STRIDE, c = cos(f.yaw)*f.size, s = sin(f.yaw)*f.size; O.fill(0, o, o+12); O[o] = c; O[o+2] = s; O[o+3] = f.p[0]; O[o+5] = f.size; O[o+7] = f.p[1]; O[o+8] = -s; O[o+10] = c; O[o+11] = f.p[2]; O.set(f.colours, o+COLOUR); const L = f.light, n = L.now; O[o+SKY] = n[0]; O[o+SKY+1] = n[1]; O[o+SKY+2] = n[2]; O[o+SKY+3] = n[3]; O[o+LAMP] = n[4]; O[o+LAMP+1] = n[5]; O[o+LAMP+2] = n[6]; O[o+LAMP+3] = n[7]; O[o+LEAN] = n[8]; O[o+LEAN+1] = n[9]; O[o+LEAN+2] = n[10]; O[o+MISC] = f.seed; O[o+MISC+1] = f.wet; O[o+MISC+2] = 1; O[o+MISC+3] = f.fade;

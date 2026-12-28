@@ -5,10 +5,11 @@ export const SEA = -4.48;                      // level of the drawn water, .12 
 export const TINT = `
 vec3 fogTint(vec3 d){float a=exp(-abs(d.y+.01)*6.5),g=.72+.28*dot(normalize(d.xz+1e-5),vec2(.83,.56));return fogCol*mix(vec3(.50,.56,.64),vec3(1.10,1.02,.94),a)+vec3(.0125,.0070,.0030)*a*a*g;}
 `;
-// Drop-in fogged(): a thin haze everywhere, and a heavier layer that lies in the streets and thins out with height. Uses eye, fogCol, fogDen.
+// Drop-in fogged(): a thin haze everywhere, a little heavier in the streets. Uses eye, fogCol, fogDen. The haze band at 45 to 70 m, the low cloud from about 200 m and the
+// searchlights are not in here: haze.js lays them over the finished picture by depth, so every solid thing gets them without doing anything.
 export const FOG = `${TINT}
 float fogLay(float y){return y<0.?y:30.*(1.-exp(-y/30.));}
-float fogClear(vec3 p){float d=distance(p,eye),y=p.y-eye.y,l=abs(y)>.5?(fogLay(p.y)-fogLay(eye.y))/y:exp(-max(eye.y,0.)/30.);return exp(-d*fogDen*(.26+.74*l));}
+float fogClear(vec3 p){float d=distance(p,eye),y=p.y-eye.y,l=abs(y)>.5?(fogLay(p.y)-fogLay(eye.y))/y:exp(-max(eye.y,0.)/30.);return exp(-d*fogDen*(.24+.50*l));}
 vec3 fogged(vec3 c,vec3 p){return mix(fogTint(normalize(p-eye)),c,fogClear(p));}
 `;
 // Where a direction lies in the painted sky: compass bearing across, height above the horizon upwards, with more room near the horizon

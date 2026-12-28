@@ -7,7 +7,7 @@
 import { LIGHT } from '../render/light.js';
 export const ROWS = 256, COLS = 96, STRIDE = COLS*4, COLOUR = 72*4, SKY = 88*4, LAMP = 89*4, LEAN = 90*4, MISC = 91*4, SPOT = 92*4;      // offsets in a row, in numbers
 export const GLOW = { HALO: 0, BEAM: 1, POOL: 2, STEAM: 3, FLAME: 4 }, FIXED = { dark: 16, wood: 17, steel: 18, paper: 19, brass: 20, rubber: 21, screen: 22, ember: 23, green: 24, clay: 25 };
-const T = 48, V = T*3, GW = 2048, MOST = 6144, MOSTS = 192, MOSTG = 160;
+const T = 48, V = T*3, GW = 2048, MOST = 6144, MOSTC = 640, MOSTS = 192, MOSTG = 160;
 const SKIN_VS = `layout(location=0) in uint it;uniform highp usampler2D geo;uniform highp sampler2D rows;uniform mat4 vp;
 float s8(uint u){return float(int(u<<24)>>24);}
 void bone(uint b,float w,int r,inout vec4 a,inout vec4 c,inout vec4 d){int x=int(b)*3;a+=w*texelFetch(rows,ivec2(x,r),0);c+=w*texelFetch(rows,ivec2(x+1,r),0);d+=w*texelFetch(rows,ivec2(x+2,r),0);}
@@ -31,7 +31,7 @@ vec3 alb=col.rgb;float rough=.82,metal=0.,sss=0.,thin=0.,dist=distance(eye,wp),n
 bool cloth=mat==2||mat==3||mat==4||mat==6||mat==14||mat==15;
 if(cloth){int pat=mat==2||mat==4?int(col.a+.5):0;if(pat>0){vec3 q=rp;float w=fwidth(rp.y)*60.;if(pat==1)alb*=mix(1.-.62*step(.5,fract(q.y*13.)),.69,smoothstep(.4,1.4,w));else if(pat==2){float a=step(.5,fract(q.y*15.)),b=step(.5,fract((abs(q.z)>abs(q.x)*.9?q.x:q.z)*15.));alb*=mix(1.-.34*a-.34*b,.66,smoothstep(.4,1.4,w));}else if(pat==3)alb*=rp.y>1.235?1.9:.8;else if(pat==4)alb+=.10*step(.90,fract(q.x*34.))*(1.-smoothstep(.3,.9,w));}
  if(nearby>0.){float a=nz(rp*24.),b=nz(rp*260.);alb*=mix(1.,.84+.18*a+.16*b,nearby);N=normalize(N+(vec3(nz(rp*41.),nz(rp*43.+7.),nz(rp*39.+3.))-.5)*.16*nearby);}}
-else if(mat==0||mat==9){rough=mat==9?.38:.50;sss=1.;}
+else if(mat==0||mat==9){rough=mat==9?.38:.50;sss=1.;alb=mix(vec3(dot(alb,vec3(.34,.56,.10))),alb,.80);}
 else if(mat==1){rough=.46;alb*=.75+.5*nz(vec3(rp.x*170.,rp.y*26.,rp.z*170.));}
 else if(mat==5||mat==13)rough=.42;else if(mat==7||mat==8)rough=.10;else if(mat==10||mat==18){rough=.34;metal=.8;}else if(mat==20){rough=.36;metal=.85;}else if(mat==11){rough=.34;thin=.5;}else if(mat==12)rough=.3;
 else if(mat==16||mat==21)rough=.40;else if(mat==17){rough=.66;alb*=.62+.62*nz(rp*vec3(60.,9.,60.));}else if(mat==19){rough=.8;thin=.25;}else if(mat==25)rough=.24;
@@ -41,14 +41,14 @@ float k=lm.w,j=length(ld),nv=max(dot(N,V),.02);vec3 R=reflect(-V,N),f0=mix(vec3(
 vec3 s=SOFT(N);if(sss>0.)s=mix(s,SOFT(normalize(N+vec3(0.,.35,0.)))*vec3(1.12,.98,.92),.5);c=(alb*(1.-metal*.8)*s+SOFT(R)*F*(1.-.5*rough)*1.3)*ao;
 float ml=max(dot(N,moonDir),0.);if(ml>0.){float seen=moonAt.w>0.?mix(sk.a,moonlit(wp,N),moonNear(wp)):sk.a;c+=brdf(N,V,moonDir,alb,rough,metal)*moonCol*seen*(.4+.6*ao);}
 for(int i=0;i<2;i++){vec4 P=texelFetch(rows,ivec2(92+i*2,row),0);if(P.w<=0.)continue;vec3 C=texelFetch(rows,ivec2(93+i*2,row),0).rgb,d=P.xyz-wp;float q=dot(d,d),r=P.w,f=clamp(1.-q*q/(r*r*r*r),0.,1.);if(f<=0.)continue;float e=inversesqrt(q);vec3 l=d*e;f=f*f/(q+.6);
- vec3 b=brdfW(N,V,l,alb,rough,metal,min(.12*e,.4));if(sss>0.)b+=alb/3.1416*vec3(.55,.16,.09)*max(0.,.35-abs(dot(N,l)-.05))*1.1;b+=alb/3.1416*thin*max(-dot(N,l),0.);if(mat==12)b+=vec3(.9)*pow(max(dot(V,l),0.),6.);c+=b*C*f*(.45+.55*ao);}
+ vec3 b=brdfW(N,V,l,alb,rough,metal,min(.12*e,.4));if(sss>0.)b+=alb/3.1416*vec3(.48,.21,.14)*max(0.,.35-abs(dot(N,l)-.05))*1.1;b+=alb/3.1416*thin*max(-dot(N,l),0.);if(mat==12)b+=vec3(.9)*pow(max(dot(V,l),0.),6.);c+=b*C*f*(.45+.55*ao);}
 if(mat==22)c=col.rgb*ms.z*(.5+.5*nv);else if(mat==23)c=col.rgb*(2.2+.9*sin(time*9.+rp.x*31.+ms.x*40.)*sin(time*5.3+rp.z*27.));
 o=vec4(fogged(c,wp),1.);}`;
 const DEPTH = `${SKIN_VS}
 void main(){uvec4 g;int r;vec3 p;vec4 a,c,d;skin(g,r,p,a,c,d);gl_Position=vp*vec4(dot(a,vec4(p,1.)),dot(c,vec4(p,1.)),dot(d,vec4(p,1.)),1.);}`;
 // the soft dark patch where somebody stands: a.xyz, strength; b: half axis along the ground (x, z), half width
 const SVS = `layout(location=0) in vec4 a;layout(location=1) in vec3 b;uniform mat4 vp;out vec2 q;out vec3 wp;flat out float k;void main(){q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.;k=a.w;float l=length(b.xy)+1e-4;vec2 s=vec2(-b.y,b.x)/l*b.z;wp=a.xyz+vec3(b.x*q.x+s.x*q.y,0.,b.y*q.x+s.y*q.y);gl_Position=vp*vec4(wp,1.);}`;
-const SFS = `in vec2 q;in vec3 wp;flat in float k;out vec4 o;void main(){float r=dot(q,q);if(r>1.)discard;float d=1.-k*(1.-r)*(1.-r);o=vec4(d,d,d,1.);}`;
+const SFS = `in vec2 q;in vec3 wp;flat in float k;out vec4 o;void main(){float r=dot(q,q);if(r>1.)discard;float d=1.-k*(.62*(1.-r)*(1.-r)+.38*(1.-smoothstep(0.,.42,r)));o=vec4(d,d,d,1.);}`;
 // light in the air. a: from, size. b: to, kind. c: colour, a number
 const GVS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;uniform mat4 vp;uniform vec3 eye,right,top;out vec2 q;out vec3 wp;flat out vec4 k;flat out int kind;
 void main(){vec2 s=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));q=s*2.-1.;k=c;kind=int(b.w+.5);vec3 p;
@@ -61,8 +61,8 @@ in vec2 q;in vec3 wp;flat in vec4 k;flat in int kind;out vec4 o;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
 void main(){float r=length(q),v=0.,a=0.;vec3 c=k.rgb;
 if(kind==0){if(r>1.)discard;v=pow(1.-r,3.)*.5+exp(-r*r*50.)*1.6;}else if(kind==1){float x=q.x*.5+.5;v=pow(1.-abs(q.y),1.6)*pow(1.-x,1.5);}else if(kind==2){if(r>1.)discard;v=pow(1.-r*r,2.);}
-else if(kind==3){if(r>1.)discard;float f=nz(q*1.7+vec2(k.a*9.,-k.a*3.))*.65+nz(q*4.1+k.a*17.)*.35;v=smoothstep(1.,.15,r)*smoothstep(.25,.75,f)*sin(clamp(k.a,0.,1.)*3.1416);a=v*.35;}
-else{float y=q.y*.5+.5,f=nz(vec2(q.x*2.2,y*2.4-time*3.4)+k.a*13.)*.7+nz(vec2(q.x*5.,y*5.-time*5.)+k.a*7.)*.3,e=1.-smoothstep(.0,.55-.42*y,abs(q.x)+(f-.5)*.5*y);v=e*smoothstep(1.,.35,y+(1.-f)*.45);c=mix(c*vec3(1.,.45,.2),c,smoothstep(.3,.95,v))*2.;}
+else if(kind==3){if(r>1.)discard;float f=nz(q*1.7+vec2(k.a*9.,-k.a*3.))*.65+nz(q*4.1+k.a*17.)*.35;v=(1.-smoothstep(.15,1.,r))*smoothstep(.25,.75,f)*sin(clamp(k.a,0.,1.)*3.1416);a=v*.35;}
+else{float y=q.y*.5+.5,f=nz(vec2(q.x*2.2,y*2.4-time*3.4)+k.a*13.)*.7+nz(vec2(q.x*5.,y*5.-time*5.)+k.a*7.)*.3,e=1.-smoothstep(.0,.55-.42*y,abs(q.x)+(f-.5)*.5*y);v=e*(1.-smoothstep(.35,1.,y+(1.-f)*.45));c=mix(c*vec3(1.,.45,.2),c,smoothstep(.3,.95,v))*2.;}
 float g=fogClear(wp);o=vec4(c*v*g,a*g);}`;
 
 export function createDraw(W) {
@@ -82,29 +82,32 @@ export function createDraw(W) {
     }
     const first = n; n += count; texels.push(out); return { first, count, tris: ni/3 };
   };
-  const ib = gl.createBuffer(), vao = gl.createVertexArray(), list = new Uint32Array(MOST), sb = gl.createBuffer(), svao = gl.createVertexArray(), shade = new Float32Array(MOSTS*7), gb = gl.createBuffer(), gvao = gl.createVertexArray(), glow = new Float32Array(MOSTG*12);
-  let k = 0, ns = 0, ng = 0, used = 0, rowTex = null;
+  const ib = gl.createBuffer(), vao = gl.createVertexArray(), list = new Uint32Array(MOST), cb = gl.createBuffer(), cvao = gl.createVertexArray(), casts = new Uint32Array(MOSTC), sb = gl.createBuffer(), svao = gl.createVertexArray(), shade = new Float32Array(MOSTS*7), gb = gl.createBuffer(), gvao = gl.createVertexArray(), glow = new Float32Array(MOSTG*12);
+  let k = 0, kc = 0, kd = 0, ns = 0, ng = 0, used = 0, rowTex = null;
   R.build = () => {
     const h = Math.ceil(n*V/GW), all = new Uint32Array(GW*h*4); let o = 0; for (const t of texels) { all.set(t, o); o += t.length; } texels = null; stats.bytes = all.byteLength; if (globalThis.__sim) R.proof = { geo: all, list, count: () => k };
     geo = G.tex(GW, h, { internal: gl.RGBA32UI, format: gl.RGBA_INTEGER, type: gl.UNSIGNED_INT, filter: gl.NEAREST, data: all }); rowTex = G.tex(COLS, ROWS, { internal: gl.RGBA32F, format: gl.RGBA, type: gl.FLOAT, filter: gl.NEAREST, data: R.rows });
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, ib); gl.bufferData(gl.ARRAY_BUFFER, list.byteLength, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 4, 0); gl.vertexAttribDivisor(0, 1);
+    gl.bindVertexArray(cvao); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, casts.byteLength, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 4, 0); gl.vertexAttribDivisor(0, 1);
     gl.bindVertexArray(svao); gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, shade.byteLength, gl.DYNAMIC_DRAW); for (const [l, c, at] of [[0, 4, 0], [1, 3, 16]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 28, at); gl.vertexAttribDivisor(l, 1); }
     gl.bindVertexArray(gvao); gl.bindBuffer(gl.ARRAY_BUFFER, gb); gl.bufferData(gl.ARRAY_BUFFER, glow.byteLength, gl.DYNAMIC_DRAW); for (let l = 0; l < 3; l++) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 48, l*16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); wire(prog); wire(depth);
   };
-  R.begin = () => { k = ns = ng = used = stats.tris = stats.over = 0; };
+  R.begin = () => { k = kc = ns = ng = used = stats.tris = stats.over = 0; };
   R.add = (row, p) => { if (!p) return; if (k+p.count > MOST) { stats.over++; return; } for (let i = 0; i < p.count; i++) list[k++] = (row | (p.first+i) << 9) >>> 0; stats.tris += p.tris; if (row >= used) used = row+1; };
+  // the few who also throw a moon shadow, with their cheap bodies
+  R.cast = (row, p) => { if (p && kc+p.count <= MOSTC) for (let i = 0; i < p.count; i++) casts[kc++] = (row | (p.first+i) << 9) >>> 0; };
   R.shade = (x, y, z, s, ux, uz, w) => { if (ns >= MOSTS) return; const o = ns++*7; shade[o] = x; shade[o+1] = y; shade[o+2] = z; shade[o+3] = s; shade[o+4] = ux; shade[o+5] = uz; shade[o+6] = w; };
   R.glow = (kind, ax, ay, az, size, bx, by, bz, r, g, b, a = 0) => { if (ng >= MOSTG) return; const o = ng++*12; glow[o] = ax; glow[o+1] = ay; glow[o+2] = az; glow[o+3] = size; glow[o+4] = bx; glow[o+5] = by; glow[o+6] = bz; glow[o+7] = kind; glow[o+8] = r; glow[o+9] = g; glow[o+10] = b; glow[o+11] = a; };
   const load = (buf, arr, len) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, arr.byteLength, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, arr, 0, len); };
   const bind = () => { gl.activeTexture(gl.TEXTURE0+U); gl.bindTexture(gl.TEXTURE_2D, geo.tex); gl.activeTexture(gl.TEXTURE0+Q); gl.bindTexture(gl.TEXTURE_2D, rowTex.tex); };
-  const X = { vp: null, right: null, top: null }, people = () => { bind(); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, V, k); gl.bindVertexArray(null); };
-  R.send = () => { if (!k) return; bind(); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COLS, used, gl.RGBA, gl.FLOAT, R.rows); load(ib, list, k); };
+  const X = { vp: null, right: null, top: null }, people = (v, n) => { bind(); gl.bindVertexArray(v); gl.drawArraysInstanced(gl.TRIANGLES, 0, V, n); gl.bindVertexArray(null); };
+  R.send = () => { kd = kc; if (!k) return; if (kc) load(cb, casts, kc); bind(); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COLS, used, gl.RGBA, gl.FLOAT, R.rows); load(ib, list, k); };
   R.draw = vp => {
-    stats.draws = 0; stats.pieces = k; if (!k) return; X.vp = vp; G.use(prog, W.light.uniforms(W.cam.p, true)); G.set(prog, X); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); people(); stats.draws++;
+    stats.draws = 0; stats.pieces = k; if (!k) return; X.vp = vp; G.use(prog, W.light.uniforms(W.cam.p, true)); G.set(prog, X); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); people(vao, k); stats.draws++;
     if (ns) { load(sb, shade, ns*7); G.use(blob, X); gl.bindVertexArray(svao); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -2); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ns); gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); stats.draws++; } gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
   };
   // the same people once more for the moon's shadow map, with what R.send() put there last
-  R.depth = vp => { if (!k) return; X.vp = vp; G.use(depth, X); people(); gl.activeTexture(gl.TEXTURE0); };
+  R.depth = vp => { if (!kd) return; X.vp = vp; G.use(depth, X); people(cvao, kd); gl.activeTexture(gl.TEXTURE0); }; Object.defineProperty(R, 'casting', { get: () => kd*T });
   R.drawGlow = (vp, right, top) => { stats.glows = ng; if (!ng) return; load(gb, glow, ng*12); X.vp = vp; X.right = right; X.top = top; G.use(air, W.light.uniforms(W.cam.p, true)); G.set(air, X); gl.bindVertexArray(gvao); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ng); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null); stats.draws++; };
   const F = new Float32Array(24); R.look = vp => { for (let p = 0; p < 6; p++) { const i = p >> 1, s = p&1 ? -1 : 1, x = vp[3]+s*vp[i], y = vp[7]+s*vp[4+i], z = vp[11]+s*vp[8+i], l = Math.hypot(x, y, z) || 1; F[p*4] = x/l; F[p*4+1] = y/l; F[p*4+2] = z/l; F[p*4+3] = (vp[15]+s*vp[12+i])/l; } };
   R.sees = (x, y, z, r) => { for (let i = 0; i < 24; i += 4) if (F[i]*x+F[i+1]*y+F[i+2]*z+F[i+3] < -r) return false; return true; };

@@ -266,11 +266,28 @@ def m_barrel(m):
     pr = [(0, .42), (.25, .49), (.5, .5), (.75, .49), (1, .42)]; [m.cyl(0, a, 0, r, b, q, 10, T['wood'], (.75, .60, .46), cap='t' if b == 1 else '') for (a, r), (b, q) in zip(pr, pr[1:])]; [m.cyl(0, y, 0, .503, y+.05, .503, 10, T['metal'], IRON, cap='') for y in (.16, .78)]
 @prop
 def m_stall(m):
-    w = 1.6; m.box(-w, 0, -.55, w, .86, .55, T['wood'], (.70, .56, .44), 0, 'd'); m.box(-w-.06, .86, -.62, w+.06, .95, .66, T['wood'], (.86, .74, .60)); m.quad((-w-.2, 2.35, 1.3), (w+.2, 2.35, 1.3), (w+.2, 2.66, -1.1), (-w-.2, 2.66, -1.1), T['cloth'], (1, 1, 1), 1); m.quad((w+.2, 2.34, 1.3), (-w-.2, 2.34, 1.3), (-w-.2, 2.65, -1.1), (w+.2, 2.65, -1.1), T['cloth'], (.8, .8, .8), 1)
-    for i in range(8): x0 = -w-.2+i*(2*w+.4)/8; x1 = x0+(2*w+.4)/8; m.quad((x0+.02, 2.10, 1.31), (x1-.02, 2.10, 1.31), (x1, 2.36, 1.30), (x0, 2.36, 1.30), T['cloth'], (1.7, 1.6, 1.5) if i % 2 else (1, 1, 1), 1)
-    for x in (-w, w): m.box(x-.04, 0, -.95, x+.04, 2.64, -.87, T['wood'], (.5, .4, .3)); m.box(x-.03, .9, 1.16, x+.03, 2.36, 1.22, T['wood'], (.5, .4, .3)) if False else None
-    R = np.random.RandomState(2); C = [(.85, .30, .20), (.90, .62, .22), (.42, .60, .28), (.75, .70, .60), (.32, .50, .56), (.80, .44, .34)]
-    for i in range(6): x = -1.35+i*.54; c = C[i]; m.box(x-.22, .95, -.35, x+.22, 1.07, .45, T['wood'], (.62, .50, .38), 0, 'd'); [m.cyl(x-.13+.13*(j % 3), 1.05, -.22+.2*(j//3), .075, 1.16+R.rand()*.04, .03, 6, T['trim'], tuple(np.array(c)*(.8+.4*R.rand()))) for j in range(9)]
+    w = 1.6; m.box(-w, 0, -.55, w, .86, .55, T['wood'], (.70, .56, .44), 0, 'd'); m.box(-w-.06, .86, -.62, w+.06, .95, .66, T['wood'], (.86, .74, .60)); m.quad((-w-.2, 2.35, 1.3), (w+.2, 2.35, 1.3), (w+.2, 2.66, -1.1), (-w-.2, 2.66, -1.1), T['cloth'], (.56, .56, .57), 1); m.quad((w+.2, 2.34, 1.3), (-w-.2, 2.34, 1.3), (-w-.2, 2.65, -1.1), (w+.2, 2.65, -1.1), T['cloth'], (.42, .42, .42), 1)
+    for i in range(8): x0 = -w-.2+i*(2*w+.4)/8; x1 = x0+(2*w+.4)/8; m.quad((x0+.02, 2.10, 1.31), (x1-.02, 2.10, 1.31), (x1, 2.36, 1.30), (x0, 2.36, 1.30), T['cloth'], (1.0, .95, .90) if i % 2 else (.60, .60, .60), 1)
+    for x in (-w, w): m.box(x-.04, 0, -.95, x+.04, 2.64, -.87, T['wood'], (.5, .4, .3))
+    R = np.random.RandomState(2)
+    for i, kind in enumerate(('fruit', 'greens', 'fish', 'tins', 'fruit', 'roots')):
+        x = -1.35+i*.54; m.box(x-.23, .95, -.36, x+.23, 1.05, .46, T['wood'], (.56, .45, .34), 0, 'd'); goods(m, kind, x, 1.05, .05, R, i); t = .47; m.quad((x-.07, 1.03, t+.02), (x+.07, 1.03, t+.02), (x+.07, 1.13, t), (x-.07, 1.13, t), T['trim'], (1.15, 1.1, .95))
+def goods(m, kind, x, y, z, R, i):
+    """what a stall sells, in a tray of 44 x 80 cm: every piece has its own size, place and turn"""
+    def top(q, mat, c): q = [np.array(k, float) for k in q]; n = np.cross(q[1]-q[0], q[2]-q[0]); m.quad(*[tuple(k) for k in (q if n[1] >= 0 else q[::-1])], mat, c)
+    def ball(a, b, h, r, c): m.cyl(a, h-r*.9, b, r*.55, h, r, 6, T['trim'], c, cap=''); m.cyl(a, h, b, r, h+r*.62, r*.72, 6, T['trim'], c, cap=''); m.cyl(a, h+r*.62, b, r*.72, h+r*.9, r*.12, 6, T['trim'], tuple(np.array(c)*.9), cap='')
+    if kind == 'fruit':
+        base = np.array(((.98, .48, .10), (.72, .10, .10))[i > 2]); m.box(x-.20, y, z-.37, x+.20, y+.015, z+.37, T['cloth'], (.20, .30, .22), 0, 'd')
+        for j in range(14): lay = j > 9; a = x+(-.13+.13*(j % 3) if not lay else -.07+.14*(j % 2))+R.uniform(-.02, .02); b = z+(-.27+.18*(j//3) if not lay else -.17+.2*((j-10)//2))+R.uniform(-.025, .025); ball(a, b, y+.06+.085*lay, R.uniform(.052, .070), tuple(base*R.uniform(.72, 1.15)*np.array((1, R.uniform(.85, 1.2), 1))))
+    if kind == 'greens':
+        for j in range(6): a, b = x-.10+.20*(j % 2)+R.uniform(-.02, .02), z-.25+.25*(j//2)+R.uniform(-.03, .03); m.cyl(a, y, b, .035, y+.09, .06, 5, T['trim'], (.62, .74, .48), cap=''); leaves(m, (a, y+.12, b), (.095, .085, .115), 15, .13, R, (.50, .86, .36) if j % 3 else (.42, .62, .44), .7)
+    if kind == 'fish':
+        m.box(x-.20, y, z-.37, x+.20, y+.05, z+.37, T['cut'], (1.5, 1.75, 1.9), 0, 'd')
+        for j in range(7): a, b, t, L = x+R.uniform(-.03, .03), z-.30+.10*j, R.uniform(-.35, .35)+(3.14 if j % 2 else 0), R.uniform(.13, .17); u, v = np.array((math.cos(t), 0, -math.sin(t))), np.array((math.sin(t), 0, math.cos(t))); o = np.array((a, y+.055, b)); up = np.array((0, .035, 0)); c = ((.62, .72, .78), (.80, .52, .46), (.50, .60, .58))[j % 3]; nose, tail = o+u*L, o-u*L*.72; [top((nose, o+v*w*L*.30, tail, o+up), T['metal'], tuple(np.array(c)*k)) for w, k in ((1, 1.25), (-1, .85))]; top((tail, tail-u*L*.30+v*L*.22, tail-u*L*.18, tail-u*L*.30-v*L*.22), T['metal'], c)
+    if kind == 'tins':
+        for j in range(11): lay = j > 7; a = x-.11+.22*(j % 2)+R.uniform(-.02, .02) if not lay else x+R.uniform(-.04, .04); b = z-.28+.18*(j//2) if not lay else z-.22+.2*(j-8); q = R.uniform(.05, .066); h = R.uniform(.10, .13); o = y+(.13 if lay else 0); c = ((.72, .16, .12), (.12, .40, .42), (.85, .66, .22), (.22, .24, .40))[j*3 % 4]; m.cyl(a, o, b, q, o+h, q, 7, T['trim'], c, cap=''); m.cyl(a, o+h, b, q*1.04, o+h+.012, q*.96, 7, T['metal'], (.72, .72, .70))
+    if kind == 'roots':
+        for j in range(9): a, b = x-.13+.13*(j % 3)+R.uniform(-.02, .02), z-.24+.24*(j//3)+R.uniform(-.03, .03); q = R.uniform(.040, .058); c = ((.86, .80, .70), (.50, .16, .26), (.74, .44, .18))[j//3]; ball(a, b, y+.05, q, c); leaves(m, (a, y+.10, b), (.035, .05, .035), 5, .12, R, (.40, .62, .30), .9)
 @prop
 def m_laundry(m):
     m.cyl(-.5, 0, 0, .012, 1, .012, 5, T['metal'], IRON); m.cyl(.5, 0, 0, .012, 1, .012, 5, T['metal'], IRON); m.tube([(-.5, .97, 0), (.5, .97, 0)], .005, 3, T['metal'], PALE); C = [(1.3, 1.25, 1.15), (.4, .62, .70), (1.2, .55, .40), (1.1, .9, .55), (.55, .55, .75)]
@@ -442,7 +459,7 @@ def m_treebed_(m):
     for cx, cy, cz, cr in ((0, 4.8, 0, 1.25), (1.0, 4.3, .4, 1.0), (-.9, 4.3, .7, 1.0), (-.2, 4.2, -1.1, 1.05)): clump(k, (cx, cy, cz), (cr, cr*.8, cr), (.26, .42, .26), 6, 3)
     o = len(m.v); m.v += [(v[0]/3.6, v[1]/.8, v[2]/3.6, *v[3:]) for v in k.v]; m.t += [(a+o, b+o, c+o) for a, b, c in k.t]
 @prop
-def m_stall_(m): m.box(-1.6, 0, -.55, 1.6, .95, .55, T['wood'], (.70, .56, .44), 0, 'd'); m.quad((-1.8, 2.35, 1.3), (1.8, 2.35, 1.3), (1.8, 2.66, -1.1), (-1.8, 2.66, -1.1), T['cloth'], (1.3, 1.28, 1.2), 1); m.quad((1.8, 2.34, 1.3), (-1.8, 2.34, 1.3), (-1.8, 2.65, -1.1), (1.8, 2.65, -1.1), T['cloth'], (.8, .8, .8), 1); m.quad((-1.8, 2.10, 1.31), (1.8, 2.10, 1.31), (1.8, 2.36, 1.30), (-1.8, 2.36, 1.30), T['cloth'], (1.3, 1.28, 1.2), 1)
+def m_stall_(m): m.box(-1.6, 0, -.55, 1.6, .95, .55, T['wood'], (.70, .56, .44), 0, 'd'); m.quad((-1.8, 2.35, 1.3), (1.8, 2.35, 1.3), (1.8, 2.66, -1.1), (-1.8, 2.66, -1.1), T['cloth'], (.70, .69, .66), 1); m.quad((1.8, 2.34, 1.3), (-1.8, 2.34, 1.3), (-1.8, 2.65, -1.1), (1.8, 2.65, -1.1), T['cloth'], (.42, .42, .42), 1); m.quad((-1.8, 2.10, 1.31), (1.8, 2.10, 1.31), (1.8, 2.36, 1.30), (-1.8, 2.36, 1.30), T['cloth'], (.70, .69, .66), 1)
 @prop
 def m_chiller_(m): m.box(-.5, 0, -.5, .5, 1, .5, T['metal'], (.56, .60, .60), 0, 'd')
 @prop

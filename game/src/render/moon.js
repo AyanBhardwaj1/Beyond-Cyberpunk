@@ -21,6 +21,6 @@ export function createMoon(W, C, air) {
         stale = false; for (let i = 0; i < 3; i++) { at[i] = Math.round(p[i]/STEP)*STEP; dir[i] = d[i]; } const f = v3.norm([-d[0], -d[1], -d[2]]); m4.mul(P, m4.view(at, f, Math.abs(f[1]) > .95 ? [0, 0, 1] : [0, 1, 0]), vp); this.redraws++;
         bind(still); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); C.drawDepth?.(vp); gl.disable(gl.POLYGON_OFFSET_FILL); }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, still.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, live.fbo); gl.blitFramebuffer(0, 0, N, N, 0, 0, N, N, gl.DEPTH_BUFFER_BIT, gl.NEAREST); bind(live);
-      near.length = 0; for (const a of W.actors) if (Math.abs(a.p[0]-at[0]) < HALF && Math.abs(a.p[1]-at[1]) < HALF && Math.abs(a.p[2]-at[2]) < HALF) near.push(a); W.figures?.drawDepth?.(vp, near); W.life?.drawDepth?.(vp, at);
+      near.length = 0; for (const a of W.actors) if (Math.abs(a.p[0]-at[0]) < HALF && Math.abs(a.p[1]-at[1]) < HALF && Math.abs(a.p[2]-at[2]) < HALF) near.push(a); W.figures?.drawDepth?.(vp, near); W.life?.drawDepth?.(vp, at); W.folk?.drawDepth?.(vp, at);
     } };
 }

@@ -30,7 +30,7 @@ export function createRuns(X) {
       const r = S.run; S.t += dt; if (mission || H.hp <= 0) { stop(''); keep(); return; } while (track.length/3 < Math.floor(S.t/RATE)+1) track.push(Math.round(H.p[0]*10), Math.round(H.p[1]*10), Math.round(H.p[2]*10));
       const w = wicksFor(r, S.t); if (w < S.wicks) { S.wicks = w; X.goal(r.name+'.', w === 2 ? { secs: r.times[1]-S.t } : {}); }
       slack += dt; off = H.grounded ? off+dt : 0; const g = r.gates[next]; if (through(g)) { splits.push(S.t); if (r.splits?.[next]) S.split = S.t-r.splits[next]; hit(r, next); next++; S.gate = next; slack = 0; if (next >= r.gates.length) { finish(); keep(); return; } } else if (slack > 11 || off > 2.2 || dist(H.p, g.p) > 150) { stop('The line has gone out.'); }
-    } else if (!mission && rest <= 0 && !X.busy) {
+    } else if (rest <= 0 && X.idle('run')) {
       let near = null, nd = 1e9; for (const r of R.list) { r.d = dist(r.gates[0].p, H.p); if (r.d < nd) { nd = r.d; near = r; } } R.near = near; R.nd = nd; if (near && nd < 14 && !H.grounded && through(near.gates[0])) start(near); if (nd < 60) near.mark.known = true;
     } else for (const r of R.list) r.d = dist(r.gates[0].p, H.p);
     keep(); idleT += dt;

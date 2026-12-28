@@ -4,6 +4,7 @@ import bpy, sys, os, numpy as np
 from mathutils import Vector
 import hero_form, hero_hair as hair
 from hero_suit import *
+from hero_suit import panel as wing
 from figure import tube, orient
 out, shot = sys.argv[1:3]; W_, H_ = map(int, (sys.argv[3] if len(sys.argv) > 3 else '700x900').split('x')); SPP = int(sys.argv[4]) if len(sys.argv) > 4 else 32
 CACHE = os.environ.get('HERO_CACHE', '/tmp'); MASK = shot in ('mask', 'back'); CLOSE = shot in ('close', 'side'); BIG = shot == 'portrait'; FACE = shot == 'face' or CLOSE or BIG; YAW = {'portrait': -.36, 'face': -.42, 'close': -.40, 'side': -1.10, 'full': -.40, 'mask': .50, 'back': 2.55}[shot]; TURN = {'portrait': .24, 'face': .30, 'close': .30, 'side': .10, 'full': .34, 'mask': -.30, 'back': -.62}[shot]; NOD = -.05
@@ -77,13 +78,29 @@ def head_parts():
     for q in hair.strands(r, int(26000*K), int(16000*K)): strands(q, hm, w)
     strands(hair.fine(r, int(2600*K)), hairmat(.90, .30), .000042); strands(hair.brows(r, int(2600*min(1, K*1.3))), hairmat(.90, .35), w*.95); strands(hair.lashes(r, True, 320), hm, .000062); strands(hair.lashes(r, False, 170), hm, .000045)
     if FACE: strands(hair.beard(r, 11000), hairmat(.85, .4), .000040)
+STALE = bool(os.environ.get('HERO_STALE'))
+def borrow(*names):                                            # take single functions out of hero_cast.py: importing it would bend the form into the A-pose
+    import ast; import hero_suit as hs; src = open('hero_cast.py').read(); ns = {**globals(), 'hs': hs}
+    for q in ast.parse(src).body:
+        if isinstance(q, ast.FunctionDef) and q.name in names: exec(ast.get_source_segment(src, q), ns)
+    return [ns[q] for q in names]
+_, neckring, panel = borrow('rings', 'neckring', 'panel')
 WET = []
 for nm, f, box, st, m in PARTS:
     if FACE and box[1][1] < 1.40: continue
     if FACE and nm in ('gloves',): continue
     if nm == 'suit' and FACE: v, t, n = own('suitF', f, ((-.36, 1.30, -.20), (.36, 1.66, .16)), .0030); obj('suitF', place(v), t, MATS[m], place(v, n)[1]); WET.append((v, t, n)); continue
-    if nm == 'collar' and not MASK:                                 # open at the throat
-        v, t, n = own('collarF', both(both(cone((0, 1.700, -.024), (0, 1.560, -.036), .0690, .0840), lambda p: p[..., 1]-1.612+.34*np.maximum(p[..., 2]+.02, 0), .003), lambda p: 1.560-.20*p[..., 2]-p[..., 1], .003), ((-.12, 1.53, -.16), (.12, 1.68, .10)), .0022); obj(nm, place(v), t, MATS[m], place(v, n)[1]); continue
+    if nm == 'collar': v, t, n = neckring(132); obj(nm, place(v), t, MATS[m], place(v, n)[1]); continue
+    if hasattr(f, 'outline'):                                  # flat plates from their true outline: cleaner edges than a sculpted one
+        c = f'{CACHE}/plate_{nm}.npz'
+        if not (STALE and os.path.exists(c)):
+            try: v, t, n = panel(*f.outline, gap=.0060, edge=.0036)
+            except (SystemExit, Exception) as q: print('sculpting instead:', nm, q); v = None
+            if v is not None: np.savez(c, v=v, t=t, n=n)
+        if os.path.exists(c):
+            z = np.load(c); v, t, n = z['v'], z['t'], z['n']
+            if nm in MIRROR: k = len(v); v, n, t = np.concatenate([v, v*V(-1, 1, 1)]), np.concatenate([n, n*V(-1, 1, 1)]), np.concatenate([t, t[:, ::-1]+k])
+            obj(nm, place(v), t, MATS[m], place(v, n)[1]); WET.append((v, t, n)); continue
     o, v = sculpt(nm, st, MATS[m]); BIG and WET.append(tuple(np.load(f'{CACHE}/{nm}_{st}.npz')[k] for k in 'vtn'))
 for P, N, w in lines():
     if not FACE or P[:, 1].max() > 1.36: ribbon(P+N*(.0026 if FACE else .0034), N, w, MATS[GLOW])
@@ -107,7 +124,7 @@ if not FACE:
     for i in range(3): sculpt(f'rib{i}', .0065, MATS[GUN])
     for i in range(2):
         for s in (1, -1):
-            P, f, uv = panel(i); mid = P[uv[:, 1] > .98].mean(0)-P[uv[:, 1] < .08].mean(0); P = P+(mid/np.linalg.norm(mid))*(.30*(1-np.abs(2*uv[:, 0]-1))*uv[:, 1]**4)[:, None]; o = obj('sheet', place(P*V(s, 1, 1)), f, m); l = o.data.uv_layers.new(); idx = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', idx); l.data.foreach_set('uv', uv[idx].astype(np.float32).ravel())
+            P, f, uv = wing(i); mid = P[uv[:, 1] > .98].mean(0)-P[uv[:, 1] < .08].mean(0); P = P+(mid/np.linalg.norm(mid))*(.30*(1-np.abs(2*uv[:, 0]-1))*uv[:, 1]**4)[:, None]; o = obj('sheet', place(P*V(s, 1, 1)), f, m); l = o.data.uv_layers.new(); idx = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', idx); l.data.foreach_set('uv', uv[idx].astype(np.float32).ravel())
 # ---- place: wet roof at night, city lights far out of focus
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; t = w.node_tree; bg = t.nodes['Background']; tc = t.nodes.new('ShaderNodeTexCoord'); se = t.nodes.new('ShaderNodeSeparateXYZ'); ra = t.nodes.new('ShaderNodeValToRGB'); t.links.new(tc.outputs['Generated'], se.inputs[0]); mr = t.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = -.15; mr.inputs[2].default_value = .5; t.links.new(se.outputs[2], mr.inputs[0]); t.links.new(mr.outputs[0], ra.inputs[0]); e = ra.color_ramp.elements; e[0].color = (.050, .040, .034, 1); e[1].color = (.004, .010, .020, 1); q = e.new(.22); q.color = (.040, .062, .078, 1); t.links.new(ra.outputs[0], bg.inputs[0])
 fm = pbr('floor', (.012, .015, .019), .16, 0, .6, (3.0, .25, 1)); obj('floor', np.array([(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], float), [(0, 1, 2, 3)], fm)
@@ -132,18 +149,18 @@ if BIG or shot == 'full':                                      # towers of lit w
     def sow(v, t, n, num, up): a, b_, c_ = (v[t[:, i]] for i in range(3)); ar = length(np.cross(b_-a, c_-a))*np.clip(n[t[:, 0], 1]+up, 0, 1)*(v[t[:, 0], 1] > 1.34); i = rng.choice(len(t), num, p=ar/ar.sum()); w = rng.dirichlet((1, 1, 1), num); return (a[i]*w[:, :1]+b_[i]*w[:, 1:2]+c_[i]*w[:, 2:]), n[t[i, 0]]
     for v, t, n in WET:
         k = int(np.clip((v[:, 1] > 1.34).sum()*.022, 40, 600)) if (v[:, 1] > 1.36).any() else 0
-        if k: p, q = place(*sow(v, t, n, k, .22)); drops(p, q, .0007+.0018*rng.random(k)**2.5, wm, 'drops')
+        if k: p, q = place(*sow(v, t, n, k, .22)); drops(p, q, .00045+.0011*rng.random(k)**3, wm, 'drops')
 else:
     for i in range(210): x, y, z = rng.uniform(-26, 26), rng.uniform(20, 46), abs(rng.normal())*6-1.5; s = rng.uniform(.05, .17); obj('b', np.array([(x-s, y, z-s), (x+s, y, z-s), (x+s, y, z+s), (x-s, y, z+s)]), [(0, 1, 2, 3)], gm[rng.choice(5, p=[.34, .28, .12, .12, .14])])
 def area(loc, en, col, size, at): l = bpy.data.lights.new('a', 'AREA'); l.energy = en; l.color = col; l.size = size; o = bpy.data.objects.new('a', l); o.location = loc; o.rotation_euler = (Vector(at)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); o.visible_camera = False; sc.collection.objects.link(o)
 if BIG: at = (0, 0, 1.60); area((-1.15, .85, 2.0), 17, (1, .36, .16), .5, at); area((1.25, .55, 1.75), 24, (.30, .74, 1), .6, at)
-if FACE: at = (0, 0, 1.715); area((-.85, -1.05, 2.15), 17 if BIG else 15, (1, .84, .68), .55, at); area((1.05, .70, 1.95), 13, (.42, .74, 1), .5, at); area((.55, -1.3, 1.35), 2.2, (1, .60, .35), .8, at); area((-.25, .55, 2.55), 9, (.80, .88, 1), .5, (0, 0, 1.8)); cam, look, fov, fs = (.0, -2.3, 1.735), (.0, 0, 1.700), .215, 3.6
+if FACE: at = (0, 0, 1.715); area((-.85, -1.05, 2.15), 14 if BIG else 15, (1, .84, .68), .55, at); area((1.05, .70, 1.95), 13, (.42, .74, 1), .5, at); area((.55, -1.3, 1.35), 2.2, (1, .60, .35), .8, at); area((-.25, .55, 2.55), 9, (.80, .88, 1), .5, (0, 0, 1.8)); cam, look, fov, fs = (.0, -2.3, 1.735), (.0, 0, 1.700), .215, 3.6
 elif shot == 'mask': at = (0, 0, 1.6); area((-1.1, -1.6, 2.5), 42, (1, .80, .62), .7, at); area((1.5, .8, 2.3), 75, (.30, .72, 1), .7, at); area((-1.4, .9, 1.9), 38, (1, .45, .16), .6, at); cam, look, fov, fs = (0, -3.4, 1.62), (0, 0, 1.625), .30, 2.4
 else: at = (0, 0, 1.15); area((-2.0, -3.0, 3.5), 150, (1, .82, .66), 1.1, at); area((2.4, 1.7, 2.8), 260, (.30, .72, 1), 1.0, at); area((-2.3, 1.6, 2.2), 120, (1, .45, .16), .9, at); area((0, -3.4, .6), 14, (.55, .75, 1), 2.4, at); cam, look, fov, fs = (0, -7.4, .92), (0, 0, 1.17), .345, 1.6
 if BIG: cam, look, fov, fs = (0, -2.3, 1.650), (.004, 0, 1.688), .258, 3.2
 if CLOSE: look, fov, cam = (0, 0, 1.740), .150, (0, -2.3, 1.752); fs = 5.0
 if MASK: SPP = max(SPP, 24)
 c = bpy.data.cameras.new('c'); c.sensor_fit = 'VERTICAL'; c.lens_unit = 'FOV'; c.angle = fov; c.dof.use_dof = True; c.dof.focus_distance = np.linalg.norm(np.array(cam)-np.array(look))-(.075 if FACE else 0); c.dof.aperture_fstop = fs; o = bpy.data.objects.new('c', c); o.location = cam; o.rotation_euler = (Vector(look)-Vector(cam)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o); sc.camera = o
-r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.adaptive_threshold = .006; sc.cycles.max_bounces = 6; sc.cycles.transparent_max_bounces = 10; sc.cycles.sample_clamp_indirect = 4; r.resolution_x, r.resolution_y = W_, H_; r.threads_mode = 'FIXED'; r.threads = int(os.environ.get('T', 2)); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35; r.filepath = out
+r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.adaptive_threshold = .01; sc.cycles.max_bounces = 6; sc.cycles.transparent_max_bounces = 10; sc.cycles.sample_clamp_indirect = 4; r.resolution_x, r.resolution_y = W_, H_; r.threads_mode = 'FIXED'; r.threads = int(os.environ.get('T', 2)); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35; r.filepath = out
 if os.environ.get('CROP'): r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = map(float, os.environ['CROP'].split(','))       # CROP=x0,x1,y0,y1 in 0..1 from the lower left
 bpy.ops.render.render(write_still=True); print("RENDERED", out)

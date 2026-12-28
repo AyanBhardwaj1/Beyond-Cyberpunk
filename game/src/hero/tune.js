@@ -151,7 +151,7 @@ export const T = {
     roll: .30, rollWall: .13, rollRun: .035,
     pitchMin: -1.32, pitchMax: 1.12, rest: -.13, restFly: -.31,
     turnHelp: 1.15, helpAfter: .9,                            // slow turn towards travel when the mouse is still
-    flyHelp: 2.3, flyAfter: .38,                              // the same in flight, firmer, and from higher up (restFly) so the wings show
+    flyHelp: 2.3, flyAfter: .38, flyTip: .55,                              // the same in flight, firmer, and from higher up (restFly) so the wings show
     out: 3.0, in: 17, feelIn: 9,                              // easing back out after an obstacle, pulling in, and drawing in before a corner
     radius: .24, min: .95,
     bend0: .45, bend1: 1.25, swing: 4.5, follow: .45,         // sliding along a wall: from which angle (radians) the distance shrinks and where it is nearly nothing, how fast the boom may swing round a corner, how much the view turns after him

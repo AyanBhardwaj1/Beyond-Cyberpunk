@@ -42,7 +42,7 @@ const VEIL_FS = `${DEPTH}uniform sampler2D copy;uniform vec2 res;uniform vec3 ey
 void main(){vec2 uv=gl_FragCoord.xy*res;vec3 e=wp-eye,v=normalize(e),N=normalize(n);float z=dot(e,camF),f=-dot(N,v);if(f<=0.||metres(uv)<z-.09)discard;float edge=1.-f,bend=edge*edge*(.030+.10/max(z,1.));vec2 s=clamp(uv+vec2(dot(N,camR),dot(N,camU))*bend,res,1.-res);vec3 c=texture(copy,s).rgb;
 // beads of water: small cells on the suit that light up in turn, most of them where the outline turns away
 vec3 g=b*58.,i=floor(g),q=fract(g)-.5;float r=h(i),t=fract(T*(.7+.9*r)+r*7.),bead=smoothstep(.36,.10,length(q))*step(1.-.55*rain,h(i+7.))*pow(1.-t,2.);float rim=pow(edge,3.2);
-c=c*(1.-.30*rim)+(l+.012)*(rim*.38+bead*(.45+4.2*edge*edge));o=vec4(c*veil,veil);}`;
+c=c*(1.-.30*rim)+(l+.016)*(rim*.55+bead*(.60+6.*edge*edge));o=vec4(c*veil,veil);}`;
 const MARK_VS = `${COMMON}uniform float sense,pulse;uniform vec3 heart;uniform vec4 mk[24];uniform vec4 mc[24];out vec2 q;out vec4 c;void main(){vec4 m=mk[gl_InstanceID];gl_Position=vec4(2.,2.,2.,1.);if(m.w<=0.||distance(m.xyz,heart)>pulse)return;float d=distance(m.xyz,eye);q=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);float s=max(.17,pix*d*7.);c=vec4(mc[gl_InstanceID].rgb*sense*exp(-d*.016),m.w);gl_Position=vp*vec4(m.xyz+(camR*q.x+camU*q.y*1.5)*s,1.);}`;
 const MARK_FS = `in vec2 q;in vec4 c;out vec4 o;void main(){float d=abs(q.x)+abs(q.y);if(d>1.)discard;float line=smoothstep(.17,.03,abs(d-.84)),fill=step(q.y*.5+.5,c.w*.84+.08)*step(d,.62);o=vec4(c.rgb*(line*1.5+fill*.9+pow(1.-d,3.)*.5),0.);}`;
 

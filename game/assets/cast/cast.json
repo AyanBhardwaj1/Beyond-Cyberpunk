@@ -6,9 +6,9 @@
  "people": {
   "halflight": {
    "file": "halflight.bin",
-   "bytes": 1404492,
-   "vertices": 31805,
-   "triangles": 42828,
+   "bytes": 1568068,
+   "vertices": 36867,
+   "triangles": 44648,
    "height": 1.88,
    "bones": [
     "root",

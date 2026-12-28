@@ -1,7 +1,7 @@
 // Title, pause, settings and controls. One layout for all: the line of light stands on the left, what you can choose hangs from it,
 // and the bright part of the line shows where you are. Works by keyboard alone, by pointer and by pad.
 import { wordmark } from './mark.js';
-import { face, click, cap } from './keys.js';
+import { face, click, cap, keyOf } from './keys.js';
 import { NIGHT, createNight } from './night.js';
 const PICTURE = { auto: 'Trades a little sharpness to stay smooth.', sharp: 'Full sharpness. May drop frames.', fast: 'Softer picture, lighter work.' };
 const SETS = [
@@ -21,7 +21,7 @@ const HOW = `<div class="top"><h2></h2><button class="act" data-do="relearn">Sho
 <div class="hands" data-h="track">${LEFT}<div><h3>Right hand</h3><div class="track"><p>Slide to look around</p><p>${click(0)}<span>Click to strike</span></p><p>${click(1)}<span>Two-finger click for a burst of light</span></p></div>${TIP}</div></div>
 <div class="hands" data-h="keys">${LEFT}<div><h3>Right hand</h3><div class="keys one">${line(['\u2190', '\u2191', '\u2193', '\u2192'].map(cap).join(''), 'Look around')}${line(cap('J'), 'Strike')}${line(cap('K'), 'Burst of light')}${line(cap('L'), 'Parry')}${line(cap('P'), 'Pause')}</div>${TIP}</div></div>
 <div class="hands" data-h="pad"><div class="keys">${line('<kbd class="stick">L</kbd>', 'Move, press to crouch')}${line('<kbd class="stick">R</kbd>', 'Look, press to lock on')}${line(face(0), 'Jump, hold to launch')}${line(face(1), 'Dash')}${line(face(2), 'Strike')}${line(face(3), 'Burst of light')}${line(cap('L1'), 'Parry')}${line(cap('R1'), 'Tether')}${line(cap('L2'), 'Drain')}${line(cap('R2'), 'Hold to glide')}${line(cap('Up'), 'Sense')}${line(cap('Down'), 'Use')}${line(cap('View'), 'Map')}${line(cap('Menu'), 'Pause')}</div>${TIP}</div>
-<ul class="rules"><li><b>Jump is three moves.</b> Tap to hop. Hold it, then let go, to launch. Press it again in the air to open the fins.</li><li><b>Light is fuel.</b> Pass close to signs and lamps to fill up. Launching, dashing and bursts spend it.</li><li><b>Dark is cover.</b> Drain every lamp on a block and it goes black. They can't find you, and they hate it.</li><li><b>They strike on a beat.</b> So can you. Hit on it to hit harder. Parry on it and they lose their place.</li></ul>`;
+<ul class="rules"><li><b>Jump is three moves.</b> Tap to hop. Hold it, then let go, to launch. Press it again in the air to open the fins.</li><li><b>Light is fuel.</b> Pass close to signs and lamps to fill up. Launching, dashing and bursts spend it.</li><li><b>Dark is cover.</b> Drain every lamp on a block and it goes black. They can't find you, and they hate it.</li><li><b>They strike on a beat.</b> So can you. Hit on it to hit harder. Parry on it and they lose their place.</li><li><b>The Lark is your skiff.</b> ${keyOf('skiff')} calls it, even in mid-air. On board, ${keyOf('dash')} is speed, ${keyOf('burst')} the floodlight, ${keyOf('sense')} looks for people, ${keyOf('tether')} tows.</li></ul>`;
 const SET = `<div class="top"><h2>Settings</h2><button class="act" data-do="back">Back</button></div><div class="sets">${[[0, 3], [1, 2]].map(c => `<div>${c.map((i, n) => `<h3${n ? ' class="more"' : ''}>${SETS[i][0]}</h3>${SETS[i][1].map(row).join('')}`).join('')}</div>`).join('')}</div>
 <div class="last"><button class="act" data-do="full">Full screen</button><button class="act" data-do="reset">Put everything back</button></div>`;
 

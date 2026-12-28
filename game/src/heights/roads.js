@@ -1,5 +1,5 @@
 // Roads in the air and the beam for the train: a deck drawn along a line on the map, on slim leaning legs.
-import { frame, track, METAL, ROAD, LINE, SOFFIT, WALL, FINE, VEIL, SOLID, COOL, TEAL, AMBER, CORAL, GREEN, FOOT, LEFT, RIGHT } from './mesh.js';
+import { frame, track, METAL, ROAD, LINE, SOFFIT, WALL, FINE, VEIL, SOLID, COOL, WARM, TEAL, AMBER, CORAL, GREEN, FOOT, LEFT, RIGHT } from './mesh.js';
 import { metal, line, soffit, floor } from './kit.js';
 export const ROADS = [
   { id: 'way', name: 'Meridian Way', y: 44, w: 10.4, tint: AMBER, pts: [[-330, -99], [30, -99, 110], [110, -50, 110], [330, -50]], legs: [[-214, 1], [-178, 1], [-111, 1], [-47, 1], [38, 0], [70, 0], [118, 0], [170, 0], [205, 0]], walls: [[-200, -90, 1], [66, 150, -1]], banner: [[0, 'x+', 'MERIDIAN WAY', 2.6]], arches: [-190, -72, 84, 190], stairs: [], signs: ['MERIDIAN WAY', 'SPAN QUAY', 'HIGH LANES', 'CROWN SIDE'] },
@@ -14,7 +14,7 @@ export function buildRoads(M, solid, X, only) {
   for (const R of ROADS) {
     if (only && !only.includes(R.id)) continue; const T = track(R.pts), hw = R.w/2, y = R.y, t = R.tint, near = T.filter(clampIn).length;
     // the cut through the road, anticlockwise seen from ahead: x across, y above the deck. Looks differ per face
-    const deck = { mat: ROAD, tint: t, par: 3 }, lit = line(t, 8), under = soffit(COOL, 4, 7), cut = [[[-hw, 0], [hw, 0], deck], [[hw, 0], [hw, .92], { mat: METAL, tint: t, par: FOOT }], [[hw, .92], [hw+.32, .92], metal], [[hw+.32, .92], [hw+.5, .10], metal], [[hw+.5, .10], [hw+.52, -.14], lit], [[hw+.52, -.14], [hw+.35, -.7], metal], [[hw+.35, -.7], [1.9, -2.1], under], [[1.9, -2.1], [-1.9, -2.1], { ...metal, tint: t }]];
+    const deck = { mat: ROAD, tint: t, par: 3 }, lit = line(t, 4), under = soffit(WARM, 4, 7), cut = [[[-hw, 0], [hw, 0], deck], [[hw, 0], [hw, .92], { mat: METAL, tint: t, par: FOOT }], [[hw, .92], [hw+.32, .92], metal], [[hw+.32, .92], [hw+.5, .10], metal], [[hw+.5, .10], [hw+.52, -.14], lit], [[hw+.52, -.14], [hw+.35, -.7], metal], [[hw+.35, -.7], [1.9, -2.1], under], [[1.9, -2.1], [-1.9, -2.1], { ...metal, tint: t }]];
     const faces = []; for (const [a, b, o] of cut) { if (o === deck) faces.push([b, a, o]); else faces.push([b, a, o]); if (o !== deck && !(a[0] === 1.9 && b[0] === -1.9)) faces.push([[-a[0], a[1]], [-b[0], b[1]], o]); }
     M.chunk(R.id+' 0'); let part = 0, last = 0;
     for (let i = 1; i < T.length; i++) {
@@ -51,12 +51,12 @@ function K_line(F, x0, x1, d, top, rise, L) { for (const x of [x0, x1]) { const 
 function leg(M, F, x0, x1, ya, yb, up, hx, hz, t) {
   const N = up || x0 !== x1 ? 11 : 3, off = f => { const k = Math.max(0, (f-up)/(1-up)); return x0+(x1-x0)*k**1.35; }, w = f => hx*(1.15-.35*f), d = f => hz*(1.4-.45*f), sd = Math.sign(x0-x1) || 1;
   for (let k = 0; k < N; k++) { const f = k/N, g = (k+1)/N, a = ya+(yb-ya)*f, b = ya+(yb-ya)*g, ring = (f, y) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => F.at(off(f)+u*w(f), y, v*d(f))), lo = ring(f, a), hi = ring(g, b); for (let j = 0; j < 4; j++) { const n = (j+1)%4; M.quad(lo[n], lo[j], hi[j], hi[n], { ...metal, ao: [.6+.3*f, .6+.3*g] }); }
-    F.solidBox(Math.min(off(f)-w(f), off(g)-w(g)), a, -d(f), Math.max(off(f)+w(f), off(g)+w(g)), b, d(f), 'building'); if (k > 0) { const e = .1, p = (f, y, z) => F.at(off(f)+sd*(w(f)+.03), y, z), q = [p(f, a, sd*e), p(f, a, -sd*e), p(g, b, -sd*e), p(g, b, sd*e)]; M.quad(q[0], q[1], q[2], q[3], line(t, 5)); } }
+    F.solidBox(Math.min(off(f)-w(f), off(g)-w(g)), a, -d(f), Math.max(off(f)+w(f), off(g)+w(g)), b, d(f), 'building'); if (k > 0) { const e = .1, p = (f, y, z) => F.at(off(f)+sd*(w(f)+.03), y, z), q = [p(f, a, sd*e), p(f, a, -sd*e), p(g, b, -sd*e), p(g, b, sd*e)]; if (k%4 !== 2) M.quad(q[0], q[1], q[2], q[3], line(t, 2)); } }
 }
 // one post in the middle of the street, that opens like a Y under a road
 function post(M, F, ya, yb, arm, t) { const h = arm > 1 ? 8 : 0; leg(M, F, 0, 0, ya, yb-h*.8, 0, .72, 1.15, t); if (h) for (const s of [-1, 1]) leg(M, F, s*.3, s*arm, yb-h, yb, 0, .42, .8, t); else F.box(-1.1, yb-1.1, -1.3, 1.1, yb, 1.3, { skin: metal, no: 'top' }); }
 export function buildBeam(M, solid, X) {
-  const R = BEAM, T = track(R.pts, { straight: 24, bend: 4 }), y = R.y, t = R.tint, m = { mat: METAL }, l = line(t, 9), cut = [[[-.7, 0], [.7, 0], m], [[.7, 0], [.7, -.62], m], [[.7, -.62], [.76, -.62], m], [[.76, -.62], [.76, -.86], l], [[.76, -.86], [.7, -.86], m], [[.7, -.86], [.45, -1.9], m], [[.45, -1.9], [-.45, -1.9], { ...m, tint: t }]], faces = [];
+  const R = BEAM, T = track(R.pts, { straight: 24, bend: 4 }), y = R.y, t = R.tint, m = { mat: METAL }, l = line(t, 3, 5), cut = [[[-.7, 0], [.7, 0], m], [[.7, 0], [.7, -.62], m], [[.7, -.62], [.76, -.62], m], [[.76, -.62], [.76, -.86], l], [[.76, -.86], [.7, -.86], m], [[.7, -.86], [.45, -1.9], m], [[.45, -1.9], [-.45, -1.9], { ...m, tint: t }]], faces = [];
   for (const [a, b, o] of cut) { faces.push([b, a, o]); if (a[0] !== -b[0]) faces.push([[-a[0], a[1]], [-b[0], b[1]], o]); } M.chunk('beam 0'); let last = 0, part = 0;
   for (let i = 1; i < T.length; i++) { const p = T[i-1], q = T[i], P = (o, x, h) => [o.x+x*Math.cos(o.yaw), y+h, o.z-x*Math.sin(o.yaw)]; if (q.s-last > 150) { M.chunk('beam '+ ++part); last = p.s; } for (const [a, b, o] of faces) M.quad(P(p, a[0], a[1]), P(p, b[0], b[1]), P(q, b[0], b[1]), P(q, a[0], a[1]), o, SOLID, 0, p.s, 1, q.s, 1, 1000);
     if (clampIn(p) || clampIn(q)) { const L = Math.hypot(q.x-p.x, q.z-p.z), F = frame(M, solid, (p.x+q.x)/2, (p.z+q.z)/2, Math.atan2(q.x-p.x, q.z-p.z)); F.solidBox(-.75, y-1.9, -L/2-.1, .75, y, L/2+.1, 'bridge'); } }

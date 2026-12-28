@@ -18,6 +18,8 @@ export function createKeys(W) {
     glyph(action, dev = D.device()) {
       if (action === 'move') return dev === 'pad' ? stick('L') : group(['W', 'A', 'S', 'D']);
       if (action === 'look') return dev === 'pad' ? stick('R') : dev === 'keys' ? group(['\u2190', '\u2191', '\u2193', '\u2192']) : '';
+      if (action === 'ahead' || action === 'back') return dev === 'pad' ? stick('L') : cap(action === 'ahead' ? 'W' : 'S');
+      if (dev === 'pad' && PAD[action] === undefined) return cap(keyOf(action));      // no button for it yet: its key still works
       if (dev === 'pad') { const b = PAD[action]; return b < 4 ? face(b) : cap(SHOULDER[b] ?? ''); }
       if (dev !== 'keys' && action === 'strike') return click(0, dev); if (dev !== 'keys' && action === 'burst') return click(1, dev);
       if (action === 'parry') return cap(dev === 'keys' ? 'L' : 'F');

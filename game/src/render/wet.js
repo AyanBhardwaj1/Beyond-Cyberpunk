@@ -17,11 +17,11 @@ vec3 filmN(vec2 p,float m,float d){float q=smoothstep(.40,.75,m);vec2 s=(rip(p*.
 const SEA_VS = `uniform mat4 vp;uniform vec3 eye;out vec3 wp;void main(){vec2 q=vec2(gl_VertexID==1||gl_VertexID==2||gl_VertexID==4?1.:-1.,gl_VertexID==2||gl_VertexID==4||gl_VertexID==5?1.:-1.);wp=vec3(eye.x+q.x*880.,${SEA.toFixed(3)},eye.z+q.y*880.);gl_Position=vp*vec4(wp,1.);}`;
 const seaFS = LIGHT => `${/fogTint/.test(LIGHT) ? LIGHT : LIGHT.replace(/vec3 fogged\([\s\S]*$/, '')+FOG}${SLOPE.replace('vec2 rip', 'uniform sampler2D ripple;uniform float rainy;vec2 rip')}
 in vec3 wp;out vec4 o;void main(){float d=distance(wp,eye);vec3 N=waterN(wp.xz,d),V=(eye-wp)/d;float scum=texture(ripple,wp.xz*.019+time*.0011).b*.6+texture(ripple,wp.xz*.083-time*.0017).a*.4;
-float foam=smoothstep(.56,.74,scum);vec3 alb=mix(vec3(.008,.040,.045),vec3(.044,.054,.040),foam),c=alb*(ambient(N)*1.5+moonCol*max(dot(N,moonDir),0.)*.5+vec3(.05,.075,.085));if(d<70.)c+=lamps(wp,N,V,alb*1.6,.60,0.)*smoothstep(70.,45.,d);
+float foam=smoothstep(.56,.74,scum)*smoothstep(110.,30.,d);vec3 alb=mix(vec3(.008,.040,.045),vec3(.044,.054,.040),foam),c=alb*(ambient(N)*1.5+moonCol*max(dot(N,moonDir),0.)*.5+vec3(.05,.075,.085));if(d<70.)c+=lamps(wp,N,V,alb*1.6,.60,0.)*smoothstep(70.,45.,d);
 o=vec4(fogged(c,wp),.04+.26*foam);}`;
-export const NS = 32;
+export const NS = 32, NA = NS+2;                // places for signs near by, and two more for great signs
 const TRACE = `uniform highp sampler2D scene,depthMap;uniform sampler2D ripple,domeA,domeB;uniform mat4 vp,inv;uniform vec2 nearFar,full;uniform vec3 eye,fogCol;uniform float fogDen,time,rainy,phase,open;
-uniform vec4 sgC[${NS}],sgR[${NS}];uniform vec3 sgE[${NS}];uniform int sgN;out vec4 o;
+uniform vec4 sgC[${NA}],sgR[${NA}];uniform vec3 sgE[${NA}];uniform int sgN;out vec4 o;
 ${FOG}${SLOPE}${/* a look at the painted sky */''}
 ${PANO}
 vec3 skyIn(vec3 d){float y=max(d.y,0.);vec2 u=pano(d);vec4 c=mix(textureLod(domeA,u,0.),textureLod(domeB,u,0.),phase);return mix(fogCol*vec3(.5,.56,.64)*c.a+c.rgb,fogTint(d),exp(-y*9.));}
@@ -40,7 +40,7 @@ vec3 c=vec3(0.);float T=16.,on=0.;
 if(hit>0.){float lo=s0,hi=hit;for(int i=0;i<5;i++){float s=(lo+hi)*.5;if(1./mix(wa,wb,s)>at(a+e*s))hi=s;else lo=s;}vec2 u=a+e*hi;float w=1./mix(wa,wb,hi);T=(w-A.w)/D.w;if(!(T>0.))T=distance(A.w,w);c=seen(u);if(sea){float M=max(c.r,max(c.g,c.b));c*=min(1.,1.5/max(M,1e-3));}vec2 r=min(u,1.-u);on=smoothstep(0.,.05,min(r.x*1.4,r.y));}
 if(on<1.){                                                                     // the picture does not show it: the sky, the glow of walls, and the nearest signs worked out exactly
 vec3 k=mix(fogTint(vec3(R.x,.08,R.z))*.9,skyIn(R),open*smoothstep(.15,.75,R.y)+step(9.,-P.y));if(sea)k=mix(k,skyIn(R),smoothstep(60.,240.,d));float bl=sea?.05:mix(.20,.05,smoothstep(.3,.8,m));
-for(int i=0;i<sgN&&!sea;i++){vec3 q=sgC[i].xyz-P;vec4 r=sgR[i];float dn=R.z*r.x-R.x*r.y;if(abs(dn)<.03)continue;float t=(q.z*r.x-q.x*r.y)/dn;if(t<.2)continue;vec3 y=R*t-q;float s=.04+t*bl,hw=sgC[i].w,hh=r.z,u=abs(dot(y.xz,r.xy)),v=abs(y.y);k+=sgE[i]*smoothstep(hw+s,hw-s,u)*smoothstep(hh+s*2.5,hh-s*1.2,v)*min(1.,hw/s)*min(1.,hh/(s*1.8))*exp(-t*.02);}
+for(int i=0;i<sgN&&!sea;i++){vec3 q=sgC[i].xyz-P;vec4 r=sgR[i];float dn=R.z*r.x-R.x*r.y;if(abs(dn)<.03)continue;float t=(q.z*r.x-q.x*r.y)/dn;if(t<.2)continue;vec3 y=R*t-q;float s=.04+t*bl,hw=sgC[i].w,hh=r.z,u=abs(dot(y.xz,r.xy)),v=abs(y.y);k+=sgE[i]*smoothstep(hw+s,hw-s,u)*smoothstep(hh+s*2.5,hh-s*1.2,v)*min(1.,hw/s)*min(1.,hh/(s*1.8))*exp(-t*r.w);}
 c=mix(k,c,on);}
 float rough=sea?.10+.12*smoothstep(20.,200.,d):mix(.62,.10,smoothstep(.28,.72,m)),blur=rough*T/(T+d)*full.y*.09;
 o=vec4(c*F*fogClear(P),1.+clamp(blur,0.,64.));}`;
@@ -55,15 +55,22 @@ export function createWet(W, C, air, LIGHT) {
   // the signs, as upright rectangles, for reflections of what is off the picture
   const signs = []; { const boards = C.solid.boxes.filter(b => b.kind === 'sign'), used = new Set(); for (const l of C.lamps) { if (l.kind !== 'sign') continue; let best = null, q = 4; for (const b of boards) { const d = (b.c[0]-l.p[0])**2+(b.c[1]-l.p[1])**2+(b.c[2]-l.p[2])**2; if (d < q) { q = d; best = b; } } if (!best || used.has(best)) continue; used.add(best); const wide = best.h[0] >= best.h[2]; signs.push({ l, c: best.c, rx: wide ? best.cos : best.sin, rz: wide ? -best.sin : best.cos, hw: Math.max(best.h[0], best.h[2]), hh: best.h[1], see: 1, to: 1 }); } }
   for (const l of C.lamps) if (l.kind === 'lantern' || l.kind === 'lamp') signs.push({ l, c: l.p, rx: 1, rz: 0, hw: .20, hh: .32, see: 1, to: 1, ball: true });
-  const sgC = new Float32Array(NS*4), sgR = new Float32Array(NS*4), sgE = new Float32Array(NS*3), pick = new Array(NS).fill(null), score = new Float32Array(NS), from = [0, 0, 0], to = [0, 0, 0]; let turn = 0, a = null, b = null, W0 = 0, H0 = 0;
+  const sgC = new Float32Array(NA*4), sgR = new Float32Array(NA*4), sgE = new Float32Array(NA*3), pick = new Array(NS).fill(null), score = new Float32Array(NS), from = [0, 0, 0], to = [0, 0, 0]; let turn = 0, a = null, b = null, W0 = 0, H0 = 0;
   const own = { scene: null, depthMap: null, ripple: air.ripple, full: new Float32Array(2), sgC, sgR, sgE, sgN: 0, open: .5, src: null, reach: 1, px: new Float32Array(2) };
-  return { uniforms: { ripple: air.ripple, rainy: .6 }, signs, off: false,
+  // great signs, hung high on the towers: the two that look largest have places of their own, up to 170 m away.
+  // One entry: { l: { power 0..1, color: [r, g, b] }, c: [x, y, z] of its middle, rx, rz: unit direction along its width, hw, hh: half width and half height, glow: brightness of the whole face, usual .8 }
+  const great = [], top = [null, null], ts = [0, 0, 0]; let tick = 0;
+  return { uniforms: { ripple: air.ripple, rainy: .6 }, signs, great, off: false,
     // choose the signs that matter most near the camera; two sight lines a frame keep out those behind walls
     update(cam) {
       const p = cam.p, f = 9, x = p[0]+cam.dir[0]*f, y = p[1]+cam.dir[1]*f*.5, z = p[2]+cam.dir[2]*f; let n = 0; if (p[1] > 90) { own.sgN = 0; return; }
       for (let i = 0; i < signs.length; i++) { const s = signs[i], dx = s.c[0]-x, dy = s.c[1]-y, dz = s.c[2]-z, q = dx*dx+dy*dy+dz*dz; if (q > 3600 || s.l.power < .02) continue; if (s.ball) { const u = s.c[0]-p[0], v = s.c[2]-p[2], g = Math.hypot(u, v) || 1; s.rx = -v/g; s.rz = u/g; } s.see += (s.to-s.see)*.12; const k = s.l.power*Math.min(1.6, Math.sqrt(s.hw*s.hh))/(q+Math.max(0, dy)*dy*2+30); if (n === NS && k <= score[NS-1]) continue; let j = n < NS ? n++ : NS-1; while (j > 0 && score[j-1] < k) { score[j] = score[j-1]; pick[j] = pick[j-1]; j--; } score[j] = k; pick[j] = s; }
       for (let k = 0; k < 2 && n; k++) { const s = pick[turn++%n]; for (let i = 0; i < 3; i++) from[i] = s.c[i]; const nx = -s.rz, nz = s.rx, g = (p[0]-s.c[0])*nx+(p[2]-s.c[2])*nz > 0 ? .5 : -.5; from[0] += nx*g; from[2] += nz*g; to[0] = p[0]; to[1] = p[1]; to[2] = p[2]; s.to = C.solid.clear(from, to, glass) ? 1 : 0; }
-      const cut = n === NS ? score[NS-1] : 0; for (let i = 0; i < n; i++) { const s = pick[i], k = s.l.power*s.see*Math.min(1, (score[i]-cut)/(score[i]*.3))*2.6, c = s.l.color; sgC[i*4] = s.c[0]; sgC[i*4+1] = s.c[1]; sgC[i*4+2] = s.c[2]; sgC[i*4+3] = s.hw; sgR[i*4] = s.rx; sgR[i*4+1] = s.rz; sgR[i*4+2] = s.hh; sgE[i*3] = c[0]*k; sgE[i*3+1] = c[1]*k; sgE[i*3+2] = c[2]*k; } own.sgN = n; },
+      const cut = n === NS ? score[NS-1] : 0; for (let i = 0; i < n; i++) { const s = pick[i], k = s.l.power*s.see*Math.min(1, (score[i]-cut)/(score[i]*.3))*2.6, c = s.l.color; sgC[i*4] = s.c[0]; sgC[i*4+1] = s.c[1]; sgC[i*4+2] = s.c[2]; sgC[i*4+3] = s.hw; sgR[i*4] = s.rx; sgR[i*4+1] = s.rz; sgR[i*4+2] = s.hh; sgE[i*3] = c[0]*k; sgE[i*3+1] = c[1]*k; sgE[i*3+2] = c[2]*k; sgR[i*4+3] = .02; }
+      ts[0] = ts[1] = ts[2] = 0; top[0] = top[1] = null; for (const s of great) { const q = (s.c[0]-p[0])**2+(s.c[1]-p[1])**2+(s.c[2]-p[2])**2; s.see = (s.see ?? 1)+((s.to ?? 1)-(s.see ?? 1))*.08; if (q > 28900 || s.l.power < .02) continue; const k = s.hw*s.hh/(q+400); if (k > ts[0]) { ts[2] = ts[1]; ts[1] = ts[0]; top[1] = top[0]; ts[0] = k; top[0] = s; } else if (k > ts[1]) { ts[2] = ts[1]; ts[1] = k; top[1] = s; } else if (k > ts[2]) ts[2] = k; }
+      tick++; for (let j = 0; j < 2; j++) { const s = top[j]; if (!s) break; if ((tick&3) === j) { const nx = -s.rz, nz = s.rx, g = (p[0]-s.c[0])*nx+(p[2]-s.c[2])*nz > 0 ? 1.5 : -1.5; from[0] = s.c[0]+nx*g; from[1] = s.c[1]; from[2] = s.c[2]+nz*g; to[0] = p[0]; to[1] = p[1]; to[2] = p[2]; s.to = C.solid.clear(from, to, glass) ? 1 : 0; }
+        const D = Math.hypot(s.c[0]-p[0], s.c[1]-p[1], s.c[2]-p[2]), k = s.l.power*s.see*(s.glow ?? .8)*Math.min(1, (170-D)/40)*Math.min(1, (ts[j]-ts[2])/(ts[j]*.3)), c = s.l.color; sgC[n*4] = s.c[0]; sgC[n*4+1] = s.c[1]; sgC[n*4+2] = s.c[2]; sgC[n*4+3] = s.hw; sgR[n*4] = s.rx; sgR[n*4+1] = s.rz; sgR[n*4+2] = s.hh; sgR[n*4+3] = .004; sgE[n*3] = c[0]*k; sgE[n*3+1] = c[1]*k; sgE[n*3+2] = c[2]*k; n++; }
+      own.sgN = n; },
     draw(common, light) { G.use(sea, light); G.set(sea, common); gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLES, 0, 6); },
     // into: the colour of the resolved picture, without its depth
     after(common, scene, into) {

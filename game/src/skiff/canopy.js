@@ -8,7 +8,7 @@ export default function (X) {
   // a point on the display: x to the right, y up, measured from a place over the bow
   const at = (B, x, y, z, o) => { for (let k = 0; k < 3; k++) o[k] = B[12+k]-B[k]*x+B[4+k]*y+B[8+k]*z; return o; };
   C.show = (L, B, away) => {
-    if (C.on < .02 || W.settings.hud === false) return; const on = C.on, px = 2*tan(W.cam.fov/2)*away/900, h = clamp(px*19, .10, .34), w = .92+.25*clamp((away-4)/4), y0 = .78, z = 1.5, fast = clamp(spN/45), hot = F.boost, low = W.hero.lumen < 12;
+    if (C.on < .02 || W.settings.hud === false) return; const cd = W.cam.dir, on = C.on*clamp((cd[0]*B[8]+cd[1]*B[9]+cd[2]*B[10]-.15)*3); if (on < .02) return; const px = 2*tan(W.cam.fov/2)*away/900, h = clamp(px*19, .10, .34), w = .92+.25*clamp((away-4)/4), y0 = .78, z = 1.5, fast = clamp(spN/45), hot = F.boost, low = W.hero.lumen < 12;
     for (let k = 0; k < 3; k++) { R[k] = -B[k]; U[k] = B[4+k]; } L.frame(R, U);
     // speed: an arc that fills, open towards the middle
     const N = 14, r = w, arc = i => { const q = (-.42+.84*i/N); return q; }; for (let i = 0; i < N; i++) { const q0 = arc(i), q1 = arc(i+.72), lit = i/N < fast; at(B, -cos(q0)*r, y0+sin(q0)*r, z, a); at(B, -cos(q1)*r, y0+sin(q1)*r, z, b); L.seg(a, b, lit ? .009 : .004, 1, lit ? .46+.3*hot : .42, lit ? .10+.4*hot : .10, (lit ? 1.5+hot : .30)*on); }

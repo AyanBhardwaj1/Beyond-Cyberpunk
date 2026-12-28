@@ -22,7 +22,8 @@ export function createView(W, H, F) {
     const c = W.cam; let ex = piv[0]+back[0]*d, ey = piv[1]+back[1]*d, ez = piv[2]+back[2]*d, dx = dir[0]+rx*s1, dy = dir[1]+s2, dz = dir[2]+rz*s1, fov = V.fov, roll = V.roll+s3;
     if (V.k < 1) { V.k = Math.min(1, V.k+dt/.5); const e = 1-V.k*V.k*(3-2*V.k); ex += (p[0]+from[0]-ex)*e; ey += (p[1]+from[1]-ey)*e; ez += (p[2]+from[2]-ez)*e; dx += (fdir[0]-dx)*e; dy += (fdir[1]-dy)*e; dz += (fdir[2]-dz)*e; fov += (ffov-fov)*e; roll += (froll-roll)*e; }
     const l = hypot(dx, dy, dz) || 1; c.p[0] = ex; c.p[1] = ey; c.p[2] = ez; c.dir[0] = dx/l; c.dir[1] = dy/l; c.dir[2] = dz/l; c.fov = clamp(fov*(S.fov ?? 1), .5, 1.8); c.roll = roll; H.hidden = d < .7; const M = H.move; M.camYaw = K.yaw = V.yaw; M.camPitch = K.pitch = V.tip; M.aim = V.still; };
-  // after he left: laid over the hero's own camera
-  V.after = dt => { if (V.back >= C.back) return; V.back += dt; const k = clamp(V.back/C.back), e = 1-k*k*(3-2*k), c = W.cam, S = W.settings; for (let i = 0; i < 3; i++) c.p[i] += (H.p[i]+from[i]-c.p[i])*e; c.fov += (ffov*(S.fov ?? 1)-c.fov)*e; c.roll = (c.roll ?? 0)+(froll-(c.roll ?? 0))*e; };
+  // after he left: the difference between his picture and the hero's own camera, found on the first frame, melts away
+  const dp = [0, 0, 0], dd = [0, 0, 0]; let df = 0, dr = 0;
+  V.after = dt => { if (V.back >= C.back) return; const c = W.cam, S = W.settings; if (V.back <= 0) { for (let i = 0; i < 3; i++) { dp[i] = H.p[i]+from[i]-c.p[i]; dd[i] = fdir[i]-c.dir[i]; } df = ffov*(S.fov ?? 1)-c.fov; dr = froll-(c.roll ?? 0); if (hypot(dp[0], dp[1], dp[2]) > 6) { V.back = 9; return; } } V.back += dt; const k = clamp(V.back/C.back), e = 1-k*k*(3-2*k); for (let i = 0; i < 3; i++) { c.p[i] += dp[i]*e; c.dir[i] += dd[i]*e; } const l = hypot(c.dir[0], c.dir[1], c.dir[2]) || 1; for (let i = 0; i < 3; i++) c.dir[i] /= l; c.fov += df*e; c.roll = (c.roll ?? 0)+dr*e; };
   return V;
 }

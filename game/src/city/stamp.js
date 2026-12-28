@@ -1,7 +1,7 @@
 // Turns the packed district (instances) into vertices. One vertex is 32 bytes:
 // position 3f | normal xyz + openness, 4 x i8 | uv, 2 x i16 | light map uv, 2 x u16 | colour rgb + material, 4 x u8 | owner, light: 2 x u16
 // owner: lamp id + 1 for glowing parts, block id for windows. light: chart id, or row id when the material has its top bit set.
-export const PANE = 20, BLADE = 21, BOARD = 22, GLOW = 23, SHOP = 24, GLOWP = 25, WALL = 15, TILES = 5, BED = 12, WOOD = 8+128, ROWLIT = 128;
+export const PANE = 20, BLADE = 21, BOARD = 22, GLOW = 23, SHOP = 24, GLOWP = 25, TICK = 26, WALL = 15, TILES = 5, BED = 12, WOOD = 8+128, ROWLIT = 128;
 export class Stamp {
   constructor(verts = 60000, idx = 120000) { this.f = new Float32Array(verts*8); this.bind(); this.ix = [new Uint32Array(idx), new Uint32Array(idx >> 1)]; this.reset(); }
   bind() { const b = this.f.buffer; this.i8 = new Int8Array(b); this.u8 = new Uint8Array(b); this.i16 = new Int16Array(b); this.u16 = new Uint16Array(b); }
@@ -25,7 +25,7 @@ export function createStamper(C, verts, idx) {
       const f = i*8, o = i*32, px = kitF[f]*sx, py = kitF[f+1]*sy, pz = kitF[f+2]*sz; let nx = kitI[o+12]*ix, ny = kitI[o+13]*iy, nz = kitI[o+14]*iz; const l = 1/(Math.hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l;
       let mat = kitB[o+24], u = kitF[f+4], v = kitF[f+5], r, g, b, own = 0, us = 32767; const t = kitB[o+28];
       if (mat === PANE || mat === SHOP) { r = seed; g = kitB[o+15]*.97; b = art; own = owner.block; us = 8191; }
-      else if (mat >= BLADE) { r = tr; g = tg; b = tb; own = owner.lamp+1; if (mat === BLADE) { u = ((art%12)*170+4+u*162)/2048; v = ((art/12|0)*680+4+(1-v)*672)/2048; } else if (mat === BOARD) { u = ((art%4)*512+3+u*506)/2048; v = (1360+(art/4|0)*114+3+(1-v)*108)/2048; } else if (mat === GLOW) { r = cl(kitB[o+25]*tr/127); g = cl(kitB[o+26]*tg/127); b = cl(kitB[o+27]*tb/127); } }
+      else if (mat >= BLADE) { r = tr; g = tg; b = tb; own = owner.lamp+1; if (mat === BLADE) { u = ((art%12)*170+4+u*162)/2048; v = ((art/12|0)*680+4+(1-v)*672)/2048; } else if (mat === BOARD || mat === TICK) { u = ((art%4)*512+3+u*506)/2048; v = (1360+(art/4|0)*114+3+(1-v)*108)/2048; } else if (mat === GLOW) { r = cl(kitB[o+25]*tr/127); g = cl(kitB[o+26]*tg/127); b = cl(kitB[o+27]*tb/127); } }
       else { if (mat === WALL) mat = wallMat; const q = t ? (chart >= 0 ? 1 : .63)/127 : 2; r = cl(kitB[o+25]*(t ? tr*q : q)); g = cl(kitB[o+26]*(t ? tg*q : q)); b = cl(kitB[o+27]*(t ? tb*q : q)); if (!t) { r = cl(r*.63); g = cl(g*.63); b = cl(b*.63); } }
       let lu = 0, lv = 0, light = chart; if (chart >= 0) { const a = Math.min(mw, Math.max(0, (fu+px)*ku)), d = Math.min(mh, Math.max(0, (fv+py)*kv)); lu = (ox+a)*LU; lv = (oy+d)*LV; } else { mat += ROWLIT; light = row+(rows > 1 ? Math.min(rows-1, Math.max(0, Math.round((kitF[f]*.999+.5)*(rows-1)))) : 0); }
       S.vert(x+px*c+pz*s, y+py, z-px*s+pz*c, nx*c+nz*s, ny, -nx*s+nz*c, kitB[o+15]/255, u, v, us, lu, lv, r, g, b, mat, own, light);

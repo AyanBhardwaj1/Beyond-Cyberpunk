@@ -36,11 +36,11 @@ def surface(name):
     if name == 'cut':
         d, idv = courses(5, (3, 4), 0, .35, .5, 9, .3); d = warp(d, 4, 41); j = ss(.004, .022, d); rock = noise(1.3, 3, 90, 42); h = j*2.6+rock*1.0*j+(idv-.5)*.9; v = (.40+.18*(idv-.5)+.07*rock+.04*fine)*(.36+.64*j); a = g(v, (1.0, .97, .90)); moss = ss(.25, 1.0, n1+.7*(1-j)+.3*n2); a = a*(1-moss[..., None]*.65)+np.array([.16, .22, .13])*moss[..., None]*.65; return a, h, .82-.1*rock
     if name == 'plaster':
-        cr = np.abs(noise(1.3, 3, 40, 51)); crack = ss(.03, .0, cr)*ss(.2, .8, n1); patch = .75*ss(.66, .88, noise(1.5, 2, 20, 52)); streak = noise(1.0, 2, 60, 53, (.12, 1))*.5+.5; h = n2*.18+fine*.05-crack*.5-patch*.55; v = .56+.05*n1+.03*fine-.13*streak*ss(.0, .8, n1+.5)-crack*.12; a = g(v, (1, .985, .96)); br, _ = courses(24, 8, 0, 0, .5, 7); under = g(.38+.1*ss(.002, .008, br), (1.04, .88, .77)); a = a*(1-patch[..., None])+under*patch[..., None]; return a, h, .84+.06*fine
+        cr = np.abs(noise(1.3, 3, 40, 51)); crack = ss(.03, .0, cr)*ss(.2, .8, n1); patch = .75*ss(.66, .88, noise(1.5, 2, 20, 52)); streak = noise(1.0, 2, 60, 53, (1, .12))*.5+.5; h = n2*.18+fine*.05-crack*.5-patch*.55; v = .56+.05*n1+.03*fine-.13*streak*ss(.0, .8, n1+.5)-crack*.12; a = g(v, (1, .985, .96)); br, _ = courses(24, 8, 0, 0, .5, 7); under = g(.38+.1*ss(.002, .008, br), (1.04, .88, .77)); a = a*(1-patch[..., None])+under*patch[..., None]; return a, h, .84+.06*fine
     if name == 'brick':
         d, idv = courses(20, 6, 0, .06, .5, 17); d = warp(d, 1.2, 61); j = ss(.0018, .0062, d); h = j*.75+(idv-.5)*.28+fine*.05; v = (.46+.26*(idv-.5)+.05*n1+.03*fine)*(.40+.60*j); a = g(v, (1.02, .97, .93)); return a, h, .50+.25*(1-j)+.12*(idv-.5)+.05*fine
     if name == 'concrete':
-        d, idv = courses(2, 2, 0, 0, 0, 19); j = ss(.0012, .0045, d); board = np.abs((Y*32) % 1-.5)*2; bid = np.random.RandomState(8).rand(32)[(Y*32).astype(int) % 32]; streak = noise(1.0, 2, 80, 71, (.08, 1)); hole = np.zeros((N, N))
+        d, idv = courses(2, 2, 0, 0, 0, 19); j = ss(.0012, .0045, d); board = np.abs((Y*32) % 1-.5)*2; bid = np.random.RandomState(8).rand(32)[(Y*32).astype(int) % 32]; streak = noise(1.0, 2, 80, 71, (1, .08)); hole = np.zeros((N, N))
         for a0 in (.25, .75):
             for b0 in (.125, .375, .625, .875): hole = np.maximum(hole, ss(.009, .006, np.hypot(Y-a0, X-b0)))
         h = j*.9+(bid-.5)*.12+ss(.0, .12, board)*.10+n2*.08-hole*1.2; v = .50+.05*(bid-.5)+.06*n1-.09*ss(.1, 1, streak)+.02*fine-hole*.2; return g(v*(.6+.4*j), (.98, 1, 1.0)), h, .74+.08*fine-.08*ss(.1, 1, streak)
@@ -53,13 +53,18 @@ def surface(name):
         for q in range(16): riv = np.maximum(riv, ss(.0062, .004, np.hypot(((Y*4+.5) % 1-.5)/4-.018, (X-q/16-.03+.5) % 1-.5)))
         rust = ss(.45, 1.0, n1+.45*n2+.4*(1-j)); h = j*.35+riv*.5+n2*.04+rust*.10; v = .46+.05*(idv-.5)+.02*fine; a = g(v*(.6+.4*j)); return a*(1-rust[..., None]*.8)+np.stack([.30+.1*n2, .16+.05*n2, .09+.02*n2], -1)*rust[..., None]*.8, h, .42+.42*rust+.05*fine
     if name == 'wood':
-        k = 9; pid = np.random.RandomState(6).rand(k)[(X*k).astype(int) % k]; e = np.abs((X*k) % 1-.5)*2; j = ss(1, .92, e); gr = noise(.9, 3, 200, 91, (.05, 1)); gr2 = np.roll(gr, 40, 0); h = j*.7+gr*.12+(pid-.5)*.2; v = (.40+.20*(pid-.5)+.10*gr+.04*n1)*(.35+.65*j); return g(v, (1.08, .90, .72)), h, .74+.08*gr2
+        k = 9; R = np.random.RandomState(6); c = (X*k).astype(int) % k; pid = R.rand(k)[c]; e = np.abs((X*k) % 1-.5)*2; end = R.rand(k)[c]; de = np.minimum(np.abs((Y-end+.5) % 1-.5), np.abs((Y-end-.37*(.6+pid)+.5) % 1-.5)); j = ss(1, .90, e)*ss(.0012, .005, de); part = ((Y-end) % 1 < .37*(.6+pid)); pid = np.where(part, pid, (pid*7.3+.31) % 1)
+        flow = warp(noise(.9, 3, 200, 91, (1, .045)), 5, 92); row = (Y*N).astype(int); gr = flow[(row+(end*N).astype(int)) % N, (X*N).astype(int)]; kn = np.zeros((N, N)); ring = np.zeros((N, N))
+        for q in range(12): d = np.hypot(((X-R.rand()+.5) % 1-.5)*1.7, ((Y-R.rand()+.5) % 1-.5)); kn = np.maximum(kn, ss(.014, .006, d)); ring += np.sin(d*620)*ss(.045, .012, d)*.5
+        nail = np.zeros((N, N))
+        for o in (.018, -.018): nail = np.maximum(nail, ss(.0042, .0022, np.hypot(np.abs(e/2/k-.25/k), (Y-end-o+.5) % 1-.5)))
+        wear = ss(.2, 1, n1+.4*n2); gr = gr+ring; h = j*.7+gr*.14+(pid-.5)*.2-nail*.2-kn*.15; v = (.38+.20*(pid-.5)+.13*gr+.05*n1)*(.32+.68*j)*(1-.55*kn)*(1-.6*nail); a = g(v, (1.08, .90, .72)); gy = v[..., None]*np.array([.92, .94, .94]); return a*(1-.55*wear[..., None])+gy*.55*wear[..., None], h, .76+.08*gr-.1*kn
     if name == 'cloth':
         weave = np.sin(X*2*np.pi*96)*np.sin(Y*2*np.pi*96); fold = noise(1.6, 1, 8, 95, (.3, 1)); stripe = ss(.46, .5, np.abs((X*4) % 1-.5)*2)*.0+((X*4).astype(int) % 2); v = np.where(stripe > .5, .60, .40)+.04*n1+.02*weave; return g(v), fold*.7+weave*.03, .90+.0*v
     if name == 'leaf':
         d1, d2, i1 = cells(9, 101); a1, b1, i2 = cells(17, 102); c1, e1, i3 = cells(29, 103); top = i1 > .45; h = np.where(top, 2.2-d1*9*2.0, 0)+(1-a1*17)*1.3*i2+(1-c1*29)*.5; v = .05+.17*np.clip(1-a1*13, 0, 1)*(.4+.8*i2)+.10*np.clip(1-c1*22, 0, 1)*i3+np.where(top, .12*np.clip(1-d1*8, 0, 1), 0)
         return np.stack([v*(.55+.25*i2), v*(.95+.1*i3), v*(.42+.12*i1)], -1), h*1.3, .50+.25*i2
-    if name == 'trim': d, idv = courses(3, (3, 4), 0, .3, .5, 37, .2); d = warp(d, 1.5, 38); j = ss(.002, .009, d); pit = ss(.35, .9, n2*.6+fine*.7); run = ss(.15, .9, noise(1.0, 2, 80, 72, (.08, 1))); lime = ss(.55, 1., noise(1.1, 2, 60, 73, (.1, 1)))*.10; moss = ss(.35, 1.1, n1+.6*(1-j)+.3*n2)[..., None]*.55; h = j*1.1-pit*.5+n1*.12+(idv-.5)*.3; v = .50+.13*(idv-.5)+.07*n1+.04*fine-.17*run+lime-.08*pit; a = g(v*(.42+.58*j), (1, .975, .92)); return a*(1-moss)+np.array([.15, .20, .13])*moss, h, .72+.10*fine-.16*run
+    if name == 'trim': d, idv = courses(3, (3, 4), 0, .3, .5, 37, .2); d = warp(d, 1.5, 38); j = ss(.002, .009, d); pit = ss(.35, .9, n2*.6+fine*.7); run = ss(.15, .9, noise(1.0, 2, 80, 72, (1, .08))); lime = ss(.55, 1., noise(1.1, 2, 60, 73, (1, .1)))*.10; moss = ss(.55, 1.3, n1+.6*(1-j)+.3*n2)[..., None]*.45; h = j*1.1-pit*.5+n1*.12+(idv-.5)*.3; v = .50+.13*(idv-.5)+.07*n1+.04*fine-.17*run+lime-.08*pit; a = g(v*(.42+.58*j), (1, .975, .92)); return a*(1-moss)+np.array([.15, .20, .13])*moss, h, .72+.10*fine-.16*run
     if name == 'bed': d1, d2, i1 = cells(11, 111); e = ss(.004, .022, d2-d1); h = e*2.6+(i1-.5)*.8; v = (.28+.2*(i1-.5)+.05*n1)*(.35+.65*e); return g(v, (.9, 1.0, .92)), h, .6+0*v
     if name == 'panel': d, idv = courses(4, 4, 0, 0, 0, 43); j = ss(.0009, .0034, d); brushed = noise(.4, 20, 256, 97, (.06, 1)); h = j*.55+(idv-.5)*.10+n1*.05; v = .48+.05*(idv-.5)+.03*n1+.02*brushed; return g(v*(.45+.55*j), (.98, 1, 1.02)), h, .36+.05*brushed+.10*(idv-.5)+.2*(1-j)
 

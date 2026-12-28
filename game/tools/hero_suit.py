@@ -17,6 +17,11 @@ SLAB = lambda p: p@V(.34, .12, .93)-.2885                       # planes the bre
 TRUNK_ = sm(both(cutfit(sm(TORSO, FILL, .026)), SLAB, .026), STERN, .020); TRUNK_ = both(sm(TRUNK_, ax(NECK()), .030), _bell, .012)
 FORM = ax(sm(sm(TRUNK_, ARM, .024), sm(LEG, FOOT, .02), .030))
 G = lambda g: grow(FORM, g)
+BARE = lambda p: np.minimum(ax(TRUNK_)(p), LEG(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)))      # trunk and legs without the arms, which may hang close by
+def round_(q):                                                 # 2D points round the trunk (TF) laid on its skin, past an arm that hangs in the way
+    P = TF.hit(q, BARE, .235); d = TF.dir(np.asarray(q, float)[:, 0]); r = np.full(len(P), .022); free = FORM(P+d*r[:, None]) > 0
+    for _ in range(60): r = np.maximum(r-np.maximum(FORM(P+d*r[:, None]), 1e-5)*.8, -.004)
+    return P+d*np.where(free, r, 0)[:, None]
 def ahead(q):                                                 # 2D points (x, height) laid on his front
     z = np.full(len(q), .30)
     for _ in range(90): z -= np.maximum(FORM(np.stack([q[:, 0], q[:, 1], z], 1)), 1e-6)*.8
@@ -34,7 +39,7 @@ def around(a, b, m=.09): a, b = np.minimum(a, b), np.maximum(a, b); return ((max
 TF = Frame((0, .9, -.015), (0, 1.5, -.015), (0, 0, 1), .11); tdeg = lambda q: [(np.radians(a)*.11, y-.9) for a, y in q]      # round the trunk: degrees from the front, height
 FORK = tdeg([(0, 1.322), (10, 1.300), (26, 1.252), (44, 1.205), (62, 1.160), (84, 1.118)])
 def off(P, d): P = np.array(P); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; return P+np.stack([-T[:, 1], T[:, 0]], 1)*d
-def trunk(pts, g, r=.0022, n=4): q = poly(spline(pts, n)); near = lambda p: np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235; reg = lambda p: np.maximum(q(TF.uv(p)), near(p)); f = both(G(g), reg, r); f.reg = lambda p: np.maximum(reg(p), np.minimum(ax(TRUNK_)(p), LEG(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)))-.010); f.outline = (spline(pts, 8), lambda q: TF.hit(q, FORM, .235), g, FORM); return f      # .reg: the skin under the plate, and not the inside of an arm that hangs near it
+def trunk(pts, g, r=.0022, n=4): q = poly(spline(pts, n)); near = lambda p: np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235; skin = lambda p: np.maximum(q(TF.uv(p)), near(p)); reg = lambda p: np.maximum(skin(p), BARE(p)-.016); f = both(G(g), reg, r); f.reg = lambda p: np.maximum(skin(p), BARE(p)-.010); f.outline = (spline(pts, 8), round_, g, FORM); return f      # .reg: the skin under the plate
 COLLAR = lambda p: p[..., 1]-(1.600-.22*(p[..., 2]+.02))
 PARTS = [('suit', both(G(.0020), COLLAR, .003), ((-W[0]-.06, -.02, -.22), (W[0]+.06, 1.66, .22)), .0042, SUIT), ('gloves', grow(HAND, .0015), (W-V(.095, .155, .09), W+V(.095, .035, .12)), .0028, SUIT),
          ('collar', both(both(cone((0, 1.700, -.024), (0, 1.560, -.036), .0690, .0840), lambda p: COLLAR(p)-.022, .003), lambda p: -.018-COLLAR(p)-.10*np.abs(p[..., 0]), .003), ((-.12, 1.53, -.16), (.12, 1.68, .10)), .0030, PLATE)]
@@ -76,7 +81,7 @@ def vent(name, q, bars, z):                                    # a dark opening 
 vent('ventrib', [(65, 1.2640), (86, 1.2260), (84.5, 1.1800), (66.5, 1.2130)], ((67.5, 1.2520), (83.5, 1.2225)), (-.12, .12)); vent('ventlat', [(119, 1.3200), (139, 1.3400), (139, 1.2960), (121, 1.2750)], ((121.5, 1.3135), (137, 1.3290)), (-.22, .02))
 def studs():                                                   # where the screws sit: points on the skin and the way out
     F_ = lambda B, d, R: Frame(B.a, B.b, d, R); lg = sm(LEG, FOOT, .02); fr = np.array([(.110, 1.537), (.163, 1.474), (.163, 1.447), (.143, 1.393)]); tr = np.array(tdeg([(89, 1.348), (92, 1.152), (131, 1.502), (119, 1.458), (109, 1.370), (116, 1.250), (52, .962), (114, .988), (136, .985)]))
-    out = [(ahead(fr), FORM), (TF.hit(tr, FORM, .235), FORM), (F_(UA, (1, 0, .15), .06).hit(np.array([(0, -.030), (0, .098)]), ARM, .16), ARM), (F_(FA, (1, 0, .1), .045).hit(np.array([(.066, .064), (-.066, .064), (.066, .226), (-.066, .226)]), ARM, .16), ARM), (F_(TH, (.7, 0, 1), .08).hit(np.array([(.074, .078), (.066, .350), (-.112, .118)]), lg, .16), lg)]
+    out = [(ahead(fr), FORM), (round_(tr), FORM), (F_(UA, (1, 0, .15), .06).hit(np.array([(0, -.030), (0, .098)]), ARM, .16), ARM), (F_(FA, (1, 0, .1), .045).hit(np.array([(.066, .064), (-.066, .064), (.066, .226), (-.066, .226)]), ARM, .16), ARM), (F_(TH, (.7, 0, 1), .08).hit(np.array([(.074, .078), (.066, .350), (-.112, .118)]), lg, .16), lg)]
     return np.concatenate([P for P, _ in out]), np.concatenate([normals(f, P, .003) for P, f in out])
 SP, SQ = studs(); PARTS += [(f'screw{i}', cone(p+n*.004, p+n*.0066, .0034), (p-.012, p+.012), .0010, GUN) for i, (p, n) in enumerate(zip(SP, SQ))]
 # ---- boots: a plated heel and instep, an ankle joint and the slot of the heel jets. The split sole with its tread is built in hero_cast.py
@@ -90,11 +95,11 @@ foot_('jet', HEEL, dbl([(-.0105, .040), (-.0105, .092), (0, .104), (.0105, .092)
 for i, s in enumerate((1, -1)): foot_(f'jetrail{i}', HEEL, dbl([(s*.0105, .036), (s*.0105, .093), (s*.0165, .086), (s*.0165, .036)]), .0142, GUN, .0010)
 # ---- gloves: a guard over the back of the hand, two plates to a finger, an emitter in the palm
 HM = np.stack([HB.f, HB.s, HB.z], 1); hw = lambda x, y, z: W+HM@V(x, y, z)
-def hand_(name, a, b, front, R, pts, g, m=PLATE, r=.0010): F = Frame(a, b, front, R); q = poly(spline(pts, 4)); f = both(grow(HAND, g), lambda p: q(F.uv(p)), r); f.outline = (spline(pts, 8), lambda q: F.hit(q, HAND, .045), g, HAND); PARTS.append((name, f, (np.minimum(a, b)-.03, np.maximum(a, b)+.03), .0016, m))
+def hand_(name, a, b, front, R, pts, g, m=PLATE, r=.0010): F = Frame(a, b, front, R); q = poly(spline(pts, 4)); f = both(grow(HAND, g), lambda p: q(F.uv(p)), r); f.outline = (spline(pts, 8), lambda q: F.hit(q, HAND, .045), g, HAND); PARTS.append((name, f, (np.minimum(a, b)-.045, np.maximum(a, b)+.045), .0016, m))
 hand_('handguard', hw(.002, -.004, 0), hw(.002, -.004, .1), HB.s, .03, dbl([(-.030, .026), (0, .018), (.030, .026), (.036, .062), (.018, .076), (0, .071), (-.018, .076), (-.036, .062)]), .0052, GUN)
 for i, (fx, ln) in enumerate(((.030, .92), (.010, 1), (-.010, .95), (-.028, .80))):
-    a, b, c = hw(fx, .008, .086), hw(fx*1.02, .004, .086+.034*ln), hw(fx*.98, -.022*ln, .086+.036*ln); L_ = .034*ln; hand_(f'finger{i}a', a, b, HB.s, .0105, dbl([(-.0085, -.004), (0, -.008), (.0085, -.004), (.0085, L_-.007), (-.0085, L_-.007)]), .0044); L_ = .026*ln; hand_(f'finger{i}b', b, c, HB.z, .0100, dbl([(-.0080, .001), (.0080, .001), (.0070, L_-.006), (-.0070, L_-.006)]), .0042)
-PALM = (hw(.002, -.050, .044), HB.s)                           # the emitter looks out of the palm: a point in front of it and the way in
+    a, b, c = hw(fx, .008, .086), hw(fx*1.02, .004, .086+.034*ln), hw(fx*.98, -.022*ln, .086+.036*ln); L_ = .034*ln; hand_(f'finger{i}a', a, b, HB.s, .0105, dbl([(-.0085, -.004), (0, -.008), (.0085, -.004), (.0085, L_-.007), (-.0085, L_-.007)]), .0054); L_ = .026*ln; hand_(f'finger{i}b', b, c, HB.z, .0100, dbl([(-.0080, .001), (.0080, .001), (.0070, L_-.006), (-.0070, L_-.006)]), .0050)
+PALM = (hw(.002, -.050, .050), HB.s)                           # the emitter looks out of the palm: a point in front of it and the way in
 
 # ---- helmet, in head space
 def helmet():

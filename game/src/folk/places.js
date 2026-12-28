@@ -51,6 +51,13 @@ export function market() {      // block 9: two rows of stalls with an aisle bet
   for (let i = 0; i < 2; i++) P.folk.push({ role: i ? 'small' : 'child', p: at(60+3*sin(i), -124+3*cos(i)), yaw: 0, kind: 'kids', mid: at(60, -124), rad: 2.85, lead: i, name: i ? null : 'pim' }); P.man('any', at(56.6, -122.6), facing([56.6, 0, -122.6], [60, 0, -124]), ACTS.idle);
   return P;
 }
+// where a post of the Choir stood and its light is back (W.world.posts): the neighbours come out and stay out
+export function square(o, nav) {
+  const P = builder('post '+o.id, [...o.p], 11), r = rng(911+o.id.length*37+Math.round(o.p[0])), mid = nav.node([o.p[0], o.p[1]+.3, o.p[2]], 3, 2), taken = [], find = (r0, r1, room) => { for (let k = 0; k < 40; k++) { const a = r()*6.283, d = r0+r()*(r1-r0), q = [o.p[0]+sin(a)*d, o.p[1]+.3, o.p[2]+cos(a)*d], n = nav.node(q, 1, 1.6); if (n < 0 || nav.open(n) < 7 || mid >= 0 && !nav.line(mid, n)) continue; const p = nav.pos(n); if (taken.some(t => (t[0]-p[0])**2+(t[2]-p[2])**2 < (t[3]+room)**2)) continue; taken.push([...p, room]); return p; } return null; };
+  taken.push([...o.p, 1.4]); let c = find(3.5, 8.5, 1.5); if (c) P.ring(c, 4, .80, 3, ['any', 'old', 'any'], { turn: r()*6 }); c = find(3.5, 9.5, 1.4); if (c) P.ring(c, 3, .72, 2, 'any', { turn: r()*6 });
+  c = find(4, 9.5, 1.5); if (c) { P.put('table', c, r()*6); P.ring(c, 3, .78, 2, ['old', 'any'], { seat: true, thing: 'stool', turn: r()*6, acts: [ACTS.sit, ACTS.cards] }); } c = find(3.2, 7, 1.3); if (c) P.folk.push({ role: 'dancer', p: c, yaw: 0, kind: 'pair', mate: 1 }, { role: 'dancer', p: c, yaw: PI, kind: 'pair', mate: 0 });
+  for (const role of ['child', 'any']) { c = find(3.2, 8, .8); if (c) P.man(role, c, facing(c, o.p), role === 'child' ? ACTS.dance : ACTS.listen, { music: true }); } return P;
+}
 // ---- everywhere else
 export function around(W, streets, done) {      // done: ids of props that already belong to a place
   const H = W.city.header, A = W.city.arrays, prop = A.prop, look = A.propAt, names = H.kitNames, all = [], M = W.city.header.blocks, of = {}; for (let i = 0; i < look.length/4; i++) { const n = names[look[i*4]]; (of[n] ??= []).push(i); }

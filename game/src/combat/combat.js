@@ -40,7 +40,7 @@ export function createCombat(W) {
       if (a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .6) { const d = Math.hypot(a.p[0]-H.p[0], a.p[2]-H.p[2]); if (d < 30) { engaged++; close = Math.min(close, d); } } }
     if (C.numb > 0) C.numb = Math.max(0, C.numb-dt*.10); C.updatePending(dt); apart(H, dt); C.engaged = engaged; if (engaged > foes) foes = engaged; if (!engaged) foes = 0;
     if (H.hp > 0 && H.hp < H.maxHp && C.clock-C.hurtAt > 5 && close > 14) H.hp = Math.min(H.maxHp, H.hp+7*dt);
-    if (tick%5 === 0) { look(H, close); C.crateNear = H.hp > 0 && !C.prompt ? C.canGrab(H) : null; } if (C.crateNear) { const q = C.crateNear.box.c; spot[0] = q[0]; spot[1] = q[1]+C.crateNear.box.h[1]+.35; spot[2] = q[2]; W.ui?.prompt?.('use', 'Throw', spot); } for (const a of W.actors) if (a.act) C.pose.drive(a, dt);
+    if (tick%5 === 0) { look(H, close); C.crateNear = H.hp > 0 && !C.prompt ? C.canGrab(H) : null; } if (C.crateNear) { const q = C.crateNear.box.c; spot[0] = q[0]; spot[1] = q[1]+C.crateNear.box.h[1]+.35; spot[2] = q[2]; W.ui?.prompt?.('use', 'Throw', spot); } for (const a of W.actors) if (a.act) C.pose.drive(a, dt); if (C.crate) C.carry(H);
   };
   const spot = [0, 0, 0];
   const look = (H, close) => {                                                     // what the next press would do, for the interface

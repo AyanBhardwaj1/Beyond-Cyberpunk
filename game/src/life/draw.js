@@ -13,10 +13,10 @@ const VS = `
 layout(location=0) in vec3 P;layout(location=1) in vec4 N;layout(location=2) in vec4 C;layout(location=3) in vec2 UV;
 layout(location=4) in vec4 i0;layout(location=5) in vec4 i1;layout(location=6) in vec4 i2;layout(location=7) in vec4 ca;layout(location=8) in vec4 cb;layout(location=9) in vec4 i4;layout(location=10) in vec4 i5;layout(location=11) in vec4 i6;layout(location=12) in vec4 i7;
 uniform mat4 vp;uniform int anim;uniform float clock;
-out vec3 wp,n,col;out vec2 uv;out float ao;flat out int mat;flat out vec4 ta,tb,par,sk,lm;flat out vec3 ld;flat out float seed,power;
+out vec3 wp,n,col,op;out vec2 uv;out float ao;flat out int mat;flat out vec4 ta,tb,par,sk,lm;flat out vec3 ld;flat out float seed,power;
 vec3 rot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 void turn(inout vec3 p,inout vec3 m,vec3 at,float a){float c=cos(a),s=sin(a);p-=at;p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c)+at;m=vec3(m.x,m.y*c-m.z*s,m.y*s+m.z*c);}
-void main(){vec3 p=P,m=N.xyz;mat=int(C.a*255.+.5);uv=UV/256.;col=C.rgb*C.rgb;
+void main(){vec3 p=P,m=N.xyz;op=P*i2.xyz;mat=int(C.a*255.+.5);uv=UV/256.;col=C.rgb*C.rgb;
 if(anim==1){                                                                 // a person. uv: limb, height of its joint. par: step angle, how wide the steps are, what they do
  int k=int(uv.x+.5);float s=sin(i4.x),c=cos(i4.x),w=i4.y,d=i4.z,h=uv.y;bool sit=d>.5&&d<1.5,low=d>1.5&&d<2.5,up=d>2.5&&d<3.5;
  if(k==1||k==2){float e=k==1?1.:-1.,knee=.46;if(sit){if(p.y<knee+.02)p.z+=.40;else{float t=(h-p.y)/(h-knee);p.z+=.40*t;}p.y=p.y<knee?p.y:mix(p.y,h-.05,.75);}else{float a=e*s*w,b=max(0.,-e*c)*w*1.5+(low?1.5:0.);if(p.y<knee)turn(p,m,vec3(0.,knee,0.),b);turn(p,m,vec3(0.,h,0.),-a-(low?1.0:0.));}}
@@ -32,20 +32,27 @@ if(mat==12){float b=i4.y,r=floor(p.y*7.),t=floor(clock*13.);float g=fract(sin(r*
 vec3 q=p*i2.xyz;m=normalize(m/max(i2.xyz,vec3(1e-3)));wp=i0.xyz+rot(i1,q);n=rot(i1,m);ao=N.w;ta=ca*ca;tb=cb*cb;ta.a=ca.a;tb.a=cb.a;par=i4;sk=i5;lm=i6;ld=i7.xyz;seed=i0.w;power=i2.w;gl_Position=vp*vec4(wp,1.);}`;
 const FS = `${LIGHT}
 ${DRESS}
-in vec3 wp,n,col;in vec2 uv;in float ao;flat in int mat;flat in vec4 ta,tb,par,sk,lm;flat in vec3 ld;flat in float seed,power;uniform sampler2D letters;uniform float clock;out vec4 o;
+in vec3 wp,n,col,op;in vec2 uv;in float ao;flat in int mat;flat in vec4 ta,tb,par,sk,lm;flat in vec3 ld;flat in float seed,power;uniform sampler2D letters;uniform float clock;out vec4 o;
 float h1(float x){return fract(sin(x*12.9898)*43758.5453);}
 // soft light on a face that looks along n, from this thing's own reading of the probes. The curves of ambient() in render/light.js
 vec3 soft(vec3 n){float w=.5+.5*n.y,k=lm.w,j=length(ld);return SKYGAIN*sk.rgb*((1.-k)*.25+k*w*w*.9)+lm.rgb*((1.-j)*.25+j*max(dot(n,ld)/max(j,1e-3)*.86+.14,0.));}
-vec3 cityLight(vec3 r){vec2 g=vec2(atan(r.x,r.z)*22.,r.y*30.),c=floor(g),f=fract(g);float on=step(.80,h1(c.x*1.7+c.y*37.))*smoothstep(.55,.0,abs(r.y-.14))*step(.2,f.x)*step(.3,f.y);return vec3(.60,.33,.13)*on*.6;}
+vec3 cityLight(vec3 r){vec2 g=vec2(atan(r.x,r.z)*22.,r.y*30.),c=floor(g),f=fract(g);vec2 e=smoothstep(vec2(.05),vec2(.45),f)*smoothstep(vec2(1.),vec2(.6),f);float on=step(.80,h1(c.x*1.7+c.y*37.))*smoothstep(.55,.0,abs(r.y-.14))*e.x*e.y*1.3;return vec3(.60,.33,.13)*on*.6;}
 vec3 solidly(vec3 N,vec3 V,vec3 alb,float rough,float metal,float wetness){float up=max(N.y,0.),nv=max(dot(N,V),.02);rough=mix(rough,.16,wetness*up);alb*=1.-.35*wetness*up;
  vec3 f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-nv,5.)*(1.-rough*.7),R=reflect(-V,N);vec3 c=alb*(1.-metal*.8)*soft(N)+soft(R)*F*(1.-.5*rough)*1.3;if(rough<.4)c+=cityLight(R)*F*(1.-rough)*1.6*(sk.a*.4+.6);
  float j=length(ld);if(j>.05&&par.w<.99){vec3 L=ld/j,H=normalize(V+L);float nl=max(dot(N,L),0.),a=max(rough*rough,.05);c+=lm.rgb*(F*D_(max(dot(N,H),0.),a)*V_(nl,nv,a)*nl*2.4)*j*(1.-par.w);}
  float ml=max(dot(N,moonDir),0.);if(ml>0.){float seen=moonAt.w>0.?mix(sk.a,moonlit(wp,N),moonNear(wp)):sk.a;c+=brdf(N,V,moonDir,alb,rough,metal)*moonCol*seen;}
  if(par.w>.01)c+=lamps(wp,N,V,alb,rough,metal)*par.w;return c*ao;}
+float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x),f.y);}
+// age, fixed to the thing itself: chipped paint, dirt the rain has drawn down the sides, water standing on top and shaking under the drops
+void aged(inout vec3 N,inout vec3 a,inout float rough,inout float metal){vec3 g=abs(cross(dFdx(op),dFdy(op)));bool top=g.y>g.x&&g.y>g.z;vec2 u=top?op.xz:g.x>g.z?op.zy:op.xy;float w=length(fwidth(u)),near=smoothstep(.05,.012,w);if(near<=0.)return;
+ float m=vn(u*4.1+seed*7.3),k=vn(u*26.),chip=smoothstep(.70,.74,m*.72+k*.36)*near;a=mix(a,mix(vec3(.11,.075,.05),vec3(.20,.21,.21),step(.5,k)),chip*.75);rough=mix(rough,.5,chip);metal=mix(metal,.5,chip);
+ if(top){float s=smoothstep(.40,.60,vn(u*vec2(1.7,1.1)+seed*3.))*wet*near;rough=mix(rough,.07,s);a*=1.-.35*s;float t=clock*9.;vec2 r=vec2(vn(u*19.+vec2(t,0.)),vn(u*19.+vec2(3.7,t)))-.5;N=normalize(N+vec3(r.x,0.,r.y)*.22*s);}
+ else a*=mix(1.,.62+.62*vn(vec2(u.x*11.+seed*5.,u.y*.9)),near*.8);}
 void main(){vec3 N=normalize(n),V=normalize(eye-wp);if(!gl_FrontFacing)N=-N;vec3 c;
-if(mat==0||mat==1){vec3 a=mat==0?ta.rgb*col:col;float dirt=.86+.14*sin(wp.y*3.+seed*9.);c=solidly(N,V,a*dirt,.34,0.,wet);}
+if(mat==0||mat==1){vec3 a=mat==0?ta.rgb*col:col;float r=.34,m=0.;a*=.86+.14*sin(op.y*3.+seed*9.);if(mat==0)aged(N,a,r,m);c=solidly(N,V,a,r,m,wet*.6);}
 else if(mat==2)c=solidly(N,V,col,.38,.75,wet*.6);
-else if(mat==3)c=solidly(N,V,col,.72,0.,wet*.8);
+else if(mat==3){vec3 a=col;float r=.55,m=.1;aged(N,a,r,m);c=solidly(N,V,a,r,m,wet*.5);}
 else if(mat==4){vec3 k=uv.x>.5&&par.x<-.5?vec3(1.,.05,.02):col;c=(k*power*3.4+k*.03)*(.35+.65*max(dot(N,V),0.));}
 else if(mat==5)c=tb.rgb*col*power*3.2+tb.rgb*.02;
 else if(mat==6){float a=ao*ao;c=col*vec3(1.,.72,.42)*(power*(.16+.52*max(N.y,0.)+.20*abs(N.x)+.10*max(-N.y,0.))*(.35+.95*a)+.012);vec3 r=reflect(-V,N);c+=vec3(1.,.74,.44)*pow(max(r.y,0.),14.)*.10*power*a;}

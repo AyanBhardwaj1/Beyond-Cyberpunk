@@ -1,9 +1,9 @@
 // The look of the upper city: pale panels, black glass with a few lit floors, light strips with lifts gliding in them, wet decks and roads. One program for all of it.
 export const VS = `layout(location=0) in vec3 P;layout(location=1) in vec4 N;layout(location=2) in vec4 Q;layout(location=3) in uvec4 K;
-uniform mat4 vp;out vec3 wp;out vec2 q;out float ao;flat out vec3 n;flat out vec2 sz;flat out uvec4 k;
-void main(){wp=P;n=normalize(N.xyz);ao=N.w;q=Q.xy/32.;sz=Q.zw/32.;k=K;gl_Position=vp*vec4(P,1.);}`;
+uniform mat4 vp;uniform vec3 shift;out vec3 wp;out vec2 q;out float ao;flat out vec3 n;flat out vec2 sz;flat out uvec4 k;
+void main(){wp=P+shift;n=normalize(N.xyz);ao=N.w;q=Q.xy/32.;sz=Q.zw/32.;k=K;gl_Position=vp*vec4(wp,1.);}`;
 // cool, teal, amber, coral, green, warm white, dim blue
-export const TINTS = [[.74, .90, 1], [.10, .80, .90], [1, .50, .14], [1, .27, .20], [.16, .90, .48], [1, .80, .56], [.20, .30, .42]];
+export const TINTS = [[.74, .90, 1], [.10, .80, .90], [1, .50, .14], [1, .27, .20], [.16, .90, .48], [1, .80, .56], [.29, .36, .42]];
 export const TINT = `const vec3 TINTS[8]=vec3[8](${[...TINTS, TINTS[0]].map(c => `vec3(${c.map(v => v.toFixed(3))})`).join(',')});
 float h1(float x){return fract(sin(x*12.9898)*43758.5453);}float h2(vec2 p){p=fract(p*vec2(.1031,.1130)+.37);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*17.);}`;
 // VEILED: the pass for tower tops in cloud and for glass walls, which blends. Its colour is multiplied by its own cover
@@ -24,8 +24,8 @@ return c;}
 void main(){vec3 N=n,V=eye-wp;float d=length(V);V/=d;int mat=int(k.x),par=int(k.w);float seed=float(k.y);vec3 tint=TINTS[k.z&7u],T=abs(N.y)>.9?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),N)),B=cross(N,T);
 vec2 fw=fwidth(q);float px=max(fw.x,fw.y),alpha=1.,mir=0.;vec4 big=texture(ripple,wp.xz*.0061+wp.y*.0043),wear=texture(ripple,vec2(dot(wp,T),dot(wp,B))*.053);
 // light that lies along an edge washes over the face beside it
-float e=0.,far=.16;if((par&1)>0)e+=exp(-q.x*far)+.8*exp(-q.x*1.1);if((par&2)>0)e+=exp(-(sz.x-q.x)*far)+.8*exp(-(sz.x-q.x)*1.1);if((par&4)>0)e+=exp(-q.y*far)+.8*exp(-q.y*1.1);if((par&8)>0)e+=exp(-(sz.y-q.y)*far)+.8*exp(-(sz.y-q.y)*1.1);
-float more=float(par>>4);vec3 amb=ambient(N)*1.25+vec3(.085,.046,.019)*exp(-max(wp.y,0.)/42.)*(.62-.38*N.y),wash=tint*e*.26,c;float A=.35+.65*ao;
+float e=0.,far=.34;if((par&1)>0)e+=exp(-q.x*far)+.8*exp(-q.x*1.1);if((par&2)>0)e+=exp(-(sz.x-q.x)*far)+.8*exp(-(sz.x-q.x)*1.1);if((par&4)>0)e+=exp(-q.y*far)+.8*exp(-q.y*1.1);if((par&8)>0)e+=exp(-(sz.y-q.y)*far)+.8*exp(-(sz.y-q.y)*1.1);
+float more=float(par>>4);vec3 amb=ambient(N)*1.25+vec3(.085,.046,.019)*exp(-max(wp.y,0.)/42.)*(.62-.38*N.y),wash=tint*e*.17,c;float A=.35+.65*ao;
 if(mat==${1}){ // black glass. more: how many floors are lit, of 15
  const float F=3.9,W=1.5;vec2 g=vec2(q.x/W,q.y/F),i=floor(g),f=fract(g),w=fw/vec2(W,F);float hf=h1(i.y*1.37+seed*7.7),bays=floor(sz.x/W),fine=clamp(1.3-w.x*2.2,0.,1.);
  float pane=h2(i+seed*3.);vec3 M=normalize(N+(T*(pane-.5)+B*(h2(i+19.+seed)-.5))*.022*fine);float nv=max(dot(M,V),0.),fr=.055+.945*pow(1.-nv,5.);vec3 R=reflect(-V,M);
@@ -41,7 +41,7 @@ else if(mat==${5}){ // a lift shaft behind frosted glass. Bright cars glide in i
  float x=abs(q.x/sz.x*2.-1.),H=max(sz.y,1.),core=1.-smoothstep(.55,1.,x),tick=1.-.45*smoothstep(.06+fw.y/3.9,.06,abs(fract(q.y/3.9)-.5)*2.)*clamp(1.2-fw.y*.8,0.,1.);
  float a=fract(clock*13./(H+40.)+h1(seed))*(H+40.)-20.,b=(1.-fract(clock*9./(H+60.)+h1(seed+3.)))*(H+60.)-30.,car=smoothstep(3.6,2.6,abs(q.y-a))+smoothstep(3.6,2.6,abs(q.y-b)),tail=exp(-max(a-q.y,0.)*.10)*step(q.y,a)+exp(-max(q.y-b,0.)*.10)*step(b,q.y);
  c=tint*(1.05+.55*core)*tick*(.75+.25*smoothstep(0.,30.,q.y))+tint*tail*1.5*core+mix(tint,vec3(1.),.7)*car*4.6*(.45+.55*core);}
-else if(mat==${6}){c=tint*(.6+more*.34);}
+else if(mat==${6}){float l=max(q.x,q.y),b=floor(l/(5.+5.*h1(seed))),on=seed<.5?1.:step(.36,h1(b*1.7+seed));c=tint*(.6+more*.34)*mix(.05,1.,on);}
 else if(mat==${8}){ // a lobby two floors high, seen through clear glass
  vec3 r=vec3(-dot(V,T),-dot(V,B),max(dot(V,N),.04));float nv=max(dot(N,V),0.),fr=.05+.95*pow(1.-nv,5.);vec2 p=q;vec3 t=vec3((r.y>0.?sz.y-.3-p.y:.05-p.y)/(r.y+(r.y>0.?1e-4:-1e-4)),9./r.z,0.);float m=min(t.x,t.y);vec3 h=vec3(p,0.)+r*m;
  if(m==t.y){float l=smoothstep(.10,.02,abs(fract(h.x/2.)-.5));c=vec3(.26,.27,.27)*(.5+.8*exp(-h.y*.4))+l*tint*.9*step(h.y,sz.y-.9);float dk=step(abs(h.x-sz.x*.5),2.6)*step(h.y,1.15);c*=1.-.8*dk;}else if(r.y>0.)c=vec3(.3)+3.*smoothstep(.16,.10,abs(length(fract(h.xz/3.)-.5)-.28));else c=vec3(.12,.125,.13)*(1.+2.*exp(-pow(fract(h.z/3.)*3.-1.5,2.)*3.));
@@ -55,7 +55,7 @@ else{ // everything that is lit from outside
   float run=texture(ripple,vec2(q.x*.031+seed*.17,wp.y*.0021)).a,run2=texture(ripple,vec2(q.x*.11,wp.y*.0047)).b;alb=vec3(.235,.250,.262)*(.84+.22*v)*(.82+.36*big.b)*(1.-.34*smoothstep(.52,.80,run)-.16*smoothstep(.5,.75,run2));alb*=1.-.62*j;rough=.46+.2*wear.a;
   if(more>0.){float cx=i.x*2.+mod(i.y,2.),rows=max(floor(sz.y/5.85),1.),y0=floor(h1(cx*1.9+seed*3.1)*rows*.7),y1=y0+2.+floor(h1(cx*4.3+seed)*rows*.45),r=step(1.-more/15.*1.3,h1(cx*2.7+seed*5.3))*step(y0,i.y)*step(i.y,y1),s=smoothstep(.16+w.x,.16,f.x)*step(f.y,1.9);glow=r*s*clamp(1.6-px*2.,.25,1.);} }
  else if(mat==${2}){alb=vec3(.060,.066,.074)*(.75+.5*wear.b);rough=.36+.25*wear.a;metal=.6;}
- else if(mat==${7}){vec2 g=q/vec2(6.,3.),f=abs(fract(g)-.5),w=fw/vec2(6.,3.);float j=max(smoothstep(.485-w.x,.485,f.x),smoothstep(.48-w.y,.48,f.y))*clamp(1.4-px,0.,1.);alb=vec3(.085,.092,.10)*(.8+.4*h2(floor(g)+seed))*(1.-.6*j);vec2 p=(fract(g)-.5)*vec2(6.,3.);float l=more>0.?step(.5,h2(floor(g)*vec2(1.,1.)+seed*.7)*step(mod(floor(g.x)+floor(g.y),2.),.5)):0.;glow=l*smoothstep(.34+px,.26,max(abs(p.x)*.35,abs(p.y)))*more*.16;wash+=tint*l*.35*exp(-dot(p,p)*.35);}
+ else if(mat==${7}){vec2 g=q/vec2(6.,3.),f=abs(fract(g)-.5),w=fw/vec2(6.,3.);float j=max(smoothstep(.485-w.x,.485,f.x),smoothstep(.48-w.y,.48,f.y))*clamp(1.4-px,0.,1.);alb=vec3(.085,.092,.10)*(.8+.4*h2(floor(g)+seed))*(1.-.6*j);vec2 p=(fract(g)-.5)*vec2(6.,3.);float l=more>0.?step(.5,h2(floor(g)*vec2(1.,1.)+seed*.7)*step(mod(floor(g.x)+floor(g.y),2.),.5)):0.;float amp=h2(floor(g)*1.3+seed+2.);l*=step(.34,amp)*(.35+.9*amp);glow=l*smoothstep(.34+px,.26,max(abs(p.x)*.35,abs(p.y)))*more*.16;wash+=tint*l*.35*exp(-dot(p,p)*.35);}
  else if(mat==${9}){float a=texture(ripple,wp.xz*.21+wp.y*.17).a,b=texture(ripple,wp.xz*.9+wp.y*.6).b;alb=mix(vec3(.020,.050,.024),vec3(.10,.17,.06),a*b*1.6);rough=.8;}
  else if(mat==${3}||mat==${4}){ // wet ground high up. Decks carry a landing ring, roads their lanes
   float pud=smoothstep(.50,.64,texture(ripple,wp.xz*.031).b*.62+texture(ripple,wp.xz*.117+.31).a*.38);vec2 g=q/vec2(3.,3.),f=abs(fract(g)-.5)*3.,w=max(fw,.01);float j=max(smoothstep(1.5-.02-w.x,1.5-.02,f.x),smoothstep(1.5-.02-w.y,1.5-.02,f.y))*clamp(1.3-px*3.,0.,1.),paint=0.;
