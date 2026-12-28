@@ -128,13 +128,13 @@ class Figure:
 def register(id, entry):
     """Add or replace one figure in cast.json. Locked, because several builds may finish together."""
     import fcntl
-    pj = f'{OUT}/cast.json'
-    with open(pj+'.lock', 'w') as lk:
+    pj, lk = f'{OUT}/cast.json', os.open(OUT, os.O_RDONLY)
+    try:                                                       # the folder itself is the lock: every tool that writes cast.json takes it
         fcntl.flock(lk, fcntl.LOCK_EX); meta = json.load(open(pj)) if os.path.exists(pj) else {}; meta.setdefault('format', dict(stride=28, layout='pos f32x3, normal i8x3, occlusion u8, material u8x4 (id,0,0,0), bones u8x4, weights u8x4; header 4 x u32: vertices, indices, stride, 0; then vertices, then u32 indices'))
         meta.setdefault('people', {})[id] = entry
         with open(pj+'.tmp', 'w') as f: json.dump(meta, f, indent=1)
         os.replace(pj+'.tmp', pj)
-    os.remove(pj+'.lock')
+    finally: os.close(lk)
 def barycentric(p, a, b, c):
     u, v, w = b-a, c-a, p-a; d00, d01, d11, d20, d21 = u@u, u@v, v@v, w@u, w@v; D = max(d00*d11-d01*d01, 1e-18); y, z = (d11*d20-d01*d21)/D, (d00*d21-d01*d20)/D; return 1-y-z, y, z
 def mat(name, color, rough, metal=0., emit=(0, 0, 0), tint=None):

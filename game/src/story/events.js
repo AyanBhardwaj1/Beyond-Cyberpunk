@@ -4,7 +4,7 @@
 const FIRST = 26, LEAST = 48, MOST = 96, PAY = 1;
 export function createEvents(W, X) {
   const H = W.hero, { cast, radio } = X, flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]), dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]), rand = () => W.ai.rand?.() ?? Math.random(), pick = l => l[Math.floor(rand()*l.length)], solid = W.city.solid;
-  const mark = { id: 'event', kind: 'event', p: null, name: '' }, E = { on: null, wait: FIRST, last: '', count: 0 }, used = {}; let gen = null, off = [], mine = [], stops = null;
+  const mark = { id: 'event', kind: 'event', p: null, name: '' }, E = { on: null, wait: FIRST, last: '', count: 0 }, used = {}; let gen = null, off = [], mine = [], stops = null, calm = 0;
   const line = (key, all) => { const u = used[key] ??= []; if (u.length >= all.length) u.length = 0; const left = all.map((_, i) => i).filter(i => !u.includes(i)), i = pick(left); u.push(i); return all[i]; };      // every variant once before one comes back
   const track = a => { mine.push(a); return a; }, on = (n, f) => off.push(W.on(n, f)), show = (name, p) => { mark.name = name; mark.p = p; X.changed(); };
   // ---- places
@@ -68,7 +68,8 @@ export function createEvents(W, X) {
   E.kinds = Object.keys(KINDS);
   E.update = dt => {
     if (gen) { E.t += dt; if (H.hp <= 0) { E.stop(); return; } if (gen.next().done) { clear(); E.wait = LEAST+rand()*(MOST-LEAST); } return; }
-    if (W.combat.engaged > 0 || H.hp <= 0 || radio.busy || W.ai.rescue || W.world?.busy || W.folk?.busy) return; if ((E.wait -= dt) > 0) return; if (W.actors.length > 25) { E.wait = 5; return; }
+    // the open world has troubles of its own: the time runs on meanwhile, so that these take their turn, but only after a moment of quiet
+    E.wait -= dt; if (W.combat.engaged > 0 || H.hp <= 0 || radio.busy || W.ai.rescue || W.world?.busy || W.folk?.busy) { calm = 0; return; } calm += dt; if (E.wait > 0 || calm < 9) return; if (W.actors.length > 25) { E.wait = 5; return; }
     const l = E.kinds.filter(k => k !== E.last); while (l.length) { const i = Math.floor(rand()*l.length); if (E.start(l[i])) return; l.splice(i, 1); } E.wait = 8;
   };
   return E;

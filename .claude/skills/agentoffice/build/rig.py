@@ -12,7 +12,7 @@ BONES = ['root', 'pelvis', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'h
 PARENT = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 8, 3, 11, 12, 13, 13, 5, 5]
 B = {n: i for i, n in enumerate(BONES)}
 SKIN, CLOTH, HAIR, EYE, PANTS, SHOE, GEAR, CHAIR, FRAME, CLOTH2, HAND, MOUTH, LOCK, METAL, CLOTH3, CAP = range(16)
-EY, ZH = 1.268, .012                                          # where the head's own origin sits, metres
+EY, ZH = 1.256, .012                                          # where the head's own origin sits, metres
 HINGE = V(0, -12, 0); LIDMAX = .86
 
 def cut_mouth(F, v, t):
@@ -32,9 +32,9 @@ def cut_mouth(F, v, t):
         m = mid(a, b)
         if n == 1: out += [(a, m, c), (m, b, c)]
         else: k = mid(b, c); out += [(m, b, k), (a, m, k), (a, k, c)]
-    v = np.array(V_); t = np.array(out); s = np.array(S); on = np.array(R) & (np.abs(s) < 1e-6); tri = s[t]; low = tri.min(1) < -1e-6; low &= np.array(R)[t].any(1) & (tri.max(1) <= 1e-6); up = (tri.max(1) > 1e-6)
+    v = np.array(V_); t = np.array(out); s = np.array(S); on = np.array(R) & (np.abs(s) < 1e-6); tri = s[t]; low = tri.min(1) < -1e-6; low &= np.array(R)[t].any(1) & (tri.max(1) <= 1e-6); up = ~low                                                  # slivers lying along the line go with the upper lip
     onl = np.zeros(len(v), bool); onl[t[low]] = True; onu = np.zeros(len(v), bool); onu[t[up]] = True; both = np.where(on & onl & onu)[0]; both = both[np.argsort(v[both, 0])]; inner = both[1:-1]; new = np.full(len(v), -1); new[inner] = len(v)+np.arange(len(inner))
-    v = np.concatenate([v, v[inner]]); L = t[low]; t[low] = np.where(new[L] >= 0, new[L], L); side = np.zeros(len(v)); side[len(v)-len(inner):] = -1; side[inner] = 1; return v, t, side, both
+    v = np.concatenate([v, v[inner]]); L = t[low]; t[low] = np.where(new[L] >= 0, new[L], L); side = np.zeros(len(v)); m = len(onl); side[:m] = np.where(on & onl & ~onu, -1, np.where(on & onu & ~onl, 1, 0)); side[len(v)-len(inner):] = -1; side[inner] = 1; return v, t, side, both
 
 def head_weights(p):                                          # p in head millimetres
     s = p[:, 1]+.5*p[:, 2]; h = ss(-158, -96, s); n = ss(-235, -165, s); W = np.zeros((len(p), len(BONES))); W[:, B['head']] = h; W[:, B['neck']] = (1-h)*n; W[:, B['chest']] = (1-h)*(1-n); return W

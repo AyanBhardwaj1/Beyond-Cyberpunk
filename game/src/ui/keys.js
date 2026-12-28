@@ -1,7 +1,7 @@
 // Which picture to show for an action: a key, a click, or a pad button. The letters come from the engine's own table, so they cannot drift.
 import { KEYS } from '../engine/input.js';
-const PAD = { jump: 0, dash: 1, strike: 2, burst: 3, parry: 4, tether: 5, drain: 6, glide: 7, map: 8, pause: 9, crouch: 10, lock: 11, sense: 12, use: 13 };
-const SHOULDER = { 4: 'L1', 5: 'R1', 6: 'L2', 7: 'R2', 8: 'View', 9: 'Menu', 10: 'L3', 11: 'R3', 12: 'Up', 13: 'Down' };
+const PAD = { jump: 0, dash: 1, strike: 2, burst: 3, parry: 4, tether: 5, drain: 6, glide: 7, map: 8, pause: 9, crouch: 10, lock: 11, sense: 12, use: 13, skiff: 14, suit: 15 };
+const SHOULDER = { 4: 'L1', 5: 'R1', 6: 'L2', 7: 'R2', 8: 'View', 9: 'Menu', 10: 'L3', 11: 'R3', 12: 'Up', 13: 'Down', 14: 'Left', 15: 'Right' };
 const NAME = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', Tab: 'Tab', Escape: 'Esc', ArrowUp: '\u2191', ArrowDown: '\u2193', ArrowLeft: '\u2190', ArrowRight: '\u2192' };
 export const label = code => NAME[code] ?? code.replace(/^Key|^Digit/, '');
 export const keyOf = action => { const a = KEYS[action === 'glide' ? 'jump' : action] ?? []; return label((action === 'map' ? a.find(c => c === 'Tab') : null) ?? a.find(c => !c.startsWith('Mouse')) ?? ''); };
@@ -19,6 +19,7 @@ export function createKeys(W) {
       if (action === 'move') return dev === 'pad' ? stick('L') : group(['W', 'A', 'S', 'D']);
       if (action === 'look') return dev === 'pad' ? stick('R') : dev === 'keys' ? group(['\u2190', '\u2191', '\u2193', '\u2192']) : '';
       if (action === 'ahead' || action === 'back') return dev === 'pad' ? stick('L') : cap(action === 'ahead' ? 'W' : 'S');
+      if (action === 'power' && dev === 'pad') return `<span class="set">${cap(SHOULDER[PAD.drain])}${face(PAD.burst)}</span>`;      // drain held, then burst: see src/suits/suits.js
       if (dev === 'pad' && PAD[action] === undefined) return cap(keyOf(action));      // no button for it yet: its key still works
       if (dev === 'pad') { const b = PAD[action]; return b < 4 ? face(b) : cap(SHOULDER[b] ?? ''); }
       if (dev !== 'keys' && action === 'strike') return click(0, dev); if (dev !== 'keys' && action === 'burst') return click(1, dev);

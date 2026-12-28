@@ -14,7 +14,7 @@ import { createFx } from './fx/fx.js';
 import { createSound } from './sound/sound.js';
 import { createUI } from './ui/ui.js';
 const canvas = document.getElementById('view'), W = { time: 0, dt: 0, frame: 0, slow: 1, freeze: 0, actors: [], state: 'title', settings: { scale: 0, quality: 'auto' }, cam: { p: [0, 3, 0], dir: [0, 0, 1], fov: 1.05, near: .12, far: 900, roll: 0, vp: m4.id(), inv: m4.id() }, stats: { fps: 60, ms: 16, scale: 1 } };
-for (const n of ['heights', 'life', 'folk', 'foes', 'gear', 'skiff', 'world', 'story']) W[n] = { update() {} }; events(W);
+for (const n of ['heights', 'life', 'folk', 'foes', 'suits', 'gear', 'skiff', 'world', 'story']) W[n] = { update() {} }; events(W);
 const paint = () => W.ui?.loading?.();      // gives the browser one frame, so that the loading screen can say what comes next
 async function boot() {
   const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; for (const l of ['city/ward', 'cast/cast']) load.ahead(`./assets/${l}.json`); W.post = createPost(G);
@@ -25,7 +25,7 @@ async function boot() {
 }
 // systems the game can run without: one that fails to load or start is left out, and says so
 async function extras(load) {
-  const parts = { heights: import('./heights/heights.js'), life: import('./life/life.js'), folk: import('./folk/folk.js'), foes: import('./foes/foes.js'), gear: import('./gear/gear.js'), skiff: import('./skiff/skiff.js'), world: import('./world/world.js'), story: import('./story/story.js') }; for (const n in parts) parts[n].catch(() => {}); 
+  const parts = { heights: import('./heights/heights.js'), life: import('./life/life.js'), folk: import('./folk/folk.js'), foes: import('./foes/foes.js'), suits: import('./suits/suits.js'), gear: import('./gear/gear.js'), skiff: import('./skiff/skiff.js'), world: import('./world/world.js'), story: import('./story/story.js') }; for (const n in parts) parts[n].catch(() => {}); 
   for (const n in parts) { await paint(); try { W[n] = await (await parts[n])['create'+n[0].toUpperCase()+n.slice(1)](W, load); } catch (e) { console.warn(`${n} is not running: ${e.message}`); } }
 }
 // the share of the screen's own pixels that makes about 1.5 million, which is what an M1 Air is asked for
@@ -34,9 +34,9 @@ export function size() { const q = W.stats.scale, d = Math.min(devicePixelRatio 
 // one simulation step. hit-stop sets W.freeze (seconds), slow motion sets W.slow (1 = normal)
 export function step(real) {
   W.input.update(real); if (W.freeze > 0) W.freeze -= real; const dt = W.dt = W.state === 'play' ? real*W.slow*(W.freeze > 0 ? .02 : 1) : 0; W.time += W.state === 'pause' ? 0 : dt || real*.5; W.frame++;
-  W.city.update(dt); if (dt) { W.heights.update(dt); W.life.update(dt); W.folk.update(dt); W.ai.update(dt); W.foes.update(dt); W.hero.update(dt); W.gear.update(dt); W.skiff.update(dt); W.combat.update(dt); W.world.update(dt); W.story.update(dt); } W.fx.update(W.state === 'pause' ? 0 : dt || real*.5); W.light.update(dt); W.hero.camera(real); W.sound.update(real); W.ui.update(real);
+  W.city.update(dt); if (dt) { W.heights.update(dt); W.life.update(dt); W.folk.update(dt); W.ai.update(dt); W.foes.update(dt); W.hero.update(dt); W.suits.update(dt); W.gear.update(dt); W.skiff.update(dt); W.combat.update(dt); W.world.update(dt); W.story.update(dt); } W.fx.update(W.state === 'pause' ? 0 : dt || real*.5); W.light.update(dt); W.hero.camera(real); W.sound.update(real); W.ui.update(real);
 }
-const SOLID = ['heights', 'life', 'folk'], LIT = ['foes', 'gear', 'skiff', 'world'], GLOW = [...SOLID, ...LIT];
+const SOLID = ['heights', 'life', 'folk'], LIT = ['foes', 'suits', 'gear', 'skiff', 'world', 'story'], GLOW = [...SOLID, ...LIT];
 export function render() {
   size(); const c = W.cam, f = v3.norm(c.dir); let up = [0, 1, 0]; if (c.roll) { const r = v3.norm(v3.cross(f, up)), u = v3.cross(r, f); up = v3.add(v3.mul(u, Math.cos(c.roll)), v3.mul(r, Math.sin(c.roll))); }
   const view = m4.view(c.p, f, up); m4.mul(m4.perspective(c.fov, canvas.width/canvas.height, c.near, c.far), view, c.vp); m4.inv(c.vp, c.inv = m4.inv(c.vp)); const right = [view[0], view[4], view[8]], top = [view[1], view[5], view[9]];

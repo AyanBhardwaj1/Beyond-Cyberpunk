@@ -51,12 +51,12 @@ export function createWeather(W, sky, common) {
   // look for drip points round the camera a slice at a time; the nearest are kept
   const seek = () => { const c = W.cam.p, n = all.length/4; if (!n) return; let dirty = false; for (let k = Math.min(n, 400); k--;) { const i = scan++%n*4, dx = all[i]-c[0], dy = all[i+1]-c[1], dz = all[i+2]-c[2]; if (dx*dx+dy*dy+dz*dz > 484) continue; let have = false; for (let j = 0; j < DRIPS*4; j += 4) if (data[j] === all[i] && data[j+1] === all[i+1] && data[j+2] === all[i+2]) { have = true; break; } if (have) continue;
       let at = -1, far = 500; for (let j = 0; j < DRIPS; j++) { if (j >= drips) { at = j; break; } const q = (data[j*4]-c[0])**2+(data[j*4+1]-c[1])**2+(data[j*4+2]-c[2])**2; if (q > far) { far = q; at = j; } } if (at < 0) continue;
-      if (Number.isNaN(all[i+3])) { const g = W.city.solid.ground(all[i], all[i+1]-.02, all[i+2], 60); all[i+3] = g ? g.t : 0; } if (all[i+3] < .8) continue; for (let m = 0; m < 4; m++) data[at*4+m] = all[i+m]; drips = Math.max(drips, at+1); dirty = true; }
+      if (all[i+3] !== all[i+3]) { const g = W.city.solid.ground(all[i], all[i+1]-.02, all[i+2], 60); all[i+3] = g ? g.t : 0; } if (all[i+3] < .8) continue; for (let m = 0; m < 4; m++) data[at*4+m] = all[i+m]; drips = Math.max(drips, at+1); dirty = true; }
     if (dirty) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); } };
   return { own, get drips() { return drips; }, points: all.length/4, torches,
     update() { if (tick++%4 === 0) seek(); },
     draw() {
       if (own.rain > .01) { G.use(rain, common); G.set(rain, own); gl.bindVertexArray(G.empty); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, RAIN); G.use(splash, common); G.set(splash, own); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, SPLASH*2); }
-      if (drips) { G.use(drip, common); G.set(drip, own); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, drips); }
+      if (drips && own.dripping !== false) { G.use(drip, common); G.set(drip, own); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, drips); }
       G.use(mote, common); gl.bindVertexArray(G.empty); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, MOTES); } };
 }

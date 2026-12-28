@@ -91,7 +91,7 @@ void main(){float a=0.,v=0.;vec3 c=k.rgb;
 if(kind==0){float r=length(q);if(r>1.)discard;v=pow(1.-r,3.)*.42+exp(-r*r*60.)*2.2;}
 else if(kind==1){float r=abs(q.y);v=pow(1.-r,2.)*smoothstep(-1.,1.,-q.x*k.a+(1.-abs(k.a)))*smoothstep(1.,.92,abs(q.x));}
 else if(kind==2){float r=dot(q,q);if(r>1.)discard;v=pow(1.-r,2.);}
-else if(kind==3){float x=q.x*.5+.5,r=abs(q.y);v=pow(1.-r,1.6)*pow(1.-x,1.3)*(.7+.5*nz(wp.xz*.35+vec2(clock*.4,wp.y*.5)));}
+else if(kind==3){float x=q.x*.5+.5,r=abs(q.y);v=(pow(1.-r,1.6)+exp(-r*r*50.)*.5)*pow(1.-x,k.a>0.?k.a:1.3)*(.7+.5*nz(wp.xz*.35+vec2(clock*.4,wp.y*.5)));}
 else if(kind==5){float x=q.x*.5+.5,arm=abs(abs(q.y)-mix(.55,.86,x)),f=nz(wp.xz*2.6+clock*.5)*nz(wp.xz*6.1-clock*.7)*2.2;v=(smoothstep(.20,.0,arm)*.9+smoothstep(.5,.0,abs(q.y))*.8*(1.-x))*f*pow(1.-x,1.4)*smoothstep(0.,.05,x);a=v*.25;}
 else if(kind==6){                                                            // a whole lane of traffic in one piece. It runs from a to b; k.a: metres along the lane where the piece starts. White coming, red going
  float x=(k.a+(q.x*.5+.5)*len-clock*27.)/17.,i=floor(x),f=fract(x),w=fwidth(x),h=h2(vec2(i,floor(tall*91.))),g=f-.55-h*.35,car=step(.16,h)*(exp(g*5.5)*step(g,0.)*.8+exp(-g*g*900.)*1.6);
@@ -102,9 +102,9 @@ else{                                                                        // 
  float scan=.72+.28*sin(wp.y*70.-clock*9.),edge=smoothstep(1.,.9,abs(q.x))*smoothstep(1.,.86,abs(q.y)),rim=smoothstep(.90,.97,max(abs(q.x),abs(q.y)))*edge*3.;v=(on*1.5+.10+rim*.5+.06*u.y)*scan*edge*(1.-bad*.55*step(.5,h2(vec2(t,7.))));c=mix(c,c.gbr,bad*.35);}
 c*=v*fogClear(wp);o=vec4(c,a*fogClear(wp));}`;
 export function createDraw(W, letters) {
-  const { G } = W, { gl } = G, prog = G.program('life', VS, FS), depth = G.program('life depth', DEPTH, 'void main(){}'), blend = G.program('life glow', GVS, GFS), models = [], stats = { draws: 0, tris: 0, things: 0, glows: 0 }, dv = new Float32Array(MOST*I), glow = new Float32Array(MOSTG*G_);
+  const { G } = W, { gl } = G, prog = G.program('life', VS, FS), depth = G.program('life depth', DEPTH, 'void main(){}'), blend = G.program('life glow', GVS, GFS), models = [], stats = { draws: 0, tris: 0, things: 0, glows: 0, over: 0, verts: 0, model: 0 }, dv = new Float32Array(MOST*I), glow = new Float32Array(MOSTG*G_);
   let vb, ib, vao, inst, gvao, gbuf, ng = 0, over = 0;
-  const R = { stats, models };
+  const du = new Uint32Array(dv.buffer), R = { stats, models, f: dv, u: du, g: glow };
   R.add = (name, meshes, { anim = 0, shadow = false } = {}) => { const m = { name, meshes, anim, shadow, lods: meshes.map(() => ({ start: 0, count: 0, n: 0, buf: new Float32Array(I*16), u: null, at: 0 })) }; for (const l of m.lods) l.u = new Uint32Array(l.buf.buffer); models.push(m); return m; };
   R.build = () => {
     const all = models.flatMap(m => m.meshes), p = pack(all); let k = 0; for (const m of models) { m.lods.forEach(l => { l.start = p.at[k].start; l.count = p.at[k++].count; }); m.meshes = null; } stats.verts = p.nv; stats.model = p.ni/3;
@@ -113,19 +113,36 @@ export function createDraw(W, letters) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.index, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, dv.byteLength, gl.DYNAMIC_DRAW); for (let l = 4; l < 13; l++) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); } point(0, 9); gl.bindVertexArray(null);
     gbuf = gl.createBuffer(); gvao = gl.createVertexArray(); gl.bindVertexArray(gvao); gl.bindBuffer(gl.ARRAY_BUFFER, gbuf); gl.bufferData(gl.ARRAY_BUFFER, glow.byteLength, gl.DYNAMIC_DRAW); for (let l = 0; l < 3; l++) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, G_*4, l*16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); };
   // ---- light for one thing: the probes, plus the lamps close by, kept as one colour and the way it comes from
-  const S = new Float32Array(13), P = [0, 0, 0]; let lx = 0, ly = 0, lz = 0, lr = 0, lg = 0, lb = 0, dx = 0, dy = 0, dz = 0, near = 0;
-  const lamp = l => { if (l.power < .02) return; const x = l.p[0]-lx, y = l.p[1]-ly, z = l.p[2]-lz, q = x*x+y*y+z*z, r2 = l.r*l.r; if (q >= r2) return; const w = 1-q*q/(r2*r2), e = l.power*l.gain*w*w/(q+2.5)*.3183*near, i = 1/Math.sqrt(q+.01), s = e*(l.color[0]+l.color[1]+l.color[2]); lr += l.color[0]*e; lg += l.color[1]*e; lb += l.color[2]*e; dx += x*i*s; dy += y*i*s; dz += z*i*s; };
+  // Q: place 0-2, colour 3-5, way 6-8, share 9. Decimals live in arrays here because a decimal handed to a function, or kept in a variable outside it, is a new object each time
+  const S = new Float32Array(13), P = [.5, .5, .5], Q = new Float64Array(10);
+  const lamp = l => { if (l.power < .02) return; const c = l.color, x = l.p[0]-Q[0], y = l.p[1]-Q[1], z = l.p[2]-Q[2], q = x*x+y*y+z*z, r2 = l.r*l.r; if (q >= r2) return; const w = 1-q*q/(r2*r2), e = l.power*l.gain*w*w/(q+2.5)*.3183*Q[9], s = e*(c[0]+c[1]+c[2])/Math.sqrt(q+.01); Q[3] += c[0]*e; Q[4] += c[1]*e; Q[5] += c[2]*e; Q[6] += x*s; Q[7] += y*s; Q[8] += z*s; };
+  const gather = L => { P[0] = Q[0]; P[1] = Q[1]; P[2] = Q[2]; if (!W.light.sample?.(P, S)) { S.fill(0); const c = W.light.skyCol; S[0] = c[0]*2.4; S[1] = c[1]*2.4; S[2] = c[2]*2.4; S[4] = .4; S[12] = 1; }
+    const m = S[6]+S[7]+S[8]; Q[3] = S[6]; Q[4] = S[7]; Q[5] = S[8]; Q[6] = S[9]*m; Q[7] = S[10]*m; Q[8] = S[11]*m; if (Q[9] > 0) W.city.eachLamp(P, 20, lamp); const t = Q[3]+Q[4]+Q[5], i = t > 1e-6 ? 1/t : 0;
+    L[0] = S[0]; L[1] = S[1]; L[2] = S[2]; L[3] = S[12]; L[4] = Q[3]; L[5] = Q[4]; L[6] = Q[5]; L[7] = Math.min(1, Math.sqrt(S[3]*S[3]+S[4]*S[4]+S[5]*S[5])); L[8] = Q[6]*i; L[9] = Q[7]*i; L[10] = Q[8]*i; return L; };
   R.light = () => new Float32Array(12);
-  R.lit = (L, x, y, z, direct = 1) => { lx = P[0] = x; ly = P[1] = y; lz = P[2] = z; near = direct; const ok = W.light.sample?.(P, S); if (!ok) { S.fill(0); for (let i = 0; i < 3; i++) S[i] = W.light.skyCol[i]*2.4; S[4] = .4; S[12] = 1; }
-    const k = Math.hypot(S[3], S[4], S[5]), m = S[6]+S[7]+S[8]; lr = S[6]; lg = S[7]; lb = S[8]; dx = S[9]*m; dy = S[10]*m; dz = S[11]*m; if (direct > 0) W.city.eachLamp(P, 20, lamp); const t = lr+lg+lb, i = t > 1e-6 ? 1/t : 0;
-    L[0] = S[0]; L[1] = S[1]; L[2] = S[2]; L[3] = S[12]; L[4] = lr; L[5] = lg; L[6] = lb; L[7] = Math.min(1, k); L[8] = dx*i; L[9] = dy*i; L[10] = dz*i; return L; };
+  R.lit = (L, x, y, z, direct = 1) => { Q[0] = x; Q[1] = y; Q[2] = z; Q[9] = direct; return gather(L); };
+  R.litAt = (o, up, direct = 1) => { Q[0] = o.x; Q[1] = o.y+up; Q[2] = o.z; Q[9] = direct; gather(o.L); };                                // for anything with x, y, z and its own L
   // ---- one frame: begin, put and glow in any order, then draw (and drawGlow later in the same frame)
   R.begin = () => { for (const m of models) for (const l of m.lods) l.n = 0; ng = 0; };
-  R.put = (m, lod, x, y, z, q, sx, sy, sz, ca, cb, power, seed, p0, p1, p2, L, k = 0) => { const l = m.lods[Math.min(lod, m.lods.length-1)]; if ((l.n+1)*I > l.buf.length) { if (l.n >= MOST) return; const b = new Float32Array(l.buf.length*2); b.set(l.buf); l.buf = b; l.u = new Uint32Array(b.buffer); } const f = l.buf, o = l.n++*I;
-    f[o] = x; f[o+1] = y; f[o+2] = z; f[o+3] = seed; f[o+4] = q[0]; f[o+5] = q[1]; f[o+6] = q[2]; f[o+7] = q[3]; f[o+8] = sx; f[o+9] = sy; f[o+10] = sz; f[o+11] = power; l.u[o+12] = ca; l.u[o+13] = cb; f[o+14] = p0; f[o+15] = p1; f[o+16] = p2; f[o+17] = k; for (let i = 0; i < 12; i++) f[o+18+i] = L[i]; };
-  R.glow = (kind, ax, ay, az, size, bx, by, bz, r, g, b, k = 0) => { if (ng >= MOSTG) return; const o = ng++*G_; glow[o] = ax; glow[o+1] = ay; glow[o+2] = az; glow[o+3] = size; glow[o+4] = bx; glow[o+5] = by; glow[o+6] = bz; glow[o+7] = kind; glow[o+8] = r; glow[o+9] = g; glow[o+10] = b; glow[o+11] = k; };
-  const upload = () => { let n = 0; over = 0; for (const m of models) for (const l of m.lods) { const c = Math.min(l.n, MOST-n); if (c < l.n) over += l.n-c; l.at = n; l.n = c; if (c) dv.set(l.buf.length === c*I ? l.buf : l.buf.subarray(0, c*I), n*I); n += c; } gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, dv.byteLength, gl.DYNAMIC_DRAW); if (n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, dv, 0, n*I); stats.things = n; stats.over = over; return n; };
-  const LAY = [[4, 4, 0], [5, 4, 16], [6, 4, 32], [7, 0, 48], [8, 0, 52], [9, 4, 56], [10, 4, 72], [11, 4, 88], [12, 4, 104]], point = (at, n) => { for (let i = 0; i < n; i++) { const [l, s, o] = LAY[i]; s ? gl.vertexAttribPointer(l, 4, gl.FLOAT, false, I*4, at*I*4+o) : gl.vertexAttribPointer(l, 4, gl.UNSIGNED_BYTE, true, I*4, at*I*4+o); } };
+  // The way without waste: k = R.pen(model, lod), then write into R.f and R.u from k on (both change with every pen). -1: full.
+  //   0-2 place, 3 seed, 4-7 quaternion, 8-10 scale, 11 power, u 12 13 colours, 14-16 p0 p1 p2, 17 share of the lamps near by, 18-29 light: R.skin(k, L)
+  // g = R.spark(kind), then R.g[g ...]: 0-2 from, 3 size, 4-6 to, 8-10 colour, 11 the number k. Everything but the kind has to be set
+  const more = l => { if (l.n >= MOST) return false; const b = new Float32Array(l.buf.length*2); b.set(l.buf); l.buf = b; l.u = new Uint32Array(b.buffer); return true; };
+  R.pen = (m, lod) => { const a = m.lods, l = a[lod < a.length ? lod : a.length-1]; if ((l.n+1)*I > l.buf.length && !more(l)) return -1; R.f = l.buf; R.u = l.u; return l.n++*I; };
+  R.skin = (k, L) => { const f = R.f; for (let i = 0; i < 12; i++) f[k+18+i] = L[i]; };
+  R.spark = kind => { if (ng >= MOSTG) return -1; const o = ng++*G_; glow[o+7] = kind; return o; };
+  // shorter: thing() fills in the usual (place from o.x o.y o.z, turn, scale 1, light, the rest 0), near() the share of the lamps from o.d, dot() a glow without an end
+  R.thing = (m, lod, o, q, L) => { const k = R.pen(m, lod); if (k < 0) return -1; const f = R.f, u = R.u; f[k] = o.x; f[k+1] = o.y; f[k+2] = o.z; f[k+3] = 0; f[k+4] = q[0]; f[k+5] = q[1]; f[k+6] = q[2]; f[k+7] = q[3]; f[k+8] = f[k+9] = f[k+10] = 1; f[k+11] = 0; u[k+12] = u[k+13] = 0; f[k+14] = f[k+15] = f[k+16] = f[k+17] = 0; for (let i = 0; i < 12; i++) f[k+18+i] = L[i]; return k; };
+  // R.V is the one thing to hand to these: seesAt, distAt, litAt, thing and near are quick as long as they meet one or two kinds of object. More kinds, and every decimal they read is a new object
+  R.scratch = () => ({ x: .5, y: .5, z: .5, d: .5, r: .5, L: null }); R.V = R.scratch();
+  R.near = (k, o, a, b) => { const t = Math.min(1, Math.max(0, (o.d-a)/(b-a))); R.f[k+17] = t*t*(3-2*t); };
+  R.dot = kind => { const o = R.spark(kind); if (o >= 0) glow[o+4] = glow[o+5] = glow[o+6] = glow[o+11] = 0; return o; };
+  // the same in one line, for things that are few
+  R.put = (m, lod, x, y, z, q, sx, sy, sz, ca, cb, power, seed, p0, p1, p2, L, k = 0) => { const o = R.pen(m, lod); if (o < 0) return; const f = R.f, u = R.u;
+    f[o] = x; f[o+1] = y; f[o+2] = z; f[o+3] = seed; f[o+4] = q[0]; f[o+5] = q[1]; f[o+6] = q[2]; f[o+7] = q[3]; f[o+8] = sx; f[o+9] = sy; f[o+10] = sz; f[o+11] = power; u[o+12] = ca; u[o+13] = cb; f[o+14] = p0; f[o+15] = p1; f[o+16] = p2; f[o+17] = k; for (let i = 0; i < 12; i++) f[o+18+i] = L[i]; };
+  R.glow = (kind, ax, ay, az, size, bx, by, bz, r, g, b, k = 0) => { const o = R.spark(kind); if (o < 0) return; glow[o] = ax; glow[o+1] = ay; glow[o+2] = az; glow[o+3] = size; glow[o+4] = bx; glow[o+5] = by; glow[o+6] = bz; glow[o+8] = r; glow[o+9] = g; glow[o+10] = b; glow[o+11] = k; };
+  const upload = () => { let n = 0; over = 0; for (let a = 0; a < models.length; a++) { const lods = models[a].lods; for (let j = 0; j < lods.length; j++) { const l = lods[j], c = Math.min(l.n, MOST-n), u = l.u, e = c*I, o = n*I; over += l.n-c; l.at = n; l.n = c; for (let i = 0; i < e; i++) du[o+i] = u[i]; n += c; } } gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, dv.byteLength, gl.DYNAMIC_DRAW); if (n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, dv, 0, n*I); stats.things = n; stats.over = over; return n; };
+  const LAY = [[4, 4, 0], [5, 4, 16], [6, 4, 32], [7, 0, 48], [8, 0, 52], [9, 4, 56], [10, 4, 72], [11, 4, 88], [12, 4, 104]], point = (at, n) => { for (let i = 0; i < n; i++) { const a = LAY[i]; if (a[1]) gl.vertexAttribPointer(a[0], 4, gl.FLOAT, false, I*4, at*I*4+a[2]); else gl.vertexAttribPointer(a[0], 4, gl.UNSIGNED_BYTE, true, I*4, at*I*4+a[2]); } };
   const U = { vp: null, clock: 0, letters, anim: 0 }, D = { vp: null }, B = { vp: null, right: null, top: null, pix: 0, clock: 0, letters };
   R.draw = vp => { stats.draws = stats.tris = 0; if (!upload()) return; G.use(prog, W.light.uniforms(W.cam.p, true)); U.vp = vp; U.clock = W.time; G.set(prog, U); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst); let anim = 0;
     for (const m of models) { if (m.anim) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); for (const l of m.lods) { if (!l.n) continue; if (m.anim !== anim) { anim = U.anim = m.anim; G.set(prog, U); } point(l.at, 9); gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_INT, l.start, l.n); stats.draws++; stats.tris += l.count/3*l.n; } } if (anim) U.anim = 0; gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); };
@@ -134,8 +151,11 @@ export function createDraw(W, letters) {
   R.drawGlow = (vp, right, top) => { stats.glows = ng; if (!ng) return; gl.bindVertexArray(gvao); gl.bindBuffer(gl.ARRAY_BUFFER, gbuf); gl.bufferData(gl.ARRAY_BUFFER, glow.byteLength, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, glow, 0, ng*G_); G.use(blend, W.light.uniforms(W.cam.p, true)); B.vp = vp; B.right = right; B.top = top; B.clock = W.time; B.pix = Math.tan(W.cam.fov/2)*2/G.canvas.height; G.set(blend, B);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ng); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null); stats.draws++; };
   // ---- is a ball in the picture?
-  const F = new Float32Array(24); R.look = vp => { for (let p = 0; p < 6; p++) { const i = p >> 1, s = p&1 ? -1 : 1, x = vp[3]+s*vp[i], y = vp[7]+s*vp[4+i], z = vp[11]+s*vp[8+i], l = Math.hypot(x, y, z) || 1; F[p*4] = x/l; F[p*4+1] = y/l; F[p*4+2] = z/l; F[p*4+3] = (vp[15]+s*vp[12+i])/l; } };
+  const F = new Float32Array(24); R.look = vp => { for (let p = 0; p < 6; p++) { const i = p >> 1, s = p&1 ? -1 : 1, x = vp[3]+s*vp[i], y = vp[7]+s*vp[4+i], z = vp[11]+s*vp[8+i], l = Math.sqrt(x*x+y*y+z*z) || 1; F[p*4] = x/l; F[p*4+1] = y/l; F[p*4+2] = z/l; F[p*4+3] = (vp[15]+s*vp[12+i])/l; } };
   R.sees = (x, y, z, r) => { for (let i = 0; i < 24; i += 4) if (F[i]*x+F[i+1]*y+F[i+2]*z+F[i+3] < -r) return false; return true; };
-  R.dist = (x, y, z) => { const p = W.cam.p; return Math.hypot(x-p[0], y-p[1], z-p[2]); };
+  R.dist = (x, y, z) => { const p = W.cam.p, a = x-p[0], b = y-p[1], c = z-p[2]; return Math.sqrt(a*a+b*b+c*c); };
+  R.seesAt = (o, up, r) => { const x = o.x, y = o.y+up, z = o.z; for (let i = 0; i < 24; i += 4) if (F[i]*x+F[i+1]*y+F[i+2]*z+F[i+3] < -r) return false; return true; };
+  R.seesBall = o => { const x = o.x, y = o.y, z = o.z, r = -o.r; for (let i = 0; i < 24; i += 4) if (F[i]*x+F[i+1]*y+F[i+2]*z+F[i+3] < r) return false; return true; };
+  R.distAt = (o, up) => { const p = W.cam.p, a = o.x-p[0], b = o.y+up-p[1], c = o.z-p[2]; o.d = Math.sqrt(a*a+b*b+c*c); };                 // into o.d
   return R;
 }

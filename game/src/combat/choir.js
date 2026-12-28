@@ -56,6 +56,7 @@ export function createChoir(W, C) {
     const g = H.act, dx = r.dx, dz = r.dz; if (m.quake) W.emit('quake', { p: a.p, r: m.quake });
     if ((H.safe ?? (H.state === 'dash' ? 1 : 0)) > 0) { if (H.state === 'dash') { H.gain?.(4); C.counter.from = a; C.counter.until = C.clock+.8; W.emit('evade', { from: a, to: H, p: [...H.p] }); C.slowmo(.55, .14); } return; }
     if (untouchable(H)) return;
+    if (W.suits?.turns?.(a, H, r, m)) return;
     if (g?.name === 'shield' && g.stop === undefined && m.parry !== 'no') { const bad = m.parry === 'perfect'; H.spend?.(Math.min(H.lumen ?? 0, m.damage*.5)); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.7, H.p[1]+1.2, H.p[2]-dz*.7], broken: bad }); W.freeze = Math.max(W.freeze, .05); H.shake?.(bad ? .4 : .18, [dx, 0, dz]); H.v[0] = dx*m.push*.6; H.v[2] = dz*m.push*.6; if (bad) { g.broken = true; hurt(a, m, dx, dz, .2, true); } else { a.v[0] = -dx*4; a.v[2] = -dz*4; a.stun = .7; C.react(a, 'hurt_front', .7*(a.figure === 'choir_brute' ? .5 : 1), -dx, -dz); } return; }
     if (g?.name === 'guard' && g.t <= g.window && m.parry !== 'no') { const perfect = g.t <= TUNE.perfect; if (perfect || m.parry === 'yes') return C.parry(H, a, m, perfect); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.6, H.p[1]+1.4, H.p[2]-dz*.6], broken: true }); return hurt(a, m, dx, dz, .4, false); }
     if (pend.on) return; pend.on = true; pend.from = a; pend.move = m; pend.dx = dx; pend.dz = dz; pend.t = m.parry === 'yes' ? TUNE.late : .001;

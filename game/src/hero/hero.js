@@ -8,10 +8,12 @@ import { createMove } from './move.js';
 import { createCamera } from './camera.js';
 import { createPose } from './pose.js';
 import { T } from './tune.js';
+import { createBare } from './bare.js';
 import { clamp, damp } from '../engine/math.js';
 export function createHero(W) {
   const s = W.city.spawn, H = { id: 'hero', team: 'hero', figure: 'halflight', p: [...s.p], v: [0, 0, 0], yaw: s.yaw, r: T.body.r, h: T.body.h, hp: 100, maxHp: 100, lumen: 60, state: 'ground', grounded: true, stealth: 0, seams: 1, crouch: false, speed: 0, gliding: false, diving: false, above: 0, wing: 0, bank: 0, pitch: 0, charge: 0, launching: 0, flare: 0, safe: 0, brace: 0, stun: 0, tether: null, edge: null, vault: '', act: null };
   if (W.figures.Body && W.figures.defs.halflight) H.body = new W.figures.Body(W.figures.defs.halflight); W.actors.push(H);
+  createBare(W, H);      // his bare head for scenes: H.bare(true). Nothing is loaded and nothing runs until somebody calls it
   const R = createRig(W, H), M = createMove(W, H, R), K = createCamera(W, H, M), A = createPose(W, H, M); H.camera = null; let veil = 0, dead = 0, base = null, last = null;
   H.carries = true;      // move.js moves him along with trams and lifters (ride.js); nobody else needs to
   H.move = M; H.cam = K; H.tune = T; M.pose = A;

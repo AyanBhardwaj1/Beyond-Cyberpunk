@@ -19,7 +19,7 @@ export default X => {
     left--; const up = v[1]; M.jump(J.air); M.S.cut = false; v[1] = Math.max(v[1], up); if (M.len > .2) { v[0] += wish[0]*J.on; v[2] += wish[1]*J.on; const s = Math.hypot(v[0], v[2]), top = Math.max(16, s-J.on); if (s > top) { v[0] *= top/s; v[2] *= top/s; } } H.shake?.(.12, [0, 1, 0]); lit('air', J.burn); }
   W.on('land', e => { if (slam) { slam = false; W.fx?.wave?.(H.p, 14, 24, [1, .55, .16], { width: .8 }); W.fx?.burst?.(H.p, 6); for (const a of W.actors) { if (a.team !== 'choir' || a.dead) continue; const x = a.p[0]-H.p[0], z = a.p[2]-H.p[2], d = Math.hypot(x, z); if (d > 7.5 || Math.abs(a.p[1]-H.p[1]) > 2.5 || a.act?.react) continue; W.combat.hit(H, a, { move: 'heel', damage: 16*(1-d/11), push: 7*(1-d/9), lift: 4, stun: 1.2, kind: 'burst', effect: d < 5 ? 'launch' : undefined, quiet: true, dir: [x/(d || 1), 0, z/(d || 1)] }); } } });
   const api = {
-    id: 'heel', name: 'HEEL JETS', slot: 7, cost: J.cost, cool: J.cool, on: false, line: 'Thrust from the boots: jump again, sprint on walls, slam.',
+    id: 'heel', name: 'HEEL JETS', slot: 7, cost: J.cost, cool: J.cool, on: false, tune: J, up: { name: 'Spare Charge', cost: 4, line: 'Heel jets fire three times before you have to touch something.', tune: { many: 3 } }, line: 'Thrust from the boots: jump again, sprint on walls, slam.',
     icon: '-.42 .9 -.42 .1 .5 -.02 .62 -.2 .55 -.38 -.45 -.38 -.55 .1 -.42 .9|-.42 -.55 -.42 -.95|-.12 -.55 -.12 -.8|.18 -.55 .18 -.95|.44 -.55 .44 -.75',
     press() { go(); return true; }, ready() {}, hold() {}, release() {}, away() {}, use() { go(); }, stop() { burn = k = wall = 0; slam = false; if (H.move) H.move.wallBoost = 1; api.on = false; left = J.many; }, get left() { return left; },
     update(dt) {

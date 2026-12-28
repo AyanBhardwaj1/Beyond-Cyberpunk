@@ -48,7 +48,7 @@ def keepoff(F, P, face=True):                                 # nothing hangs ov
 def deep(c, lo=-1, hi=24): return scalp(c, **c.get('hairline', {}), soft=(lo, hi))        # 0 at the hairline, 1 well inside it
 def cap(F, H, flow, tone=.8, tris=1700, h=2.4):
     """The body of the hair: a soft shell H(p) millimetres over the scalp (negative = none), which carries its strand direction, so the strips on top never show skin."""
-    f = lambda p: F.base(p)-H(p); v, t = band_mesh(f, (-104, -96, -140), (104, 158, 112), h, lip=1.6); v, t = reduce_(v, t[F.base(v)[t].max(1) > -.6], tris); v = fit_to(f, v, 1.); n = grad(f, v, 1.2); edge = ss(-.1, .75, F.base(v)); d = flow(v); d = nrm(d-n*(d*n).sum(-1, keepdims=True)); return 'cap', (v, t, n, d, tone, edge)
+    f = lambda p: F.base(p)-H(p); v, t = band_mesh(f, (-104, -96, -140), (104, 158, 112), h, lip=1.6); v, t = reduce_(v, t[F.base(v)[t].max(1) > -.6], tris); u, t = np.unique(t, return_inverse=True); v = fit_to(f, v[u], 1.); t = t.reshape(-1, 3); n = grad(f, v, 1.2); edge = ss(-.1, .75, F.base(v)); d = flow(v); d = nrm(d-n*(d*n).sum(-1, keepdims=True)); return 'cap', (v, t, n, d, tone, edge)
 def ride(F, p, L, k, H, flow, turn=0., wave=0., phase=0., settle=.30, dip=.0):
     """Walks along the skull with the flow, at a height that rises from the root and settles again, so hair lies instead of standing up."""
     n0 = len(p); P = np.empty((n0, k, 3)); q = p.copy(); f0 = flow(p); L, H, turn, wave = (np.broadcast_to(a, n0) for a in (L, H, turn, wave))
@@ -74,12 +74,12 @@ def sweep(F, c, rng, sc):                                     # clipped sides an
     return out+[fringe_fuzz(F, rng, sc, 380)], [cap(F, H, both_, .72)]
 def curls(F, c, rng, sc):
     out = []
-    for n, lift, w, sh in ((170, 5, 4.4, .72), (210, 14, 4., 1.), (180, 23, 3.4, 1.12), (150, 3, 2.8, 1.05), (151, 12, 3.4, 1.1)):
-        edge = n == 150; dp = deep(c, 2, 26); r = roots(F, n*(4 if n in (150, 151) else 1), (lambda p: sc(p)*(1-dp(p))*(p[..., 2] > -40)) if edge else (lambda p: sc(p)*(np.abs(p[..., 0]+12) < 30)*(p[..., 1] > 62)*(p[..., 2] > -50)) if n == 151 else sc, rng); g = grad(F.base, r, 1.); side = np.where(r[:, 0]+(rng.normal(0, 22, len(r)) if n == 151 else 0) > -12, 1., -1.); top = ss(20, 90, r[:, 1]); fr = ss(30, 65, r[:, 2]); d = nrm(g*1.2+np.stack([side*.35, .4+0*side, .1*fr], -1)); L = np.clip((r[:, 1]+78)*.95+34, 60, 200)*rng.uniform(.82, 1.08, len(r))*(.5 if edge else 1); K = 19
+    for n, lift, w, sh in ((300, 5, 2.7, .72), (380, 13, 2.4, .95), (360, 21, 2.0, 1.08), (150, 3, 1.7, 1.), (151, 12, 2.0, 1.05)):
+        edge = n == 150; dp = deep(c, 2, 26); r = roots(F, n*(6 if n in (150, 151) else 1), (lambda p: sc(p)*(1-dp(p))*(p[..., 2] > -40)) if edge else (lambda p: sc(p)*(np.abs(p[..., 0]+12) < 30)*(p[..., 1] > 62)*(p[..., 2] > -50)) if n == 151 else sc, rng); g = grad(F.base, r, 1.); side = np.where(r[:, 0]+(rng.normal(0, 22, len(r)) if n == 151 else 0) > -12, 1., -1.); top = ss(20, 90, r[:, 1]); fr = ss(30, 65, r[:, 2]); d = nrm(g*1.2+np.stack([side*.35, .4+0*side, .1*fr], -1)); L = np.clip((r[:, 1]+78)*.95+34, 60, 200)*rng.uniform(.82, 1.08, len(r))*(.5 if edge else 1); K = 16
         L = np.where(fr > .5, np.minimum(L, rng.uniform(80, 130, len(r))), L); s2 = side[:, None]
         P = grow(F, r, d, L, K, lambda p, t: A(0, -1, 0)+s2*A(1.0, 0, 0)*max(0, .7-t*1.5)+nrm(p*V(1, 0, 1))*.32*(t < .75)-nrm(p*V(1, 0, 1))*.25*(t > .8), .34, lambda t: lift*(.4+.9*min(1, t*2)), rng, .10)
-        P = keepoff(F, P); T = nrm(np.gradient(P, axis=1)); N1 = nrm(np.cross(T, UP+.3*FWD)); N2 = np.cross(T, N1); t = np.linspace(0, 1, K); s = t*L[:, None]; wl = rng.uniform(34, 50, (len(r), 1)); a = rng.random((len(r), 1))*6.28+s/wl*6.283*np.where(rng.random((len(r), 1)) < .5, 1, -1); R = (rng.uniform(4.2, 7.4, (len(r), 1))*np.minimum(t*3.2, 1))[..., None]
-        off = N1*np.cos(a)[..., None]+N2*np.sin(a)[..., None]; Q = P+off*R; k = F.base(Q)[..., None]; Q = Q+grad(F.base, Q.reshape(-1, 3), 1.).reshape(Q.shape)*np.maximum(1.5-k, 0); q = strips(F, Q, w, rng, shade=sh, facing=off, twist=.2, tip=.55); out.append(q)
+        P = keepoff(F, P); T = nrm(np.gradient(P, axis=1)); N2 = grad(F.base, P.reshape(-1, 3), 1.).reshape(P.shape); N1 = nrm(np.cross(T, N2)); t = np.linspace(0, 1, K); s = t*L[:, None]; wl = rng.uniform(40, 62, (len(r), 1)); a = rng.random((len(r), 1))*6.28+s/wl*6.283*np.where(rng.random((len(r), 1)) < .5, 1, -1); R = (rng.uniform(4.2, 7.4, (len(r), 1))*np.minimum(t*3.2, 1))[..., None]
+        off = N1*np.cos(a)[..., None]+N2*np.sin(a)[..., None]*.6; Q = P+off*R; k = F.base(Q)[..., None]; Q = Q+grad(F.base, Q.reshape(-1, 3), 1.).reshape(Q.shape)*np.maximum(1.5-k, 0); q = strips(F, Q, w, rng, shade=sh, facing=N2+off*.35, twist=.25, tip=.38, root=.5); out.append(q)
     return out, [cap(F, lambda p: (8+3*np.sin(p[..., 0]*.21+np.sin(p[..., 2]*.13)*2)*np.sin(p[..., 1]*.17+p[..., 2]*.11))*ss(.35, 1., sc(p))-1., lambda p: np.stack([.7*np.sin(p[:, 1]*.35+p[:, 2]*.2), -np.ones(len(p)), .7*np.cos(p[:, 1]*.3+p[:, 0]*.2)], 1), .32)]
 def combed(p, knot): w = ss(-35, 35, p[:, 2])[:, None]; return nrm(nrm(knot-p)*(1-w)+w*np.stack([.010*p[:, 0], (.30 if knot[1] > 0 else -.02)+0*p[:, 0], -np.ones(len(p))], 1))
 def back(F, c, rng, sc, knot, tight=3.):                      # brushed back to one point
@@ -105,7 +105,7 @@ def locs(F, c, rng, sc):
     P = grow(F, r, d, L, 9, lambda p, t: A(0, .25-3.4*t, 0)+s2*A(.50, 0, 0)*max(0, 1-t*1.5)+nrm(p*V(1, 0, 1))*.22*(1-t)-A(0, 0, .15), .42, lambda t: 6+8*min(1, t*2), rng, .13); P = keepoff(F, P)
     for i, q in enumerate(P): s = np.linspace(0, 1, 9); solids.append(('tube', (q, 5.2*(1-.25*s)*(1+.10*np.sin(s*23+i))*np.where(s > .97, .12, 1), rng.uniform(.75, 1.2))))
     return [clipped(F, sc, rng, 900, lambda p: A(0, .2, -1)+0*p, w=1.4)], solids
-def beanie(F, c, rng, sc): return [clipped(F, lambda p: sc(p)*ss(34, 18, p[..., 1]), rng, 900, lambda p: A(0, -1, -.45)+0*p, (8, 15), .6), fringe_fuzz(F, rng, sc, 260)], [cap(F, lambda p: 2.6*ss(.3, .95, sc(p))*ss(50, 36, p[..., 1])-.8, lambda p: A(0, -1, -.45)+0*p, .8, 1200)]
+def beanie(F, c, rng, sc): return [clipped(F, lambda p: sc(p)*ss(34, 18, p[..., 1]), rng, 500, lambda p: A(0, -1, -.45)+0*p, (8, 15), .6), fringe_fuzz(F, rng, sc, 260)], [cap(F, lambda p: 2.6*ss(.3, .95, sc(p))*ss(50, 36, p[..., 1])-.8, lambda p: A(0, -1, -.45)+0*p, .8, 1200)]
 STYLES = dict(bob=bob, sweep=sweep, curls=curls, braid=braid, bun=bun, locs=locs, beanie=beanie)
 
 def brows(F, B, rng, n=300):
@@ -119,11 +119,11 @@ def lashes(F, rng, up=True, n=44, L=6.4):
     c = F.c; t = np.linspace(.10, .97, n) if up else np.linspace(.30, .95, n); x = -14.3*c['eyew']+t*29.1*c['eyew']; y = F.lidline(x, 1 if up else 0); R = np.sqrt(np.maximum(13.4**2-(x/1.15)**2-y**2, 20)); p = F.E+np.stack([x, y+(.2 if up else -.2), R], -1); s = 1 if up else -1; f = (.55+.45*np.sin(np.pi*t**1.4)); d = nrm(np.stack([(x/14)*.7, s*(.10 if up else .5)+0*x, 1.0+0*x], -1)); L = L*f*rng.uniform(.8, 1.1, n); k = 4; P = [p]
     for i in range(1, k): P.append(P[-1]+d*(L/(k-1))[:, None]); d = nrm(d+V(0, s*.38, -.02))
     P = np.stack(P, 1); return dict(p=P, w=np.outer(np.ones(n), [.20, .17, .11, .03])*(1. if up else .75), up=np.broadcast_to(V(0, 1, .2), P.shape).copy()+np.stack([x/14, 0*x, 0*x], -1)[:, None], seed=rng.random(n), shade=np.ones(n))
-def beard(F, rng, n=950, L=(7, 13), sc=1.):
+def beard(F, rng, n=1900, L=(5, 10), sc=1.):
     p = np.stack([rng.uniform(-72, 72, n*3), rng.uniform(-124, -34, n*3), rng.uniform(-14, 96, n*3)], -1)
     for _ in range(14): p = p-grad(F.field, p, .8)*(F.field(p)*.8)[:, None]
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; g = grad(F.field, p, .8); line = np.interp(x, [0, 12, 26, 32, 48, 62, 75], [-45, -46.5, -57, -62, -56, -32, -14]); w = F.c['mouthw']; lip = (y < F.lipup(x)+1.6) & (y > F.lipdn(x)-1.8) & (x < w+1.); soul = (x > 5) & (x < 15) & (y < F.lipdn(x)) & (y > -84); sch = (y > -54) & (x < 3)
     k = (y < line) & ~lip & ~soul & ~sch & (z > np.interp(y, [-120, -70, -30], [22, -4, 8])) & (y > np.interp(z, [0, 60, 85], [-96, -122, -118])) & (g[:, 1] > -.93); p, g, x, y = p[k][:n], g[k][:n], x[k][:n], y[k][:n]
-    mo = y > -61; d = np.stack([np.sign(p[:, 0])*np.where(mo, .8, .1), np.where(mo, -.55, -1.), .25+0*x], -1); d = nrm(d-g*(d*g).sum(-1, keepdims=True)*.9+g*.35); L_ = rng.uniform(*L, len(p))*np.where(mo, .62, 1)*sc*np.interp(y, [-70, -36], [1, .5]); P = [p-g*.4]; K = 4
+    mo = y > -61; d = np.stack([np.sign(p[:, 0])*np.where(mo, .8, .1), np.where(mo, -.55, -1.), .25+0*x], -1); d = nrm(d-g*(d*g).sum(-1, keepdims=True)*.9+g*.35); L_ = rng.uniform(*L, len(p))*np.where(mo, .62, 1)*sc*np.interp(y, [-70, -36], [1, .5]); P = [p-g*.4]; K = 3
     for i in range(1, K): q = P[-1]+d*(L_/(K-1))[:, None]; gg = grad(F.field, q, .8); q = q+gg*np.maximum(.9*i-F.field(q), 0)[:, None]; P.append(q); d = nrm(d+V(0, -.22, .02)+rng.normal(0, .10, d.shape))
-    P = np.stack(P, 1); return dict(p=P, w=np.outer(rng.uniform(2.0, 3.2, len(p)), [.7, 1, .9, .4]), up=np.repeat(g[:, None], K, 1)+rng.normal(0, .25, (len(p), 1, 3)), seed=rng.random(len(p)), shade=rng.uniform(.75, 1.2, len(p)))
+    P = np.stack(P, 1); return dict(p=P, w=np.outer(rng.uniform(.75, 1.25, len(p)), [.8, 1, .35]), up=np.repeat(g[:, None], K, 1)+rng.normal(0, .25, (len(p), 1, 3)), seed=rng.random(len(p)), shade=rng.uniform(.7, 1.1, len(p)))

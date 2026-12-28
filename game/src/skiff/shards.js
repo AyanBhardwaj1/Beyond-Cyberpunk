@@ -4,7 +4,7 @@
 // Events: gear { id: 'shards', kind: 'throw' { n } | 'bounce' { n } | 'lamp' | 'hit' { actor } | 'pin' { actor } | 'cut' | 'end', p }
 import { clamp, damp, wrap } from '../engine/math.js';
 import { bone } from './bones.js';
-const S = { most: 3, cost: 9, cool: .7, speed: 47, life: 2.6, bounces: 4, turn: 6.5, again: 15, r: .115, reach: 32, cone: .46, step: .34, wall: 1.7, pin: 4.2, damage: 13 };
+const S = { most: 3, cost: 9, cool: .7, speed: 47, life: 2.6, bounces: 4, turn: 6.5, again: 15, r: .15, reach: 32, cone: .46, step: .34, wall: 1.7, pin: 4.2, damage: 13 };
 const { sin, cos, hypot, acos, atan2, min, max, abs, PI } = Math, IVORY = [1, .80, .50], AMBER = [1, .52, .15];
 export default X => {
   const { W, H, D } = X, solid = W.city.solid, thin = b => b.kind === 'rail' || b.kind === 'post', list = [], pins = [], marks = [], cand = [], q = [0, 0, 0], e = [0, 0, 0], d = [0, 0, 0], hand = [0, 0, 0], aim = [0, 0, 0], pool = Array.from({ length: S.most }, (_, i) => ({ id: 'shard'+i, p: [0, 0, 0], v: [0, 0, 0], n: [0, 1, 0], on: false, t: 0, wait: 0, left: 0, hits: 0, goal: null, seen: new Set(), spin: 0, c: AMBER })); let k = 0, swing = 9, swingP = [0, 0, 0]; const reg = W.shards ??= { cuts: [] };
@@ -39,7 +39,7 @@ export default X => {
   function pinned(P, dt) { const { a, r } = P; P.t += dt; if (a.act !== r || a.dead || P.t > S.pin) { if (a.act === r) { a.act = null; a.blind = .4; a.state = ''; } return false; } const s = clamp(P.t/.12), y = atan2(P.n[0], P.n[2]); a.p[0] = P.from[0]+(P.to[0]-P.from[0])*s; a.p[2] = P.from[1]+(P.to[1]-P.from[1])*s; a.v[0] = a.v[2] = 0; a.yaw = wrap(P.yaw0+wrap(y-P.yaw0)*s); const x = P.at[0]-a.p[0], z = P.at[2]-a.p[2], C = cos(a.yaw), Z = sin(a.yaw); loc[0] = x*C-z*Z; loc[1] = P.at[1]-a.p[1]; loc[2] = x*Z+z*C; P.ctx.hand = loc; a.body?.pose?.(hang, P.t, P.ctx); return true; }
 
   const api = {
-    id: 'shards', name: 'SHARDS', slot: 6, cost: S.cost, cool: S.cool, on: false, line: 'Discs of hard light that bounce. Hold to mark up to three.',
+    id: 'shards', name: 'SHARDS', slot: 6, cost: S.cost, cool: S.cool, on: false, tune: S, up: { name: 'Hard Edge', cost: 3, line: 'Shards bounce seven times and hold a sleeve for seven seconds.', tune: { bounces: 7, life: 3.8, pin: 7 } }, line: 'Discs of hard light that bounce. Hold to mark up to three.',
     icon: '-.9 .35 -.45 .62 .05 .5 .05 .2 -.45 .05 -.9 .35|-.1 -.1 .4 .2 .9 .02 .9 -.28 .4 -.42 -.1 -.1|-.6 -.55 -.2 -.32 .2 -.5 .2 -.75 -.2 -.92 -.6 -.55',
     ready() { marks.length = 0; }, hold(dt, secs, active) { if (!active) return; choose(count(secs)); bone(H, 'handR', hand); const c = W.cam.dir; X.body.reach('R', [H.p[0]-c[0]*1.2+c[2]*.5, H.p[1]+1.5, H.p[2]-c[2]*1.2-c[0]*.5], .8); k = damp(k, 1, 14, dt); api.held = secs; }, away() { marks.length = 0; },
     release(secs) { const n = count(secs); choose(n); if (!X.pay(api, S.cost*n)) return; fly(n); }, use(at) { if (at?.actor) { marks.length = 0; marks.push({ actor: at.actor }); } else choose(at?.n ?? 1); fly(at?.n ?? 1); }, stop() { while (list.length) end(list[0]); for (const P of pins) if (P.a.act === P.r) { P.a.act = null; P.a.blind = 0; } pins.length = 0; api.on = false; k = 0; },
@@ -47,6 +47,6 @@ export default X => {
     update(dt) { if (swing < .34) { swing += dt; X.body.reach('R', swingP, 1-swing/.34*.4, { turn: .8 }); } if (!api.on) return; for (let i = list.length-1; i >= 0; i--) { const s = list[i]; if (s) step(s, dt); } for (let i = pins.length-1; i >= 0; i--) if (!pinned(pins[i], dt)) pins.splice(i, 1); api.on = list.length > 0 || pins.length > 0;
       const F = W.fx; for (const s of list) { if (s.wait > 0) continue; F?.disc?.(s.p, s.n, S.r, s.spin, 1, { color: IVORY }); F?.trail?.(s.id, s.p, TRAIL); } for (const P of pins) { F?.disc?.(P.at, P.n2 ??= [P.n[2]*.94+P.n[0]*.1, .33, -P.n[0]*.94+P.n[2]*.1], S.r, 0, .8*clamp((S.pin-P.t)*3), { color: IVORY }); } },
     // marks round what he is about to hit, and the way of the first disc
-    glow() { if (k <= .02) return; const aiming = X.E.aiming === api; k = aiming ? k : damp(k, 0, 14, 1/60); if (!marks.length || !aiming) return; for (let i = 0; i < marks.length; i++) { const g = marks[i]; if (!alive(g)) continue; mid(g, e); const s = D.scale(e), r = max(g.actor ? .42 : .24, 15*s), t = W.time*1.6+i; for (let j = 0; j < 3; j++) D.face(e, r, t+j*2.0944, t+j*2.0944+.9, 6, 2, IVORY, .7, .9*k); } } };
-  const TRAIL = { w: .030, k: 1, life: .22, reach: 7, color: AMBER };
+    glow() { if (k <= .02) return; const aiming = X.E.aiming === api; k = aiming ? k : damp(k, 0, 14, 1/60); if (!marks.length || !aiming) return; for (let i = 0; i < marks.length; i++) { const g = marks[i]; if (!alive(g)) continue; mid(g, e); const s = D.scale(e), r = max(g.actor ? .54 : .28, 17*s), t = W.time*1.6+i; for (let j = 0; j < 3; j++) D.face(e, r, t+j*2.0944, t+j*2.0944+.9, 6, 3, MARK, .7, 1.1*k); D.face(e, r*1.09, t+j*2.0944+.3, t+j*2.0944+.6, 4, 1.5, IVORY, .7, .9*k); } } };
+  const TRAIL = { w: .048, k: 1.3, life: .32, reach: 11, color: AMBER }, MARK = [1.9, .86, .18];      // amber: the Choir wears white
   return api; };

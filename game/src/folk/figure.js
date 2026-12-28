@@ -27,11 +27,11 @@ export function createStage(W, R, bake, kit) {
 
   // ---- a person
   S.make = ({ build = 'average', pieces, colours, size = 1, props = {} }) => {
-    const f = { p: [0, 0, 0], yaw: 0, build, size, pieces, colours, hold: { L: null, R: null, M: null, B: null, ...props }, gaze: null, gx: 0, gy: 0, gw: 0, wet: 0, screen: 0, fade: 1, low: false, seed: Math.random(), stoop: 0, roll: 0, palmL: [0, 0, 0], palmR: [0, 0, 0], head: [0, 1.6, 0],
+    const f = { p: [0, 0, 0], yaw: 0, build, size, pieces, colours, hold: { L: null, R: null, M: null, B: null, ...props }, gaze: null, gx: 0, gy: 0, gw: 0, wet: 0, screen: 0, fade: 1, low: false, drawn: false, seed: Math.random(), stoop: 0, roll: 0, palmL: [0, 0, 0], palmR: [0, 0, 0], head: [0, 1.6, 0],
       clip: null, u: 0, old: null, ou: 0, mix: 1, mixT: .3, rate: 1, layer: { L: null, R: null }, light: { now: new Float32Array(12), to: new Float32Array(12), lamp: [null, null], want: [null, null], k: [0, 0], on: false, sx: 0, sz: 0 } };
-    f.play = (name, { mix = .32, at = null, rate = 1 } = {}) => { f.rate = rate; if (f.clip?.name === name) return f; const c = bake.get(f.build, name); if (f.clip) { f.old = f.clip; f.ou = f.u; f.mix = 0; f.mixT = mix; } const phase = f.clip?.v && c.v ? f.u : at ?? (c.once ? 0 : f.seed*7.31%1); f.clip = c; f.u = phase; return f; };
+    f.play = (name, { mix = .32, at = null, rate = 1 } = {}) => { f.rate = rate; if (f.clip?.name === name) return f; const c = bake.get(f.build, name); if (f.clip && f.drawn) { f.old = f.clip; f.ou = f.u; f.mix = 0; f.mixT = mix; } const phase = f.clip?.v && c.v ? f.u : at ?? (c.once ? 0 : f.seed*7.31%1); f.clip = c; f.u = phase; return f; };
     f.arms = (side, name, speed = 5) => { const l = f.layer[side]; if (!name) { if (l) l.to = 0; return f; } const c = bake.get(f.build, name); if (l && l.c === c) { l.to = 1; return f; } f.layer[side] = { c, u: f.seed*3.7%1, w: l ? l.w*.4 : 0, to: 1, speed, under: l && l.w > .3 ? l : null }; return f; };
-    return f;
+    return f.play('stand');      // nobody is ever without a pose, not even in the frame in which they are made; the first real one replaces it without a blend
   };
   // which way the two-handed layers go on both arms
   const table = (c, u, o) => { const n = c.n, x = c.once ? clamp(u)*(n-1) : u*n, i = min(n-1, floor(x)), k = x-i, j = c.once ? min(n-1, i+1) : (i+1)%n, a = i*FULL, b = j*FULL, F = c.F; for (let q = 0; q < FULL; q++) { const v = F[a+q]; o[q] = v+(F[b+q]-v)*k; } };
@@ -48,9 +48,10 @@ export function createStage(W, R, bake, kit) {
     let x = 0, y = 0, w = 0; if (f.gaze) { const dx = f.gaze[0]-f.p[0], dz = f.gaze[2]-f.p[2], dy = f.gaze[1]-f.p[1]-1.55*f.size, a = atan2(dx, dz)-f.yaw, r = atan2(sin(a), cos(a)); if (abs(r) < 1.95) { y = clamp(r, -1.35, 1.35); x = clamp(-atan2(dy, hypot(dx, dz)), -1.05, .6); w = 1; } } const e = 1-exp(-dt*(w ? 6 : 3)); f.gx += (x-f.gx)*e; f.gy += (y-f.gy)*e; f.gw += (w-f.gw)*e; fadeLight(f.light, dt);
   };
   const tilts = [0, 0, 0], frameOf = (t, o) => { const [x, y, z] = t ?? tilts, cx = cos(x), sx = sin(x), cy = cos(y), sy = sin(y), cz = cos(z), sz = sin(z); o[0] = cy*cz+sy*sx*sz; o[1] = -cy*sz+sy*sx*cz; o[2] = sy*cx; o[4] = cx*sz; o[5] = cx*cz; o[6] = -sx; o[8] = -sy*cz+cy*sx*sz; o[9] = sy*sz+cy*sx*cz; o[10] = cy*cx; };
-  const mid = [0, 0, 0], tiltFor = (f, s) => { const a = s === 'M' ? f.layer.L : f.layer[s]; return (a && a.w > .4 ? a.c.tilt?.[s] : null) ?? f.clip.tilt?.[s] ?? null; };
+  const mid = [0, 0, 0], tiltFor = (f, s) => { const a = s === 'M' ? f.layer.L : f.layer[s]; return (a && a.w > .4 ? a.c.tilt?.[s] : null) ?? f.clip?.tilt?.[s] ?? null; };
   // ---- everything about one person into the row. dist picks the level of detail
   S.put = (f, row, lod, cast) => {
+    if (!f.clip) f.play('stand'); f.drawn = true;
     const O = R.rows, o = row*STRIDE, c = f.clip, s = f.size, cy = cos(f.yaw)*s, sy = sin(f.yaw)*s, [px, py, pz] = f.p; table(c, f.u, T);
     if (f.old) { table(f.old, f.ou, T2); const k = f.mix*f.mix*(3-2*f.mix); for (let q = 0; q < FULL; q++) T[q] = T2[q]+(T[q]-T2[q])*k; }
     const l = f.layer.L, r = f.layer.R; if (l) { if (l.under) arm(l.under, 0); arm(l, 0); } if (r) { if (r.under) arm(r.under, 1); arm(r, 1); }

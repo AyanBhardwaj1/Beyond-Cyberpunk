@@ -13,9 +13,9 @@ def area(loc, en, col, size, at): l = bpy.data.lights.new('a', 'AREA'); l.energy
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.10, .12, .15, 1)
 if mode == 'face':
     for i, a in enumerate((0, -.75, -1.5)):
-        x = (i-1)*.26; build('h', HEADF, (-.105, -.135, -.125), (.105, .13, .125), .0013, yaw=a, x=x).data.materials.append(m); 
+        x = (i-1)*.26; build('h', HEADF, (-.105, -.135, -.125), (.105, .13, .125), .0018, yaw=a, x=x).data.materials.append(m); 
         for s in (1, -1): build("e", sphere(EYE*V(s, 1, 1), ER), EYE*V(s, 1, 1)-.02, EYE*V(s, 1, 1)+.02, .0016, yaw=a, x=x).data.materials.append(e)
-    at, dist, fov, res = (0, 0, 0), 2.0, .16, (1500, 620); area((-.7, -1.1, .8), 14, (1, .95, .9), .35, (0, 0, 0)); area((1.0, .3, .5), 12, (.7, .85, 1), .4, (0, 0, 0))
+    at, dist, fov, res = (0, 0, 0), 2.0, .16, (900, 372); area((-.7, -1.1, .8), 14, (1, .95, .9), .35, (0, 0, 0)); area((1.0, .3, .5), 12, (.7, .85, 1), .4, (0, 0, 0))
 else:
     for i, a in enumerate((0, -.8, 3.14)):
         x = (i-1)*.95; build('b', BODY, (-.42, -.02, -.22), (.42, 1.72, .22), .005, yaw=a, x=x).data.materials.append(m); build('hd', ax(HAND), (-.42, .82, -.05), (.42, 1.02, .16), .003, yaw=a, x=x).data.materials.append(m); build('h', HEADF, (-.105, -.135, -.125), (.105, .13, .125), .0025, off=HO, yaw=a, x=x).data.materials.append(m)

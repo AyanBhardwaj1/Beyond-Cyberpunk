@@ -120,7 +120,7 @@ if not FACE:
             else: t.links.new(u, q.inputs[i])
         return q.outputs[0]
     U, T_ = sp.outputs[0], sp.outputs[1]; edge = mth('POWER', mth('ABSOLUTE', mth('SUBTRACT', mth('MULTIPLY', U, 2.), 1.)), 5.); rim = mth('POWER', T_, 14.); tri = lambda e, k: mth('POWER', mth('ABSOLUTE', mth('SINE', mth('MULTIPLY', e, k))), 60.); g1, g2, g3 = tri(mth('ADD', U, mth('MULTIPLY', T_, 1.6)), 12.), tri(mth('SUBTRACT', U, mth('MULTIPLY', T_, 1.6)), 12.), tri(T_, 19.2)
-    val = mth('ADD', mth('ADD', mth('MULTIPLY', edge, 2.2), mth('MULTIPLY', rim, 4.5)), mth('ADD', mth('MULTIPLY', mth('ADD', mth('ADD', g1, g2), g3), .55), .16)); em = t.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (*AMBER, 1); t.links.new(mth('MULTIPLY', val, .55), em.inputs[1]); tr = t.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (.92, .86, .80, 1); ad = t.nodes.new('ShaderNodeAddShader'); t.links.new(em.outputs[0], ad.inputs[0]); t.links.new(tr.outputs[0], ad.inputs[1]); t.links.new(ad.outputs[0], next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0])
+    val = mth('ADD', mth('ADD', mth('MULTIPLY', edge, 2.2), mth('MULTIPLY', rim, 4.5)), mth('ADD', mth('MULTIPLY', mth('ADD', mth('ADD', g1, g2), g3), .55), .16)); em = t.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (*AMBER, 1); t.links.new(mth('MULTIPLY', val, .42), em.inputs[1]); tr = t.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (.92, .86, .80, 1); ad = t.nodes.new('ShaderNodeAddShader'); t.links.new(em.outputs[0], ad.inputs[0]); t.links.new(tr.outputs[0], ad.inputs[1]); t.links.new(ad.outputs[0], next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0])
     for i in range(3): sculpt(f'rib{i}', .0065, MATS[GUN])
     for i in range(2):
         for s in (1, -1):
@@ -156,7 +156,7 @@ def area(loc, en, col, size, at): l = bpy.data.lights.new('a', 'AREA'); l.energy
 if BIG: at = (0, 0, 1.60); area((-1.15, .85, 2.0), 17, (1, .36, .16), .5, at); area((1.25, .55, 1.75), 24, (.30, .74, 1), .6, at)
 if FACE: at = (0, 0, 1.715); area((-.85, -1.05, 2.15), 14 if BIG else 15, (1, .84, .68), .55, at); area((1.05, .70, 1.95), 13, (.42, .74, 1), .5, at); area((.55, -1.3, 1.35), 2.2, (1, .60, .35), .8, at); area((-.25, .55, 2.55), 9, (.80, .88, 1), .5, (0, 0, 1.8)); cam, look, fov, fs = (.0, -2.3, 1.735), (.0, 0, 1.700), .215, 3.6
 elif shot == 'mask': at = (0, 0, 1.6); area((-1.1, -1.6, 2.5), 42, (1, .80, .62), .7, at); area((1.5, .8, 2.3), 75, (.30, .72, 1), .7, at); area((-1.4, .9, 1.9), 38, (1, .45, .16), .6, at); cam, look, fov, fs = (0, -3.4, 1.62), (0, 0, 1.625), .30, 2.4
-else: at = (0, 0, 1.15); area((-2.0, -3.0, 3.5), 150, (1, .82, .66), 1.1, at); area((2.4, 1.7, 2.8), 260, (.30, .72, 1), 1.0, at); area((-2.3, 1.6, 2.2), 120, (1, .45, .16), .9, at); area((0, -3.4, .6), 14, (.55, .75, 1), 2.4, at); cam, look, fov, fs = (0, -7.4, .92), (0, 0, 1.17), .345, 1.6
+else: at = (0, 0, 1.15); area((-2.0, -3.0, 3.5), 150, (1, .82, .66), 1.1, at); area((2.4, 1.7, 2.8), 260, (.30, .72, 1), 1.0, at); area((-2.3, 1.6, 2.2), 120, (1, .45, .16), .9, at); area((0, -3.4, .6), 14, (.55, .75, 1), 2.4, at); area((-1.1, -2.4, 2.3), 26, (1, .86, .72), .5, (0, 0, 1.72)); cam, look, fov, fs = (0, -7.4, .92), (0, 0, 1.12), .315, 1.6
 if BIG: cam, look, fov, fs = (0, -2.3, 1.650), (.004, 0, 1.688), .258, 3.2
 if CLOSE: look, fov, cam = (0, 0, 1.740), .150, (0, -2.3, 1.752); fs = 5.0
 if MASK: SPP = max(SPP, 24)

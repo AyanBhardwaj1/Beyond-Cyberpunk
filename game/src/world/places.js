@@ -17,7 +17,7 @@ export const BENCHES = [
   { id: 'kite', p: [-116.9, 59.9, 82.5], face: .8, talk: ['Teo: My mother lit lamps, you know. This hill and the next.', 'Reid: You said.', "Teo: I say it a lot. She'd stop at the last one, every night, and stand there a minute with the pole on her shoulder. I asked her what she was looking at.", 'Reid: What was she looking at?', 'Teo: "All of them," she said. As if it was a silly question.'] },
   { id: 'linden', p: [188, 76.7, 21.5], face: 1.6, talk: ["Reid: You can hear the sea from here.", "Teo: That's the ventilation on Linden Stair.", 'Reid: Let me have it.', 'Teo: You can hear the sea from there.'] },
   { id: 'bell', p: [48.4, 42.9, 79.3], face: 2.9, talk: ["Teo: Can I ask you something I've got no business asking?", 'Reid: Usually you just ask.', 'Teo: Are you frightened, when you jump?', 'Reid: Not when I jump. When I am standing about, deciding.', 'Teo: And now?', "Reid: Now I'm sitting down."] },
-  { id: 'basin', p: [47.2, 42.9, 174.3], face: 4.75, talk: ["Teo: You're very close to it there.", 'Reid: I know.', 'Teo: Forty-one people walked out of Tenfold because of you. I have the list. I wrote it.', 'Reid: I have the other list.', 'Teo: I know you do. I am only saying there are two.'] },
+  { id: 'basin', p: [47.2, 42.9, 174.3], face: 4.75, talk: ["Teo: You're very close to it there.", 'Reid: I know.', 'Teo: Thirty-one people got out of Tenfold because of you. I have the list. I wrote it.', 'Reid: I have the other list.', 'Teo: I know you do. I am only saying there are two.'] },
 ];
 // caches: the rescue programme's own boxes, bolted to roofs in case. in: what is still inside
 export const CACHES = [

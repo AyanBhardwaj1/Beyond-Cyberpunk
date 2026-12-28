@@ -43,10 +43,10 @@ export function createPlayer(W, C) {
 
   // someone who has no idea: from behind, from above, or lifted from a perch in the dark
   C.quiet = H => {
-    if (H.act && !H.act.free) return null; let best = null, how = null, cost = 1e9;
+    if (H.act && !H.act.free) return null; let best = null, how = null, cost = 1e9; const far = H.suit?.above ?? 1;
     for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.foe || a.act?.react && a.act.name !== 'dazzled' || aware(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = Math.hypot(dx, dz), up = H.p[1]-a.p[1]; let w = null;
       if (Math.abs(up) < 1 && d < 2.3 && H.grounded) { if (Math.abs(wrap(Math.atan2(-dx, -dz)-a.yaw)) > 1.75) w = 'hush_back'; }
-      else if (up > 2.4 && up < 15 && d < 2+up*.45 && d < 5.5) w = (H.state === 'perch' || (H.crouch && H.grounded)) && up < 10 && W.city.lightAt(H.p) < .4 ? 'hush_hoist' : 'hush_drop';
+      else if (up > 2.4 && up < 15*far && d < 2+up*.45 && d < 5.5*far) w = (H.state === 'perch' || (H.crouch && H.grounded)) && up < 10*far && W.city.lightAt(H.p) < .4 ? 'hush_hoist' : 'hush_drop';
       if (w && d+up*.1 < cost && sees(H, a)) { cost = d+up*.1; best = a; how = w; } }
     C.quietHow = how; return best;
   };
@@ -72,10 +72,11 @@ export function createPlayer(W, C) {
     const act = { move: m, name: m.name, clip: m.clip, mirror: !!m.mirror, t: 0, wind: m.windup, left: m.windup, target, dx: Math.sin(H.yaw), dz: Math.cos(H.yaw), free: false, gravity: undefined, struck: false, beat: false, seen: null, ...o };
     if (target) { const x = target.p[0]-H.p[0], z = target.p[2]-H.p[2], l = Math.hypot(x, z); if (l > .05) { act.dx = x/l; act.dz = z/l; } } H.act = act; H.state = 'attack'; C.pose.start(H, act, Math.min(.09, Math.max(.045, m.windup*.5))); return act;
   };
-  C.start = (name, target, o) => { const H = W.hero; if (!H || H.hp <= 0 || !MOVES[name] || (H.act && !H.act.free)) return false; begin(H, MOVES[name], target, o); return true; };
+  C.start = (name, target, o) => { const H = W.hero; if (!H || H.hp <= 0 || !MOVES[name] || (H.act && !H.act.free)) return false; const m = MOVES[name]; m.name ??= name; m.clip ??= name; begin(H, m, target, o); return true; };
 
   const strike = H => {
     const q = C.quiet(H); if (q) return hush(H, q, C.quietHow);
+    if (W.suits?.strike?.(H, C)) return;                                           // a suit with its own way to strike
     if (clock > chain.until) chain.n = 0;
     const beat = buf.good, air = !H.grounded, t = air && W.input.down('crouch') ? null : C.pick(H, air ? TUNE.airReach : TUNE.reach);
     if (!t && !air && C.nearest(H, 2.4)?.act?.pinned) { if (clock-buf.last < .3) buf.strike = buf.last; return; }      // somebody getting up right here: the press waits for them
@@ -180,7 +181,7 @@ export function createPlayer(W, C) {
   const land = (H, t, a, m, ux, uz) => { if (!C.strike(H, t, { move: m.name, damage: m.damage, push: m.push, lift: m.lift, stun: m.stun, kind: m.kind, effect: m.effect, beat: a.beat, low: m.low || m === MOVES.reap || m === MOVES.sweep }, ux, uz)) return; C.flow++; H.gain?.(a.beat ? 3 : 1); if (m === MOVES.pin) W.emit('pinned', { actor: t, p: t.p }); };
   const gather = (H, a, m, dt) => {
     damp(H, 6, dt); a.gravity = H.grounded ? undefined : 7; if (a.fizz) { a.free = a.t > .2; if (a.t > .4) done(H); return; } if (a.t < m.windup) return;
-    if (W.input.down('burst') && (H.lumen ?? 0) > MOVES.shield.cost+3 && H.spend?.(MOVES.shield.cost)) { begin(H, MOVES.shield, null); W.emit('shield', { on: true, p: H.p }); } else if (H.spend?.(MOVES.wave.cost)) begin(H, MOVES.wave, null); else { a.fizz = true; W.emit('empty', { p: H.p }); } };
+    if (W.input.down('burst') && (H.lumen ?? 0) > MOVES.shield.cost+3 && H.spend?.(MOVES.shield.cost)) { begin(H, MOVES.shield, null); W.emit('shield', { on: true, p: H.p }); } else if (W.suits?.wave?.(H, C)) return; else if (H.spend?.(MOVES.wave.cost)) begin(H, MOVES.wave, null); else { a.fizz = true; W.emit('empty', { p: H.p }); } };
   const shield = (H, a, m, dt) => {
     damp(H, 6, dt); a.gravity = H.grounded ? undefined : 9; const s = C.soonest(H, .9); if (s) { const w = Math.atan2(s.p[0]-H.p[0], s.p[2]-H.p[2]); H.yaw += wrap(w-H.yaw)*Math.min(1, dt*12); a.dx = Math.sin(H.yaw); a.dz = Math.cos(H.yaw); }
     if (a.stop === undefined) { C.shield = Math.min(1, C.shield+dt*9); if (a.t < m.active && !a.broken && (W.input.down('burst') || a.t < .2) && H.spend?.(m.drain*dt)) return; a.stop = a.t; a.free = true; a.left = 0; W.emit('shield', { on: false, p: H.p, broken: !!a.broken }); } if (a.t > a.stop+m.recover) done(H); };

@@ -59,6 +59,8 @@ Read by others: `p, v, yaw, state` (`ground air glide wall ledge dash slide perc
 `W.heights`, `W.life`, `W.folk`, `W.foes`, `W.gear`, `W.skiff`, `W.world`, `W.story` are created in that order after the AI, right before `ready`. One that fails to load or start is left out with a warning, so look for "is not running" in the console. Each is `createX(W, load)` (may be async) returning `{ update(dt), draw?(vp, right, up), glow?(vp, right, up) }`. `update` runs only while playing, `draw` is for solid things (depth on), `glow` for blended light just before the effects. Update order: city, heights, life, folk, ai, foes, hero, gear, skiff, combat, world, story, fx. Everything they add must cost nothing while it is not on screen.
 
 ## Interface
+`W.ui.boss({ name, hp 0..1, phases, phase, marks, open })` every frame of a boss fight, simply stop calling it at the end. `W.ui.loading()` shows the loading page. `W.city.points.overlook` are the lookouts shown on the map.
+
 `W.settings {fov (multiplier), cameraMotion 0|.5|1, reduceMotion, music, effects, voice (0..1), quality 'auto'|'sharp'|'fast'}`; mouse sensitivity and inverted look are already applied in `W.input`. The hero camera starts with `if (W.ui.camera?.(dt)) return;` so the title can hold the view. `W.ui.prompt(action, text, p)` shows a key hint, call it every frame while it applies. `W.combat.target` (actor or null) gets the on-screen mark, `W.combat.prompt` is `{kind, actor}` or null. Set `W.fx.lowHealth = true` if effects draw the low-health look themselves.
 Death: whoever sees the hero's hp reach 0 emits `died` once. The interface sets the state to `dead` and later emits `respawn`; the hero module moves him to the last safe place and refills hp; the interface sets `play`.
 

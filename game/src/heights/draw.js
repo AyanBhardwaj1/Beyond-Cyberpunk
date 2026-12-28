@@ -13,12 +13,20 @@ export function createDraw(W, mesh) {
   // the city's own noise map if there is one, else a small one made here
   const noise = () => { const n = 64, r = rng(5), d = new Uint8Array(n*n*4); for (let i = 0; i < d.length; i++) d[i] = 90+r()*80; return G.tex(n, n, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, wrap: gl.REPEAT, mips: true, data: d }); }, ripple = W.city.sky?.common?.ripple ?? noise();
   const U = { vp: null, ripple, clock: 0, rainy: .6, cloudy: W.city.sky?.wet?.great ? 0 : 1, shift: ZERO }, One = { shift: ZERO }; // chunks with a shift are moved as a whole: plates of lifts
-  const inView = (vp, a, b) => { for (let p = 0; p < 6; p++) { const i = p >> 1, s = p&1 ? -1 : 1, x = vp[3]+s*vp[i], y = vp[7]+s*vp[4+i], z = vp[11]+s*vp[8+i], w = vp[15]+s*vp[12+i]; if (x*(x > 0 ? b[0] : a[0])+y*(y > 0 ? b[1] : a[1])+z*(z > 0 ? b[2] : a[2])+w < 0) return false; } return true; };
+  // what changes in a frame lives in plain number arrays, so that no frame leaves rubbish behind. box: low and high corner of each chunk, run: where its three lists lie
+  const C = mesh.chunks, N = C.length, box = new Float32Array(N*6), run = new Int32Array(N*6), lift = new Uint8Array(N), seen = new Uint8Array(N), dist = new Float32Array(N), P = new Float32Array(24);
+  C.forEach((c, i) => { box.set(c.lo, i*6); box.set(c.hi, i*6+3); for (let l = 0; l < 3; l++) { run[i*6+l*2] = c.run[l][0]; run[i*6+l*2+1] = c.run[l][1]; } lift[i] = c.shift ? 1 : 0; });
+  const look = (vp, e) => {
+    for (let p = 0; p < 6; p++) { const i = p >> 1, s = p&1 ? -1 : 1; P[p*4] = vp[3]+s*vp[i]; P[p*4+1] = vp[7]+s*vp[4+i]; P[p*4+2] = vp[11]+s*vp[8+i]; P[p*4+3] = vp[15]+s*vp[12+i]; }
+    const ex = e[0], ey = e[1], ez = e[2]; for (let i = 0; i < N; i++) { const o = i*6, up = lift[i] ? C[i].shift[1] : 0, x0 = box[o], y0 = box[o+1]+up, z0 = box[o+2], x1 = box[o+3], y1 = box[o+4]+up, z1 = box[o+5]; let on = 1; for (let p = 0; p < 24; p += 4) { const x = P[p], y = P[p+1], z = P[p+2]; if (x*(x > 0 ? x1 : x0)+y*(y > 0 ? y1 : y0)+z*(z > 0 ? z1 : z0)+P[p+3] < 0) { on = 0; break; } }
+      const x = ex < x0 ? x0-ex : ex > x1 ? ex-x1 : 0, y = ey < y0 ? y0-ey : ey > y1 ? ey-y1 : 0, z = ez < z0 ? z0-ez : ez > z1 ? ez-z1 : 0; seen[i] = on; dist[i] = Math.sqrt(x*x+y*y+z*z); } };
+  const go = (a, n) => { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a*4); stats.draws++; stats.tris += (n/3)|0; };
   // a small gap between two visible chunks is drawn too: cheaper than one more call
-  const GAP = 6000, list = l => { let a = 0, n = 0, gap = 0; const flush = () => { if (n) { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a*4); stats.draws++; stats.tris += n/3; } n = gap = 0; }; for (const c of mesh.chunks) { const [s, k] = c.run[l]; if (!k || c.shift) continue; if (!c.seen || c.dist > NEAR[l]) { gap += k; if (gap > GAP) flush(); continue; } if (!n) { a = s; gap = 0; } n += k+gap; gap = 0; } flush(); };
-  return { stats, U, inView, chunks: mesh.chunks,
+  const GAP = 6000, list = l => { let a = 0, n = 0, gap = 0; for (let i = 0; i < N; i++) { const s = run[i*6+l*2], k = run[i*6+l*2+1]; if (!k || lift[i]) continue; if (!seen[i] || dist[i] > NEAR[l]) { gap += k; if (gap > GAP) { if (n) go(a, n); n = gap = 0; } continue; } if (!n) { a = s; gap = 0; } n += k+gap; gap = 0; } if (n) go(a, n); };
+  return { stats, U, chunks: C,
     draw(vp) {
-      const e = W.cam.p; for (const c of mesh.chunks) { c.seen = inView(vp, c.lo, c.hi); const x = Math.max(c.lo[0]-e[0], 0, e[0]-c.hi[0]), y = Math.max(c.lo[1]-e[1], 0, e[1]-c.hi[1]), z = Math.max(c.lo[2]-e[2], 0, e[2]-c.hi[2]); c.dist = Math.hypot(x, y, z); }
-      stats.draws = stats.tris = 0; U.vp = vp; U.clock = W.time; const light = W.light.uniforms(e, true); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.BLEND); gl.bindVertexArray(vao); G.use(prog[0], light); G.set(prog[0], U); gl.bindVertexArray(vao); list(0); list(1); for (const c of mesh.chunks) if (c.shift && Math.hypot(c.lo[0]-e[0], c.lo[1]+c.shift[1]-e[1], c.lo[2]-e[2]) < 160 && inView(vp, [c.lo[0], c.lo[1]+c.shift[1], c.lo[2]], [c.hi[0], c.hi[1]+c.shift[1], c.hi[2]])) { One.shift = c.shift; G.set(prog[0], One); gl.drawElements(gl.TRIANGLES, c.run[0][1], gl.UNSIGNED_INT, c.run[0][0]*4); stats.draws++; stats.tris += c.run[0][1]/3; }
+      const e = W.cam.p; look(vp, e);
+      stats.draws = stats.tris = 0; U.vp = vp; U.clock = W.time; const light = W.light.uniforms(e, true); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.BLEND); gl.bindVertexArray(vao); G.use(prog[0], light); G.set(prog[0], U); gl.bindVertexArray(vao); list(0); list(1);
+      for (let i = 0; i < N; i++) if (lift[i] && seen[i] && dist[i] < 160) { One.shift = C[i].shift; G.set(prog[0], One); go(run[i*6], run[i*6+1]); }
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); G.use(prog[1], light); G.set(prog[1], U); list(2); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); } };
 }

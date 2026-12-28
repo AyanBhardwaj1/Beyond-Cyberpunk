@@ -41,7 +41,7 @@ export function createSnare(X) {
     if (a.foe || a.act?.react || (L.skip.get(a) ?? 0) > W.time) return; const d = near(L, a.p); if (d > .42 || Math.abs(a.p[1]+TUNE.ankle-N.y) > .55) return; const s = Math.hypot(a.v[0], a.v[2]); if (s < .35) return; const x = a.v[0]/s, z = a.v[2]/s, C = W.combat; copy(q, a.p); q[1] = N.y;
     if (a.figure === 'choir_brute') { X.flash(q, 7, 18, .25, CORAL); X.shot('debris', { p: q, gain: .5, rate: 1.4 }); W.fx?.spark?.('spark', q, [x, .6, z]); C.stagger(a, .5, x, z); if (a.mode !== 'fight') W.ai.brain.stir(a, a.p, .9); return drop(L, 'snap'); }
     const fast = s > TUNE.run; if (a.mode === 'fight' && !fast) return wary(L, a);
-    pluck(L, .30); L.hot = 1; L.at = N.t; X.flash(q, 9, 42, .35); W.fx?.wave?.([q[0], q[1], q[2]], 2.6, 12, GOLD); W.fx?.spark?.('spark', q, [x, .5, z]); X.shot('rail1', { p: q, gain: .55, rate: 1.25 });
+    pluck(L, .30); L.hot = 1; L.at = N.t; X.flash(q, 9, 42, .35); W.fx?.wave?.([q[0], q[1], q[2]], 2.6, 12, [.62, .36, .13], { width: .3 }); W.fx?.spark?.('spark', q, [x, .5, z]); X.shot('rail1', { p: q, gain: .55, rate: 1.25 });
     if (!fast && lift(L, a, x, z)) return;
     C.strike(H, a, { effect: 'trip', damage: 14, stun: TUNE.stun, kind: 'light', low: true, quiet: true, p: [q[0], q[1], q[2]] }, x, z); W.emit('noise', { p: a.p, loud: .35, kind: 'body' }); X.tell('snare', 'trip', a.p, { actor: a }); wary(L, a); W.freeze = Math.max(W.freeze ?? 0, .05); if (!a.dead || !a.act) up.push({ yank: a, t: 0, x, z, p: [...(flat(a.p, L.a) < flat(a.p, L.b) ? L.a : L.b)] }); if (--L.left <= 0) drop(L, 'end'); }
   // taken by the ankle: the clamp runs up the wall and he hangs there, asleep, out of reach of his friends

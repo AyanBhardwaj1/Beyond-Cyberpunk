@@ -12,7 +12,7 @@ export const r1 = x => Math.round(x*10)/10, r2 = x => Math.round(x*100)/100, at 
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function kit(game, W, shot) {
-  const lines = [], T = { pass: 0, fail: 0, todoCount: 0, results: [], count: {}, last: {}, trail: [], odd: new Set() }, H = W.hero;
+  const lines = window.__lines = [], T = { pass: 0, fail: 0, todoCount: 0, results: [], count: {}, last: {}, trail: [], odd: new Set() }, H = W.hero;
   const say = (kind, name, detail) => { lines.push(`${kind.padEnd(5)} ${name}${detail !== undefined && detail !== '' ? '  ('+detail+')' : ''}`); T.results.push({ kind, name, detail: detail === undefined ? '' : String(detail) }); };
   T.ok = (name, cond, detail) => { cond ? T.pass++ : T.fail++; say(cond ? 'ok' : 'FAIL', name, detail); return !!cond; };
   T.todo = (name, why) => { T.todoCount++; say('todo', name, why); }; T.note = (name, detail) => say('note', name, detail);

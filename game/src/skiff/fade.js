@@ -7,9 +7,13 @@ export default X => {
   const { W, H, D } = X; let t = 0, k = 0, strain = 0, why = '', hum = 0, warned = false, p0 = [0, 0, 0]; H.faded = 0; H.veil = 0; const GO = { strike: 1, burst: 1, parry: 1 };
   const end = w => { if (t <= 0) return; t = 0; api.on = false; why = w; X.tell('fade', 'off', H.p, { why: w }); X.hum(62, 38, .35, .07); X.flash([H.p[0], H.p[1]+1.1, H.p[2]], 4, w === 'time' || w === 'tap' ? 5 : 12, .3); if (w !== 'time' && w !== 'tap') W.fx?.spark?.('light', [H.p[0], H.p[1]+1.2, H.p[2]], [0, 1, 0]); };
   const start = () => { t = F.secs; strain = 0; warned = false; api.on = true; X.tell('fade', 'on'); X.hum(40, 64, .5, .08); X.shot('swing2', { gain: .22, rate: .6, wet: .5 }); W.fx?.bend?.([H.p[0], H.p[1]+1, H.p[2]], 1.6, .5, .02); };
-  W.on('hit', e => { if (t <= 0) return; if (e.to === H) end('hit'); else if (e.from === H && !e.quiet) end('strike'); }); W.on('dash', () => { if (t > 0) strain = 1; }); W.on('died', () => end('hit')); W.on('takedown', () => end('strike'));
+  // his own blows end it through H.act.move below. Here only what he does with his body or a tool and without a move; what merely happens in his name
+  // (a guard thrown against a wall, a crate, the crane, a snare, a decoy, Shards) does not give him away
+  const LOUD = { dive: 1, heel: 1 }; W.on('hit', e => { if (t <= 0) return; if (e.to === H) end('hit'); else if (e.from === H && LOUD[e.move]) end('strike'); });
+  W.on('gear', e => { if (t > 0 && (e.id === 'overdrive' && e.kind === 'sweep' || e.id === 'breaker' && e.kind === 'break' && e.what === 'machine')) end('strike'); });
+  W.on('dash', () => { if (t > 0) strain = 1; }); W.on('died', () => end('hit')); W.on('takedown', () => end('strike'));
   const api = {
-    id: 'fade', name: 'FADE', slot: 5, cost: F.cost, cool: F.cool, on: false, line: 'Light bends round you for 8 seconds. Rain and haste betray you.',
+    id: 'fade', name: 'FADE', slot: 5, cost: F.cost, cool: F.cool, on: false, tune: F, up: { name: 'Second Skin', cost: 4, line: 'Fade holds for twelve seconds.', tune: { secs: 12 } }, line: 'Light bends round you for 8 seconds. Rain and haste betray you.',
     // a figure of which only the drops on its outline are left
     icon: '-.12 .95 .12 .95 .24 .72 .12 .5|-.12 .5 -.24 .72|-.5 .32 -.62 -.1|.5 .32 .62 -.1|-.3 .42 .1 .42|.3 -.2 .34 -.55|-.3 -.2 -.38 -.95|.38 -.75 .4 -.95|-.05 -.35 0 -.6',
     ready() {}, hold() {}, away() {}, press() { if (t > 0) { end('tap'); return true; } return false; }, release() { if (!X.pay(api)) return; start(); }, use(on = true) { on ? start() : end('tap'); }, stop() { t = 0; k = 0; api.on = false; H.faded = H.veil = 0; }, get left() { return Math.max(0, t/F.secs); },

@@ -22,7 +22,7 @@ export function createTrouble(X) {
   const { W, H, K } = X, solid = W.city.solid, rand = () => X.rand(), pick = l => l[Math.floor(rand()*l.length)], T = { on: null, wait: FIRST, last: '', count: 0, done: 0, p: null, t: 0, items: [], KINDS: null }, used = {}, meshes = {}, spare = [], mark = { id: 'trouble', kind: 'trouble', p: null, name: '', state: 'open', known: true };
   let gen = null, mine = [], boxes = [], lights = [], stops = null, won = false;
   const cast = () => X.S.cast, line = (key, all) => { const u = used[key] ??= []; if (u.length >= all.length) u.length = 0; const left = all.map((_, i) => i).filter(i => !u.includes(i)), i = pick(left); u.push(i); return all[i]; };
-  const mesh = n => meshes[n] ??= K.mesh(SHAPES[n]), thing = (n, p, yaw = 0, o) => { const it = K.item(mesh(n), [...p], yaw, { reach: 300, ...o }); T.items.push(it); return it; };
+  const mesh = n => meshes[n] ??= K.mesh(SHAPES[n]), thing = (n, p, yaw = 0, o) => { const it = K.item(mesh(n), [...p], yaw, { reach: 300, ...o }); T.items.push(it); return it; }; for (const n in SHAPES) mesh(n);      // all of them while the game loads
   // boxes to stand on are lent out and taken back, because the world never forgets one
   const box = (hx, hy, hz, kind = 'building') => { let b = spare.pop(); if (!b) b = solid.add({ c: [0, -500, 0], h: [hx, hy, hz], yaw: 0, kind, moving: true, vel: [0, 0, 0] }); b.off = b.gone = false; b.h[0] = hx; b.h[1] = hy; b.h[2] = hz; b.kind = kind; b.vel[0] = b.vel[1] = b.vel[2] = 0; boxes.push(b); return b; };
   const carry = (b, x, y, z, yaw, dt) => { const v = b.vel, c = b.c; if (dt > 0 && c[1] > -400) { v[0] = (x-c[0])/dt; v[1] = (y-c[1])/dt; v[2] = (z-c[2])/dt; } solid.move(b, x, y, z, yaw); };
@@ -106,7 +106,7 @@ export function createTrouble(X) {
   T.restore = () => T.stop();
   T.update = dt => {
     if (T.on) { T.t += dt; if (X.mission() || !X.S) return T.stop(); const far = T.p ? flat(T.p, H.p) : 0; T.away = !won && far > 118 && ahead(T.p) < .2 ? (T.away ?? 0)+dt : 0; if (T.away > 5) { lose(); T.stop(); T.wait = 8; return; } if (gen.next().done) { clear(); T.on = gen = null; T.wait = LEAST+rand()*(MOST-LEAST); } return; }
-    if (!X.idle('trouble') || W.combat.engaged || W.ai.rescue || H.hp <= 0 || !X.S) { if (T.wait < 9) T.wait = 9; return; } if ((T.wait -= dt) > 0) return; T.wait = 3;
+    if (!X.idle('trouble') || W.combat.engaged || W.ai.rescue || H.hp <= 0 || !X.S) { if (T.wait < 6) T.wait = 6; return; } if ((T.wait -= dt) > 0) return; T.wait = 2;
     const l = T.KINDS.filter(k => k !== T.last), n = l.length; for (let i = 0; i < 2 && l.length; i++) { const k = l.splice(Math.floor(rand()*l.length), 1)[0]; if (T.start(k)) return; }
   };
 

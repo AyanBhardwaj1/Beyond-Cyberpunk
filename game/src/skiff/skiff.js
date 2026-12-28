@@ -3,6 +3,7 @@
 // For others, on W.skiff (all safe to read every frame):
 //   p v yaw pitch roll   the craft      on  he is riding      seen  it is in the world      boost brake scrape thrust 0..1      above  metres to the ground
 //   ready  it may be called now      call()  brings it      lock = true  keeps it away (and sends it home)      guest load(actor) unload()  somebody on the litter
+//   upgrades  [{ id, tool, name, cost, line, have }]      actor.rescue = true  offers him to be lifted onto the litter (E), then load/unload events come
 // Event 'skiff' { kind, p }: call  catch (it has him, on the ground too)  leap (he jumps off)  step (he gets off)  boost  near (passed something close)  bump { speed }  home  load  unload  tow  light { on }  scan
 // While he rides: H.act = { name: 'skiff', skiff: true }, H.state 'air', H.p a little under the craft, H.v its speed. Whoever replaces H.act throws him off.
 import { clamp, damp, smooth, wrap } from '../engine/math.js';
@@ -17,6 +18,9 @@ export async function createSkiff(W, load) {
   const parts = []; for (const f of ['model', 'uses', 'canopy']) { try { const m = await import(`./${f}.js`); const q = await m.default(X, load); if (q) { parts.push(q); X[f] = q; } } catch (e) { console.warn(`the Lark flies without ${f}: ${e.message}`); } }
   // three tools for his ring, made for src/gear (see W.gear.add there)
   for (const [f, n] of [['fade', 5], ['shards', 6], ['heel', 7]]) { try { const m = await import(`./${f}.js`); W.gear?.add?.(m.default, n); } catch (e) { console.warn(`no ${f}: ${e.message}`); } }
+  // small improvements for cells, sold by the story: they count while W.story.upgrades has one with the same id and `have`
+  const ups = S.upgrades = [{ id: 'skiff_cells', tool: 'skiff', name: 'Long Cells', cost: 4, line: 'Boost on the Lark costs half the light.', on: h => { T.boost.cost = h ? 5.5 : 11; } }, { id: 'skiff_lamp', tool: 'skiff', name: 'Wide Lamp', cost: 3, line: 'The floodlight is wider, and they squint for longer.', on: h => { T.flood.half = h ? .30 : .20; T.flood.secs = h ? 2.8 : 1.6; } }]; let upT = 0;
+  const improve = dt => { if ((upT -= dt) > 0) return; upT = .5; const l = W.story?.upgrades; for (const u of ups) { const h = !!l?.find?.(q => q.id === u.id)?.have; if (h !== u.have) u.on(u.have = h); } };
   const tell = X.tell = (kind, more) => W.emit('skiff', { kind, p: [p[0], p[1], p[2]], ...more });
   let act = null, tau = 0, tau0 = 1, ground = false, cool = 0, age = 0, unused = 0, spot = [0, 0, 0], side = 1, offs = [0, 0, 0], offT = 9, hop = 9, late = 9, pull = 0, noise = 0, said = false, eaten = -1, veer = 0, asked = 0; const put = [0, 0, 0], lastV = [0, 0, 0], acc = [0, 0, 0], a = [0, 0, 0], o = [0, 0, 0], c = { x: 0, z: 0, boost: false, sink: false, look: 0, tip: 0 }, go = [0, 0, 0], hits = new Map();
   const may = () => !S.lock && (W.story?.has?.('skiff') ?? true) && W.state === 'play' && H.hp > 0 && !(H.move.lost > 0), dist = () => hypot(p[0]-H.p[0], p[1]-H.p[1], p[2]-H.p[2]);
@@ -100,7 +104,7 @@ export async function createSkiff(W, load) {
   S.at = (x, y, z) => { put[0] = H.p[0] = x; put[1] = H.p[1] = y; put[2] = H.p[2] = z; };
   // hold: where it is, for tests and missions that want it standing somewhere
   S.park = (x, y, z, yaw = 0) => { if (S.on) return false; F.set(x, y, z, yaw); go[0] = x; go[1] = y; go[2] = z; S.mode = 'wait'; S.seen = true; unused = 0; F.look(0); return true; };
-  S.update = dt => { if (!dt) return; { const k = Math.exp(-11*dt); for (let i = 0; i < 3; i++) F.slip[i] *= k; } if (cool > 0) cool -= dt; if (!S.on && W.state === 'play' && W.input.hit('skiff') && eaten !== W.frame && !H.act?.gear) asked = .45; if (asked > 0) { asked -= dt; if (S.on || S.mode === 'come' || S.call()) asked = 0; } if (S.mode === 'come') come(dt); else if (S.mode === 'wait') wait(dt); else if (S.mode === 'home') home(dt); if (!S.on) { S.thrust = F.thrust; S.boost = S.brake = S.scrape = 0; } for (const q of parts) q.update?.(dt); };
+  S.update = dt => { if (!dt) return; improve(dt); { const k = Math.exp(-11*dt); for (let i = 0; i < 3; i++) F.slip[i] *= k; } if (cool > 0) cool -= dt; if (!S.on && W.state === 'play' && W.input.hit('skiff') && eaten !== W.frame && !H.act?.gear) asked = .45; if (asked > 0) { asked -= dt; if (S.on || S.mode === 'come' || S.call()) asked = 0; } if (S.mode === 'come') come(dt); else if (S.mode === 'wait') wait(dt); else if (S.mode === 'home') home(dt); if (!S.on) { S.thrust = F.thrust; S.boost = S.brake = S.scrape = 0; } for (const q of parts) q.update?.(dt); };
   S.draw = (vp, r, u) => { for (const q of parts) q.draw?.(vp, r, u); }; S.glow = (vp, r, u) => { for (const q of parts) q.glow?.(vp, r, u); };
   return S;
 }

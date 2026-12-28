@@ -13,6 +13,7 @@ import { createHints } from './hints.js';
 import { createRadio } from './lines.js';
 import { createWords } from './words.js';
 import { createCards } from './cards.js';
+import { createPick } from './pick.js';
 import { clamp, smooth } from '../engine/math.js';
 const CLOSE = 1.05, LAST = 4.2, OPEN = .8;      // seconds: closing, the longest it may stay dark, opening
 
@@ -22,8 +23,8 @@ export function createUI(W) {
   if (test) root.classList.add('cut');                                                                         // pictures taken by tests never catch a half-finished fade
   let subs = null;
   const store = createSettings(W, () => { root.classList.toggle('still', W.settings.reduceMotion); if (subs) subs.dataset.size = W.settings.subtitles; }), keys = createKeys(W);
-  const hud = createHud(W, root), shut = Object.assign(document.createElement('div'), { className: 'shut', innerHTML: '<div class="l"></div><div class="r"></div><i></i>' }); root.append(shut); const words = createWords(W, root); subs = words.el; subs.dataset.size = W.settings.subtitles;
-  const cards = createCards(W, hud.box); const hints = createHints(W, hud, keys, store), radio = createRadio(W); let was = 'title', begun = false, ready = false, over = 0, tries = 0, tryT = 0, note = 0, leaveSoon = false, sawDown = 0;
+  const hud = createHud(W, root, keys), shut = Object.assign(document.createElement('div'), { className: 'shut', innerHTML: '<div class="l"></div><div class="r"></div><i></i>' }); root.append(shut); const words = createWords(W, root); subs = words.el; subs.dataset.size = W.settings.subtitles;
+  const cards = createCards(W, hud.box), pick = createPick(W, hud.box); const hints = createHints(W, hud, keys, store), radio = createRadio(W); let was = 'title', begun = false, ready = false, over = 0, tries = 0, tryT = 0, note = 0, leaveSoon = false, sawDown = 0;
 
   W.on('say', d => { if (d?.text) words.say(d.who, d.text, d.secs); }); W.on('objective', d => hud.objective(d));
 
@@ -36,8 +37,8 @@ export function createUI(W) {
 
   // ---- title, play, pause
   function go() { const first = !begun, again = W.state === 'pause'; if (!again) { wake = .001; shutters(1, 1); } begun = true; W.state = 'play'; W.input.enabled = true; take(); reach(1); W.emit(first ? 'start' : 'resume'); if (first) radio.moment('start'); if (again) hud.recall(4); follow(); }
-  function pause() { if (W.state !== 'play') return; if (over) { leaveSoon = true; return; } W.state = 'pause'; tries = 0; W.emit('pause'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} follow(); }
-  function leave() { W.state = 'title'; words.hush(); hints.stop(); hud.clear(); cards.clear(); follow(); }
+  function pause() { if (W.state !== 'play') return; if (over) { leaveSoon = true; return; } W.state = 'pause'; tries = 0; W.emit('pause'); cards.paused(); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} follow(); }
+  function leave() { W.state = 'title'; words.hush(); hints.stop(); hud.clear(); cards.clear(); pick.clear(); follow(); }
   let sample = 0; const front = createFront(W, root, keys, store, { go, leave, recall: () => hud.recall(9), closed: () => { sample = 0; }, changed: k => { if (k === 'subtitles') sample = 4; } });
   W.on('ready', () => { ready = true; if (W.state === 'title') front.set('title', { begun }); });
   // somebody else may change W.state (a test, a scene): the screen follows whatever it says
@@ -80,8 +81,8 @@ export function createUI(W) {
       follow(); front.pad(dt); reach(dt); if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }
       if (W.input.any('map') && (W.state === 'play' || W.state === 'pause') && !over) { pause(); front.night(); }
       waking(dt); dying(dt); const playing = W.state === 'play' && !(over && !back); if (front.mode === 'off') words.update(dt); showSample(dt);
-      hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; ask();
-      cards.update(dt, hud.fighting); hud.titled = cards.titled; radio.update(dt, hud.fighting); if (cards.titled || cards.reading) { if (hints.now) hints.stop(); unnote(); } else if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked && !hud.fighting ? 'Click to steer with the pointer' : ''); } else hints.update(dt, words.busy || !!W.story?.X?.radio?.busy);
+      pick.update(dt, playing && !over); subs.classList.toggle('mute', muted || pick.on); hud.box.classList.toggle('picking', pick.on); hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; ask();
+      cards.update(dt, hud.fighting); hud.titled = cards.titled; radio.update(dt, hud.fighting); if (cards.titled || cards.reading) { if (hints.now) hints.stop(); unnote(); } else if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked && !hud.fighting ? 'Click to steer with the pointer' : ''); } else hints.update(dt, pick.on || words.busy || !!W.story?.X?.radio?.busy);
       const H = W.hero; sawDown = (H.hp ?? 1) <= 0 && !over ? sawDown+dt : 0; if (sawDown > 1.2) W.emit('died');                // nobody called it, so we do
     } };
 }

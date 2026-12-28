@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from figure import *
 from rig import *
-import head as H, skin, hair, clothes
+import head as H, skin, hair, clothes, bones
 from sculpt import band_mesh, reduce_, grad, fit_to
 from head import ss, gs
 
@@ -16,12 +16,12 @@ OUT = os.environ.get('PEOPLE_OUT') or os.path.join(os.path.dirname(os.path.abspa
 from cast import PEOPLE
 
 def joints(b, S):
-    w = .165*(.72+.28*b)
+    w = .150*(.72+.28*b)
     def elbow(s, h):   # two-bone solve, elbow out and down
         d = h-s; L = np.linalg.norm(d); a, c = .275, .255; x = (a*a-c*c+L*L)/(2*L); y = np.sqrt(max(a*a-x*x, 0)); n = d/L; pole = V(np.sign(s[0])*.55, -1, -.25); pole -= n*(pole@n); return s+n*x+pole/np.linalg.norm(pole)*y
-    J = dict(root=V(0, 0, 0), pelvis=V(0, .55, -.01), spine=V(0, .70, -.03), chest=V(0, .88, -.035), neck=V(0, 1.095, -.030), head=V(0, 1.200, -.008))
+    J = dict(root=V(0, 0, 0), pelvis=V(0, .55, -.01), spine=V(0, .70, -.03), chest=V(0, .88, -.035), neck=V(0, 1.095, -.030), head=V(0, 1.188, -.008))
     for n, s in (('L', 1), ('R', -1)):
-        sh = V(s*w, 1.025, -.035); wr = V(s*.135, .80, .375); J['arm'+n] = sh; J['fore'+n] = elbow(sh, wr); J['hand'+n] = wr; J['fingA'+n] = V(s*.115, .803, .455); J['fingB'+n] = V(s*.115, .803, .455); J['brow'+n] = V(s*.032, EY+.018*S, ZH+.080*S)
+        sh = V(s*w, 1.018, -.035); wr = V(s*.135, .80, .375); J['arm'+n] = sh; J['fore'+n] = elbow(sh, wr); J['hand'+n] = wr; J['fingA'+n] = V(s*.115, .803, .455); J['fingB'+n] = V(s*.115, .803, .455); J['brow'+n] = V(s*.032, EY+.018*S, ZH+.080*S)
     return J
 
 def ball(c, r, nu=26, nv=18, cut=1.9):                        # front of an eyeball, pole forward, with the cornea standing out
@@ -33,10 +33,10 @@ def head(fig, c, fast=False):
     v, t = band_mesh(f.field, (-104, -222, -122), (104, 128, 122), 1.3 if fast else 1.1); X = np.abs(v[:, 0]); y, z = v[:, 1], v[:, 2]; line = hair.scalp(c, **c.get('hairline', {})); sc = line(v)
     fine = np.clip(gs(np.hypot((X-f.E[0]-1)/22, (y+1)/14), 1)*1.25+gs(np.hypot(X/31, (y+64)/13), 1)*1.2, 0, 1)*ss(38, 55, z); mid = np.clip(gs(np.hypot(X/22, (y+34)/16), 1)*ss(60, 75, z)+ss(67, 73, X)*gs((y+8)/40, 1)*ss(16, 4, z)*ss(-48, -36, z), 0, 1); face = ss(5, 45, z)*ss(-128, -105, y)
     size = 9-5.2*face; size = np.where(sc > .5, 9.+0*size, size); size = size+(2.2-size)*mid; size = size+(1.5-size)*fine
-    v, t = reduce_(v, t, c.get('headtris', 12500), size); v = fit_to(f.field, v, .5); t = t[(v[t][:, :, 1].min(1) > c.get('neckcut', -214)) & ~((v[t][:, :, 1].min(1) < -128) & ((np.abs(v[t][:, :, 0]).min(1) > 46*c['face'].get('neck', 1)) | (v[t][:, :, 2].max(1) < -46)) & (np.hypot(v[t][:, :, 0], v[t][:, :, 2]+46).max(1) > 86))]; used = np.unique(t); m = np.zeros(len(v), int); m[used] = np.arange(len(used)); v, t = v[used], m[t]
+    v, t = reduce_(v, t, c.get('headtris', 12500), size); v = fit_to(f.field, v, .5); t = t[(v[t][:, :, 1].min(1) > c.get('neckcut', -214)) & ~((v[t][:, :, 1].min(1) < -128) & ((np.abs(v[t][:, :, 0]).min(1) > 46*c['face'].get('neck', 1)) | (v[t][:, :, 2].max(1) < -46)) & (np.hypot(v[t][:, :, 0], v[t][:, :, 2]+44).max(1) > 82))]; used = np.unique(t); m = np.zeros(len(v), int); m[used] = np.arange(len(used)); v, t = v[used], m[t]
     v, t, side, loop = cut_mouth(f, v, t); w = f.c['mouthw']; dy = np.abs(v[:, 1]-f.mouthline(v[:, 0])); a = np.clip(1-(np.abs(v[:, 0])/(w+.5))**4, 0, 1); near = (dy < 2.4) & (v[:, 2] > 60) & (np.abs(v[:, 0]) < w+.5); roll = np.where(near, 1.0*a*(1-np.sqrt(np.clip(1-(1-dy/2.4)**2, 0, 1))), 0)
     q = v.copy(); q[:, 1] += np.where(side != 0, side*.5, 0); n = grad(f.field, q, .55); nm = mesh_normals(v-V(0, 0, 1)*roll[:, None], t); fl = (n*nm).sum(1) < 0; n[fl] = nm[fl]; k = ss(3.4, 1.6, dy)*near; n = n*(1-k[:, None])+nm*k[:, None]; pos = v-V(0, 0, 1)*roll[:, None]; jw = jaw_weight(f, v, side); lw = lid_weight(f, v)
-    fig.add(place(pos), t, n, SKIN, head_weights(v), skin.uv(v), jw, lw); fig.parts[-1]['floor'] = np.maximum(.62*ss(5, 1.5, dy)*(v[:, 2] > 60)*(np.abs(v[:, 0]) < w+3), .45*(np.abs(lw) > .02)); print(' head', len(t), round(time.time()-t0, 1), flush=True)
+    fig.add(place(pos), t, n, SKIN, head_weights(v), skin.uv(v), jw, lw, tone=.5+.5*ss(69, 78, np.abs(v[:, 0])/f.c['width'])*ss(-50, -40, v[:, 1])*ss(34, 26, v[:, 1])); fig.parts[-1]['floor'] = np.maximum(.62*ss(5, 1.5, dy)*(v[:, 2] > 60)*(np.abs(v[:, 0]) < w+3), .45*(np.abs(lw) > .02)); print(' head', len(t), round(time.time()-t0, 1), flush=True)
     # inside of the lips, teeth, gums, tongue and the dark behind them
     W1 = np.zeros((1, len(BONES))); W1[0, B['head']] = 1; hw = lambda k: np.repeat(W1, k, 0)
     lp = v[loop]; up_ = np.concatenate([loop[:1], loop[1:-1], loop[-1:]]); lo_ = up_.copy(); nl = len(loop)-2; lo_[1:-1] = np.arange(len(v)-nl, len(v))
@@ -46,10 +46,10 @@ def head(fig, c, fast=False):
     def teeth(up):
         xs, ws = (np.array([4.3, 12.3, 19.2, 25.3]), (4.2, 3.4, 3.7, 3.3)) if up else (np.array([2.8, 8.4, 14.3, 20.6]), (2.75, 2.9, 3.3, 3.3)); fs = []
         for x0, r in zip(xs*.90, ws):
-            for s in (1, -1): x = s*x0; a = np.arctan(-2*x/27.); L = (5.2 if x0 < 6 else 4.6)*(1 if up else .86); fs.append(rbox((x, ml+(1.7+L if up else -2.6-L), arch(abs(x))-(0 if up else 2.6)), (r*.9, L, 2.3), 1.5, (0, a, 0)))
-        gum = lambda p: np.maximum(np.abs(p[..., 2]-arch(np.abs(p[..., 0]))+(1.2 if up else 3.6))-2.6, np.maximum(np.abs(p[..., 0])-25, (ml+8.4-p[..., 1]) if up else (p[..., 1]-ml+10.2))); return union(union(*fs, k=.35), gum, k=1.2)
+            for s in (1, -1): x = s*x0; a = np.arctan(-2*x/27.); L = (5.2 if x0 < 6 else 4.6)*(1 if up else .86); fs.append(rbox((x, ml+(-1.3+L if up else -2.4-L), arch(abs(x))-(0 if up else 2.6)), (r*.9, L, 2.3), 1.5, (0, a, 0)))
+        gum = lambda p: np.maximum(np.abs(p[..., 2]-arch(np.abs(p[..., 0]))+(1.2 if up else 3.6))-2.6, np.maximum(np.abs(p[..., 0])-25, (ml+5.6-p[..., 1]) if up else (p[..., 1]-ml+10.2))); return union(union(*fs, k=.35), gum, k=1.2)
     for up in (1, 0):
-        g = teeth(up); a, b = band_mesh(g, (-27, ml+(-1 if up else -17), 46), (27, ml+(17 if up else 0), 82), .8, lip=1.6); a, b = reduce_(a, b, 480); a = fit_to(g, a, .3, 1); fig.add(place(a), b, grad(g, a, .3), MOUTH, hw(len(a)), None, 0 if up else 1., 0, np.where((a[:, 1] > ml+9.6) if up else (a[:, 1] < ml-10.6), .30, .95), casts=0)
+        g = teeth(up); a, b = band_mesh(g, (-27, ml+(-3 if up else -17), 46), (27, ml+(17 if up else 0), 82), .8, lip=1.6); a, b = reduce_(a, b, 480); a = fit_to(g, a, .3, 1); fig.add(place(a), b, grad(g, a, .3), MOUTH, hw(len(a)), None, 0 if up else 1., 0, np.where((a[:, 1] > ml+6.8) if up else (a[:, 1] < ml-10.6), .30, .95), casts=0)
     g = ellipsoid((0, ml-9.5, 54), (17, 6.5, 20)); a, b = band_mesh(g, (-20, ml-18, 30), (20, ml, 78), 3.2, lip=2); fig.add(place(a), b, grad(g, a, .3), MOUTH, hw(len(a)), None, .85, 0, .42, casts=0)
     g = ellipsoid((0, ml-1, 46), (31, 24, 26)); a, b = band_mesh(g, (-34, ml-28, 15), (34, ml+26, 76), 5., lip=2); fig.add(place(a), b[:, ::-1], -grad(g, a, .3), MOUTH, hw(len(a)), None, .5, 0, .02, casts=0)
     for s in (1, -1): a, b, n = ball(f.E*V(s, 1, 1), H.EYER); fig.add(place(a), b, n, EYE, hw(len(a)), np.stack([np.full(len(a), 0. if s > 0 else 1.), np.zeros(len(a))], 1), tone=.5, casts=0)
@@ -84,4 +84,4 @@ def build(id, fast=False):
 if __name__ == '__main__':
     ids = [a for a in sys.argv[1:] if a in PEOPLE] or list(PEOPLE); pj = f'{OUT}/people.json'
     for i in ids:
-        one = build(i, '--fast' in sys.argv); meta = json.load(open(pj)) if os.path.exists(pj) else {}; meta.update(bones=BONES, parent=PARENT, version=2); meta.setdefault('people', {})[i] = one; meta['people'] = {k: meta['people'][k] for k in PEOPLE if k in meta['people']}; open(pj, 'w').write(json.dumps(meta, separators=(',', ':')))
+        one, names, par = bones.upgrade(f'{OUT}/{i}.bin', i, build(i, '--fast' in sys.argv), BONES, PARENT); meta = json.load(open(pj)) if os.path.exists(pj) else {}; meta.update(bones=names, parent=par, version=3); meta.setdefault('people', {})[i] = one; meta['people'] = {k: meta['people'][k] for k in PEOPLE if k in meta['people']}; open(pj, 'w').write(json.dumps(meta, separators=(',', ':')))

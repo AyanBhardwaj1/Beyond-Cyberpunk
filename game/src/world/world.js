@@ -8,6 +8,7 @@
 //   tally    { posts, runs (wicks), looks, lenses, caches, benches: [have, of], rescues }      finishes [{ id, name, how, have, on }]      wear(id) -> true
 //   night    .now { rain, mist, open, cut, feast }
 //   warmth   0..1 share of the held blocks that are lit again
+//   guests   [{ draw(vp, K), glow(K, X) }]     others who draw with my kit, both optional. A guest that throws is dropped, and only that guest
 // Events: world { kind: 'post'|'run'|'alarm'|'trick', id, name, state, ... }. Objectives of mine have id 'world'.
 // Everything found and done is in W.story.X.save.world and is written by the story. Nothing of mine begins while a mission or a street event runs.
 import { rng } from '../engine/math.js';
@@ -21,7 +22,7 @@ const EMPTY = () => ({ posts: {}, runs: {}, looks: {}, benches: {}, caches: {} }
 export function createWorld(W, load) {
   const H = W.hero, K = createKit(W), own = EMPTY(), X = { W, H, K, load, rand: rng(4401), marks: [], sv: own, get S() { return W.story?.X ?? null; } }; let was = '', dialOn = 0;
   // ---- what all of my parts share
-  X.mission = () => !!W.story?.now || !!X.S?.run?.on; X.idle = kind => !X.mission() && !X.S?.events?.on && (!X.busy || X.busy === kind || kind === 'run' && X.busy === 'post' && !W.combat.engaged);
+  X.mission = () => !!W.story?.now || !!X.S?.run?.on; X.idle = kind => !X.mission() && !X.S?.events?.on && !X.S?.side?.on && (!X.busy || X.busy === kind || kind === 'run' && X.busy === 'post' && !W.combat.engaged);
   X.sound = (name, o) => { const m = W.sound?.on && W.sound.mix; if (!m?.shot) return; try { if (o.at) o = { ...o, at: m.ctx.currentTime+o.at }; m.shot(name, o); } catch {} };
   X.wave = (p, reach, speed, c, o) => W.fx?.wave?.(p, reach, speed, c, o); X.goal = (text, more) => W.emit('objective', { text, id: 'world', ...more }); X.say = (lines, after = 0) => X.S?.radio?.say(lines, { after }); X.pay = (n, why) => X.S?.pay?.(n, why); X.write = () => { try { X.S?.write?.(); } catch {} };
   X.press = (p, text) => { if (W.combat.prompt || H.act) return false; W.ui?.prompt?.('use', text, p); return W.input.hit('use'); };
@@ -36,10 +37,11 @@ export function createWorld(W, load) {
   function sync() { const s = X.S?.save, v = s ? s.world ??= EMPTY() : own; if (v === was) return; was = X.sv = v; for (const k in EMPTY()) v[k] ??= {}; for (const p of parts) p.restore?.(); }
   W.on('story', e => { if (e?.kind === 'open' && runs.now) runs.stop(''); });
   let off = false; const safe = fn => (...a) => { if (off) return; try { fn(...a); } catch (e) { off = true; console.error('world is off:', e); } };
-  const A = { X, K, posts, runs, trouble, finds, night, marks: X.marks, get busy() { return off ? '' : X.busy; }, get run() { return runs.now; }, get finishes() { return finds.finishes; }, wear: id => finds.wear(id), get tally() { const w = runs.list.reduce((n, r) => n+r.wicks, 0); return { posts: [posts.cleared(), posts.list.length], runs: [w, runs.list.length*3], ...finds.tally, rescues: X.sv.helped ?? 0 }; }, get warmth() { return posts.cleared()/posts.list.length; }, stats: K, ms: 0,
+  const guests = [], host = (name, a, b) => { for (let i = 0; i < guests.length; i++) { const g = guests[i]; if (!g[name]) continue; try { g[name](a, b); } catch (e) { guests.splice(i--, 1); console.error('a guest of the world is off:', e); } } };
+  const A = { X, K, guests, posts, runs, trouble, finds, night, marks: X.marks, get busy() { return off ? '' : X.busy; }, get run() { return runs.now; }, get finishes() { return finds.finishes; }, wear: id => finds.wear(id), get tally() { const w = runs.list.reduce((n, r) => n+r.wicks, 0); return { posts: [posts.cleared(), posts.list.length], runs: [w, runs.list.length*3], ...finds.tally, rescues: X.sv.helped ?? 0 }; }, get warmth() { return posts.cleared()/posts.list.length; }, stats: K, ms: 0,
     update: safe(dt => { const t = performance.now(); sync(); apart(); posts.update(dt); runs.update(dt); trouble.update(dt); finds.update(dt); night.update(dt); A.ms += (performance.now()-t-A.ms)*.05; }),
-    draw: safe(vp => { K.draws = K.tris = 0; posts.draw(vp); trouble.draw(vp); finds.draw(vp); }),
-    glow: safe((vp, right, top) => { X.right = right; X.top = top; K.begin(); posts.glow(); runs.glow(); trouble.glow(); finds.glow(); night.glow(); K.end(vp, right, top, true, posts.bulbs || night.bulbs); }) };
+    draw: safe(vp => { K.draws = K.tris = 0; posts.draw(vp); trouble.draw(vp); finds.draw(vp); host('draw', vp, K); }),
+    glow: safe((vp, right, top) => { X.right = right; X.top = top; K.begin(); posts.glow(); runs.glow(); trouble.glow(); finds.glow(); night.glow(); host('glow', K, X); K.end(vp, right, top, true, posts.bulbs || night.bulbs); }) };
   sync(); return A;
 }
 const WARM = [2.8, 1.3, .35];

@@ -1,5 +1,5 @@
 // Things without hard edges, drawn after the picture is resolved so they can read its depth: steam, canal mist, torch beams.
-import { COMMON, DEPTH } from './glsl.js';
+import { COMMON, DEPTH, CLEAR } from './glsl.js';
 import { FULL } from '../engine/gl.js';
 import { rng } from '../engine/math.js';
 export const SOFT = 40, BEAMS = 12;
@@ -24,17 +24,19 @@ a*=smoothstep(0.,k.x<.5?.5:1.1,behind);o=vec4(col*a,a*.30*k.z);}`;
 const BEAM_VS = `layout(location=0) in vec4 A;layout(location=1) in vec4 B;layout(location=2) in vec4 C;${COMMON}flat out vec4 a,b,c;flat out float air;out vec3 wp;
 void main(){a=A;b=B;c=C;{vec3 q=eye-A.xyz;float z=dot(q,B.xyz),g=length(q-B.xyz*z)/max(z*tan(B.w),.25);air=(1.-.85*smoothstep(1.9,.7,g)*step(0.,z)*smoothstep(A.w*1.5,A.w*.8,z))*(1.-.6*smoothstep(.55,.95,dot(normalize(q),B.xyz)));}int s=gl_VertexID/6,v=gl_VertexID%6;float h=tan(B.w)*A.w*1.12;vec3 d=B.xyz,x=normalize(cross(d,abs(d.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))),y=cross(d,x);
 float g0=float(s)*.5236,g1=float(s+1)*.5236;vec3 e=A.xyz+d*A.w,p0=e+(x*cos(g0)+y*sin(g0))*h,p1=e+(x*cos(g1)+y*sin(g1))*h,p=v==0?A.xyz-d*.05:v==1?p1:v==2?p0:v==3?e:v==4?p0:p1;wp=p;gl_Position=vp*vec4(p,1.);}`;
-const BEAM_FS = `${DEPTH}uniform sampler2D cloud;uniform vec3 eye,camF;uniform float T,fogDen;uniform vec2 res;flat in vec4 a,b,c;flat in float air;in vec3 wp;out vec4 o;
-void main(){vec2 uv=(floor(gl_FragCoord.xy)*2.+.5)*res;vec3 rd=normalize(wp-eye);float far=metres(uv)/max(dot(rd,camF),.05),ct=cos(b.w),tn=tan(b.w);vec3 co=eye-a.xyz;
+const BEAM_FS = `${DEPTH}uniform sampler2D cloud;uniform vec3 eye,camF,him;uniform float T,fogDen;uniform vec2 res;flat in vec4 a,b,c;flat in float air;in vec3 wp;out vec4 o;
+${CLEAR}void main(){vec2 uv=(floor(gl_FragCoord.xy)*2.+.5)*res;vec3 rd=normalize(wp-eye);float far=metres(uv)/max(dot(rd,camF),.05),ct=cos(b.w),tn=tan(b.w);vec3 co=eye-a.xyz;
 // stretch of the view ray that lies inside the cone
 float dv=dot(rd,b.xyz),cv=dot(co,b.xyz),A=dv*dv-ct*ct,B=2.*(dv*cv-dot(rd,co)*ct*ct),D=cv*cv-dot(co,co)*ct*ct,q=B*B-4.*A*D;if(q<0.||abs(A)<1e-6)discard;q=sqrt(q);float r0=(-B-q)/(2.*A),r1=(-B+q)/(2.*A),lo=min(r0,r1),hi=max(r0,r1),t0,t1;
 if(A>0.){if(dv>0.){t0=hi;t1=1e4;}else{t0=-1e4;t1=lo;}}else{t0=lo;t1=hi;if(cv+dv*(lo+hi)*.5<0.)discard;}
 t0=max(t0,0.);if(abs(dv)>1e-3){float e=(a.w-cv)/dv;if(dv>0.)t1=min(t1,e);else t0=max(t0,e);}float t2=min(t1,far),sum=0.;
 if(t2>t0){float st=(t2-t0)/7.,wide=min(1.,256./(a.w*a.w));for(int i=0;i<7;i++){vec3 p=eye+rd*(t0+st*(float(i)+.5));vec3 r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);float n=texture(cloud,p.xz*.11+vec2(p.y*.09+T*.02,-T*.015)).x;sum+=pow(max(0.,1.-g),2.4)*(.15+1.7*n)/(1.+z*z*.055*wide)*smoothstep(a.w,a.w*.55,z);}sum*=min(st,.8);}
 vec3 col=c.rgb*sum*.024*air;float pool=0.;
-if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,rd)>0.)n=-n;pool=c.g*smoothstep(1.,.62,g)*(.6+.4*smoothstep(.6,.2,g))*(.12+max(0.,-dot(n,normalize(r))))*2.6/(1.+z*z*.10*min(1.,256./(a.w*a.w)))*smoothstep(a.w,a.w*.6,z);pool/=1.+pool*.5;}}
+if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,rd)>0.)n=-n;pool=c.g*smoothstep(1.,.62,g)*(.6+.4*smoothstep(.6,.2,g))*(.12+max(0.,-dot(n,normalize(r))))*2.6/(1.+z*z*.10*min(1.,256./(a.w*a.w)))*smoothstep(a.w,a.w*.6,z);pool/=1.+pool*.5;
+// the hero takes less of it than the street, so he stays a dark figure in a bright pool
+vec3 m=p-him;pool*=1.-.6*smoothstep(.72,.5,length(m.xz))*smoothstep(.04,.16,m.y)*step(m.y,2.3);}}
 // a floodlight (seed below 0) also has to show on black, wet ground, where multiplying alone does nothing
-if(c.a<0.){pool*=4.;col+=c.rgb*pool*.007;}o=vec4(col*exp(-distance(eye,wp)*fogDen*.5),pool);}`;
+if(c.a<0.){pool*=4.;col=col*2.5+c.rgb*pool*.007;}o=vec4(col*fogClear(wp),pool);}`;
 // lays the sum over the picture. Each pixel takes the half-size texels that lie at its own depth, so nothing glows past an outline.
 // Light in the air can never add more than AIR; light on a surface multiplies what is there, at most 1+LIT times, so cloth keeps its colour.
 const LAY_FS = `${DEPTH}uniform sampler2D sum;uniform vec2 res,hres;in vec2 uv;out vec4 o;const float AIR=.058,LIT=1.15;
@@ -47,17 +49,21 @@ export function createSoft(W, sky, common) {
   // where steam rises: the city's vents, or a few spots of our own by street lamps until it has them
   const src = [], r = rng(5), vents = W.city.points?.vents; if (vents?.length) for (const v of vents) { const p = v.p ?? v; src.push([p[0], p[1], p[2], 0, .55+r()*.5, 3+r()*2.6, r(), 1.1]); } else W.city.lamps.forEach((l, i) => { if (l.kind !== 'lamp' || i%3) return; const x = l.p[0]+1.6, z = l.p[2]+.8, g = solid.ground(x, l.p[1], z, 20); if (g) src.push([x, g.p[1], z, 0, .5+r()*.45, 2.8+r()*2.2, r(), 1]); });
   for (const b of solid.boxes) if (b.kind === 'water' && !b.off) { const L = Math.max(...[b.h[0], b.h[2]]), u = b.h[0] > b.h[2] ? 0 : 1, k = Math.max(1, Math.min(14, Math.round(L/6))); for (let i = 0; i < k; i++) { const s = ((i+.3+r()*.4)/k*2-1)*L, e = (r()-.5)*.8*(u ? b.h[0] : b.h[2]), lx = u ? e : s, lz = u ? s : e; src.push([b.c[0]+lx*b.cos+lz*b.sin, b.c[1]+b.h[1]+.1, b.c[2]-lx*b.sin+lz*b.cos, 1, 5+r()*4, 1.5+r()*1.3, r(), .8]); } }
-  const order = new Int32Array(SOFT), dist = new Float32Array(SOFT), own = { wind: null, cloud, res: null, depthMap: null, nearFar: null, inv: null, hres: new Float32Array(2), sum: null }; let half = null;
-  return { own, sources: src.length, get count() { return n; }, get beams() { return m; }, list: beams,
+  const order = new Int32Array(SOFT), dist = new Float32Array(SOFT), own = { wind: null, cloud, res: null, depthMap: null, nearFar: null, inv: null, hres: new Float32Array(2), sum: null, him: new Float32Array(3) }; let half = null;
+  const A = { own, sources: src.length, get count() { return n; }, get beams() { return m; }, list: beams,
     update() { if (tick++%12) return; const c = W.cam.p; n = 0; for (let i = 0; i < src.length; i++) { const s = src[i], q = (s[0]-c[0])**2+(s[1]-c[1])**2+(s[2]-c[2])**2; if (q > 5200) continue; let j = n < SOFT ? n++ : q < dist[SOFT-1] ? SOFT-1 : -1; if (j < 0) continue; while (j > 0 && dist[j-1] > q) { dist[j] = dist[j-1]; order[j] = order[j-1]; j--; } dist[j] = q; order[j] = i; }
       for (let i = 0; i < n; i++) { const s = src[order[i]], fade = i > SOFT-6 ? (SOFT-i)/6 : 1; for (let k = 0; k < 8; k++) data[i*8+k] = s[k]; data[i*8+7] = s[7]*fade*Math.min(1, (5200-dist[i])/1600); } gl.bindBuffer(gl.ARRAY_BUFFER, SV.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); },
     clearBeams() { m = 0; },
-    beam(x, y, z, reach, dx, dy, dz, half, r, g, b, seed) { if (m >= BEAMS) return; const o = m++*12; beams[o] = x; beams[o+1] = y; beams[o+2] = z; beams[o+3] = reach; beams[o+4] = dx; beams[o+5] = dy; beams[o+6] = dz; beams[o+7] = half; beams[o+8] = r; beams[o+9] = g; beams[o+10] = b; beams[o+11] = seed; },
+    // where the next beam goes in `list`: place, reach, direction, half angle, colour, seed. -1 when there are enough
+    beam() { return m < BEAMS ? m++*12 : -1; },
+    // makes the half-size picture and points drawing at it, empty
+    halve(w, h) { const hw = Math.max(1, (w+1)>>1), hh = Math.max(1, (h+1)>>1); if (!half || half.w !== hw || half.h !== hh) { G.free(half); half = G.target(G.tex(hw, hh, { filter: gl.NEAREST })); own.sum = half.tex; }
+      // half-size texel i stands for full-size pixel 2i, so its width in screen units is twice that of a pixel, whether or not the size is even
+      own.hres[0] = 2/w; own.hres[1] = 2/h; G.bind(half); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.viewport(0, 0, w/2, h/2); },
     // `back` points drawing at the picture again
     draw(back, w, h) { if (n) { G.use(P, common); G.set(P, own); gl.bindVertexArray(SV.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 10, n); }
-      if (!m) return; const hw = Math.max(1, (w+1)>>1), hh = Math.max(1, (h+1)>>1); if (!half || half.w !== hw || half.h !== hh) { G.free(half); half = G.target(G.tex(hw, hh, { filter: gl.NEAREST })); own.sum = half.tex; }
-      // half-size texel i stands for full-size pixel 2i, so its width in screen units is twice that of a pixel, whether or not the size is even
-      own.hres[0] = 2/w; own.hres[1] = 2/h; G.bind(half); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.viewport(0, 0, w/2, h/2);
+      if (!m) return; const H = W.hero?.p; if (H) for (let i = 0; i < 3; i++) own.him[i] = H[i]; A.halve(w, h);
       gl.bindBuffer(gl.ARRAY_BUFFER, BV.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, beams, 0, m*12); G.use(Q, common); G.set(Q, own); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.bindVertexArray(BV.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, 72, m); gl.disable(gl.CULL_FACE); gl.cullFace(gl.BACK);
       back(); gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE); G.use(L, common); G.set(L, own); G.full(); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } };
+  return A;
 }

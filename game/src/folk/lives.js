@@ -4,15 +4,15 @@ import { clamp, wrap, rng } from '../engine/math.js';
 import { ACTS } from './places.js';
 const hypot = (x, y, z = 0) => Math.sqrt(x*x+y*y+z*z);      // Math.hypot is many times slower
 const { sin, cos, atan2, abs, max, min, floor, exp, PI } = Math, LIVE = 90, GONE = 97, flat = (a, b) => hypot(a[0]-b[0], a[2]-b[2]);
-export const WALKERS = 52; const FULL = 125;      // passers-by that are wanted, and the most people at once when a street starts out full
+export const WALKERS = 76; const FULL = 152;      // passers-by that are wanted, and the most people at once when a street starts out full
 export function createLives(W, X) {      // X: { stage, looks, streets, active, near(p, r, open, close), crowd(kind, p), hidden(p), fighters(), say? }
   const { stage, looks, streets } = X, H = W.hero, list = [], rand = rng(20411), pick = l => l[floor(rand()*l.length)], between = ([a, b]) => a+rand()*(b-a), V = { list, fear: 0, around: 0, helped: 0, calls: [], stats: { made: 0, routes: 0, lost: 0 } };
   const eye = [0, 0, 0]; let serial = 0, fresh = 2; const last = [1e9, 0, 0];
 
   // ---- making and losing people
   const make = (d, seed) => {
-    const L = looks.make(d.role ?? 'any', seed, d.look ?? X.look?.(d.name) ?? {}), f = stage.make(L); f.hands = L.hands; f.seed = sin(seed*91.7)*.4999+.5; f.p[0] = d.p[0]; f.p[1] = d.p[1]; f.p[2] = d.p[2]; f.yaw = d.yaw ?? 0; f.fade = fresh ? 1 : 0;
-    const r = { id: ++serial, seed, name: d.name ?? null, role: d.role ?? 'any', wears: L.id, age: L.age, kid: null, parent: null, f, p: f.p, d, kind: d.kind ?? 'stay', place: d.place ?? null, home: d.p, face: f.yaw, acts: d.acts ?? null, act: null, actT: 0, k: floor(rand()*7), group: d.group ?? null, seat: !!d.seat, still: !!(d.still || d.seat), spot: null, queue: null, path: null, pi: 0, v: 0, gone: 0, gait: 'walk', arrive: null, end: null, lane: (rand()-.5)*.7, off: [0, 0], push: [0, 0], slow: 1, roof: !!d.roof, carry: {}, body: null, tick: rand()*.17, light: rand()*.6, re: null, scare: 0, cool: rand()*6, lookAt: null, dead: false, bold: rand(), film: rand(), dread: rand(), seenHero: 0, stay: 0, thanks: 0, bowT: 0, back: 0, pause: 0, torch: false, torchIn: 0, torchOff: 0, talking: false, far: 0, cam: 0 };
+    const L = looks.make(d.role ?? 'any', seed, d.look ?? X.look?.(d.name) ?? {}), f = stage.make(L); f.hands = L.hands; f.seed = sin(seed*91.7)*.4999+.5; f.p[0] = d.p[0]; f.p[1] = d.p[1]; f.p[2] = d.p[2]; f.yaw = d.yaw ?? 0; f.fade = fresh ? 1 : 0; if (d.seat) f.play('sit');
+    const r = { id: ++serial, seed, name: d.name ?? null, role: d.role ?? 'any', wears: L.id, age: L.age, kid: null, parent: null, f, p: f.p, d, kind: d.kind ?? 'stay', place: d.place ?? null, home: d.p, face: f.yaw, acts: d.acts ?? null, act: null, actT: 0, k: floor(rand()*7), group: d.group ?? null, seat: !!d.seat, still: !!(d.still || d.seat), spot: null, queue: null, path: null, pi: 0, v: 0, gone: 0, gait: 'walk', arrive: null, end: null, lane: (rand()-.5)*.7, off: [0, 0], push: [0, 0], slow: 1, roof: !!d.roof, carry: {}, body: null, tick: fresh ? 0 : rand()*.17, light: rand()*.6, re: null, scare: 0, cool: rand()*6, lookAt: null, dead: false, bold: rand(), film: rand(), dread: rand(), seenHero: 0, stay: 0, thanks: 0, bowT: 0, back: 0, pause: 0, torch: false, torchIn: 0, torchOff: 0, talking: false, far: 0, cam: 0 };
     r.seat = !!d.seat; f.low = r.seat; if (r.group) r.group.members.push(r); list.push(r); V.stats.made++; return r;
   };
   const cut = (l, r) => { const i = l.indexOf(r); if (i >= 0) l.splice(i, 1); };
@@ -26,9 +26,20 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
     for (const q of P.queues) { q.users.length = 0; if (fresh) for (let i = 0; i < q.start; i++) { const r = stranger(q.line[i], q.yaw, true); join(r, q); } } if (fresh) for (const s of P.spots) if (!s.user && !s.kept && rand() < .72 && list.length < FULL) settle(stranger(s.p, s.yaw, true), s);
   };
   // neighbours who come out one after the other: from somewhere out of sight nearby, on foot to where they are going to stand
-  const walkOf = (a, b) => { const w = streets.route(a, b); if (!w) return 1e9; let l = 0, p = a; for (const q of w) { l += hypot(q[0]-p[0], q[1]-p[1], q[2]-p[2]); p = q; } return l+hypot(b[0]-p[0], b[1]-p[1], b[2]-p[2]); };
-  const come = P => { for (const l of P.late) { if (l.t > 0) continue; const home = l.d.p, out = j => { eye[0] = streets.X[j]; eye[1] = streets.Y[j]; eye[2] = streets.Z[j]; return X.hidden(eye); }; let i = streets.random(home, 6, 15, rand, 24, out); if (i < 0) i = streets.random(home, 12, 30, rand, 24, out); l.tries = (l.tries ?? 0)+1; if (i >= 0 && walkOf(streets.pos(i), home) > (l.tries < 8 ? 26 : 45)) { if (l.tries < 14) { l.t = .12; continue; } i = -1; } if (i < 0 && !X.hidden(home) && l.tries < 22) { l.t = .5+rand()*.5; continue; } l.d.place = P; const r = l.d.is = make(l.d, P.seed+l.i*17); l.done = true; if (r.kind === 'pair' || r.kind === 'kids') { r.mate = list.find(o => o !== r && !o.dead && o.place === P && o.kind === r.kind); if (r.mate) r.mate.mate = r; } if (i >= 0) { const q = streets.pos(i); r.p[0] = q[0]; r.p[1] = q[1]; r.p[2] = q[2]; r.seat = r.still = r.f.low = false; calm(r); r.eager = W.time+25; if (rand() < .4) react(r, 'cheer', 2+rand()*2, .5+rand()*2); } } P.late = P.late.filter(l => !l.done); if (!P.late.length) P.late = null; };
+  const walkOf = (a, b) => { const w = streets.route(streets.near(a), streets.near(b)); if (!w) return 1e9; let l = 0, p = a; for (const q of w) { l += hypot(q[0]-p[0], q[1]-p[1], q[2]-p[2]); p = q; } return l+hypot(b[0]-p[0], b[1]-p[1], b[2]-p[2]); };
+  const come = P => { for (const l of P.late) { if (l.t > 0) continue; const home = l.d.p, out = j => { eye[0] = streets.X[j]; eye[1] = streets.Y[j]; eye[2] = streets.Z[j]; return X.hidden(eye); }; let i = streets.random(home, 6, 15, rand, 24, out); if (i < 0) i = streets.random(home, 12, 30, rand, 24, out); l.tries = (l.tries ?? 0)+1; const far = i >= 0 ? walkOf(streets.pos(i), home) : 0; if (far > 1e8) l.tries += 4; if (far > (l.tries < 8 ? 26 : 45)) { if (l.tries < 14) { l.t = .12; continue; } i = -1; } if (i < 0 && !X.hidden(home) && l.tries < (flat(home, H.p) < 25 ? 90 : 22)) { l.t = .5+rand()*.5; continue; } l.d.place = P; const r = l.d.is = make(l.d, P.seed+l.i*17); l.done = true; if (r.kind === 'pair' || r.kind === 'kids') { r.mate = list.find(o => o !== r && !o.dead && o.place === P && o.kind === r.kind); if (r.mate) r.mate.mate = r; } if (i >= 0) { const q = streets.pos(i); r.p[0] = q[0]; r.p[1] = q[1]; r.p[2] = q[2]; r.seat = r.still = r.f.low = false; V.stats.came = (V.stats.came ?? 0)+1; calm(r); r.eager = W.time+25; if (rand() < .4) react(r, 'cheer', 2+rand()*2, .5+rand()*2); } } P.late = P.late.filter(l => !l.done); if (!P.late.length) P.late = null; };
   const close = P => { P.on = false; P.late = null; for (const r of list) if (r.place === P && !r.dead) drop(r); for (const s of P.spots) if (s.user) { const u = s.user; release(u); onward(u); } for (const q of P.queues) while (q.users.length) { const u = q.users[0]; release(u); onward(u); } };
+
+  // ---- what the story does to the streets. '' an ordinary night, 'empty' everybody goes in, 'lamps' they come out again with a lamp and stand
+  V.mood = ''; V.setMood = m => {
+    if (m === V.mood) return; const was = V.mood; V.mood = X.mood = m; for (const r of list) r.leaveT = m === 'empty' && !r.parent ? .5+rand()*9 : 0;
+    if (was === 'empty') { for (const P of [...X.active]) { close(P); P.arrive = true; } X.active.length = 0; }
+  };
+  const leave = r => {
+    if (r.parent) return; if (r.far > 55 || X.hidden(r.p)) { drop(r); return; } if (r.d.high || r.kind === 'child') { r.out = true; return; }
+    giveUp(r); release(r); if (r.group) { cut(r.group.members, r); r.group = null; } r.kind = 'leave'; r.seat = false; r.re = null; r.thanks = r.bowT = 0; if (!r.body) r.still = r.f.low = false; r.gait = r.f.build === 'elder' ? 'shuffle' : 'hurry';
+    const i = streets.random(r.p, 8, 40, rand, 16, j => { eye[0] = streets.X[j]; eye[1] = streets.Y[j]; eye[2] = streets.Z[j]; return X.hidden(eye); }); if (i < 0 || !go(r, streets.pos(i), null, () => drop(r))) r.out = true;
+  };
 
   // ---- what they carry and how they walk
   function outfit(r, plain) {
@@ -92,6 +103,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
 
   // ---- habits: what each kind of person does when nothing special happens
   const HABIT = {
+    leave(r) { if (r.far > 8 && X.hidden(r.p)) drop(r); else if (!r.path) r.out = true; },
     stay(r) { if (r.path) return; if (r.actT <= 0) next(r); if (r.d.stall) { const b = r.d.front.find(s => s.user && !s.user.path)?.user ?? null; r.lookAt = r.act.c !== 'sort' ? b : null; if (b && rand() < .04 && r.act.c !== 'serve') begin(r, { c: 'serve', s: [4, 6] }); } },
     walker(r, t) {
       if (r.path) return;
@@ -125,7 +137,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
     if (best < 0 || r.dread < .12 && flat(r.p, from) > 7 || !go(r, streets.pos(best), null, duck)) duck(); dress(r);
   };
   const calm = r => {
-    r.scare = 0; r.act = null; giveUp(r); if (r.kind === 'child') { r.going = null; return; } if (r.kind === 'walker') { release(r); onward(r); return; }
+    r.scare = 0; r.act = null; giveUp(r); if (r.kind === 'child') { r.going = null; return; } if (r.kind === 'leave') { r.leaveT = .1; return; } if (r.kind === 'walker') { release(r); onward(r); return; }
     const home = r.d.p, back = () => { r.p[0] = home[0]; r.p[1] = home[1]; r.p[2] = home[2]; r.seat = !!r.d.seat; r.still = !!(r.d.still || r.d.seat); r.f.low = r.seat; r.face = r.d.yaw ?? 0; r.home = home; r.roof = !!r.d.roof; r.path = null; r.act = null; r.actT = 0; if (r.kind === 'stay') next(r); }; if (r.d.high || flat(home, r.p) < .8 || !go(r, home, r.d.yaw ?? 0, back)) back();
   };
   const flying = () => !H.grounded && hypot(H.v[0], H.v[2]) > 6;
@@ -145,7 +157,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
     }
   });
   const block = e => { const b = e?.block; return typeof b === 'number' ? b : b?.id ?? -1; }, here = (r, b) => b < 0 || W.city.blockAt(r.p)?.id === b;
-  const lamps = r => r.dread < .45 && !r.body && !r.d.high && r.act?.c !== 'sitNap' && r.scare <= 0;
+  const lamps = r => r.dread < (V.mood === 'lamps' ? .85 : .45) && !r.body && !r.d.high && r.act?.c !== 'sitNap' && r.scare <= 0;
   W.on('blackout', e => { const b = block(e); for (const r of list) if (!r.dead && here(r, b)) { r.light = rand()*.5; if (lamps(r)) r.torchIn = .5+rand()*3.5; if (rand() < .3 && !r.re && r.scare <= 0) react(r, 'gasp', 1.6, rand()*.6); } });
   W.on('relight', e => { const b = block(e); for (const r of list) if (!r.dead && here(r, b)) { r.light = rand()*.4; r.torchIn = 0; if (r.torch) r.torchOff = .4+rand()*2; if (rand() < .22 && flat(r.p, H.p) < 45 && !r.path && !r.body && r.scare <= 0) react(r, 'cheer', 1.6+rand(), rand()*.8); } });
   // after a won fight those who are near calm down, and one of them comes to say it
@@ -163,18 +175,18 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
   V.update = dt => {
     const jump = hypot(H.p[0]-last[0], H.p[1]-last[1], H.p[2]-last[2]); last[0] = H.p[0]; last[1] = H.p[1]; last[2] = H.p[2]; if (jump > 40) fresh = 70; X.near(H.p, LIVE, open, close); let fear = 0, near = 0, n = 0; for (const r of list) if (r.kind === 'walker') n++;
     // walkers come and go where nobody looks, or far off. Right after a jump there is no such place yet, so the street simply starts out full
-    const want = WALKERS*min(1, streets.count/500); for (let k = fresh ? 6 : 1; k-- > 0 && n < want*(X.held?.(H.p[0], H.p[2]) ? .35 : 1) && list.length < FULL;) { const i = streets.random(H.p, fresh ? 8 : 24, 84, rand, 8, unseen); if (i < 0) continue; const r = stranger(streets.pos(i), rand()*6.28); n++; onward(r); if (r.path) { const t = r.path[0]; r.f.yaw = atan2(t[0]-r.p[0], t[2]-r.p[2]); r.v = speedOf(r); } }
+    const want = WALKERS*min(1, streets.count/500)*(V.mood === 'empty' ? .06 : V.mood === 'lamps' ? .8 : 1); for (let k = fresh ? 6 : 1; k-- > 0 && n < want*(X.held?.(H.p[0], H.p[2]) ? .35 : 1) && list.length < FULL;) { const i = streets.random(H.p, fresh ? 8 : 24, 84, rand, 8, unseen); if (i < 0) continue; const r = stranger(streets.pos(i), rand()*6.28); n++; onward(r); if (r.path) { const t = r.path[0]; r.f.yaw = atan2(t[0]-r.p[0], t[2]-r.p[2]); r.v = speedOf(r); } }
     for (const P of X.active) { if (P.late) { for (const l of P.late) l.t -= dt; come(P); } for (const g of P.groups) chat(g, dt); for (const q of P.queues) if ((q.t -= dt) <= 0 && q.users[0] && !q.users[0].path && q.cook?.is?.scare <= 0) { const u = q.users[0]; q.t = between(q.serve); if (!u.carry.cane && !u.carry.umbrella) u.carry.bag = true; release(u); onward(u); if (q.cook.is.act) begin(q.cook.is, { c: 'serve', s: [2.5, 3.5] }); } }
     for (let i = 0, m = list.length; i < m; i++) {
-      const r = list[i]; if (r.dead) continue; const d = r.far = hypot(H.p[0]-r.p[0], H.p[1]-r.p[1], H.p[2]-r.p[2]); if (d > GONE && !r.place) { drop(r); continue; } if (d < 30) near++; r.gone = 0; r.seenHero -= dt; r.actT -= dt; r.f.fade = max(0, min((GONE-2-d)/7, r.f.fade+dt*1.4, 1));
+      const r = list[i]; if (r.dead) continue; const d = r.far = hypot(H.p[0]-r.p[0], H.p[1]-r.p[1], H.p[2]-r.p[2]); if (d > GONE && !r.place) { drop(r); continue; } if (r.leaveT > 0 && (r.leaveT -= dt) <= 0) { leave(r); if (r.dead) continue; } if (r.out && (r.f.fade -= dt*1.2) <= 0) { drop(r); continue; } if (V.mood === 'lamps' && r.kind === 'walker' && r.path && !(r.pause > 0) && !r.body && (r.standT = (r.standT ?? 2+rand()*9)-dt) <= 0) { r.pause = 18+rand()*40; r.standT = 5+rand()*12; } if (d < 30) near++; r.gone = 0; r.seenHero -= dt; r.actT -= dt; if (!r.out) r.f.fade = max(0, min((GONE-2-d)/7, r.f.fade+dt*1.4, 1));
       if (r.back > 0 && (r.back -= dt) <= 0 && r.act && !r.path && r.scare <= 0) { r.f.play(r.act.c); r.face = r.spot?.yaw ?? r.queue?.yaw ?? r.d.yaw ?? r.face; } if (r.torchIn > 0 && (r.torchIn -= dt) <= 0) { r.torch = true; dress(r); } if (r.torchOff > 0 && (r.torchOff -= dt) <= 0) { r.torch = false; dress(r); } if (r.scare > 0) { r.scare -= dt; fear = max(fear, clamp(1.4-d/28)); if (r.scare <= 0) calm(r); }
-      if ((r.tick -= dt) <= 0) { const t = .16+r.id%5*.012, e = t-r.tick; r.tick = max(.02, r.tick+t); if (r.thanks > 0 || r.bowT > 0) { if (r.scare <= 0) thank(r, e); } else if (!r.talking) { notice(r, e); if (r.scare <= 0) HABIT[r.kind](r, e); } space(r); }
+      if ((r.tick -= dt) <= 0) { const t = .16+r.id%5*.012, e = t-r.tick; r.tick = max(.02, r.tick+t)*(r.met ? 1 : .2+rand()); r.met = true; if (r.thanks > 0 || r.bowT > 0) { if (r.scare <= 0) thank(r, e); } else if (!r.talking) { notice(r, e); if (r.scare <= 0) HABIT[r.kind](r, e); } space(r); }
       if (r.dead) continue; if (r.parent) beside(r, dt); else if (r.pause > 0) { r.pause -= dt; r.v = 0; if (r.path && !r.talking) r.f.play('stand'); if (r.talking && !r.still) { const a = wrap(atan2(H.p[0]-r.p[0], H.p[2]-r.p[2])-r.f.yaw); if (abs(a) > .25) r.f.yaw += clamp(a, -2.6*dt, 2.6*dt); } } else walk(r, dt); if (r.scare <= 0) every[r.kind]?.(r, dt);
       // eyes: the hero when he is worth it, else whoever they talk to
       const o = r.re && r.re.wait <= 0 || r.talking ? H : r.lookAt; if (o) { const g = r.f.gaze ??= [0, 0, 0]; g[0] = o.p[0]; g[1] = o.p[1]+(o === H ? 1.5 : (o.seat ? 1.15 : 1.55)*o.f.size); g[2] = o.p[2]; } else r.f.gaze = null;
       if (!r.path && !r.still && r.back <= 0 && r.scare <= 0 && r.kind !== 'pair' && (r.kind !== 'kids' || r.talking) && r.kind !== 'child' && r.bowT <= 0 && !r.thanks) { if (r.talking || r.re && r.re.wait <= 0 && d < 60) { const a = atan2(H.p[0]-r.p[0], H.p[2]-r.p[2]); if (abs(wrap(a-r.f.yaw)) > (r.talking ? .3 : 1.1)) r.f.yaw += clamp(wrap(a-r.f.yaw), -2.6*dt, 2.6*dt); r.face = r.f.yaw; } else if (r.kind === 'stay') r.face = r.d.yaw ?? r.face; else if (r.spot) r.face = r.spot.yaw; else if (r.queue) r.face = r.queue.yaw; }
       stage.advance(r.f, dt, r.gone); r.f.wet += ((r.roof || r.f.hold.R === 'umbrella' ? .12 : 1)-r.f.wet)*min(1, dt*.35);
-      if ((r.light -= dt) <= 0) { r.light = r.path ? .45 : 2.6+rand(); if ((r.path || r.kind === 'walker') && !r.spot?.roof && !r.queue && !r.parent) { const k = W.ai.nav.node(r.p, 1, 1.4), o = k >= 0 && W.ai.nav.sheltered(k); if (o !== r.roof) { r.roof = o; dress(r); } } stage.relight(r.f); const w = W.city.blockAt(r.p)?.power ?? 1; if (r.torch && w > .5 && r.torchOff <= 0) r.torchOff = .3+rand(); else if (!r.torch && r.torchIn <= 0 && w < .3 && r.path && lamps(r)) r.torchIn = rand(); }
+      if ((r.light -= dt) <= 0) { r.light = r.path ? .45 : 2.6+rand(); if ((r.path || r.kind === 'walker') && !r.spot?.roof && !r.queue && !r.parent) { const k = W.ai.nav.node(r.p, 1, 1.4), o = k >= 0 && W.ai.nav.sheltered(k); if (o !== r.roof) { r.roof = o; dress(r); } } stage.relight(r.f); const w = W.city.blockAt(r.p)?.power ?? 1; if (r.torch && w > .5 && V.mood !== 'lamps' && r.torchOff <= 0) r.torchOff = .3+rand(); else if (!r.torch && r.torchIn <= 0 && (w < .3 && r.path || V.mood === 'lamps') && lamps(r)) r.torchIn = rand(); }
     }
     for (let i = list.length-1; i >= 0; i--) if (list[i].dead) { list[i] = list[list.length-1]; list.pop(); } V.fear += (fear-V.fear)*min(1, dt*2); V.around = near; if (fresh) fresh--;
   };

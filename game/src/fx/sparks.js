@@ -43,13 +43,15 @@ o=vec4(c.rgb*a,hide);}`;
 
 export function createSparks(W, common) {
   const { G } = W, P = G.program('sparks', SPARK_VS, SPARK_FS), Q = G.program('shapes', SHAPE_VS, SHAPE_FS), A = ring(G, 5, 3072), B = ring(G, 5, 96), own = { pull: new Float32Array(3) }, st = { r: 1, g: 1, b: 1, size: .01, mode: 0, drag: 1, grav: 9, streak: .02, lit: 0 };
-  const y = (y0, vy, t) => { const k = Math.max(st.drag, .02), e = (1-Math.exp(-k*t))/k; return y0+vy*e-st.grav*(t-e)/k; };
   const S = { own, A, B, now: 0, seed: 0, STREAK: 0, HOME: 1, EMBER: 2, DROP: 3, CHIP: 4,
     // set the look of the sparks that follow, then emit as many as needed
     style(mode, r, g, b, size, drag, grav, streak, lit = 0) { st.mode = mode; st.r = r; st.g = g; st.b = b; st.size = size; st.drag = drag; st.grav = grav; st.streak = streak; st.lit = lit; return S; },
-    emit(px, py, pz, vx, vy, vz, life, floor = -1e4, delay = 0, bright = 1) {
-      let hit = 1e4; if (floor > -9e3 && st.grav > 0 && y(py, vy, life) < floor) { let a = 0, b = life; for (let i = 0; i < 9; i++) { const m = (a+b)/2; if (y(py, vy, m) < floor) b = m; else a = m; } hit = a; }
-      const d = A.data, t = S.now+delay, o = A.take(t+life); d[o] = px; d[o+1] = py; d[o+2] = pz; d[o+3] = t; d[o+4] = vx; d[o+5] = vy; d[o+6] = vz; d[o+7] = life; d[o+8] = st.r*bright; d[o+9] = st.g*bright; d[o+10] = st.b*bright; d[o+11] = st.size*(.7+Math.random()*.6); d[o+12] = st.mode; d[o+13] = st.drag; d[o+14] = st.grav; d[o+15] = hit; d[o+16] = st.streak; d[o+17] = Math.random(); d[o+18] = st.lit; d[o+19] = floor; },
+    emit(px, py, pz, vx, vy, vz, life, floor = -1e4, delay = 0, bright = 1) { const V = S.V; V[0] = px; V[1] = py; V[2] = pz; V[3] = vx; V[4] = vy; V[5] = vz; V[6] = life; V[7] = floor; V[8] = delay; V[9] = bright; S.fire(); },
+    // the same from V, for anything that throws many: ten decimals as arguments would cost ten objects a spark
+    V: new Float64Array(10), fire() { const V = S.V, py = V[1], vy = V[4], life = V[6], floor = V[7], k = Math.max(st.drag, .02), g = st.grav;
+      // when it reaches the floor, by halving: the same curve as in the shader
+      let hit = 1e4; if (floor > -9e3 && g > 0) { let e = (1-Math.exp(-k*life))/k; if (py+vy*e-g*(life-e)/k < floor) { let a = 0, b = life; for (let i = 0; i < 9; i++) { const m = (a+b)/2; e = (1-Math.exp(-k*m))/k; if (py+vy*e-g*(m-e)/k < floor) b = m; else a = m; } hit = a; } }
+      const d = A.data, t = S.now+V[8], o = A.take(t+life), l = V[9]; d[o] = V[0]; d[o+1] = py; d[o+2] = V[2]; d[o+3] = t; d[o+4] = V[3]; d[o+5] = vy; d[o+6] = V[5]; d[o+7] = life; d[o+8] = st.r*l; d[o+9] = st.g*l; d[o+10] = st.b*l; d[o+11] = st.size*(.7+Math.random()*.6); d[o+12] = st.mode; d[o+13] = st.drag; d[o+14] = g; d[o+15] = hit; d[o+16] = st.streak; d[o+17] = Math.random(); d[o+18] = st.lit; d[o+19] = floor; },
     // flat figure: kind, centre, two axes (ignored for figures that face the camera), sizes at birth and death, line thickness (share of size), life, colour
     shape(kind, x, y, z, ax, ay, az, bx, by, bz, s0, s1, thick, life, r, g, b, delay = 0) { const d = B.data, t = S.now+delay, o = B.take(t+life); d[o] = x; d[o+1] = y; d[o+2] = z; d[o+3] = t; d[o+4] = ax; d[o+5] = ay; d[o+6] = az; d[o+7] = life; d[o+8] = bx; d[o+9] = by; d[o+10] = bz; d[o+11] = kind; d[o+12] = r; d[o+13] = g; d[o+14] = b; d[o+15] = S.seed = Math.random(); d[o+16] = s0; d[o+17] = s1; d[o+18] = thick; },
     face(kind, x, y, z, s0, s1, life, r, g, b, delay = 0, thick = .04) { S.shape(kind, x, y, z, 1, 0, 0, 0, 1, 0, s0, s1, thick, life, r, g, b, delay); },

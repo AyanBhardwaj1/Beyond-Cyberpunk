@@ -6,7 +6,7 @@ const G = 22, LOOSE = { crate: 1, canopy: 1, rail: 1, post: 1, sign: 1 };
 export function createWalk(W, nav, rand) {
   const solid = W.city.solid, tmp = [0, 0, 0], A = [0, 0, 0], B = [0, 0, 0], opt = { gravity: G };
   const M = {
-    setup(a) { a.m = { mode: 0, goal: [0, 0, 0], speed: 0, path: null, i: 0, job: null, wx: 0, wz: 0, face: null, hop: 0, hopT: 0, node: -1, nx: 1e9, nz: 1e9, px: a.p[0], pz: a.p[2], sp: 0, fwd: 0, side: 0, turn: 0, stuck: 0, tries: 0, near: .35, acc: 0, sx: 0, sz: 0, fails: 0, checkT: 0, cx: a.p[0], cz: a.p[2] }; },
+    setup(a) { a.m = { mode: 0, goal: [0, 0, 0], speed: 0, path: null, i: 0, job: null, wx: 0, wz: 0, face: null, hop: 0, hopT: 0, node: -1, nx: 1e9, nz: 1e9, px: a.p[0], pz: a.p[2], sp: 0, fwd: 0, side: 0, turn: 0, stuck: 0, tries: 0, near: .35, acc: 0, sx: 0, sz: 0, fails: 0, checkT: 0, cx: a.p[0], cz: a.p[2], ox: a.p[0], oz: a.p[2], edge: false, off: 0, rest: 0, gait: 0, dirX: 0, dirZ: 0, trust: false, jamT: 0, hx: 0, hz: 0, open: false, land: 0, look: 0, press: 0, leapt: -9 }; },
     node(a) { const m = a.m; if (m.node < 0 || Math.abs(a.p[0]-m.nx) > .3 || Math.abs(a.p[2]-m.nz) > .3) { m.node = nav.node(a.p, 2, 1.3); m.nx = a.p[0]; m.nz = a.p[2]; m.edge = M.near(a.p); } return m.node; },
     // is there a drop within one step? Asked once for every bit of way, so standing in the open costs nothing
     near(p) { for (let i = 0; i < 8; i++) { const x = p[0]+Math.sin(i*.7854)*.75, z = p[2]+Math.cos(i*.7854)*.75; tmp[0] = x; tmp[1] = p[1]; tmp[2] = z; if (nav.node(tmp, 0, .9) < 0 && M.drop(x, p[1], z)) return true; } return false; },
@@ -15,7 +15,7 @@ export function createWalk(W, nav, rand) {
       const m = a.m; m.speed = speed; m.near = near; if (m.mode === 1 && (m.goal[0]-x)**2+(m.goal[2]-z)**2 < .5) return; m.mode = 1; m.goal[0] = x; m.goal[1] = y; m.goal[2] = z; m.tries = 0; M.ask(a);
     },
     ask(a) { const m = a.m; if (m.job) m.job.dead = true; m.stuck = 0; const job = m.job = nav.path(a.p, m.goal, pts => { if (m.job !== job) return; m.job = null; m.path = pts; m.i = 0; if (!pts) { m.mode = 0; m.fails++; } }); },
-    stop(a) { const m = a.m; if (m.job) { m.job.dead = true; m.job = null; } m.mode = 0; m.path = null; m.wx = m.wz = 0; },
+    stop(a) { const m = a.m; if (!m) return; if (m.job) { m.job.dead = true; m.job = null; } m.mode = 0; m.path = null; m.wx = m.wz = 0; },
     // steer directly with a wished velocity (used in fights), kept off ledges and out of water. trust: the way comes from the map, so it needs no check
     drive(a, x, z, trust = false) { const m = a.m; if (m.mode === 1) M.stop(a); m.mode = 2; m.trust = trust; m.wx = x; m.wz = z; },
     done: a => a.m.mode !== 1, face(a, yaw) { a.m.face = yaw; },

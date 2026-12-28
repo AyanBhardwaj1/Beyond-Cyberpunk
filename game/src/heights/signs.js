@@ -34,7 +34,7 @@ else{ // rows of slow bars, for boards over the road
 vec2 g=abs(fract(p/.22)-.5);float near=clamp(1.5-max(px.x,px.y)/.09,0.,1.);c*=mix(1.,smoothstep(.50,.30,max(g.x,g.y))*1.9,near);vec2 b=min(p,sz-p);c*=smoothstep(.25,.35,min(b.x,b.y));float tear=step(.985,fract(sin(floor(clock*9.)+k.z*37.)*4375.5));c*=1.-.5*tear*step(.5,fract(q.y*7.+clock));
 vec3 V=normalize(eye-wp),N=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(N,V)<0.)N=-N;c=c*k.w+vec3(.010,.013,.016)*(ambient(N)*4.+.2)+fogTint(reflect(-V,N))*(.04+.6*pow(1.-max(dot(N,V),0.),5.));o=vec4(fogged(c,wp),1.);}`;
 const LETTER = `${LIGHT}${HEAD}
-void main(){float d=texture(art,q/SHEET).r,s=clamp(fwidth(d)*.7,.02,.5);vec3 t=TINTS[int(k.y)];int kind=int(k.x);float a=smoothstep(.5-s,.5+s,d);
+void main(){if(!gl_FrontFacing)discard;float d=texture(art,q/SHEET).r,s=clamp(fwidth(d)*.7,.02,.5);vec3 t=TINTS[int(k.y)];int kind=int(k.x);float a=smoothstep(.5-s,.5+s,d);
 if(kind==${KIND.paint}){a*=k.w;o=vec4(fogged(vec3(.012,.014,.016),wp)*a,a);return;}
 float halo=smoothstep(.05,.5,d);vec3 c=mix(t,vec3(1.),.35*smoothstep(.62,.95,d))*k.w;float fc=fogClear(wp);o=vec4((mix(fogTint(normalize(wp-eye)),c,fc)*a+t*halo*halo*.10*k.w*fc*(1.-a)),a);}`;
 // a heron of light, forty metres high, that lifts its feet out of the canal. The picture turns with the viewer about its own axis
@@ -54,7 +54,7 @@ export function signBook(J) {
   const quad = (l, a, b, c, d, uv, w, h, k) => { const i = [[a, uv[0], uv[1]], [b, uv[2], uv[1]], [c, uv[2], uv[3]], [d, uv[0], uv[3]]]; for (const j of [0, 1, 2, 0, 2, 3]) { const [p, u, v] = i[j]; lists[l].push(p[0], p[1], p[2], u, v, w, h, ...k); } };
   // a panel on a wall. s0, s1: from left to right as seen from outside, measured along the wall from the middle of the tower
   B.panel = (F, side, p, s0, s1, y0, y1, kind, tint, power = 1.5, seed = places.length) => { quad(0, spot(F, side, p, s0, y0), spot(F, side, p, s1, y0), spot(F, side, p, s1, y1), spot(F, side, p, s0, y1), [0, 0, 1, 1], s1-s0, y1-y0, [KIND[kind], tint, seed, power]); const g = side[1] === '+' ? 1 : -1, n = side[0] === 'x' ? F.at(g, 0, 0) : F.at(0, 0, g), c = spot(F, side, p, (s0+s1)/2, (y0+y1)/2); places.push({ kind, c, n: [n[0]-F.ox, 0, n[2]-F.oz], w: s1-s0, h: y1-y0, tint, power }); };
-  // writing. size: height of a capital. down: letters below each other. The place (s, y) is the middle of the first line or letter
+  // writing, seen from its own side only: a word that stands free needs a second one that looks the other way. size: height of a capital. down: letters below each other. The place (s, y) is the middle of the first line or letter
   B.text = (F, side, p, s, y, size, str, { tint = 0, power = 2, down = false, paint = false, space = 1 } = {}) => {
     const cell = size*J.cell/58, g = [...str], wide = c => c === ' ' ? .42 : (J.glyphs[c]?.[1] ?? .5)*1.12*space, total = g.reduce((a, c) => a+wide(c)*cell, 0); let x = s-total/2;
     g.forEach((c, i) => { const w = wide(c)*cell, k = J.glyphs[c]?.[0]; const cx = down ? s : x+w/2, cy = down ? y-i*size*1.42*space : y; x += w; if (k === undefined) return; const X = k%J.cols*J.cell, Y = Math.floor(k/J.cols)*J.cell, e = cell/2; quad(1, spot(F, side, p, cx-e, cy-e), spot(F, side, p, cx+e, cy-e), spot(F, side, p, cx+e, cy+e), spot(F, side, p, cx-e, cy+e), [X, Y+J.cell, X+J.cell, Y], 1, 1, [paint ? KIND.paint : KIND.letter, tint, 0, power]); }); return total; };

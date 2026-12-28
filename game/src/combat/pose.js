@@ -56,7 +56,7 @@ export function createPoser(W, C) {
     // remember how the body stands now, so the act can blend out of it
     start(a, act, secs) { const b = a.body; act.blendT = 0; act.blend = secs; if (!b) return; if (W.motion?.cut?.(a, secs, act)) { act.blend = 0; return; } if (!a.poseFrom) a.poseFrom = b.keep(); else a.poseFrom.copy(b.cur); },
     drive(a, dt) {
-      const b = a.body, act = a.act; if (act.still && act.posed) return; act.blendT = (act.blendT ?? 9)+dt; if (!b) return; const c = clipOf(act.clip); let ph = phaseOf(act); if (c.loop && act.react) ph = (act.t/c.loop)%1;
+      const b = a.body, act = a.act; if (act.still && act.posed || !act.react && !act.move && act.phase === undefined) return; act.blendT = (act.blendT ?? 9)+dt; if (!b) return; const c = clipOf(act.clip); let ph = act.phase ?? phaseOf(act); if (c.loop && act.react) ph = (act.t/c.loop)%1;
       sample(c, ph); if (act.mirror) flip(); ctx.tremble = act.move?.swing && act.left > act.move.swing ? .010*clamp(act.t/act.wind) : c.shake; ctx.lift = act.react ? (FIGURES[a.figure]?.thick ?? 0)*onFloor(act.clip, ph) : 0; const p = b.pose(apply, W.time, ctx); act.posed = true;
       if (act.blend > 0 && act.blendT < act.blend && a.poseFrom) { const k = act.blendT/act.blend; b.blend(a.poseFrom, p, k*k*(3-2*k)); }
     },

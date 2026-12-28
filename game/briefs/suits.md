@@ -1,16 +1,54 @@
-# Suits: four ways to be Reid Calloway
+# Suits: twenty ways to be Reid Calloway
 
-The founder wants to switch suits, each with its own way to move and fight. Same man in all of them: same face, build and voice (Reid Calloway). All four are ours. Not a copy or a near copy of any suit from a comic, film, show or game: no bat, bird, crescent or letter emblems, no scalloped bat cape, no red with green and yellow, no black with a red emblem, no all-white cloak. If a picture reminds you of a known hero, change shape and colour until it does not.
+The founder wants an abundance of suits: 20, diverse, really good, each with its own combat style and abilities, in the mood of a dark city at night: capes, armour, gadgets, stealth. Same man in all of them: same face, build and voice.
 
-| Suit | Look | How it plays |
-|---|---|---|
-| Halflight (default) | near black, forked amber line, faceted amber light wings | full flight, light ribs, balanced |
-| Mantle | slate plates with brass edges, a long cape in five stiff overlapping panels like a folding screen, closed visor with one horizontal brass slit | glide only, no thrust; steepest and fastest dive, dive slam, heavier and slower blows, breaks guards, cape turns shots aside |
-| Tideline | teal and white, slim like a climber's kit, one asymmetric shoulder guard with a coiled light line, open jaw, wrapped forearms | no wings: longest line swings, vault chains, double jump off walls, fastest combos; two short hooks joined by a line of light that pull, trip and sweep a group |
-| Ashen | layered ash-grey work coat with copper seams, high square collar that closes over a lamp-lit copper face plate with three vertical slots | best in the dark: quieter, slower to be noticed, short glide on the coat tails; ember pins that stick to walls and ring to draw or dazzle, silent takedowns from above |
+**All twenty are ours.** No copy or near copy of any suit from a comic, film, show or game, also not with small changes: no bat, bird, spider, cat, crescent, letter or skull emblems, no upright ears, no scalloped cape, no red with green and yellow, no black with a red emblem, no all-white hooded cloak, no gold and red armour. Test for each: fill the outline black; if somebody could name a known hero, change shape and colour until they cannot.
 
-Rules
-- Balance: a suit is a style, not an upgrade. Every mission must be possible in every suit (long flights: Tideline swings and calls the Lark, Mantle and Ashen glide and climb).
-- Switch at any time out of a fight: suit page in the pause menu, and hold H for a quick pick. Under a second, seams of light run over him, no loading stop. Fetch a suit's model only when first chosen.
-- Remember the choice between visits.
-- Cost: one suit in memory at a time besides Halflight, at most 1.4 MB and 45,000 triangles near, a far version like the others.
+| # | Suit | Look (shape, colours) | Moves | Fights | Own ability |
+|---|---|---|---|---|---|
+| 1 | Halflight | amber light line, faceted light wings | full flight | balanced strings | light wings, drain |
+| 2 | Mantle | slate plates, brass edges, cape of five stiff overlapping panels | glide only, steepest dive | slow, heavy, breaks guards | dive slam, cape turns shots |
+| 3 | Tideline | teal and white climber's kit, one shoulder guard with coiled light line | longest swings, wall double jump | fastest strings, two hooks on a line | pulls, trips, sweeps a group |
+| 4 | Ashen | layered ash-grey work coat, copper seams, square collar over a slotted copper plate | quiet, short coat glide | strikes from the dark | ember pins that ring and dazzle |
+| 5 | Ironwake | rust orange and gunmetal rescue frame, hydraulic arms, open cage over the shoulders | ground-shaking leaps, no glide | grabs, throws, lifts machines | tears cover loose and carries it as a ram |
+| 6 | Nightglass | smoked violet facets that shift with the view, narrow, high waist | short dashes that leave a mirror image | parry and riposte, fragile | three standing reflections that fight one blow each |
+| 7 | Stormcoat | indigo oilskin with pale yellow lining, tall storm collar, conductor rods down the spine | rides updrafts, climbs in the rain | open-hand chains that jump from wet foe to wet foe | calls the lightning into a rod he has planted |
+| 8 | Longwatch | dark green and bone, long launcher on the back, one large lens | line from perch to perch over 120 m | distance: pins, nets, marks | marks five, resolves them in one breath |
+| 9 | Quickstep | burgundy and cream racing leathers, wheels in the boots, visor band | grinds rails, tram wires and kerbs | the faster he comes, the harder it lands | never-ending line: speed builds flow |
+| 10 | Bellringer | bronze and midnight green, two heavy gauntlets like bell halves | shock jumps | on the beat of the score | a struck bell that staggers a street |
+| 11 | Vesper | plum tailcoat over fine mail, ivory gloves, folding cane | lamp-post swings, light feet | fencing: distance, feint, disarm | takes a weapon away and uses it once |
+| 12 | Plumbline | navy and verdigris, weights on short chains at belt and wrists | walks on walls, falls sideways | pulls together, pins to the floor | turns the down of a small room |
+| 13 | Soot | matte soot grey, one pale blue pilot flame at the throat, ragged hem | steps from smoke to smoke | fear: one vanishes, the rest lose their nerve | fills a block with smoke |
+| 14 | First Night | denim overalls, rescue harness, taped work gloves, scratched motorcycle helmet | no light, only climbing and running | rough brawling with whatever is near | what lies around breaks better in his hands |
+| 15 | Daybreak | coral and pale gold, broad light mantle, last to be earned | flight that leaves light behind | gives light instead of taking it | relights a street, foes lay down their arms |
+| 16 | Lattice | dark olive with white-blue hard-light struts, hexagon pack | builds steps in the air as he runs | cages, walls, ramps in the middle of a fight | a bridge of light 40 m long |
+| 17 | Rime | deep blue with frosted edges, breath mask, crystalline shoulder line | slides on the ice he makes | slows, freezes feet to the floor, shatters guards | freezes the rain over a square |
+| 18 | Loom | ochre and dark plum wraps, spools at the forearms | thread to any edge, hangs upside down | ties foes together: what hits one hits all | a web of threads across a street |
+| 19 | Portcullis | iron and moss green, two tall hinged shields on the arms | charges through, floats down on both shields | bashes, holds a line, protects people | a gate of light that nobody passes |
+| 20 | Murmur | graphite and mint, cloak of forty small drones | carried by the swarm | conducts: points, the swarm strikes | the swarm takes a shape: hand, wall, wave |
+
+## Rules
+- A suit is a style, not an upgrade. Every mission is possible in every suit. Where one cannot cross, it calls the Lark or takes a line.
+- Six open from the start (1, 2, 3, 4, 5, 9). The others are earned by missions, side quests, posts and lamp runs, with the way shown on the suit page. A setting "all suits open" gives everything at once and is ON while the founder tests.
+- Every suit: own stance, idle, run, at least 8 blows of its own, 2 finishers, 1 takedown, 1 counter, its ability with sound and light, 3 colour finishes. Build them on shared parts, not 20 separate systems.
+- Switch at any time out of a fight: suit page in the pause menu, hold H for a quick pick of up to eight favourites. Under a second, no loading stop. A suit's files are fetched only when it is first chosen. The choice is remembered.
+- Budget: Halflight plus one more suit in memory. Per suit at most 1.0 MB and 40,000 triangles near, a far version. Shared base body and skeleton, suits as parts on top.
+
+## Who does what
+- Framework, switching, page data, balance and suits 2, 3, 4, 5, 7, 9, 12, 14, 19: suits engineer `a9d5317656dd16470`.
+- Powers and styles of 6, 8, 10, 11, 13, 15, 16, 17, 18, 20: second suits engineer.
+- Models 2, 3, 4, 7, 11, 13, 18 (cloth): character artist `ad0eeea1e3dbba12e`. Models 5, 8, 9, 10, 12, 19 (hard shells): armour artist. Models 6, 14, 15, 16, 17, 20 (glass, light, drones, denim): light artist.
+- Order: 2, 3, 4, 5 first and complete, then in batches of four. A finished suit is worth more than five half ones; an unfinished suit stays hidden (`wip: true`).
+
+## How a suit is built
+The full contract is the header of `src/suits/suits.js`; this is the short way through.
+- **One row** in `src/suits/list.js`: name, one sentence, moves, fights, weak at, ability, three finishes, and `free` or the way to earn it. `wip: true` keeps it out of the game. For testing, `W.suits.peek(true)` shows the hidden ones until the next reload.
+- **One file** `src/suits/<id>.js`, fetched when he first chooses the suit. It returns what is worn (`wear`: glide, noise, how easily he is seen, bearing), the movement numbers (`tune`: functions of the normal value, so that new values of the movement engineer carry over), the blows and their poses (`moves`, `clips`), which normal blow each one replaces (`set`) and the `ability`. Taking the suit off puts every number back.
+- **Shared parts** in `src/suits/parts/`: `draw` lines and panes, `throws` things in flight, `areas` rings, sweeps and everybody in reach, `cloth` boards and tails, `rails` edges to ride on, `platforms`, `threads`, `decoys`, `limbs`. Length of a vector per frame: `len.js`, because Math.hypot makes garbage.
+- **The model** is an entry under `suits` in `assets/cast/cast.json`, always `mesh` and `size`, never `file` and `bytes`. Near and far version lie in one file. Bones the hero does not have become moving parts, twelve at most. Sockets and the ends of links are measured from the joint of their bone. The three finishes stand in the same order as in the row.
+- **Key** Z, on the pad Drain held plus Burst: the ability, `W.suits.power` for the interface.
+- **Earning**: `earn: { count, to }` or `earn: { mission }`. Counted from the first day, also while all suits are open: perfect, beat, hush, rescued, line, wet, plunge, clean, perch, vent, run and post (each run and each post once).
+
+## Tests
+- `SUIT=mantle ONLY=change,move,blows,fight,sloppy node test/sim.mjs suits`: changing 200 times without leaks, movement in numbers, every own blow, garbage per frame, a fight against five for a good player, and three for one who parries every other blow.
+- `ONLY=lattice PART=cross,mission node test/sim.mjs suits_b`: a way across the ward and mission 1 from start to end.

@@ -26,6 +26,8 @@ export function createCover(G) {
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = (i-.5)/2, v = (j-.5)/2, a = Math.floor(u), b = Math.floor(v), f = u-a, g = v-b, o = (j*N+i)*2; px[o] = 255*((at(a, b)*(1-f)+at(a+1, b)*f)*(1-g)+(at(a, b+1)*(1-f)+at(a+1, b+1)*f)*g);
         let k = 0; for (let e = 0; e < 4; e++) k += dark[j*N+i]>>e&1; px[o+1] = 255-k*63.75; }
       if (gl) { gl.bindTexture(gl.TEXTURE_2D, tex.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RG, gl.UNSIGNED_BYTE, px); } },
+    // how much sky is left at p, written to out[0]
+    skyAt(p, out) { const h = (p[1]-20)/90, t = h < 0 ? 0 : h > 1 ? 1 : h, k = t*t*(3-2*t), a = (p[0]/(2*HALF)+.5)*N-.5, b = (p[2]/(2*HALF)+.5)*N-.5, x = a < 0 ? 0 : a > N-1.001 ? N-1.001 : a, y = b < 0 ? 0 : b > N-1.001 ? N-1.001 : b, i = x|0, j = y|0, f = x-i, g = y-j, o = (j*N+i)*2; out[0] = ((px[o]*(1-f)+px[o+2]*f)*(1-g)+(px[o+N*2]*(1-f)+px[o+N*2+2]*f)*g)/255*(1-k)+k; },
     sky(x, y, z) { if (!this.on) return 1; const t = Math.max(0, Math.min(1, (y-20)/90)), k = t*t*(3-2*t); return read(x, z, 0)*(1-k)+k; },
     moon(x, y, z) { return this.on ? read(x-D[0]/D[1]*y, z-D[2]/D[1]*y, 1) : 1; } };
 }

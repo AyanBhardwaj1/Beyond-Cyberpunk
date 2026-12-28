@@ -4,32 +4,41 @@ import { idle, walk, run, crouchIdle, crouchWalk, carry } from '../body.js';
 import { clamp, lerp, smooth } from '../engine/math.js';
 const { sin, cos, PI } = Math, bump = (x, a, b) => x <= a || x >= b ? 0 : sin((x-a)/(b-a)*PI);
 const both = (R, f) => { f('L', 1); f('R', -1); };
+// Clips that whole gangs run in every frame (patrol, wary, stance, circle, hunt) hand their numbers over in R.n and in P and Q: decimal numbers given to a function become garbage, see R.turn in body.js
+const P = new Float64Array(3), Q = new Float64Array(3), SIDES = ['L', 'R'], FREE = [.7, -1, -.1], BIG = [.9, -.4, -.3];
 export { idle, walk, run, crouchIdle, crouchWalk };
 
 // ---- the Choir at ease: loose walk, arms low, shoulders rolling in time
 export function patrol(R, t, c) {
-  walk(R, t, c); const k = R.dim.scale, a = c.phase*2*PI, b = c.big ? 1.5 : 1, sway = cos(a-1.9); R.hips(.030*sway*b*k, (-.045*b+.014*cos(2*(a-1.95)))*k, 0); R.rot('hips', .05, -.12*sin(a+PI/2), -.06*sway*b); R.rot('spine', .05*b, .04*sin(a+PI/2), .04*sway*b); R.rot('chest', .04*b, .15*sin(a+PI/2), .035*sway*b);
-  both(R, (s, m) => { const q = -m*cos(a-.2); R.arm(s, .08+.30*q, .16*b+.05, .22, .34+.12*Math.max(q, 0)); });
+  walk(R, t, c); const N = R.n, h = R.body.cur.hips, k = R.dim.scale, a = c.phase*2*PI, b = c.big ? 1.5 : 1, sway = cos(a-1.9), sn = sin(a+PI/2); h[0] = .030*sway*b*k; h[1] = (-.045*b+.014*cos(2*(a-1.95)))*k; h[2] = 0;
+  N[0] = .05; N[1] = -.12*sn; N[2] = -.06*sway*b; R.turn('hips'); N[0] = .05*b; N[1] = .04*sn; N[2] = .04*sway*b; R.turn('spine'); N[0] = .04*b; N[1] = .15*sn; N[2] = .035*sway*b; R.turn('chest');
+  for (let i = 0; i < 2; i++) { const q = (i ? 1 : -1)*cos(a-.2); N[0] = .08+.30*q; N[1] = .16*b+.05; N[2] = .22; N[3] = .34+.12*Math.max(q, 0); R.limb(SIDES[i], true); }
 }
 // ---- on edge: knees soft, weight low, steps placed carefully
 export function wary(R, t, c) {
-  walk(R, t, c); const k = R.dim.scale, a = c.phase*2*PI, up = cos(2*(a-1.95)), s0 = cos(a-1.9); R.hips(.018*s0*k, (-.105+.010*up)*k, -.02*k); R.rot('hips', .16, -.10*sin(a+PI/2), -.03*s0); R.rot('spine', .12, .03*sin(a+PI/2), .02*s0); R.rot('chest', .06, .12*sin(a+PI/2), .02*s0); R.rot('neck', -.10, 0, 0); R.rot('head', -.20, 0, 0);
-  both(R, (s, m) => { const q = -m*cos(a-.2); R.arm(s, .26+.14*q, .22, .25, .85+.10*q); });
+  walk(R, t, c); const N = R.n, h = R.body.cur.hips, k = R.dim.scale, a = c.phase*2*PI, up = cos(2*(a-1.95)), s0 = cos(a-1.9), sn = sin(a+PI/2); h[0] = .018*s0*k; h[1] = (-.105+.010*up)*k; h[2] = -.02*k;
+  N[0] = .16; N[1] = -.10*sn; N[2] = -.03*s0; R.turn('hips'); N[0] = .12; N[1] = .03*sn; N[2] = .02*s0; R.turn('spine'); N[0] = .06; N[1] = .12*sn; N[2] = .02*s0; R.turn('chest'); N[0] = -.10; N[1] = N[2] = 0; R.turn('neck'); N[0] = -.20; N[1] = N[2] = 0; R.turn('head');
+  for (let i = 0; i < 2; i++) { const q = (i ? 1 : -1)*cos(a-.2); N[0] = .26+.14*q; N[1] = .22; N[2] = .25; N[3] = .85+.10*q; R.limb(SIDES[i], true); }
 }
 // ---- fighting feet: the ready stance, bouncing on the beat, and the side step round the ring
 function readyHands(R, c) {
-  const k = R.dim.arm/.518, y = R.dim.shoulderY, p = c.pulse ?? 0, w = c.k ?? 1, g = c.coil ?? 0; if (c.lamp) { R.arm('L', .35+.1*p, .22, .2, .9); return; }
-  if (c.big) { R.hand('L', [.34*k, y-.30*k-.02*p, .34*k], [.9, -.4, -.3]); R.hand('R', [(-.36-.10*g)*k, y+(-.36+.42*g)*k-.02*p, (.28-.34*g)*k], [-.9, -.4+.3*g, -.3]); } else { R.hand('L', [.17*k, y-.10*k-.015*p, .40*k], [.7, -1, -.1]); R.hand('R', [(-.15-.17*g)*k, y+(-.20+.06*g)*k-.015*p, (.26-.42*g)*k], [-.8, -.9+.9*g, -.2-.5*g]); }
-  R.ik('handL', w); R.ik('handR', w);
+  const N = R.n, k = R.dim.arm/.518, y = R.dim.shoulderY, p = c.pulse ?? 0, g = c.coil ?? 0; if (c.lamp) { N[0] = .35+.1*p; N[1] = .22; N[2] = .2; N[3] = .9; R.limb('L', true); return; }
+  if (c.big) { P[0] = .34*k; P[1] = y-.30*k-.02*p; P[2] = .34*k; R.hand('L', P, BIG); P[0] = (-.36-.10*g)*k; P[1] = y+(-.36+.42*g)*k-.02*p; P[2] = (.28-.34*g)*k; Q[0] = -.9; Q[1] = -.4+.3*g; Q[2] = -.3; R.hand('R', P, Q); }
+  else { P[0] = .17*k; P[1] = y-.10*k-.015*p; P[2] = .40*k; R.hand('L', P, FREE); P[0] = (-.15-.17*g)*k; P[1] = y+(-.20+.06*g)*k-.015*p; P[2] = (.26-.42*g)*k; Q[0] = -.8; Q[1] = -.9+.9*g; Q[2] = -.2-.5*g; R.hand('R', P, Q); }
+  if (c.k !== undefined && c.k !== null && c.k !== 1) { R.ik('handL', c.k); R.ik('handR', c.k); } else { R.ik('handL', 1); R.ik('handR', 1); }
 }
 export function stance(R, t, c) {
-  const k = R.dim.scale, x = R.dim.footX, p = c.pulse ?? 0, b = c.big ? 1.35 : 1, w = sin(t*.9+(c.seed ?? 0)), g = c.coil ?? 0; idle(R, t, c); R.hips(.012*w*k, (-.115-.035*p-.075*g)*k*(c.big ? .8 : 1), -.01*k); R.rot('hips', .13+.03*p+.08*g, -.42-.14*g, -.01*w); R.rot('spine', .10+.03*p+.07*g, .08-.12*g, 0); R.rot('chest', .08+.02*sin(t*1.6)+.06*g, .20-.38*g, .01*w); R.rot('neck', -.08, .06, 0); R.rot('head', -.13-.03*p, .08, 0);
-  R.foot('L', [x*1.15*b, 0, .20*k], 0, .02); R.foot('R', [-x*1.40*b, 0, -.20*k], .16+.10*p, -.62); readyHands(R, c);
+  idle(R, t, c); const N = R.n, h = R.body.cur.hips, k = R.dim.scale, x = R.dim.footX, p = c.pulse ?? 0, b = c.big ? 1.35 : 1, w = sin(t*.9+(c.seed ?? 0)), g = c.coil ?? 0; h[0] = .012*w*k; h[1] = (-.115-.035*p-.075*g)*k*(c.big ? .8 : 1); h[2] = -.01*k;
+  N[0] = .13+.03*p+.08*g; N[1] = -.42-.14*g; N[2] = -.01*w; R.turn('hips'); N[0] = .10+.03*p+.07*g; N[1] = .08-.12*g; N[2] = 0; R.turn('spine'); N[0] = .08+.02*sin(t*1.6)+.06*g; N[1] = .20-.38*g; N[2] = .01*w; R.turn('chest'); N[0] = -.08; N[1] = .06; N[2] = 0; R.turn('neck'); N[0] = -.13-.03*p; N[1] = .08; N[2] = 0; R.turn('head');
+  P[0] = x*1.15*b; P[1] = 0; P[2] = .20*k; N[0] = 0; N[1] = .02; R.step('L', P); P[0] = -x*1.40*b; P[2] = -.20*k; N[0] = .16+.10*p; N[1] = -.62; R.step('R', P); readyHands(R, c);
 }
 export function circle(R, t, c) {
-  walk(R, t, c); const k = R.dim.scale, a = c.phase*2*PI, s0 = cos(a-1.9), up = cos(2*(a-1.95)), mx = c.move ? c.move[0] : 0, g = c.coil ?? 0; R.hips(.02*s0*k, (-.105+.016*up-.075*g)*k*(c.big ? .8 : 1), -.01*k); R.rot('hips', .13+.08*g, -.16+.10*mx, -.03*s0-.05*mx); R.rot('spine', .10+.07*g, .06-.12*g, .02*s0); R.rot('chest', .08+.06*g, .10-.08*mx-.38*g, .02*s0+.03*mx); R.rot('neck', -.08, .03, 0); R.rot('head', -.14, .04, 0); readyHands(R, c);
+  walk(R, t, c); const N = R.n, h = R.body.cur.hips, k = R.dim.scale, a = c.phase*2*PI, s0 = cos(a-1.9), up = cos(2*(a-1.95)), mx = c.move ? c.move[0] : 0, g = c.coil ?? 0; h[0] = .02*s0*k; h[1] = (-.105+.016*up-.075*g)*k*(c.big ? .8 : 1); h[2] = -.01*k;
+  N[0] = .13+.08*g; N[1] = -.16+.10*mx; N[2] = -.03*s0-.05*mx; R.turn('hips'); N[0] = .10+.07*g; N[1] = .06-.12*g; N[2] = .02*s0; R.turn('spine'); N[0] = .08+.06*g; N[1] = .10-.08*mx-.38*g; N[2] = .02*s0+.03*mx; R.turn('chest'); N[0] = -.08; N[1] = .03; N[2] = 0; R.turn('neck'); N[0] = -.14; N[1] = .04; N[2] = 0; R.turn('head'); readyHands(R, c);
 }
-export function hunt(R, t, c) { run(R, t, c); if (c.big) { const a = c.phase*2*PI; both(R, (s, m) => { const q = -m*cos(a-.3); R.arm(s, .05+.55*q, .42, .2, 1.05+.25*q); }); R.rot('chest', .16, .22*cos(a-.25), .03*cos(a)); } }
+export function hunt(R, t, c) {
+  run(R, t, c); if (!c.big) return; const N = R.n, a = c.phase*2*PI; for (let i = 0; i < 2; i++) { const q = (i ? 1 : -1)*cos(a-.3); N[0] = .05+.55*q; N[1] = .42; N[2] = .2; N[3] = 1.05+.25*q; R.limb(SIDES[i], true); } N[0] = .16; N[1] = .22*cos(a-.25); N[2] = .03*cos(a); R.turn('chest');
+}
 
 // ---- standing about
 export function peer(R, t, c) {   // something moved: neck long, weight forward, one hand half up

@@ -1,7 +1,7 @@
 // What the gear does to his body: arms that point and hold, ribs that open, laid over whatever the hero module just posed.
 //   reach(side, p, w, { pole, turn })   this frame the hand goes towards a point in the world (w 0..1). Not asked again, the arm goes back by itself
 //   cock(side, w)                       the arm drawn back and out, ready to throw: seen from behind it stands out beside him      hold(side, x, y, z, w)   a hand at a place in his own space (x out to its side)
-//   ribs(open, spread)                  the six ribs lift off his back and splay, 0..1: bare blades, never far enough for the film of the wings to grow between them. In a glide they stay as they are
+//   ribs(open, spread)                  the six ribs lift off his back and splay, 0..1: bare blades, never far enough for the film of the wings to grow between them. In a glide they stay as they are, and in a suit without wings there are none
 //   glow(D)                             the lines of light that run from his back down the arm to the hand, as strong as the arm is raised      draw(D, vp)   the plates that slide down the forearm with it
 //   point(bone, x, y, z, out)           a place fixed to one of his bones, in the world
 //   own(fn, act)                        the whole body for as long as the gear holds the act: fn(R, t)
@@ -37,7 +37,7 @@ export function createBody(W, H) {
       const B = H.body; if (!B || H.hidden) return; for (const n of ['L', 'R']) { const k = arm[n].k; if (k < .05) continue; const b = BONES[n]; for (let i = 0; i < 4; i++) if (!joint(b[i], P[i])) return; const bk = Math.sin(H.yaw), bz = Math.cos(H.yaw); P[0][0] -= bk*.13; P[0][2] -= bz*.13; P[0][1] += .10;
         for (let i = 0; i < 3; i++) { const a = P[i], e = P[i+1], up = i ? .052 : .07; for (const o of [0, 1]) { const y = o ? up : up*.35, t = o ? .03 : -.03; D.seg(a[0]-bk*t, a[1]+y, a[2]-bz*t, e[0]-bk*t, e[1]+(i === 2 ? y*.6 : y), e[2]-bz*t, -.007, HOT[0], HOT[1], HOT[2], 0, k, k, .16, 2.2, .7); } } } },
     reach(n, p, w = 1, o) { const a = arm[n]; a.want = Math.max(a.want, w); a.p[0] = p[0]; a.p[1] = p[1]; a.p[2] = p[2]; a.pole = o?.pole ?? null; a.turn = o?.turn ?? .5; a.len = o?.len ?? 1; },
-    ribs(open, spread = 1) { rib.want = Math.max(rib.want, open); rib.spread = spread; },
+    ribs(open, spread = 1) { if (H.suit?.wings === false) return; rib.want = Math.max(rib.want, open); rib.spread = spread; },
     own(fn) { const B = H.body; whole = fn; wholeT = 0; fade = 0; if (B) from = from ? from.copy(B.cur) : B.keep(); }, free() { whole = null; },
     // where a palm is right now, in the world. With the arm raised by the gear it is taken from the bones: H.hands is from before that
     hand(n, out, off = 0) { if (arm[n].k > .05 && !off && point(n === 'L' ? 'handL' : 'handR', 0, -.10, .02, out)) return out; const h = H.hands?.[n === 'L' ? 0 : 1]; if (h && Number.isFinite(h[0]) && !off) { out[0] = h[0]; out[1] = h[1]; out[2] = h[2]; return out; } const m = n === 'L' ? 1 : -1, s = Math.sin(H.yaw), c = Math.cos(H.yaw), x = m*.3, z = .35+off; out[0] = H.p[0]+c*x+s*z; out[1] = H.p[1]+1.25; out[2] = H.p[2]-s*x+c*z; return out; },

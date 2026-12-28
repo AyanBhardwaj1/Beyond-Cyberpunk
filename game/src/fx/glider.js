@@ -21,7 +21,7 @@ float ribs=smoothstep(max(.012,px*1.1),0.,rib)*mix(1.,.6,rad)*min(1.,.012/px+.35
 float cut=.10+.90*h(1.),beat=pow(.5+.5*sin(T*(1.1+h(2.))+h(3.)*6.28-rad*5.),4.),glint=pow(f,3.)*(.4+.9*h(4.)),film=(.035+.15*cut*cut)*(1.+.9*beat)+glint*.34+.10*(1.-rad)*(1.-rad);
 float wipe=smoothstep(front+.02,front-.10,rad+h(5.)*.12),lip=exp(-pow((rad-front)*22.,2.))*step(front,1.02);
 vec3 amber=vec3(1.,.40,.075),gold=vec3(1.,.60,.22);float near=smoothstep(.5,1.6,d);
-vec3 c=amber*(film+halo)*.95+gold*(ribs*1.7+lead*3.0+seam*(.35+f));c=c*power*(1.+flare*1.8)*wipe+gold*lip*(2.+flare*2.4);o=vec4(c*near*exp(-d*fogDen),(.10+.16*cut)*wipe*near*power);}`;
+vec3 c=amber*(film+halo)*.95+gold*(ribs*1.7+lead*3.0+seam*(.35+f));c=c*power*(1.+flare*1.8)*wipe+gold*lip*(2.+flare*2.4);o=vec4(c*near*exp(-d*fogDen*.7),(.10+.16*cut)*wipe*near*power);}`;
 const BLADE = [.14, .28, .13], REST = [.20, .66, 1.50, 2.12, 2.72], LEN = [.50, 1.42, 2.02, 1.62, .42], PANE_ANG = [0, .66, 1.571, 2.48, Math.PI], PANE_LEN = [1.06, .74, .92, .74, 1.02];
 export function createGlider(W, common, S) {
   const { G } = W, { gl } = G, P = G.program('glider', VS, FS), pane = () => ({ C: new Float32Array(3), X: new Float32Array(3), Y: new Float32Array(3), Z: new Float32Array(3), ang: new Float32Array(REST), len: new Float32Array(LEN), ends: 0, open: 0, sag: .10, slope: 0, rb: new Float32Array(15), og: new Float32Array(10), air: 0, power: 1, flare: 0, front: 0 }), own = pane(), guard = pane(); guard.power = .8; guard.ends = 1; guard.len.set(PANE_LEN); guard.slope = 0; own.og.set([.012, -.045, .022, -.030, .041, 0, .060, .030, .050, .045]);

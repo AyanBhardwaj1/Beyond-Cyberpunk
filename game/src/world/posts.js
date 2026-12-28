@@ -44,7 +44,7 @@ export function createPosts(X) {
     all.forEach(([figure, walk], i) => { if (o.down[i] > now) return; const q = walk[0], k = W.ai.nav.node(q, 3, 1.6), at = k >= 0 ? W.ai.nav.pos(k) : q, to = walk[1]; if (!g || g.size >= 2 || i >= 2) { g = W.ai.group({ kind: 'patrol', home: [...at], loop: walk.map(p => [...p]) }); g.size = 0; o.groups.push(g); } g.size++; const a = W.ai.spawn(figure, at, { yaw: Math.atan2(to[0]-q[0], to[2]-q[2]), group: g }); a.still = o.id; a.slot = i; o.guards.push(a); n++; });
     o.awake = true; o.rung = o.heard = o.clear = false; o.hot = 0; return true;
   }
-  function rest(o) { for (const a of o.guards) if (!a.gone) W.ai.remove(a); for (const g of o.groups) { const i = W.ai.groups.indexOf(g); if (i >= 0) W.ai.groups.splice(i, 1); } o.guards.length = o.groups.length = 0; o.awake = false; o.hot = 0; if (P.engaged === o) let_(o); }
+  function rest(o) { for (const a of o.guards) if (!a.gone) W.ai.remove(a); for (const g of o.groups) { const i = W.ai.groups.indexOf(g); if (i >= 0) W.ai.groups.splice(i, 1); } if (o.warden) { W.foes?.remove?.(o.warden); o.warden = null; } o.guards.length = o.groups.length = 0; o.awake = false; o.hot = 0; if (P.engaged === o) let_(o); }
   const alive = o => { let n = 0; for (const a of o.guards) if (!a.dead && !a.gone) n++; return n; }, angry = o => o.guards.some(a => !a.dead && !a.gone && a.mode === 'fight');
   function let_(o) { P.engaged = null; if (o.told) { X.goal('', { state: 'done' }); o.told = false; } }
   W.on('spotted', e => { const a = e?.actor, o = a?.still && P.list.find(q => q.id === a.still); if (o && !o.hot && !o.open) { o.hot = W.time; o.heard = true; } });
@@ -64,7 +64,7 @@ export function createPosts(X) {
   function open(o, how) {
     o.open = how; o.turn = 0; o.mark.state = 'open'; o.mark.how = how; o.mark.known = true; X.sv.posts[o.id] = how === 'quiet' ? 2 : 1; P.engaged = null; const p = o.p;
     W.combat.slowmo(.35, .5); H.shake?.(.35); W.light.flash({ p: [p[0], p[1]+2.4, p[2]], color: [1, .60, .24], r: 30, power: 95, life: 1.5 }); X.wave([p[0], p[1]+1, p[2]], 70, 24, [2.8, 1.3, .35]); H.gain?.(45); X.sound('swell', { p, gain: .7, ref: 14 }); X.sound('glass', { p, gain: .7, rate: .7, ref: 10 });
-    for (const b of o.site.blocks) W.emit('relight', { block: city.blocks[b] }); for (const a of o.guards) if (!a.dead && !a.gone) { a.alert = 0; X.S?.cast.leave(a); a.still = ''; } o.guards.length = 0; o.awake = false; for (const g of o.groups) g.kind = 'patrol';
+    for (const b of o.site.blocks) W.emit('relight', { block: city.blocks[b] }); for (const a of o.guards) if (!a.dead && !a.gone) { a.alert = 0; X.S?.cast.leave(a); a.still = ''; } o.guards.length = 0; o.awake = false; for (const g of o.groups) g.kind = 'patrol'; o.lit = W.time;
     X.goal(how === 'quiet' ? o.name+' is lit. They never saw you.' : o.name+' is lit again.', { state: 'done' }); o.told = false; X.pay(1, 'post'); X.say(o.site.words[how], 2.4); X.write(); W.emit('world', { kind: 'post', id: o.id, name: o.name, state: 'open', how, p, blocks: o.site.blocks }); o.folkT = 6;
   }
   P.open = open;
@@ -85,12 +85,11 @@ export function createPosts(X) {
       const d = dist(o.p, H.p), df = flat(o.p, H.p); if (d < nd) { nd = d; near = o; } o.d = d;
       if (!o.open) hold(o); else if (o.turn < 6) { for (const e of o.lamps) if (e.d < o.turn*23 && e.l.charge < 1) e.l.charge = Math.min(1, e.l.charge+dt*3); }
       o.turn += dt; o.warm = damp(o.warm, o.open && o.turn > .25 ? 1 : 0, o.turn < 3 ? 3 : 8, dt); o.trick?.update?.(dt, d); if (o.glare !== undefined && (o.glare > 0 || eye.on > 0)) glare(o, dt);
-      if (o.open) { if (tick) folk(o, d, .25); if (d < 62) play(o, d); continue; }
+      if (o.open) { if (o.warden && (o.warden.dead || o.warden.gone || d > 75 && W.ai.civs.hidden(o.warden.p))) { if (!o.warden.dead) W.foes?.remove?.(o.warden); o.warden = null; } if (tick) folk(o, d, .25); if (d < 62) play(o, d); continue; }
       if (tick) {
-        for (const a of o.guards) { if (a.n) a.n.gloom = 0;      // they keep their hands off the lamps: the dark is what they are here for
-          if (!a.dead && !a.gone && a.p[1] < -3.6) { a.wet = (a.wet ?? 0)+.25; if (a.wet > 1) { a.wet = 0; W.fx?.splash?.([a.p[0], -2.85, a.p[2]], 1.4); W.combat.hit(H, a, { kind: 'heavy', effect: 'down', damage: 999, push: 0, lift: 0, stun: 1 }); } } }      // whoever is in the canal has had enough of it
+        for (const a of o.guards) if (a.n) a.n.gloom = 0;      // they keep their hands off the lamps: the dark is what they are here for
         if (!o.awake) { if (!mission && d < WAKE && (d > 34 || W.ai.civs.hidden(o.p)) && !W.ai.rescue) wake(o); }
-        else if (mission || d > SLEEP) { o.away += .25; if (d > SLEEP || o.guards.every(a => a.gone || a.dead || flat(a.p, H.p) > 40 && W.ai.civs.hidden(a.p)) || o.away > 12) { rest(o); o.away = 0; } } else o.away = 0;
+        else if (mission || d > SLEEP) { o.away += .25; if (d > SLEEP && o.away > 2 || o.guards.every(a => a.gone || a.dead || flat(a.p, H.p) > 40 && W.ai.civs.hidden(a.p)) || o.away > 12) { rest(o); o.away = 0; } } else o.away = 0;
         const on = o.awake && !mission && (df < NOTICE && Math.abs(o.p[1]-H.p[1]) < 16 || angry(o)); if (on && P.engaged !== o && !P.engaged && X.idle('post')) { P.engaged = o; o.told = true; o.mark.known = true; X.goal('The Choir drinks the light of '+o.name+'.', { p: o.mark.p }); if (!o.seen) { o.seen = true; X.say(o.site.words.see, .6); } } else if (P.engaged === o && (mission || df > NOTICE+26 && !angry(o))) let_(o);
         // a fight that goes on with somebody at the back is a fight with somebody at the bell
         if (o.hot && !o.rung) { if (!angry(o)) o.hot = 0; else if (W.time-o.hot > SHOUT && o.guards.some(a => !a.dead && !a.gone && a.mode === 'fight' && dist(a.p, H.p) > 3.4)) ring(o); }

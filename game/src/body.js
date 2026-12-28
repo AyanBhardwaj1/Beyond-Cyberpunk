@@ -43,6 +43,9 @@ R, passed to pose functions.
   R.prop(name, on)         Shows or hides a prop bone (0..1). Props start visible.
   R.arm(side, swing, out, twist, bend)    Forward kinematics measured from an arm hanging straight down: swing > 0 forward, out > 0 away from the body, bend >= 0. Same signs on both sides.
   R.leg(side, swing, out, twist, bend)    As R.arm, for a leg.
+  R.turn(bone), R.step(side, [x,y,z], [pole]), R.limb(side, arm)     The same as R.rot, R.foot, and R.arm / R.leg (arm true or false), but their numbers wait in R.n: n[0..2] = x, y, z | n[0], n[1] = pitch, yaw |
+                           n[0..3] = swing, out, twist, bend. For clips that many bodies run every frame: decimal numbers given to a function make garbage, numbers in R.n do not.
+                           A rig laid over this one that changes rot, foot, arm or leg gets these calls through its own versions, so nothing is skipped.
   R.dim                    { scale, leg, arm, height, hipX, hipY, shoulderY, footX }: use it so one clip fits every size. scale is 1 for a leg with its hip joint at .88 m.
   R.body                   The Body.
 
@@ -70,28 +73,30 @@ OPTIONAL DATA in a cast.json entry
 import { clamp, lerp, smooth } from './engine/math.js';
 
 const RING = 16, LIMBS = ['handL', 'handR', 'footL', 'footR'], IKN = 12;      // per limb: weight, x, y, z, pole xyz, has pole, pitch, yaw
-const TAU = Math.PI*2, sin = Math.sin, cos = Math.cos, hyp = Math.hypot;
+const TAU = Math.PI*2, sin = Math.sin, cos = Math.cos, root = Math.sqrt, hyp = Math.hypot;      // hypot is never compiled in and makes garbage: only for building a Body
 
-// ---- small allocation-free helpers on flat arrays
+// ---- small allocation-free helpers on flat arrays. Decimal numbers go in through these three and not as arguments: an argument becomes an object whenever the call is not inlined
+const N = new Float64Array(5), T3 = new Float64Array(3), F1 = new Float64Array(1);      // N: what rot, foot and arm are asked for. T3: the vector qrot turns. F1: the share for slerp and part
 function qmul(o, i, a, j, b, k) {
   const ax = a[j], ay = a[j+1], az = a[j+2], aw = a[j+3], bx = b[k], by = b[k+1], bz = b[k+2], bw = b[k+3];
   o[i] = aw*bx+ax*bw+ay*bz-az*by; o[i+1] = aw*by-ax*bz+ay*bw+az*bx; o[i+2] = aw*bz+ax*by-ay*bx+az*bw; o[i+3] = aw*bw-ax*bx-ay*by-az*bz;
 }
-function qrot(o, i, q, j, x, y, z) {
-  const qx = q[j], qy = q[j+1], qz = q[j+2], qw = q[j+3], tx = 2*(qy*z-qz*y), ty = 2*(qz*x-qx*z), tz = 2*(qx*y-qy*x);
-  o[i] = x+qw*tx+qy*tz-qz*ty; o[i+1] = y+qw*ty+qz*tx-qx*tz; o[i+2] = z+qw*tz+qx*ty-qy*tx;
+function qrot(q, j) {      // turns T3
+  const x = T3[0], y = T3[1], z = T3[2], qx = q[j], qy = q[j+1], qz = q[j+2], qw = q[j+3], tx = 2*(qy*z-qz*y), ty = 2*(qz*x-qx*z), tz = 2*(qx*y-qy*x);
+  T3[0] = x+qw*tx+qy*tz-qz*ty; T3[1] = y+qw*ty+qz*tx-qx*tz; T3[2] = z+qw*tz+qx*ty-qy*tx;
 }
-function slerp(o, i, a, j, b, k, t) {
-  let bx = b[k], by = b[k+1], bz = b[k+2], bw = b[k+3], d = a[j]*bx+a[j+1]*by+a[j+2]*bz+a[j+3]*bw;
+function slerp(o, i, a, j, b, k) {
+  const t = F1[0]; let bx = b[k], by = b[k+1], bz = b[k+2], bw = b[k+3], d = a[j]*bx+a[j+1]*by+a[j+2]*bz+a[j+3]*bw;
   if (d < 0) { d = -d; bx = -bx; by = -by; bz = -bz; bw = -bw; }
   let p = 1-t, r = t; if (d < .9995) { const w = Math.acos(d), s = 1/sin(w); p = sin(p*w)*s; r = sin(r*w)*s; }
-  const x = a[j]*p+bx*r, y = a[j+1]*p+by*r, z = a[j+2]*p+bz*r, w = a[j+3]*p+bw*r, l = 1/hyp(x, y, z, w); o[i] = x*l; o[i+1] = y*l; o[i+2] = z*l; o[i+3] = w*l;
+  const x = a[j]*p+bx*r, y = a[j+1]*p+by*r, z = a[j+2]*p+bz*r, w = a[j+3]*p+bw*r, l = 1/root(x*x+y*y+z*z+w*w); o[i] = x*l; o[i+1] = y*l; o[i+2] = z*l; o[i+3] = w*l;
 }
-function part(o, i, q, j, t) {      // a fraction of a rotation
-  let x = q[j], y = q[j+1], z = q[j+2], w = q[j+3]; if (w < 0) { x = -x; y = -y; z = -z; w = -w; }
+function part(o, i, q, j) {      // a fraction of a rotation
+  const t = F1[0]; let x = q[j], y = q[j+1], z = q[j+2], w = q[j+3]; if (w < 0) { x = -x; y = -y; z = -z; w = -w; }
   const h = Math.acos(Math.min(1, w)), s = h > 1e-4 ? sin(h*t)/sin(h) : t; o[i] = x*s; o[i+1] = y*s; o[i+2] = z*s; o[i+3] = cos(h*t);
 }
-function euler(o, i, x, y, z) {      // y * x * z
+function euler(o, i) {      // y * x * z, from N
+  const x = N[0], y = N[1], z = N[2];
   const cx = cos(x/2), sx = sin(x/2), cy = cos(y/2), sy = sin(y/2), cz = cos(z/2), sz = sin(z/2);
   const ax = cy*sx, ay = sy*cx, az = -sy*sx, aw = cy*cx; o[i] = ax*cz+ay*sz; o[i+1] = ay*cz-ax*sz; o[i+2] = aw*sz+az*cz; o[i+3] = aw*cz-az*sz;
 }
@@ -103,7 +108,7 @@ function basis(o, i, u, h, U, H) {      // rotation taking the orthonormal pair 
   else if (e > m) { const s = Math.sqrt(1+e-a-m)*2; w = (c-g)/s; x = (b+d)/s; y = s/4; z = (f+k)/s; } else { const s = Math.sqrt(1+m-a-e)*2; w = (d-b)/s; x = (c+g)/s; y = (f+k)/s; z = s/4; }
   o[i] = x; o[i+1] = y; o[i+2] = z; o[i+3] = w;
 }
-const T4 = new Float64Array(4), U4 = new Float64Array(4), V4 = new Float64Array(4), T3 = new Float64Array(3), OA = new Float64Array(4), OC = new Float64Array(4), VU = new Float64Array(3), VF = new Float64Array(3), VH = new Float64Array(3);
+const T4 = new Float64Array(4), U4 = new Float64Array(4), V4 = new Float64Array(4), OA = new Float64Array(4), OC = new Float64Array(4), VU = new Float64Array(3), VF = new Float64Array(3), VH = new Float64Array(3);
 const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], unit = a => { const l = hyp(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }, cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]], dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 
 class Pose {
@@ -150,26 +155,30 @@ export class Body {
   makeRig() {
     const B = this, I = this.index, id = b => { const i = I[b]; if (i === undefined) throw new Error('body.js: no bone called '+b); return i; };
     const target = (o, p, pole) => { const k = B.cur.ik; k[o] = 1; k[o+1] = p[0]; k[o+2] = p[1]; k[o+3] = p[2]; k[o+7] = pole ? 1 : 0; if (pole) { k[o+4] = pole[0]; k[o+5] = pole[1]; k[o+6] = pole[2]; } };
-    return {
-      body: B, dim: B.dim,
-      rot(bone, x = 0, y = 0, z = 0) {
-        const i = id(bone), q = B.cur.q, F = B.frame[i]; euler(T4, 0, x, y, z); if (B.stretch[i]) B.cur.open[2] = 1;
-        if (F) { qmul(U4, 0, F, 0, T4, 0); V4[0] = -F[0]; V4[1] = -F[1]; V4[2] = -F[2]; V4[3] = F[3]; qmul(q, i*4, U4, 0, V4, 0); } else q.set(T4, i*4);
+    const rig = {
+      body: B, dim: B.dim, n: N,
+      rot(bone, x = 0, y = 0, z = 0) { N[0] = x; N[1] = y; N[2] = z; rig.turn(bone); },
+      turn(bone) {
+        if (this.rot !== rig.rot) { this.rot(bone, N[0], N[1], N[2]); return; } const i = id(bone), q = B.cur.q, F = B.frame[i]; euler(T4, 0); if (B.stretch[i]) B.cur.open[2] = 1;
+        if (F) { qmul(U4, 0, F, 0, T4, 0); V4[0] = -F[0]; V4[1] = -F[1]; V4[2] = -F[2]; V4[3] = F[3]; qmul(q, i*4, U4, 0, V4, 0); } else { const o = i*4; q[o] = T4[0]; q[o+1] = T4[1]; q[o+2] = T4[2]; q[o+3] = T4[3]; }
       },
-      quat(bone, v) { const i = id(bone), l = 1/(hyp(v[0], v[1], v[2], v[3]) || 1), q = B.cur.q, o = i*4; if (B.stretch[i]) B.cur.open[2] = 1; q[o] = v[0]*l; q[o+1] = v[1]*l; q[o+2] = v[2]*l; q[o+3] = v[3]*l; },
+      quat(bone, v) { const i = id(bone), l = 1/(root(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]+v[3]*v[3]) || 1), q = B.cur.q, o = i*4; if (B.stretch[i]) B.cur.open[2] = 1; q[o] = v[0]*l; q[o+1] = v[1]*l; q[o+2] = v[2]*l; q[o+3] = v[3]*l; },
       hips(x = 0, y = 0, z = 0) { const h = B.cur.hips; h[0] = x; h[1] = y; h[2] = z; },
       hand(side, p, pole) { target(side === 'L' ? 0 : IKN, p, pole); },
-      foot(side, p, pitch = 0, yaw = 0, pole) { const o = side === 'L' ? 2*IKN : 3*IKN; target(o, p, pole); B.cur.ik[o+8] = pitch; B.cur.ik[o+9] = yaw; },
-      grip(side, d, w = 1) { const g = B.cur.grip, o = side === 'L' ? 0 : 4, l = 1/(hyp(d[0], d[1], d[2]) || 1); g[o] = clamp(w); g[o+1] = d[0]*l; g[o+2] = d[1]*l; g[o+3] = d[2]*l; },
+      foot(side, p, pitch = 0, yaw = 0, pole) { N[0] = pitch; N[1] = yaw; rig.step(side, p, pole); },
+      step(side, p, pole) { if (this.foot !== rig.foot) { this.foot(side, p, N[0], N[1], pole); return; } const o = side === 'L' ? 2*IKN : 3*IKN; target(o, p, pole); B.cur.ik[o+8] = N[0]; B.cur.ik[o+9] = N[1]; },
+      grip(side, d, w = 1) { const g = B.cur.grip, o = side === 'L' ? 0 : 4, l = 1/(root(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]) || 1); g[o] = clamp(w); g[o+1] = d[0]*l; g[o+2] = d[1]*l; g[o+3] = d[2]*l; },
       ik(limb, w) { B.cur.ik[LIMBS.indexOf(limb)*IKN] = clamp(w); },
       fins(open = 0, spread = 1) { B.cur.open[0] = open; B.cur.open[1] = spread; },
       prop(name, on = 1) { const i = I[name]; if (i !== undefined) B.cur.k[i] = +on; },
-      arm(side, swing = 0, out = 0, twist = 0, bend = 0) { const l = side === 'L' ? 0 : 1, s = 1-2*l; B.limbFk(B.limb[l], -swing, s*(out-B.hang[l]), s*twist, bend); },
-      leg(side, swing = 0, out = 0, twist = 0, bend = 0) { const l = side === 'L' ? 0 : 1, s = 1-2*l; B.limbFk(B.limb[2+l], -swing, s*out, s*twist, bend); },
+      arm(side, swing = 0, out = 0, twist = 0, bend = 0) { N[0] = swing; N[1] = out; N[2] = twist; N[3] = bend; rig.limb(side, true); },
+      leg(side, swing = 0, out = 0, twist = 0, bend = 0) { N[0] = swing; N[1] = out; N[2] = twist; N[3] = bend; rig.limb(side, false); },
+      limb(side, arm) { if (arm ? this.arm !== rig.arm : this.leg !== rig.leg) { this[arm ? 'arm' : 'leg'](side, N[0], N[1], N[2], N[3]); return; } const l = side === 'L' ? 0 : 1; B.limbFk(B.limb[arm ? l : 2+l], 1-2*l, arm ? l : -1); },
     };
+    return rig;
   }
-  limbFk(L, x, z, twist, bend) {      // twist about the limb itself first, then body axes; the bend is about the joint's own hinge
-    const q = this.cur.q, h = -twist/2, s = sin(h); T4[0] = L.u[0]*s; T4[1] = L.u[1]*s; T4[2] = L.u[2]*s; T4[3] = cos(h); euler(U4, 0, x, 0, z); qmul(q, L.A*4, U4, 0, T4, 0);
+  limbFk(L, m, h0) {      // from N: twist about the limb itself first, then body axes; the bend is about the joint's own hinge. m: 1 left, -1 right. h0: which arm's hang to take off, -1 none
+    const q = this.cur.q, bend = N[3], h = -(m*N[2])/2, s = sin(h); N[0] = -N[0]; N[2] = m*(h0 < 0 ? N[1] : N[1]-this.hang[h0]); N[1] = 0; T4[0] = L.u[0]*s; T4[1] = L.u[1]*s; T4[2] = L.u[2]*s; T4[3] = cos(h); euler(U4, 0); qmul(q, L.A*4, U4, 0, T4, 0);
     const b = sin(bend/2), i = L.C*4; q[i] = L.hf[0]*b; q[i+1] = L.hf[1]*b; q[i+2] = L.hf[2]*b; q[i+3] = cos(bend/2);
   }
 
@@ -181,7 +190,7 @@ export class Body {
   mask(a, b, w, list) { let m = this.masks.get(list); if (!m) { m = new Uint8Array(this.count); for (const n of list) m[this.index[n]] = 1; this.masks.set(list, m); } return this.combine(a, b, w, m); }
   combine(a, b, w, m) {
     w = clamp(w); const p = this.next(a, b), n = this.count;
-    for (let i = 0; i < n; i++) { const v = !m || m[i] ? w : 0; slerp(p.q, i*4, a.q, i*4, b.q, i*4, v); p.k[i] = lerp(a.k[i], b.k[i], v); }
+    for (let i = 0; i < n; i++) { const v = !m || m[i] ? w : 0; F1[0] = v; slerp(p.q, i*4, a.q, i*4, b.q, i*4); p.k[i] = lerp(a.k[i], b.k[i], v); }
     const h = !m || m[this.hipsI] ? w : 0; for (let c = 0; c < 3; c++) p.hips[c] = lerp(a.hips[c], b.hips[c], h);
     for (let l = 0; l < 4; l++) {
       const o = l*IKN, v = !m || m[this.limb[l].A] ? w : 0, wa = a.ik[o]*(1-v), wb = b.ik[o]*v, s = wa+wb; p.ik[o] = s; if (s < 1e-4) { p.ik[o] = 0; continue; } const f = wb/s;
@@ -197,11 +206,11 @@ export class Body {
   fk(p, i) {
     const q = p.q, wq = this.wq, wp = this.wp, o = this.off, a = this.parent[i], i4 = i*4, i3 = i*3; if (a < 0) { for (let c = 0; c < 4; c++) wq[i4+c] = q[i4+c]; for (let c = 0; c < 3; c++) wp[i3+c] = o[i3+c]; return; }
     let x = o[i3], y = o[i3+1], z = o[i3+2]; const s = this.shift; if (i === this.hipsI) { x += p.hips[0]; y += p.hips[1]; z += p.hips[2]; } else if (i === this.limb[0].A) { x += s[0]; y += s[1]; z += s[2]; } else if (i === this.limb[1].A) { x += s[3]; y += s[4]; z += s[5]; }
-    qrot(T3, 0, wq, a*4, x, y, z); wp[i3] = wp[a*3]+T3[0]; wp[i3+1] = wp[a*3+1]+T3[1]; wp[i3+2] = wp[a*3+2]+T3[2]; qmul(wq, i4, wq, a*4, q, i4);
+    T3[0] = x; T3[1] = y; T3[2] = z; qrot(wq, a*4); wp[i3] = wp[a*3]+T3[0]; wp[i3+1] = wp[a*3+1]+T3[1]; wp[i3+2] = wp[a*3+2]+T3[2]; qmul(wq, i4, wq, a*4, q, i4);
   }
   // The collar bone: a shoulder rides up and in as its arm lifts, and forward as it reaches. Zero at rest.
   collar(q, L) {
-    qrot(T3, 0, q, L.A*4, L.u[0], L.u[1], L.u[2]); const k = this.dim.arm/.518, y = smooth(-.35, 1, T3[1]), z = T3[2]-L.u[2], o = L.li*3, s = this.shift; s[o] = -L.s*.020*y*k; s[o+1] = .038*y*k; s[o+2] = (z > 0 ? .022 : .012)*z*k;
+    const u = L.u; T3[0] = u[0]; T3[1] = u[1]; T3[2] = u[2]; qrot(q, L.A*4); const k = this.dim.arm/.518, t = Math.min(1, Math.max(0, (T3[1]- -.35)/(1- -.35))), y = t*t*(3-2*t), z = T3[2]-u[2], o = L.li*3, s = this.shift; s[o] = -L.s*.020*y*k; s[o+1] = .038*y*k; s[o+2] = (z > 0 ? .022 : .012)*z*k;
   }
 
   solve(p) {
@@ -210,9 +219,9 @@ export class Body {
     for (let l = 0; l < 2; l++) if (p.grip[l*4] > 1e-4) this.aim(p, this.limb[l], l*4);
   }
   aim(p, L, o) {      // turn the hand by the shortest arc that brings the held rod onto its target
-    const g = p.grip, w = g[o], h = this.held[L.li], wq = this.wq, e = L.end; if (!(p.ik[L.li*IKN] > 0)) { this.collar(p.q, L); this.fk(p, L.A); this.fk(p, L.C); } this.fk(p, e); qrot(T3, 0, wq, e*4, h[0], h[1], h[2]);
-    const ax = T3[0], ay = T3[1], az = T3[2], bx = g[o+1], by = g[o+2], bz = g[o+3]; let x = ay*bz-az*by, y = az*bx-ax*bz, z = ax*by-ay*bx, c = 1+ax*bx+ay*by+az*bz; if (c < 1e-4) { x = 1; y = z = 0; c = 0; } const n = 1/hyp(x, y, z, c); T4[0] = x*n; T4[1] = y*n; T4[2] = z*n; T4[3] = c*n;
-    if (w < 1) { part(U4, 0, T4, 0, w); T4.set(U4); } qmul(U4, 0, T4, 0, wq, e*4); this.local(p.q, e, L.C, U4);
+    const g = p.grip, w = g[o], h = this.held[L.li], wq = this.wq, e = L.end; if (!(p.ik[L.li*IKN] > 0)) { this.collar(p.q, L); this.fk(p, L.A); this.fk(p, L.C); } this.fk(p, e); T3[0] = h[0]; T3[1] = h[1]; T3[2] = h[2]; qrot(wq, e*4);
+    const ax = T3[0], ay = T3[1], az = T3[2], bx = g[o+1], by = g[o+2], bz = g[o+3]; let x = ay*bz-az*by, y = az*bx-ax*bz, z = ax*by-ay*bx, c = 1+ax*bx+ay*by+az*bz; if (c < 1e-4) { x = 1; y = z = 0; c = 0; } const n = 1/root(x*x+y*y+z*z+c*c); T4[0] = x*n; T4[1] = y*n; T4[2] = z*n; T4[3] = c*n;
+    if (w < 1) { F1[0] = w; part(U4, 0, T4, 0); T4.set(U4); } qmul(U4, 0, T4, 0, wq, e*4); this.local(p.q, e, L.C, U4);
   }
   reach(p, L, w) {      // two-bone IK
     const k = p.ik, q = p.q, o = L.li*IKN, wq = this.wq, wp = this.wp, a3 = L.A*3, par = this.parent[L.A], p4 = par*4, pitch = k[o+8], yaw = k[o+9]; let tx = k[o+1], ty = k[o+2], tz = k[o+3];
@@ -221,27 +230,27 @@ export class Body {
     }
     if (w < 1) for (let c = 0; c < 4; c++) { OA[c] = q[L.A*4+c]; OC[c] = q[L.C*4+c]; }
     for (let it = L.arm ? 3 : 1; it--;) {
-      this.fk(p, L.A); let dx = tx-wp[a3], dy = ty-wp[a3+1], dz = tz-wp[a3+2], d = hyp(dx, dy, dz) || 1e-4; const la = L.la, lb = L.lb, max = la+lb, soft = max*.985; dx /= d; dy /= d; dz /= d;
+      this.fk(p, L.A); let dx = tx-wp[a3], dy = ty-wp[a3+1], dz = tz-wp[a3+2], d = root(dx*dx+dy*dy+dz*dz) || 1e-4; const la = L.la, lb = L.lb, max = la+lb, soft = max*.985; dx /= d; dy /= d; dz /= d;
       if (d > soft) d = soft+max*.0145*(1-Math.exp(-(d-soft)/(max*.0145))); d = Math.max(d, Math.abs(la-lb)+max*.10); let nx, ny, nz;
       if (k[o+7]) { nx = k[o+4]; ny = k[o+5]; nz = k[o+6]; }
-      else if (L.arm) { V4[0] = -wq[p4]; V4[1] = -wq[p4+1]; V4[2] = -wq[p4+2]; V4[3] = wq[p4+3]; qrot(T3, 0, V4, 0, dx, dy, dz); const y = T3[1]; qrot(T3, 0, wq, p4, L.s*.42, -.72, .8*smooth(.3, 1, y)-.95*smooth(.3, 1, -y)); nx = T3[0]; ny = T3[1]; nz = T3[2]; }
-      else { const a = yaw*.6+L.s*.10; qrot(T3, 0, wq, p4, cos(a), 0, -sin(a)); const hx = T3[0], hy = T3[1], hz = T3[2]; nx = dy*hz-dz*hy; ny = dz*hx-dx*hz; nz = dx*hy-dy*hx; }
-      for (let tries = 0; tries < 3; tries++) { let m = nx*dx+ny*dy+nz*dz; nx -= dx*m; ny -= dy*m; nz -= dz*m; m = hyp(nx, ny, nz); if (m > 1e-4) { nx /= m; ny /= m; nz /= m; break; } nx = 0; ny = tries ? 0 : L.arm ? -1 : 1; nz = tries ? 1 : 0; }
+      else if (L.arm) { V4[0] = -wq[p4]; V4[1] = -wq[p4+1]; V4[2] = -wq[p4+2]; V4[3] = wq[p4+3]; T3[0] = dx; T3[1] = dy; T3[2] = dz; qrot(V4, 0); const y = T3[1], u = Math.min(1, Math.max(0, (y-.3)/(1-.3))), v = Math.min(1, Math.max(0, (-y-.3)/(1-.3))); T3[0] = L.s*.42; T3[1] = -.72; T3[2] = .8*(u*u*(3-2*u))-.95*(v*v*(3-2*v)); qrot(wq, p4); nx = T3[0]; ny = T3[1]; nz = T3[2]; }
+      else { const a = yaw*.6+L.s*.10; T3[0] = cos(a); T3[1] = 0; T3[2] = -sin(a); qrot(wq, p4); const hx = T3[0], hy = T3[1], hz = T3[2]; nx = dy*hz-dz*hy; ny = dz*hx-dx*hz; nz = dx*hy-dy*hx; }
+      for (let tries = 0; tries < 3; tries++) { let m = nx*dx+ny*dy+nz*dz; nx -= dx*m; ny -= dy*m; nz -= dz*m; m = root(nx*nx+ny*ny+nz*nz); if (m > 1e-4) { nx /= m; ny /= m; nz /= m; break; } nx = 0; ny = tries ? 0 : L.arm ? -1 : 1; nz = tries ? 1 : 0; }
       const x = (la*la-lb*lb+d*d)/(2*d), y = Math.sqrt(Math.max(la*la-x*x, 0)); VU[0] = (dx*x+nx*y)/la; VU[1] = (dy*x+ny*y)/la; VU[2] = (dz*x+nz*y)/la; VF[0] = (dx*(d-x)-nx*y)/lb; VF[1] = (dy*(d-x)-ny*y)/lb; VF[2] = (dz*(d-x)-nz*y)/lb; VH[0] = ny*dz-nz*dy; VH[1] = nz*dx-nx*dz; VH[2] = nx*dy-ny*dx;
       basis(T4, 0, L.u, L.hu, VU, VH); this.local(q, L.A, par, T4); wq.set(T4, L.A*4); basis(U4, 0, L.f, L.hf, VF, VH); this.local(q, L.C, L.A, U4); if (L.arm) this.collar(q, L);
     }
-    if (w < 1) { slerp(q, L.A*4, OA, 0, q, L.A*4, w); slerp(q, L.C*4, OC, 0, q, L.C*4, w); if (L.arm) this.collar(q, L); }
+    F1[0] = w; if (w < 1) { slerp(q, L.A*4, OA, 0, q, L.A*4); slerp(q, L.C*4, OC, 0, q, L.C*4); if (L.arm) this.collar(q, L); }
     this.fk(p, L.A); this.fk(p, L.C); if (L.arm) return;
-    const f = this.footI[L.li-2], t = this.toe[L.li-2]*4, f4 = f*4; for (let c = 0; c < 4; c++) OA[c] = q[f4+c]; euler(T4, 0, pitch, yaw, 0); this.local(q, f, L.C, T4); if (w < 1) slerp(q, f4, OA, 0, q, f4, w);      // the foot holds its own angle in body space
-    const g = pitch > 0 ? -Math.min(pitch, 1.05)*(1-smooth(.03, .16, k[o+2]))/2 : 0; T4[0] = sin(g); T4[1] = T4[2] = 0; T4[3] = cos(g); slerp(q, t, q, t, T4, 0, w);      // toes flatten against the ground
+    const f = this.footI[L.li-2], t = this.toe[L.li-2]*4, f4 = f*4; for (let c = 0; c < 4; c++) OA[c] = q[f4+c]; N[0] = pitch; N[1] = yaw; N[2] = 0; euler(T4, 0); this.local(q, f, L.C, T4); if (w < 1) slerp(q, f4, OA, 0, q, f4);      // the foot holds its own angle in body space
+    const v = Math.min(1, Math.max(0, (k[o+2]-.03)/(.16-.03))), g = pitch > 0 ? -Math.min(pitch, 1.05)*(1-v*v*(3-2*v))/2 : 0; T4[0] = sin(g); T4[1] = T4[2] = 0; T4[3] = cos(g); slerp(q, t, q, t, T4, 0);      // toes flatten against the ground
   }
   local(q, i, par, world) { const w = this.wq, a = par*4; V4[0] = -w[a]; V4[1] = -w[a+1]; V4[2] = -w[a+2]; V4[3] = w[a+3]; qmul(q, i*4, V4, 0, world, 0); }
-  poseFins(p) { const e = clamp(p.open[0]), sp = p.open[1]; for (const f of this.fins) { const v = smooth(f.late, 1, e); euler(T4, 0, .16*sin(v*Math.PI)+f.sweep*v, 0, f.side*(f.mid+(f.fan-f.mid)*sp)*v); p.q.set(T4, f.i*4); p.k[f.i] = 1+(f.grow-1)*v; } }
+  poseFins(p) { const e = clamp(p.open[0]), sp = p.open[1]; for (const f of this.fins) { const v = smooth(f.late, 1, e); N[0] = .16*sin(v*Math.PI)+f.sweep*v; N[1] = 0; N[2] = f.side*(f.mid+(f.fan-f.mid)*sp)*v; euler(T4, 0); p.q.set(T4, f.i*4); p.k[f.i] = 1+(f.grow-1)*v; } }
 
   // ---- output
   evaluate() {
     if (!this.stale) return; const p = this.cur, n = this.count, q = p.q, wp = this.wp; this.collar(q, this.limb[0]); this.collar(q, this.limb[1]);
-    for (const h of this.helpers) part(q, h[0]*4, q, h[1]*4, h[2]); for (let i = 0; i < n; i++) this.fk(p, i); for (const h of this.helpers) for (let c = 0; c < 3; c++) wp[h[0]*3+c] = wp[h[1]*3+c]; this.stale = false;
+    for (const h of this.helpers) { F1[0] = h[2]; part(q, h[0]*4, q, h[1]*4); } for (let i = 0; i < n; i++) this.fk(p, i); for (const h of this.helpers) for (let c = 0; c < 3; c++) wp[h[0]*3+c] = wp[h[1]*3+c]; this.stale = false;
   }
   write(M, out) {
     this.evaluate(); if (M) this.world.set(M); M = this.world; const p = this.cur, n = this.count, J = this.bind, S = this.shape, wq = this.wq, wp = this.wp;
@@ -260,29 +269,29 @@ export class Body {
     this.evaluate(); const s = this.def.sockets?.[name]; let x = 0, y = 0, z = 0; if (s) { name = s[0]; x = s[1][0]; y = s[1][1]; z = s[1][2]; } if (off) { x += off[0]; y += off[1]; z += off[2]; } const i = this.index[name]; if (i === undefined) throw new Error('body.js: no bone or socket called '+name);
     if (this.shape) { const S = this.shape, s = i*9, a = x, b = y, c = z; x = S[s]*a+S[s+3]*b+S[s+6]*c; y = S[s+1]*a+S[s+4]*b+S[s+7]*c; z = S[s+2]*a+S[s+5]*b+S[s+8]*c; }
     const dir = this.stretch[i]; if (dir) { const m = (x*dir[0]+y*dir[1]+z*dir[2])*(this.cur.k[i]-1); x += dir[0]*m; y += dir[1]*m; z += dir[2]*m; }
-    qrot(T3, 0, this.wq, i*4, x, y, z); x = T3[0]+this.wp[i*3]; y = T3[1]+this.wp[i*3+1]; z = T3[2]+this.wp[i*3+2]; const M = this.world; return [M[0]*x+M[4]*y+M[8]*z+M[12], M[1]*x+M[5]*y+M[9]*z+M[13], M[2]*x+M[6]*y+M[10]*z+M[14]];
+    T3[0] = x; T3[1] = y; T3[2] = z; qrot(this.wq, i*4); x = T3[0]+this.wp[i*3]; y = T3[1]+this.wp[i*3+1]; z = T3[2]+this.wp[i*3+2]; const M = this.world; return [M[0]*x+M[4]*y+M[8]*z+M[12], M[1]*x+M[5]*y+M[9]*z+M[13], M[2]*x+M[6]*y+M[10]*z+M[14]];
   }
   bone(name) { this.evaluate(); const i = this.index[name]; return { p: Array.from(this.wp.subarray(i*3, i*3+3)), q: Array.from(this.wq.subarray(i*4, i*4+4)) }; }
 }
 
 // ---------------------------------------------------------------- gait
-const fract = x => x-Math.floor(x), bump = (x, a, b) => x <= a || x >= b ? 0 : sin((x-a)/(b-a)*Math.PI), herm = (a, b, ma, mb, t) => { const t2 = t*t, t3 = t2*t; return a*(2*t3-3*t2+1)+b*(3*t2-2*t3)+ma*(t3-2*t2+t)+mb*(t3-t2); };
-const GAIT = {      // stride: metres per cycle at scale 1. travel: how far a foot moves back under the body while planted. front: the share of that ahead of the hips.
-  walk: { stride: v => clamp(.72+.36*v, .7, 1.55), travel: s => s*.62, front: .42 },
-  run: { stride: v => clamp(1.15+.27*v, 1.3, 4.2), travel: s => clamp(.52+.10*s, .6, .86), front: .40 },
-  crouchWalk: { stride: v => clamp(.62+.24*v, .6, 1.25), travel: s => s*.66, front: .50 },
+const GAIT = {      // stride: metres per cycle at scale 1. travel: how far a foot moves back under the body while planted. Both: at least, at most, and base + slope * (speed or stride). front: the share of travel ahead of the hips.
+  walk: { stride: [.7, 1.55, .72, .36], travel: [-9.5, 9.5, .0, .62], front: .42 },
+  run: { stride: [1.3, 4.2, 1.15, .27], travel: [.6, .86, .52, .10], front: .40 },
+  crouchWalk: { stride: [.6, 1.25, .62, .24], travel: [-9.5, 9.5, .0, .66], front: .50 },
 };
-export function strideOf(name, speed = 1.4, body) { const k = body ? body.dim.scale : 1, g = GAIT[name] || GAIT.walk; return g.stride(Math.abs(speed)/k)*k; }
-/** One foot at cycle position p. z is metres along the travel direction from under the hips. */
-function step(F, g, S, p, lift, strike, push) {
-  const T = g.travel(S), duty = T/S, a = T*g.front, b = a-T; p = fract(p);
-  if (p < duty) { const s = p/duty; F.z = a-S*p; F.y = 0; F.stance = 1; F.s = s; F.pitch = -strike*(1-smooth(0, .22, s))+push*Math.pow(smooth(.52, 1, s), 1.4); }
-  else { const s = (p-duty)/(1-duty), m = -S*(1-duty); F.z = herm(b, a, m*.55, m*.8, s); F.y = lift*sin(Math.PI*Math.pow(s, .72))*(1-.35*s); F.stance = 0; F.s = s; F.pitch = push*(1-smooth(0, .62, s))-strike*smooth(.55, 1, s); }
-  return F;
+const line = (l, x) => Math.min(l[1], Math.max(l[0], l[2]+l[3]*x));
+export function strideOf(name, speed = 1.4, body) { const k = body ? body.dim.scale : 1, g = GAIT[name] || GAIT.walk; return line(g.stride, Math.abs(speed)/k)*k; }
+/** One foot at cycle position p. z is metres along the travel direction from under the hips. N: stride, p, lift, strike, push. The smooth steps are written out on purpose: this runs for both feet of everybody, every frame. */
+function step(F, g) {
+  const S = N[0], lift = N[2], strike = N[3], push = N[4], l = g.travel, T = Math.min(l[1], Math.max(l[0], l[2]+l[3]*S)), duty = T/S, a = T*g.front, b = a-T, p = N[1]-Math.floor(N[1]);
+  if (p < duty) { const s = p/duty, u = Math.min(1, Math.max(0, s/.22)), v = Math.min(1, Math.max(0, (s-.52)/(1-.52))); F.z = a-S*p; F.y = 0; F.stance = 1; F.s = s; F.pitch = -strike*(1-u*u*(3-2*u))+push*Math.pow(v*v*(3-2*v), 1.4); }
+  else { const s = (p-duty)/(1-duty), m = -S*(1-duty), s2 = s*s, s3 = s2*s, u = Math.min(1, Math.max(0, s/.62)), v = Math.min(1, Math.max(0, (s-.55)/(1-.55))); F.z = b*(2*s3-3*s2+1)+a*(3*s2-2*s3)+m*.55*(s3-2*s2+s)+m*.8*(s3-s2); F.y = lift*sin(Math.PI*Math.pow(s, .72))*(1-.35*s); F.stance = 0; F.s = s; F.pitch = push*(1-u*u*(3-2*u))-strike*(v*v*(3-2*v)); }
 }
-const FL = {}, FR = {}, dirOf = c => { const m = c.move; if (!m) return [0, 1]; const l = hyp(m[0], m[1]); return l > 1e-3 ? [m[0]/l, m[1]/l] : [0, 1]; };
-function plant(R, F, side, dir, width) { const s = side === 'L' ? 1 : -1, f = dir[1]; R.foot(side, [s*width+dir[0]*F.z, F.y, f*F.z], F.pitch*(Math.abs(f) < .35 ? .35 : f > 0 ? 1 : .5), s*.10); }
-function ready(R, g, bob) { if (!(g > 0)) return; const k = R.dim.arm/.518, y = R.dim.shoulderY; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; R.hand(s, [m*.14*k, y-(m > 0 ? .06 : .10)*k+bob, (m > 0 ? .36 : .27)*k], [m*.6, -1, -.1]); R.ik('hand'+s, g); } }
+const foot = () => ({ z: .5, y: .5, stance: 0, s: .5, pitch: .5, w: .5 }), FL = foot(), FR = foot(), DIR = new Float64Array(2), AT = new Float64Array(3), POLE = new Float64Array(3), SIDES = ['L', 'R'], HANDS = ['handL', 'handR'];
+const heading = c => { const m = c.move; DIR[0] = 0; DIR[1] = 1; if (m) { const l = root(m[0]*m[0]+m[1]*m[1]); if (l > 1e-3) { DIR[0] = m[0]/l; DIR[1] = m[1]/l; } } };      // into DIR
+function plant(R, F, side) { const s = side === 'L' ? 1 : -1, f = DIR[1]; AT[0] = s*F.w+DIR[0]*F.z; AT[1] = F.y; AT[2] = f*F.z; N[0] = F.pitch*(Math.abs(f) < .35 ? .35 : f > 0 ? 1 : .5); N[1] = s*.10; R.step(side, AT); }      // F.w: how far from the middle
+function ready(R, g, bob) { if (!(g > 0)) return; const k = R.dim.arm/.518, y = R.dim.shoulderY; for (let i = 0; i < 2; i++) { const m = i ? -1 : 1; AT[0] = m*.14*k; AT[1] = y-(m > 0 ? .06 : .10)*k+bob; AT[2] = (m > 0 ? .36 : .27)*k; POLE[0] = m*.6; POLE[1] = -1; POLE[2] = -.1; R.hand(SIDES[i], AT, POLE); R.ik(HANDS[i], g); } }
 
 export function carry(R, bob = 0, tilt = 0) {
   const s = R.body.def.carry; if (!s) return; const k = R.dim.scale, m = s === 'L' ? 1 : -1; const h = R.body.def.hold, y = R.dim.shoulderY; if (h) tilt *= .45; R.hand(s, h ? [m*h[0]*y, h[1]*y+bob*.6, h[2]*k] : [m*(y*.182), y*.64+bob, (.17+.10*tilt)*k], [m*.7, -1, -.5]); R.grip(s, [m*.02, 1, tilt]);
@@ -294,17 +303,25 @@ export function idle(R, t, c = {}) {
   R.foot('L', [x*1.02, 0, -.015*k], 0, .14); R.foot('R', [-x*1.16, 0, .055*k], 0, -.30);
   R.arm('L', .05+.012*b, .17+.012*b2, .10, .26); R.arm('R', .02+.012*b2, .20+.012*b2, .14, .34); R.rot('handL', 0, 0, -.06); R.rot('handR', 0, 0, .06); R.fins(.02+.012*b); held(R, c, 0, 0); ready(R, c.guard, .006*b*k);
 }
+// walk and run are what a crowd does every frame, so their numbers go through R.n (see R.turn above) and the hips and fins are set directly
 export function walk(R, t, c = {}) {
-  const k = R.dim.scale, v = Math.abs(c.speed ?? 1.4)/k, S = GAIT.walk.stride(v), p = c.phase || 0, d = dirOf(c), e = smooth(0, 1.4, v), a = p*TAU, L = step(FL, GAIT.walk, S, p, .085+.02*v, .30*e, .85*e+.1), r = step(FR, GAIT.walk, S, p+.5, .085+.02*v, .30*e, .85*e+.1), turn = c.turn || 0, lean = c.lean || 0;
-  L.z *= k; L.y *= k; r.z *= k; r.y *= k; plant(R, L, 'L', d, R.dim.footX*.62); plant(R, r, 'R', d, R.dim.footX*.62);
-  const sway = cos(a-1.9), sw = sin(a+Math.PI/2), up = cos(2*(a-1.95)); R.hips(.022*sway*k, (-.030-.022*e+.017*up*e)*k, .004*k); R.rot('hips', .035, -.13*sw*e*d[1]+.10*turn, -.045*sway*e); R.rot('spine', .02, .05*sw*e, .03*sway*e); R.rot('chest', .015-.012*up, .16*sw*e, .02*sway*e-.05*lean); R.rot('neck', .03, -.03*sw*e); R.rot('head', -.03+.01*up, -.05*sw*e+.18*turn, -.01*sway);
-  for (const s of ['L', 'R']) { const m = s === 'L' ? -1 : 1, q = m*cos(a-.15)*e; R.arm(s, .06+.42*q, .13, .12, .30+.20*Math.max(q, 0)+.06*e); R.rot('hand'+s, 0, 0, m*.05); } R.fins(.015+.012*up); held(R, c, (.05+.012*up)*k, .06+.03*sw*e); ready(R, c.guard, .008*up*k);
+  const k = R.dim.scale, v = Math.abs(c.speed ?? 1.4)/k, S = Math.min(1.55, Math.max(.7, .72+.36*v)), p = c.phase || 0, e0 = Math.min(1, Math.max(0, v/1.4)), e = e0*e0*(3-2*e0), a = p*TAU, turn = c.turn || 0, lean = c.lean || 0, L = FL, r = FR; heading(c);
+  N[0] = S; N[1] = p; N[2] = .085+.02*v; N[3] = .30*e; N[4] = .85*e+.1; step(L, GAIT.walk); N[1] = p+.5; step(r, GAIT.walk); L.z *= k; L.y *= k; r.z *= k; r.y *= k; L.w = r.w = R.dim.footX*.62; plant(R, L, 'L'); plant(R, r, 'R');
+  const sway = cos(a-1.9), sw = sin(a+Math.PI/2), up = cos(2*(a-1.95)), h = R.body.cur.hips, o = R.body.cur.open, guard = c.guard; h[0] = .022*sway*k; h[1] = (-.030-.022*e+.017*up*e)*k; h[2] = .004*k;
+  N[0] = .035; N[1] = -.13*sw*e*DIR[1]+.10*turn; N[2] = -.045*sway*e; R.turn('hips'); N[0] = .02; N[1] = .05*sw*e; N[2] = .03*sway*e; R.turn('spine'); N[0] = .015-.012*up; N[1] = .16*sw*e; N[2] = .02*sway*e-.05*lean; R.turn('chest');
+  N[0] = .03; N[1] = -.03*sw*e; N[2] = 0; R.turn('neck'); N[0] = -.03+.01*up; N[1] = -.05*sw*e+.18*turn; N[2] = -.01*sway; R.turn('head');
+  for (let i = 0; i < 2; i++) { const m = i ? 1 : -1, q = m*cos(a-.15)*e; N[0] = .06+.42*q; N[1] = .13; N[2] = .12; N[3] = .30+.20*Math.max(q, 0)+.06*e; R.limb(SIDES[i], true); N[0] = N[1] = 0; N[2] = m*.05; R.turn(HANDS[i]); }
+  o[0] = .015+.012*up; o[1] = 1; if (c.carry !== false && R.body.def.carry) carry(R, (.05+.012*up)*k, .06+.03*sw*e); if (guard > 0) ready(R, guard, .008*up*k);
 }
 export function run(R, t, c = {}) {
-  const k = R.dim.scale, v = Math.abs(c.speed ?? 6.5)/k, S = GAIT.run.stride(v), p = c.phase || 0, d = dirOf(c), f = smooth(2, 10, v), a = p*TAU, lift = lerp(.20, .42, f), L = step(FL, GAIT.run, S, p, lift, .12, 1.15), r = step(FR, GAIT.run, S, p+.5, lift, .12, 1.15), turn = c.turn || 0, lean = c.lean || 0, duty = GAIT.run.travel(S)/S;
-  for (const F of [L, r]) { if (!F.stance) F.pitch = 1.15*(1-smooth(0, .25, F.s))+1.25*bump(F.s, 0, .75)-.12*smooth(.7, 1, F.s); F.z *= k; F.y *= k; } plant(R, L, 'L', d, R.dim.footX*.40); plant(R, r, 'R', d, R.dim.footX*.40);
-  const mid = TAU*duty*.5, up = -cos(2*(a-mid)), sway = cos(a-mid), sw = cos(a-.25), tilt = lerp(.10, .24, f); R.hips(.016*sway*k, (-.062-.015*f+lerp(.022, .036, f)*up)*k, .01*k); R.rot('hips', tilt*.75, -lerp(.18, .30, f)*sw*d[1]+.08*turn, -.055*sway-.10*lean); R.rot('spine', tilt*.35, .10*sw, .03*sway-.05*lean); R.rot('chest', tilt*.25-.02*up, lerp(.26, .42, f)*sw, .02*sway-.05*lean); R.rot('neck', -tilt*.45, -.10*sw); R.rot('head', -tilt*.55-.015*up, -.14*sw+.16*turn, .06*lean);
-  for (const s of ['L', 'R']) { const m = s === 'L' ? -1 : 1, q = m*cos(a-.30); R.arm(s, -.12+lerp(.62, .98, f)*q, .16-.05*q, .10+.18*Math.max(q, 0), 1.45+.38*q); R.rot('hand'+s, 0, 0, -m*.04); } R.fins(.03+.02*up*f); held(R, c, (.10+.02*up)*k, .55+.05*sw); ready(R, c.guard, .012*up*k);
+  const k = R.dim.scale, v = Math.abs(c.speed ?? 6.5)/k, S = Math.min(4.2, Math.max(1.3, 1.15+.27*v)), p = c.phase || 0, f0 = Math.min(1, Math.max(0, (v-2)/(10-2))), f = f0*f0*(3-2*f0), a = p*TAU, turn = c.turn || 0, lean = c.lean || 0, duty = Math.min(.86, Math.max(.6, .52+.10*S))/S, L = FL, r = FR; heading(c);
+  N[0] = S; N[1] = p; N[2] = .20+(.42-.20)*f; N[3] = .12; N[4] = 1.15; step(L, GAIT.run); N[1] = p+.5; step(r, GAIT.run);
+  for (let i = 0; i < 2; i++) { const F = i ? r : L; if (!F.stance) { const s = F.s, u = Math.min(1, Math.max(0, s/.25)), q = Math.min(1, Math.max(0, (s-.7)/(1-.7))); F.pitch = 1.15*(1-u*u*(3-2*u))+1.25*(s <= 0 || s >= .75 ? 0 : sin(s/.75*Math.PI))-.12*(q*q*(3-2*q)); } F.z *= k; F.y *= k; F.w = R.dim.footX*.40; } plant(R, L, 'L'); plant(R, r, 'R');
+  const mid = TAU*duty*.5, up = -cos(2*(a-mid)), sway = cos(a-mid), sw = cos(a-.25), tilt = .10+(.24-.10)*f, h = R.body.cur.hips, o = R.body.cur.open, guard = c.guard; h[0] = .016*sway*k; h[1] = (-.062-.015*f+(.022+(.036-.022)*f)*up)*k; h[2] = .01*k;
+  N[0] = tilt*.75; N[1] = -(.18+(.30-.18)*f)*sw*DIR[1]+.08*turn; N[2] = -.055*sway-.10*lean; R.turn('hips'); N[0] = tilt*.35; N[1] = .10*sw; N[2] = .03*sway-.05*lean; R.turn('spine'); N[0] = tilt*.25-.02*up; N[1] = (.26+(.42-.26)*f)*sw; N[2] = .02*sway-.05*lean; R.turn('chest');
+  N[0] = -tilt*.45; N[1] = -.10*sw; N[2] = 0; R.turn('neck'); N[0] = -tilt*.55-.015*up; N[1] = -.14*sw+.16*turn; N[2] = .06*lean; R.turn('head');
+  for (let i = 0; i < 2; i++) { const m = i ? 1 : -1, q = m*cos(a-.30); N[0] = -.12+(.62+(.98-.62)*f)*q; N[1] = .16-.05*q; N[2] = .10+.18*Math.max(q, 0); N[3] = 1.45+.38*q; R.limb(SIDES[i], true); N[0] = N[1] = 0; N[2] = -m*.04; R.turn(HANDS[i]); }
+  o[0] = .03+.02*up*f; o[1] = 1; if (c.carry !== false && R.body.def.carry) carry(R, (.10+.02*up)*k, .55+.05*sw); if (guard > 0) ready(R, guard, .012*up*k);
 }
 function low(R, k, bob, x) { R.hips(x*k, (-.285+bob)*k, -.055*k); R.rot('hips', .46, .16, 0); R.rot('spine', .26, -.02, 0); R.rot('chest', .10+bob, -.10, 0); R.rot('neck', -.28, 0, 0); R.rot('head', -.40, -.02, 0); }
 export function crouchIdle(R, t, c = {}) {
@@ -312,9 +329,9 @@ export function crouchIdle(R, t, c = {}) {
   R.arm('L', .52+.01*b, .22, .20, .95); R.arm('R', .16+.01*b, .30, .24, .95); R.rot('handL', 0, 0, -.12); R.rot('handR', 0, 0, .12); R.fins(.03); held(R, c, -.02*k, .30); ready(R, c.guard, .006*b*k);
 }
 export function crouchWalk(R, t, c = {}) {
-  const k = R.dim.scale, v = Math.abs(c.speed ?? 1.6)/k, S = GAIT.crouchWalk.stride(v), p = c.phase || 0, d = dirOf(c), e = smooth(0, 1.2, v), a = p*TAU, L = step(FL, GAIT.crouchWalk, S, p, .11, -.10*e, .60*e), r = step(FR, GAIT.crouchWalk, S, p+.5, .11, -.10*e, .60*e), turn = c.turn || 0;
-  L.z *= k; L.y *= k; r.z *= k; r.y *= k; plant(R, L, 'L', d, R.dim.footX); plant(R, r, 'R', d, R.dim.footX); const up = cos(2*(a-1.95)), sway = cos(a-1.9), sw = sin(a+Math.PI/2);
-  low(R, k, .012*up*e, .024*sway); R.rot('hips', .48, -.14*sw*d[1]+.08*turn, -.04*sway); R.rot('chest', .10, .16*sw, .02*sway); R.rot('head', -.42, -.06*sw+.16*turn, 0);
+  const k = R.dim.scale, v = Math.abs(c.speed ?? 1.6)/k, S = line(GAIT.crouchWalk.stride, v), p = c.phase || 0, e = smooth(0, 1.2, v), a = p*TAU, L = FL, r = FR, turn = c.turn || 0; heading(c);
+  N[0] = S; N[1] = p; N[2] = .11; N[3] = -.10*e; N[4] = .60*e; step(L, GAIT.crouchWalk); N[1] = p+.5; step(r, GAIT.crouchWalk); L.z *= k; L.y *= k; r.z *= k; r.y *= k; L.w = r.w = R.dim.footX; plant(R, L, 'L'); plant(R, r, 'R'); const up = cos(2*(a-1.95)), sway = cos(a-1.9), sw = sin(a+Math.PI/2);
+  low(R, k, .012*up*e, .024*sway); R.rot('hips', .48, -.14*sw*DIR[1]+.08*turn, -.04*sway); R.rot('chest', .10, .16*sw, .02*sway); R.rot('head', -.42, -.06*sw+.16*turn, 0);
   for (const s of ['L', 'R']) { const m = s === 'L' ? -1 : 1, q = m*cos(a-.15)*e; R.arm(s, .40+.26*q, .24, .20, 1.0+.12*q); R.rot('hand'+s, 0, 0, m*.10); } R.fins(.03); held(R, c, (.03+.006*up)*k, .34); ready(R, c.guard, .006*up*k);
 }
 export const clips = { idle, walk, run, crouchIdle, crouchWalk };

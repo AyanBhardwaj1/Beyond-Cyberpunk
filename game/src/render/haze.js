@@ -9,7 +9,7 @@ const MID = 57, THICK = 12;                    // the band: middle and half thic
 // how much haze lies between the eye and a point, for a layer whose summed-up height profile is F
 const LAYERS = `float bandF(float y){return ${THICK}.*tanh(clamp((y-${MID}.)/${THICK}.,-9.,9.));}
 float roofF(float y){float x=(y-238.)/20.;return 20.*(x>30.?x:log(1.+exp(x)));}
-float mistF(float y){float x=(y-.6)/1.7;return y-1.7*(x>30.?x:log(1.+exp(x)));}`;
+float mistF(float y){float x=(y+1.2)/1.1;return y-1.1*(x>30.?x:log(1.+exp(x)));}`;
 const GLOW = `uniform highp sampler2D depthMap;uniform sampler2D streets;uniform mat4 inv;uniform vec2 nearFar;uniform vec3 eye,fogCol;uniform float fogDen,time,band,turn;uniform vec4 hp[${NH}];uniform vec3 hc[${NH}],hn[${NH}];uniform int hN;uniform vec4 bo[${NB}],ba[${NB}];uniform vec3 bc[${NB}];in vec2 uv;out vec4 o;${N3}${TINT}
 void main(){float z=textureLod(depthMap,uv,0.).r;vec4 w=inv*vec4(vec3(uv,z)*2.-1.,1.);vec3 d=w.xyz/w.w-eye;float far=length(d),D=min(far,150.),D2=z>=1.?1400.:far,j=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*turn,vec2(.06711056,.00583715))));d/=far;vec3 c=vec3(0.);
 for(int i=0;i<hN;i++){vec3 q=hp[i].xyz-eye;float R=hp[i].w,b=dot(q,d),h2=dot(q,q)-b*b;if(h2>R*R||b<-R)continue;float H=max(h2,0.)+.55,e=D-b,I=(e/sqrt(H+e*e)+b/sqrt(H+b*b))*(1./H+.022/sqrt(H+2.)),k=1.-h2/(R*R);vec3 x=eye+d*clamp(b,0.,D),l=x-hp[i].xyz;
@@ -33,7 +33,8 @@ r/=d;bool sky=z>=1.;if(sky){d=1400.;P=eye+r*d;}float y=P.y-eye.y,iy=abs(y)>.4?d/
 #define ALONG(F) (iy!=0.?(F(P.y)-F(eye.y))*iy:(F(eye.y+.2)-F(eye.y-.2))*2.5*d)
 float T=exp(-ALONG(bandF)*.0066*band),a=roof*.019*(sky?smoothstep(205.,250.,eye.y):1.),K=exp(-ALONG(roofF)*a);
 if(K<.998){vec2 q=pano(r);vec4 s=mix(textureLod(domeA,q,0.),textureLod(domeB,q,0.),phase);vec3 up=mix(fogCol*.45*s.a+s.rgb+vec3(.006,.008,.010),fogTint(r),exp(-max(r.y,0.)*9.));c+=up*(1.-K)*T;}
-if(mist>.01){float e=exp(-ALONG(mistF)*mist*.11*(.35+1.3*texture(ripple,P.xz*.011+time*.004).b));c+=(textureLod(streets,P.xz/512.+.5,0.).rgb*.055+fogCol*.6)*(1.-e);T*=e;}
+// mist lies on the canal and reaches the ankles in the low streets. Even at 1 about 60 % of the light is left after 90 m at eye height
+if(mist>.01){float e=exp(-ALONG(mistF)*mist*.085*(.35+1.3*texture(ripple,P.xz*.011+time*.004).b));c+=(textureLod(streets,P.xz/512.+.5,0.).rgb*.055+fogCol*.6)*(1.-e);T*=e;}
 // where a searchlight lands, things simply get brighter
 float lit=1.;for(int k=0;k<${NB};k++){if(bo[k].w<=0.||sky)continue;vec3 v=P-bo[k].xyz;float s=dot(v,ba[k].xyz);if(s<0.||s>ba[k].w+9.)continue;float q=length(v-ba[k].xyz*s)/(1.6+s*.020);float e=smoothstep(1.15,.75,q)*bo[k].w;lit+=e*2.6;c+=vec3(.010,.013,.015)*e*T*K;}
 o=vec4(c,T*K*lit);}`;

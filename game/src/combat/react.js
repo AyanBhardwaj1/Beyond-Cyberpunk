@@ -32,7 +32,7 @@ export function createReact(W, C) {
     // heavy figures keep going through light hits until their balance is gone
     // One nerve: hits that ignore the beat are felt by all of them, and they harden against the next. A hit on the beat, or a parry, clears it
     const light = !heavy && o.effect !== 'pin', numb = from === W.hero && !o.beat && !o.quiet ? C.numb : 0; dmg *= 1-(light ? .6 : .35)*numb; if (from === W.hero) { if (o.beat) C.numb = Math.max(0, C.numb-.5); else if (light) C.numb = Math.min(1, C.numb+.13); }
-    const limit = Math.max(FIGURES[to.figure]?.poise ?? 0, (to.firm ?? 0)*3); to.poise = (to.poise ?? 0)+stun*(heavy ? 1.1 : .55); const firm = limit > 0 && to.poise < limit && !(to.act?.react && UP[to.act.name] && to.act.name !== 'rise') && o.effect !== 'pin' || (numb > .55 && to.act?.move && to.act.left > 0);
+    const limit = Math.max(FIGURES[to.figure]?.poise ?? 0, (to.firm ?? 0)*3); to.poise = (to.poise ?? 0)+stun*(heavy ? 1.1 : .55)*(from === W.hero ? from.suit?.breaks ?? 1 : 1); const firm = limit > 0 && to.poise < limit && !(to.act?.react && UP[to.act.name] && to.act.name !== 'rise') && o.effect !== 'pin' || (numb > .55 && to.act?.move && to.act.left > 0);
     if (firm) dmg *= .85; if (to.act?.react && (to.act.name === 'dazzled' || to.act.name === 'parried')) dmg *= 1.25;
     to.hp -= dmg; to.flash = heavy ? .20 : .11; to.hurtAt = W.time; if (from === W.hero) to.alert = Math.max(to.alert ?? 0, 1);
     const p = o.p ?? [to.p[0]-dx*(to.r ?? .34), to.p[1]+(o.low ? .3 : (to.h ?? 1.72)*.68), to.p[2]-dz*(to.r ?? .34)], out = to.hp <= 0;

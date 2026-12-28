@@ -45,18 +45,28 @@ export function market() {      // block 9: two rows of stalls with an aisle bet
   // out in the rain
   P.ring(at(40.2, -131.5), 3, .72, 2, 'any', { turn: .4 }); P.ring(at(52.0, -130.4), 4, .80, 3, 'any', { turn: 1 }); P.ring(at(63.2, -138.4), 3, .72, 2, 'docker', { turn: 2 }); P.ring(at(34.6, -123.6), 2, .62, 2, ['old', 'old'], { turn: .9 }); P.ring(at(46.0, -123.7), 3, .74, 2, 'any', { turn: 2.2 }); P.ring(at(68.0, -132.0), 3, .72, 1, 'any', { turn: .2 });
   P.put('brazier', at(57.8, -130.6), .6, { smoke: 'fire' }); P.ring(at(57.8, -130.6), 5, .92, 3, ['docker', 'any', 'old'], { turn: .3, acts: [ACTS.warm] });
-  P.put('ladder', at(47.6, -131.7), 2.2); P.man('fitter', away(at(47.6, -131.7), 2.2, 0, .10).map((v, i) => i === 1 ? .90 : v), 2.2+PI, ACTS.fix, { name: 'ferro', high: true, still: true });
+  P.put('ladder', at(47.6, -131.7), 2.2); P.man('fitter', away(at(47.6, -131.7), 2.2, 0, -.02).map((v, i) => i === 1 ? .90 : v), 2.2+PI, ACTS.fix, { name: 'ferro', high: true, still: true });
   P.folk.push({ role: 'sweeper', p: at(44.5, -133.2), yaw: 0, kind: 'sweep', name: 'yusra', way: [[33, -131.6], [38, -133.0], [44.5, -133.2], [50, -132.4], [56, -132.6], [51, -128.9], [44.5, -129.6], [36.5, -129.6]].map(([x, z]) => at(x, z)) });
   // two children around the tree, somebody who should be watching them
   for (let i = 0; i < 2; i++) P.folk.push({ role: i ? 'small' : 'child', p: at(60+3*sin(i), -124+3*cos(i)), yaw: 0, kind: 'kids', mid: at(60, -124), rad: 2.85, lead: i, name: i ? null : 'pim' }); P.man('any', at(56.6, -122.6), facing([56.6, 0, -122.6], [60, 0, -124]), ACTS.idle);
   return P;
 }
 // where a post of the Choir stood and its light is back (W.world.posts): the neighbours come out and stay out
-export function square(o, nav) {
-  const P = builder('post '+o.id, [...o.p], 11), r = rng(911+o.id.length*37+Math.round(o.p[0])), mid = nav.node([o.p[0], o.p[1]+.3, o.p[2]], 3, 2), taken = [], find = (r0, r1, room) => { for (let k = 0; k < 40; k++) { const a = r()*6.283, d = r0+r()*(r1-r0), q = [o.p[0]+sin(a)*d, o.p[1]+.3, o.p[2]+cos(a)*d], n = nav.node(q, 1, 1.6); if (n < 0 || nav.open(n) < 7 || mid >= 0 && !nav.line(mid, n)) continue; const p = nav.pos(n); if (taken.some(t => (t[0]-p[0])**2+(t[2]-p[2])**2 < (t[3]+room)**2)) continue; taken.push([...p, room]); return p; } return null; };
+export function square(o, nav, solid) {
+  const P = builder('post '+o.id, [...o.p], 11), r = rng(911+o.id.length*37+Math.round(o.p[0])), mid = nav.node([o.p[0], o.p[1]+.3, o.p[2]], 3, 2), taken = [], land = o.site?.landing, onto = q => land?.x && q[0] > land.x[0]+.7 && q[0] < land.x[1]-.7 && q[2] > land.z[0]+.7 && q[2] < land.z[1]-.7,
+    // first where there is plenty of room, then also on a narrow landing or a quay
+    find = (r0, r1, room) => { for (let k = 0; k < 110; k++) { const tight = k >= 50, a = r()*6.283, d = r0+r()*((tight && land ? 12 : r1)-r0), q = [o.p[0]+sin(a)*d, o.p[1]+.3, o.p[2]+cos(a)*d], n = nav.node(q, 1, 1.6); if (n < 0 || nav.open(n) < (tight ? 5 : 7) || !(tight && onto(nav.pos(n))) && mid >= 0 && !nav.line(mid, n)) continue; if (tight) room = Math.min(room, .9); const p = nav.pos(n); if (taken.some(t => (t[0]-p[0])**2+(t[2]-p[2])**2 < (t[3]+room)**2)) continue; taken.push([...p, room]); return p; } return null; };
   taken.push([...o.p, 1.4]); let c = find(3.5, 8.5, 1.5); if (c) P.ring(c, 4, .80, 3, ['any', 'old', 'any'], { turn: r()*6 }); c = find(3.5, 9.5, 1.4); if (c) P.ring(c, 3, .72, 2, 'any', { turn: r()*6 });
-  c = find(4, 9.5, 1.5); if (c) { P.put('table', c, r()*6); P.ring(c, 3, .78, 2, ['old', 'any'], { seat: true, thing: 'stool', turn: r()*6, acts: [ACTS.sit, ACTS.cards] }); } c = find(3.2, 7, 1.3); if (c) P.folk.push({ role: 'dancer', p: c, yaw: 0, kind: 'pair', mate: 1 }, { role: 'dancer', p: c, yaw: PI, kind: 'pair', mate: 0 });
-  for (const role of ['child', 'any']) { c = find(3.2, 8, .8); if (c) P.man(role, c, facing(c, o.p), role === 'child' ? ACTS.dance : ACTS.listen, { music: true }); } return P;
+  const narrow = land?.x && Math.min(land.x[1]-land.x[0], land.z[1]-land.z[0]) < 6; c = narrow ? null : find(4, 9.5, 1.5); if (c) { P.put('table', c, r()*6); P.ring(c, 3, .78, 2, ['old', 'any'], { seat: true, thing: 'stool', turn: r()*6, acts: [ACTS.sit, ACTS.cards] }); } c = narrow ? null : find(3.2, 7, 1.3); if (c) P.folk.push({ role: 'dancer', p: c, yaw: 0, kind: 'pair', mate: 1 }, { role: 'dancer', p: c, yaw: PI, kind: 'pair', mate: 0 });
+  for (const role of ['child', 'any']) { c = find(3.2, 8, .8); if (c) P.man(role, c, facing(c, o.p), role === 'child' ? ACTS.dance : ACTS.listen, { music: true }); } // a ring laid out on a narrow landing can reach over its edge: whoever has no ground, or none a step behind them, comes in towards the middle
+  if (solid) { const cx = land?.x ? (land.x[0]+land.x[1])/2 : o.p[0], firm = (x, y, z) => { const g = solid.ground(x, y+.5, z, 1); return !!g && Math.abs(g.p[1]-y) < .3; }, ok = p => firm(p[0], p[1], p[2]) && firm(p[0]+.25, p[1], p[2]) && firm(p[0]-.25, p[1], p[2]) && firm(p[0], p[1], p[2]+.25) && firm(p[0], p[1], p[2]-.25);
+    for (const d of P.folk) { if (ok(d.p)) continue; const q = [...d.p], tx = cx-q[0], tz = land?.x ? 0 : o.p[2]-q[2], l = Math.sqrt(tx*tx+tz*tz) || 1; for (let k = 0; k < 12 && !ok(q); k++) { q[0] += tx/l*.2; q[2] += tz/l*.2; } d.p = q; } }
+  return P;
+}
+// a food cart of src/life (W.life.carts.stalls): its cook is drawn there, the customers on the three stools are ours
+export function cart(s) {
+  const p = [s.x, s.y+.03, s.z], P = builder('cart '+s.id, [s.x, s.y, s.z], 4), k = s.id%3, X = [-.55, 0, .55]; P.man(['any', 'courier', 'docker', 'old', 'any'][s.id%5], away(p, s.yaw, X[k], .93), s.yaw+PI, ACTS.sitEat, { seat: true, roof: true });
+  for (let i = 0; i < 3; i++) if (i !== k) P.spot(away(p, s.yaw, X[i], .93), s.yaw+PI, ACTS.sitEat, [25, 70], { seat: true, roof: true }); return P;
 }
 // ---- everywhere else
 export function around(W, streets, done) {      // done: ids of props that already belong to a place
@@ -70,7 +80,7 @@ export function around(W, streets, done) {      // done: ids of props that alrea
     else if (n === 'bench') { const z = .05; if (who) { P.man('any', away(p, yaw, -.35, z), yaw, ACTS.sit, { seat: true, still: true, name: who }); P.spot(away(p, yaw, .42, z), yaw, ACTS.bench, [25, 70], { seat: true }); } else if (q < .30) { P.man('old', away(p, yaw, -.35, z), yaw, q < .14 ? ACTS.nap : ACTS.read, { seat: true, still: true }); P.spot(away(p, yaw, .42, z), yaw, ACTS.bench, [25, 70], { seat: true }); } else for (const x of [-.42, .42]) P.spot(away(p, yaw, x, z), yaw, ACTS.bench, [20, 70], { seat: true }); }
     else if (n === 'vending') P.spot(away(p, yaw, .1, 1.0), yaw+PI, [act('pick', 5, 9), act('stand', 3, 6, { R: 'phone', ...hold('phone') }), act('stand', 4, 7, { R: 'cup', ...hold('cup') })], [8, 18]);
     else if (n === 'awning') { if (q > .42) return null; const s = away(p, yaw, (r()-.5)*1.2, .55); if (street(s) < 0) return null; if (q < .10) P.man('any', s, yaw, r() < .5 ? ACTS.lean : ACTS.shelter, { roof: true }); else if (q < .30) P.spot(s, yaw, ACTS.shelter, [15, 45], { roof: true }); else { const g = away(p, yaw, 0, 1.0); if (street(g) < 0) return null; P.ring(g, 3, .70, 1, 'any', { turn: r()*6 }); } }
-    else if (n === 'lamppost') { if (q > .10) return null; const s = away(p, yaw, 0, .95); if (street(s) < 0) return null; P.put('ladder', s, yaw); P.man('fitter', away(s, yaw, 0, .10).map((v, k) => k === 1 ? v+.90 : v), yaw+PI, ACTS.fix, { high: true, still: true }); }
+    else if (n === 'lamppost') { if (q > .10) return null; const s = away(p, yaw, 0, .95); if (street(s) < 0) return null; P.put('ladder', s, yaw); P.man('fitter', away(s, yaw, 0, -.02).map((v, k) => k === 1 ? v+.90 : v), yaw+PI, ACTS.fix, { high: true, still: true }); }
     else if (n === 'treebed') { const s = away(p, r()*6.28, 0, 3.0); if (street(s) < 0) return null; P.ring(s, 3, .74, q < .5 ? 2 : 0, q < .2 ? 'old' : 'any', { turn: r()*6 }); }
     return P.folk.length+P.spots.length ? P : null;
   };

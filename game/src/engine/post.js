@@ -29,7 +29,7 @@
 //   then the resolution, down to 0.6 of where it started, then   5 no occlusion (29)   6 two samples instead of four   7 no temporal smoothing (9), then the rest of the resolution
 // Quality 'fast' does without lens, speed blur and occlusion, and takes two samples. 'sharp' keeps everything.
 import { FULL } from './gl.js';
-import { m4, clamp } from './math.js';
+import { m4 } from './math.js';
 export const MOVING = 1.006, CROWD = 6, SPOTS = 8;                              // alpha of fast people; people that shade the ground, and points for each (the first is a ball around them all)
 const LIN = 'uniform vec2 nearFar;float lin(float z){return nearFar.x*nearFar.y/(nearFar.y-z*(nearFar.y-nearFar.x));}';
 // Half-size occlusion: eight looks around each point, and the people nearby worked out exactly, so feet stand on the ground instead of floating over it
@@ -111,14 +111,17 @@ const TITLE = { focus: 62, blur: .24 };
 export function createPost(G) {
   const { gl } = G, prog = {}; for (const [n, s] of Object.entries({ shade: SHADE, soften: SOFTEN, ground: GROUND, steady: STEADY, rush: RUSH, apart: APART, discs: DISCS, fill: FILL, down: DOWN, up: UP, meter: METER, grade: GRADE })) prog[n] = G.program('post '+n, FULL, s);
   const black = G.tex(1, 1, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, data: new Uint8Array([0, 0, 0, 255]) }), one = () => G.target(G.tex(1, 1, { filter: gl.NEAREST })), f2 = () => new Float32Array(2), half = { internal: gl.RG16F, format: gl.RG, filter: gl.NEAREST };
-  let world = null, W = 0, H = 0, ms, scene, plain0 = null, aoA, aoB, hist, extra = null, lensA = null, lensB = null, chain = [], meters = [one(), one()], fresh = true, first = 0, level = 0, mood = '', treated = -1e9, lost = -1e9, patience = 20, lastFrame = -9, lastTime = 0, count = 0, eyeTime = 0; const eyeAt = new Float32Array(3);
-  // uniforms, filled in place
-  const now = m4.id(), prev = m4.id(), back = m4.id(), jit = f2(), size = f2(), px = f2(), hpx = f2(), nearFar = f2(), proj = f2(), crowd = new Float32Array(CROWD*SPOTS*4), axes = new Float32Array(9);
-  const U = { src: null, past: null, depthMap: null, mask: null, back, jit, size, full: size, px, nearFar, proj, crowd, people: 0, looks: 8, turn: 0, keep: 0, amount: 0, focus: 30, blur: 0, reach: 0, first: 0, rate: 1, bloom: null, meter: null, discs: null, time: 0, exposure: 1, bloomAmt: 0, vig: 0, fade: 1, sat: 1, sharp: 0, adapt: 0, lens: 0 };
-  const pass = (p, to, src) => { U.src = src; G.bind(to); G.use(prog[p], U); G.full(); }, into = (p, src) => { U.src = src; gl.bindFramebuffer(gl.FRAMEBUFFER, plain0); gl.viewport(0, 0, W, H); G.use(prog[p], U); G.full(); };
+  let world = null, W = 0, H = 0, ms, scene, plain0 = null, aoA, aoB, hist, extra = null, lensA = null, lensB = null, chain = [], meters = [one(), one()], fresh = true, first = 0, level = 0, mood = '', treated = -1e9, lost = -1e9, patience = 20, lastFrame = -9, count = 0; const eyeAt = new Float32Array(3), last = new Float64Array(2);      // last: the time of the last picture, and of the last look at how fast the camera goes
+  // Uniforms, filled in place. Decimal numbers have an array of their own each, because taking one out of an object by name makes a new object every time, and some twenty passes a picture did that
+  const now = m4.id(), prev = m4.id(), back = m4.id(), jit = f2(), size = f2(), px = f2(), hpx = f2(), nearFar = f2(), proj = f2(), crowd = new Float32Array(CROWD*SPOTS*4), axes = new Float32Array(9), f1 = (x = 0) => new Float32Array([x]);
+  const U = { src: null, past: null, depthMap: null, mask: null, back, jit, size, full: size, px, nearFar, proj, crowd, people: 0, looks: 8, turn: f1(), keep: f1(), amount: f1(), focus: f1(30), blur: f1(), reach: f1(), first: f1(), rate: f1(1), bloom: null, meter: null, discs: null, time: f1(), exposure: f1(1), bloomAmt: f1(), vig: f1(), fade: f1(1), sat: f1(1), sharp: f1(), adapt: f1(), lens: f1() };
+  // what each program asks for, so that a pass sends that and nothing else
+  const asks = {}; for (const p in prog) asks[p] = Object.entries(prog[p].u).filter(([k]) => k in U).map(([k, u]) => ({ k, loc: u.loc, unit: u.unit, how: u.unit !== undefined ? 0 : u.type === gl.INT ? 1 : u.type === gl.FLOAT_MAT4 ? 2 : u.type === gl.FLOAT ? 3 : u.type === gl.FLOAT_VEC2 ? 4 : 5 }));
+  const send = p => { G.use(prog[p]); const l = asks[p]; for (let i = 0; i < l.length; i++) { const q = l[i], v = U[q.k]; switch (q.how) { case 0: gl.activeTexture(gl.TEXTURE0+q.unit); gl.bindTexture(v.target, v.tex); gl.uniform1i(q.loc, q.unit); break; case 1: gl.uniform1i(q.loc, v); break; case 2: gl.uniformMatrix4fv(q.loc, false, v); break; case 3: gl.uniform1fv(q.loc, v); break; case 4: gl.uniform2fv(q.loc, v); break; default: gl.uniform4fv(q.loc, v); } } };
+  const pass = (p, to, src) => { U.src = src; G.bind(to); send(p); G.full(); }, into = (p, src) => { U.src = src; gl.bindFramebuffer(gl.FRAMEBUFFER, plain0); gl.viewport(0, 0, W, H); send(p); G.full(); }, tall = () => G.target(G.tex(W, H));
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f*(i%b); i = Math.floor(i/b); } return r-.5; }, HX = Array.from({ length: 8 }, (_, i) => halton(i+1, 2)), HY = Array.from({ length: 8 }, (_, i) => halton(i+1, 3));
   // the camera borrowed for a finishing move is close and narrow: the street behind goes soft
-  const near = { focus: 3, blur: 0 }, close = () => { const h = world?.hero, c = world?.cam; if (!h?.p || world.state !== 'play') return null; const d = Math.hypot(h.p[0]-c.p[0], h.p[1]+1.1-c.p[1], h.p[2]-c.p[2]); near.blur = .52*clamp((.98-c.fov/(world.settings.fov ?? 1))/.14)*clamp((4.2-d)/1.2); near.focus = d; return near; };
+  const near = { focus: 3, blur: 0 }, close = () => { const h = world?.hero, c = world?.cam; if (!h?.p || world.state !== 'play') return null; const p = h.p, e = c.p, x = p[0]-e[0], y = p[1]+1.1-e[1], z = p[2]-e[2], d = Math.sqrt(x*x+y*y+z*z); near.blur = .52*Math.min(1, Math.max(0, (.98-c.fov/(world.settings.fov ?? 1))/.14))*Math.min(1, Math.max(0, (4.2-d)/1.2)); near.focus = d; return near; };
   const LAST = 7, may = n => level < n || mood === 'sharp', rich = () => mood !== 'fast', rebuild = () => { const w = W, h = H; if (!w) return; W = 0; P.resize(w, h, asked); }; let asked = 4;
   const P = { black, on: { taa: true, occlusion: true, lens: true, rush: true, adapt: true, sharpen: true }, lens: null, rush: 0, prog, get frames() { return count; }, get history() { return hist?.[0]; }, get meter() { return meters[0]; },
     crowd: null,                                                                 // set by render/figures.js: { n, data } world points and sizes of the people near the camera
@@ -136,28 +139,28 @@ export function createPost(G) {
     begin() {
       if (world && mood !== (world.settings?.quality ?? '')) rebuild();
       const c = world?.cam; if (c) {
-        now.set(c.vp); nearFar[0] = c.near; nearFar[1] = c.far; const m = now, lx = Math.hypot(m[0], m[4], m[8]), ly = Math.hypot(m[1], m[5], m[9]); proj[0] = 1/lx; proj[1] = 1/ly; for (let i = 0; i < 3; i++) { axes[i] = m[i*4]/lx; axes[3+i] = m[i*4+1]/ly; axes[6+i] = m[i*4+3]; }
+        now.set(c.vp); nearFar[0] = c.near; nearFar[1] = c.far; const m = now, lx = Math.sqrt(m[0]*m[0]+m[4]*m[4]+m[8]*m[8]), ly = Math.sqrt(m[1]*m[1]+m[5]*m[5]+m[9]*m[9]); proj[0] = 1/lx; proj[1] = 1/ly; for (let i = 0; i < 3; i++) { axes[i] = m[i*4]/lx; axes[3+i] = m[i*4+1]/ly; axes[6+i] = m[i*4+3]; }
         const f = world.frame ?? 0; if (f-lastFrame > 3 || f < lastFrame) fresh = true; const i = count%8; const taa = P.on.taa && may(7); jit[0] = taa ? HX[i]*.9 : 0; jit[1] = taa ? HY[i]*.9 : 0; const jx = 2*jit[0]/W, jy = 2*jit[1]/H, v = c.vp, n = c.inv; for (let k = 0; k < 4; k++) { v[k*4] += jx*v[k*4+3]; v[k*4+1] += jy*v[k*4+3]; n[12+k] -= jx*n[k]+jy*n[4+k]; }
         m4.mul(prev, n, back);
-        const p = c.p, dt = world.time-eyeTime; if (dt > 0) { const v = Math.hypot(p[0]-eyeAt[0], p[1]-eyeAt[1], p[2]-eyeAt[2])/dt, k = fresh || v > 150 ? 0 : clamp((v-17)/22)*.42*(world.settings?.cameraMotion ?? 1); P.rush += (k-P.rush)*(fresh ? 1 : Math.min(1, dt*7)); eyeTime = world.time; eyeAt[0] = p[0]; eyeAt[1] = p[1]; eyeAt[2] = p[2]; } else if (dt < 0) eyeTime = world.time; lastFrame = f; }
+        const p = c.p, dt = world.time-last[1]; if (dt > 0) { const x = p[0]-eyeAt[0], y = p[1]-eyeAt[1], z = p[2]-eyeAt[2], v = Math.sqrt(x*x+y*y+z*z)/dt, k = fresh || v > 150 ? 0 : Math.min(1, Math.max(0, (v-17)/22))*.42*(world.settings?.cameraMotion ?? 1); P.rush += (k-P.rush)*(fresh ? 1 : Math.min(1, dt*7)); last[1] = world.time; eyeAt[0] = p[0]; eyeAt[1] = p[1]; eyeAt[2] = p[2]; } else if (dt < 0) last[1] = world.time; lastFrame = f; }
       G.bind(ms); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); },
     resolve() {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fbo); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       if (!world || !P.on.occlusion || !may(5) || !rich()) return; U.looks = may(3) ? 8 : 4; const e = world.cam.p, Q = P.crowd; U.people = Q?.n ?? 0;
       for (let i = 0, k = U.people*SPOTS*4; i < k; i += 4) { const d = Q.data, x = d[i]-e[0], y = d[i+1]-e[1], z = d[i+2]-e[2], a = axes; crowd[i] = a[0]*x+a[1]*y+a[2]*z; crowd[i+1] = a[3]*x+a[4]*y+a[5]*z; crowd[i+2] = a[6]*x+a[7]*y+a[8]*z; crowd[i+3] = d[i+3]; }
-      U.depthMap = scene.depth; U.turn = P.on.taa && may(7) ? (count%8)*.618 : 0; pass('shade', aoA, scene.tex); pass('soften', aoB, aoA.tex); hpx[0] = 2/W; hpx[1] = 2/H; U.px = hpx;
+      U.depthMap = scene.depth; U.turn[0] = P.on.taa && may(7) ? (count%8)*.618 : 0; pass('shade', aoA, scene.tex); pass('soften', aoB, aoA.tex); hpx[0] = 2/W; hpx[1] = 2/H; U.px = hpx;
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE); into('ground', aoB.tex); gl.disable(gl.BLEND); U.px = px; },
     finish(opt) {
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false); let src = scene.tex; U.depthMap = scene.depth; U.px = px;
-      if (world) { world.cam.vp.set(now); if (P.on.taa && may(7)) { U.past = hist[1].tex; U.keep = fresh ? 0 : .93; pass('steady', hist[0], src); src = hist[0].tex; hist.reverse(); } }
-      const still = world?.settings?.reduceMotion, tall = () => G.target(G.tex(W, H));
-      if (world && P.on.rush && may(2) && rich() && P.rush > .02 && !still && !fresh) { extra ??= tall(); U.mask = scene.tex; U.amount = P.rush; pass('rush', extra, src); src = extra.tex; }
-      const L = P.on.lens && may(1) && rich() ? P.lens ?? (world?.state === 'title' ? TITLE : close()) : null; U.lens = 0; if (L && L.blur > .01) { lensA ??= G.target(G.tex(W>>1, H>>1)); lensB ??= G.target(G.tex(W>>1, H>>1)); U.focus = L.focus; U.blur = L.blur; px[0] = 1/W; px[1] = 1/H; pass('apart', lensA, src); hpx[0] = 2/W; hpx[1] = 2/H; U.px = hpx; U.reach = H*.012; pass('discs', lensB, lensA.tex); pass('fill', lensA, lensB.tex); U.px = px; U.discs = lensA.tex; U.lens = 1; } else U.discs = black;
-      let from = src; for (let i = 0; i < chain.length; i++) { px[0] = 1/from.w; px[1] = 1/from.h; U.first = i ? 0 : 1; pass('down', chain[i], from); from = chain[i].tex; }
-      const dt = opt.time-lastTime; lastTime = opt.time; U.past = meters[0].tex; U.rate = fresh || dt < 0 || dt > .5 ? 1 : 1-Math.exp(-dt*1.4); pass('meter', meters[1], chain[Math.min(may(4) ? 4 : 3, chain.length-1)].tex); meters.reverse();
+      if (world) { world.cam.vp.set(now); if (P.on.taa && may(7)) { U.past = hist[1].tex; U.keep[0] = fresh ? 0 : .93; pass('steady', hist[0], src); src = hist[0].tex; hist.reverse(); } }
+      const still = world?.settings?.reduceMotion;
+      if (world && P.on.rush && may(2) && rich() && P.rush > .02 && !still && !fresh) { extra ??= tall(); U.mask = scene.tex; U.amount[0] = P.rush; pass('rush', extra, src); src = extra.tex; }
+      const L = P.on.lens && may(1) && rich() ? P.lens ?? (world?.state === 'title' ? TITLE : close()) : null; U.lens[0] = 0; if (L && L.blur > .01) { lensA ??= G.target(G.tex(W>>1, H>>1)); lensB ??= G.target(G.tex(W>>1, H>>1)); U.focus[0] = L.focus; U.blur[0] = L.blur; px[0] = 1/W; px[1] = 1/H; pass('apart', lensA, src); hpx[0] = 2/W; hpx[1] = 2/H; U.px = hpx; U.reach[0] = H*.012; pass('discs', lensB, lensA.tex); pass('fill', lensA, lensB.tex); U.px = px; U.discs = lensA.tex; U.lens[0] = 1; } else U.discs = black;
+      let from = src; for (let i = 0; i < chain.length; i++) { px[0] = 1/from.w; px[1] = 1/from.h; U.first[0] = i ? 0 : 1; pass('down', chain[i], from); from = chain[i].tex; }
+      const dt = opt.time-last[0]; last[0] = opt.time; U.past = meters[0].tex; U.rate[0] = fresh || dt < 0 || dt > .5 ? 1 : 1-Math.exp(-dt*1.4); pass('meter', meters[1], chain[Math.min(may(4) ? 4 : 3, chain.length-1)].tex); meters.reverse();
       // every step up mixes with the one below it instead of adding, so bloom spreads light and never makes any
       gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); for (let i = chain.length-1; i > 0; i--) { const t = chain[i].tex; gl.blendColor(0, 0, 0, i > (may(4) ? 4 : 3) ? .62 : .56); px[0] = 1/t.w; px[1] = 1/t.h; pass('up', chain[i-1], t); } gl.disable(gl.BLEND);
-      px[0] = 1/W; px[1] = 1/H; U.bloom = chain[0].tex; U.meter = meters[0].tex; U.time = opt.time; U.exposure = opt.exposure ?? 1; U.bloomAmt = (opt.bloom ?? .12)*1.25; U.vig = opt.vignette ?? .35; U.fade = opt.fade ?? 1; U.sat = (opt.saturation ?? 1.06)*1.06; U.sharp = P.on.sharpen ? 1 : 0; U.adapt = P.on.adapt ? 1 : 0;
+      px[0] = 1/W; px[1] = 1/H; U.bloom = chain[0].tex; U.meter = meters[0].tex; U.time[0] = opt.time; U.exposure[0] = opt.exposure ?? 1; U.bloomAmt[0] = (opt.bloom ?? .12)*1.25; U.vig[0] = opt.vignette ?? .35; U.fade[0] = opt.fade ?? 1; U.sat[0] = (opt.saturation ?? 1.06)*1.06; U.sharp[0] = P.on.sharpen ? 1 : 0; U.adapt[0] = P.on.adapt ? 1 : 0;
       pass('grade', null, src); gl.depthMask(true); prev.set(now); fresh = false; count++; } };
   return P;
 }
