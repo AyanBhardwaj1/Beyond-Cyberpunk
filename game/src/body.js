@@ -61,7 +61,10 @@ OPTIONAL DATA in a cast.json entry
        Left out, bones named finL1..3 and finR1..3 get sensible values.
   sockets { name: [bone, [x,y,z]] }
   grip { L: [x,y,z], R: [x,y,z] }   rest direction of a held rod in each hand
-  carry 'R'
+  carry 'R'                         that hand holds something upright in the idle, walk, run and crouch clips (ctx.carry = false lets go)
+  hold [x, y, z]                    where it holds it, as parts of the shoulder height (x, y) and metres in front (z)
+
+PASSERS-BY: dress(kit, bin, look, opt) at the end of this file puts a person together from assets/cast/kit.json.
 */
 import { clamp, lerp, smooth } from './engine/math.js';
 
@@ -268,7 +271,7 @@ function plant(R, F, side, dir, width) { const s = side === 'L' ? 1 : -1, f = di
 function ready(R, g, bob) { if (!(g > 0)) return; const k = R.dim.arm/.518, y = R.dim.shoulderY; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; R.hand(s, [m*.14*k, y-(m > 0 ? .06 : .10)*k+bob, (m > 0 ? .36 : .27)*k], [m*.6, -1, -.1]); R.ik('hand'+s, g); } }
 
 export function carry(R, bob = 0, tilt = 0) {
-  const s = R.body.def.carry; if (!s) return; const k = R.dim.scale, m = s === 'L' ? 1 : -1; R.hand(s, [m*(R.dim.shoulderY*.182), R.dim.shoulderY*.64+bob, (.17+.10*tilt)*k], [m*.7, -1, -.5]); R.grip(s, [m*.02, 1, tilt]);
+  const s = R.body.def.carry; if (!s) return; const k = R.dim.scale, m = s === 'L' ? 1 : -1; const h = R.body.def.hold, y = R.dim.shoulderY; if (h) tilt *= .45; R.hand(s, h ? [m*h[0]*y, h[1]*y+bob*.6, h[2]*k] : [m*(y*.182), y*.64+bob, (.17+.10*tilt)*k], [m*.7, -1, -.5]); R.grip(s, [m*.02, 1, tilt]);
 }
 const held = (R, c, bob, tilt) => { if (c.carry !== false) carry(R, bob, tilt); };
 export function idle(R, t, c = {}) {
@@ -301,3 +304,35 @@ export function crouchWalk(R, t, c = {}) {
   for (const s of ['L', 'R']) { const m = s === 'L' ? -1 : 1, q = m*cos(a-.15)*e; R.arm(s, .40+.26*q, .24, .20, 1.0+.12*q); R.rot('hand'+s, 0, 0, m*.10); } R.fins(.03); held(R, c, (.03+.006*up)*k, .34); ready(R, c.guard, .006*up*k);
 }
 export const clips = { idle, walk, run, crouchIdle, crouchWalk };
+
+// ---------------------------------------------------------------- the crowd kit
+const mulberry = s => () => { s = s+0x6D2B79F5 | 0; let t = Math.imul(s^s >>> 15, 1|s); t = t+Math.imul(t^t >>> 7, 61|t)^t; return ((t^t >>> 14) >>> 0)/4294967296; };
+/** Puts one person together from assets/cast/kit.json (kit) and kit.bin (bin: what load.bin gives, { verts, index }).
+    look: a name in kit.looks, or { build, parts: { head, hair, top, bottom, shoes, handL, handR, bag, hold }, colours: { slot: [r,g,b] } }; any part may be left out.
+    opt:  { far: true for the cheap version, seed: picks the colours the look leaves open, height: metres }
+    Returns { def, verts, index, stride }: the same 28-byte vertices as the .bin files, and a def for new Body(def) and for the palette. Near and far share def and pose. */
+export function dress(kit, bin, look, opt = {}) {
+  if (typeof look === 'string') look = kit.looks[look]; const I = {}, n = kit.bones.length, J = kit.joints, B = typeof look.build === 'string' ? kit.builds[look.build] : look.build; kit.bones.forEach((b, i) => I[b] = i);
+  // a scale matrix per bone: torso along the axes, limbs [length, thickness] along the limb
+  const M = kit.bones.map((b, i) => {
+    const s = B?.[b.replace(/[LR]$/, '')] ?? [1, 1, 1]; if (s.length === 3) return [s[0], 0, 0, 0, s[1], 0, 0, 0, s[2]]; const e = J[I[{ arm: 'fore', fore: 'hand', leg: 'shin', shin: 'foot' }[b.slice(0, -1)]+b.at(-1)]], u = unit(sub(e, J[i])), m = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m.push((r === c ? s[1] : 0)+(s[0]-s[1])*u[r]*u[c]); return m;
+  }), inv = M.map((m, i) => { const s = B?.[kit.bones[i].replace(/[LR]$/, '')] ?? [1, 1, 1]; if (s.length === 3) return [1/s[0], 0, 0, 0, 1/s[1], 0, 0, 0, 1/s[2]]; const t = 1/s[1], k = (1/s[0]-t)/(s[0]-s[1] || 1); return m.map((v, q) => q%4 ? v*k : t+(v-s[1])*k); });
+  const at = (m, d) => [m[0]*d[0]+m[1]*d[1]+m[2]*d[2], m[3]*d[0]+m[4]*d[1]+m[5]*d[2], m[6]*d[0]+m[7]*d[1]+m[8]*d[2]], N = []; for (let i = 0; i < n; i++) { const p = kit.parents[i]; N.push(p < 0 ? [...J[i]] : at(M[p], sub(J[i], J[p])).map((v, c) => v+N[p][c])); }
+  const lift = J[I.footL][1]*M[I.footL][4]-N[I.footL][1]; for (let i = 1; i < n; i++) N[i][1] += lift;
+  const list = Object.values(look.parts).filter(Boolean).map(p => { if (!kit.parts[p]) throw new Error('no part '+p); return kit.parts[p]; }), rows = list.map(p => opt.far ? p.far : p.near), nv = rows.reduce((a, r) => a+r[1], 0), ni = rows.reduce((a, r) => a+r[3], 0);
+  const S = kit.stride, from = bin.verts, idx = bin.index, verts = new Uint8Array(nv*S), out = new DataView(verts.buffer), index = new Uint32Array(ni);
+  const grow = opt.height ? opt.height/(N[I.head][1]+.23*M[I.head][4]) : 1; let v = 0, k = 0; for (const j of N) for (let c = 0; c < 3; c++) j[c] *= grow;
+  for (const [v0, vc, i0, ic] of rows) {
+    verts.set(from.subarray(v0*S, (v0+vc)*S), v*S); for (let i = 0; i < ic; i++) index[k+i] = idx[i0+i]+v; k += ic;
+    for (let i = 0; i < vc; i++, v++) {
+      const o = v*S, x = out.getFloat32(o, true), y = out.getFloat32(o+4, true), z = out.getFloat32(o+8, true), nx = out.getInt8(o+12), ny = out.getInt8(o+13), nz = out.getInt8(o+14); let X = 0, Y = 0, Z = 0, a1 = 0, b1 = 0, c1 = 0;
+      for (let q = 0; q < 4; q++) { const w = verts[o+24+q]/255; if (!w) continue; const b = verts[o+20+q], m = M[b], r = inv[b], j = J[b], t = N[b], dx = x-j[0], dy = y-j[1], dz = z-j[2]; X += w*(t[0]+grow*(m[0]*dx+m[1]*dy+m[2]*dz)); Y += w*(t[1]+grow*(m[3]*dx+m[4]*dy+m[5]*dz)); Z += w*(t[2]+grow*(m[6]*dx+m[7]*dy+m[8]*dz)); a1 += w*(r[0]*nx+r[1]*ny+r[2]*nz); b1 += w*(r[3]*nx+r[4]*ny+r[5]*nz); c1 += w*(r[6]*nx+r[7]*ny+r[8]*nz); }
+      const l = 127/(hyp(a1, b1, c1) || 1); out.setFloat32(o, X, true); out.setFloat32(o+4, Y, true); out.setFloat32(o+8, Z, true); out.setInt8(o+12, Math.round(a1*l)); out.setInt8(o+13, Math.round(b1*l)); out.setInt8(o+14, Math.round(c1*l));
+    }
+  }
+  const rnd = mulberry(((opt.seed ?? 1)*2654435761) >>> 0), pick = l => l[Math.floor(rnd()*l.length)], face = kit.parts[look.parts.head] ?? {}, hold = kit.parts[look.parts.hold] ?? {}, C = kit.colours, own = look.colours ?? {};
+  const palette = kit.palette.map(p => { const auto = p.name === 'skin' ? face.skin : p.name === 'hair' && (face.age === 'old' || face.age === 'middle' && rnd() < .4) ? pick(C.grey) : C[p.name] && pick(C[p.name]), c = own[p.name] ?? auto ?? p.color; return { ...p, color: [...c] }; });
+  const skin = palette[0].color; palette[kit.slots.indexOf('lips')].color = [skin[0]*.86, skin[1]*.60, skin[2]*.62];
+  const def = { bones: kit.bones, parents: kit.parents, joints: N, props: [], helpers: {}, palette, height: N[I.head][1]+.23*M[I.head][4]*grow, triangles: ni/3, grip: hold.grip, carry: hold.carry, hold: hold.hold };
+  return { def, verts, index, stride: S };
+}

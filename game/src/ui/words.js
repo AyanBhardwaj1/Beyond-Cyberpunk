@@ -1,7 +1,7 @@
 // Subtitles. One speaker at a time and never more than two lines: a long text is cut into pages at the end of a sentence.
 // People with a name in the story go first. What the Choir and passers-by say may be talked over, and is dropped rather than shown late.
 import { clamp } from '../engine/math.js';
-const NAMED = /^(teo|reid|halflight|bel|dole|tamsin|brandt|maren)/i, CHOIR = /voice|note|cantor|lamp|choir|maren/i, SIZE = { small: 17.5, medium: 21, large: 29 }, LATE = 1.6;
+const NAMED = /^(teo|reid|halflight|bel|dole|tamsin|brandt|maren|ilo)\b/i, CHOIR = /voice|note|cantor|lamp|choir|maren/i, SIZE = { small: 17.5, medium: 21, large: 29 }, LATE = 1.6;
 export const readTime = text => 1.1+text.length*.05;
 export function createWords(W, root) {
   const el = Object.assign(document.createElement('div'), { className: 'subs', innerHTML: '<p></p>' }), p = el.firstChild, queue = []; el.setAttribute('role', 'log'); el.setAttribute('aria-live', 'polite'); root.append(el);

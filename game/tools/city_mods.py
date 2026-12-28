@@ -5,7 +5,7 @@ city_tex.py; the special ones are listed here. A panel is 3.3 m wide and 3.4 m t
 """
 import math, numpy as np
 from city_tex import INDEX as T
-WALL, PANE, SHOP, BLADE, BOARD, GLOW, GLOWP = 15, 20, 24, 21, 22, 23, 25     # WALL takes the facade's own surface; GLOW follows the lamp, GLOWP is a paper shade
+WALL, PANE, SHOP, BLADE, BOARD, GLOW, GLOWP, TICK = 15, 20, 24, 21, 22, 23, 25, 26     # WALL takes the facade's own surface; GLOW follows the lamp, GLOWP is a paper shade
 W, H, G = 3.3, 3.4, 4.4
 DARK, IRON, PALE, BRASS = (.16, .17, .18), (.24, .26, .28), (.86, .84, .80), (.62, .46, .24)
 
@@ -360,6 +360,62 @@ def m_glasshouse(m):
     for x in (-.49, -.25, 0, .25, .49): [m.box(x-.008, .16, z-.01, x+.008, h, z+.01, I, PALE, 0, 'dt') for z in (.485, -.485)]
     for z in (-.49, -.16, .16, .49): [m.box(x-.008, .16, z-.01, x+.008, h, z+.01, I, PALE, 0, 'dt') for x in (.485, -.485)]; m.tube([(-.5, h, z), (0, 1.0, z), (.5, h, z)], .010, 3, I, PALE)
 
+# ---- the newer city, bolted onto the old one
+BLACK, STEEL = (.10, .115, .125), (.34, .37, .39)
+@prop
+def m_strip(m): m.box(-.5, -.05, 0, .5, .05, .07, T['metal'], BLACK, 0, 'bfd'); m.rect(-.499, -.03, .499, .03, .075, GLOW, (.62, .62, .62)); m.quad((-.499, -.05, .01), (.499, -.05, .01), (.499, -.05, .065), (-.499, -.05, .065), GLOW, (.62, .62, .62))
+@prop
+def m_vstrip(m): m.box(-.09, 0, 0, .09, 1, .08, T['metal'], BLACK, 0, 'bf'); m.rect(-.05, .002, .05, .998, .085, GLOW, (.62, .62, .62))
+@prop
+def m_bundle(m):
+    for z, y, d, r, c in ((-.10, 0, .30, .045, BLACK), (.03, .03, .46, .035, (.16, .13, .12)), (.13, -.01, .38, .028, (.10, .16, .17)), (-.02, -.04, .66, .022, (.30, .12, .08)), (.08, .05, .56, .018, STEEL)): m.tube([(x, y-d*(1-(2*x)**2), z*(1-.5*abs(2*x))) for x in (-.5, -.36, -.2, 0, .2, .36, .5)], r, 5, T['metal'], c)
+@prop
+def m_riser(m):
+    for x, r, c in ((-.16, .05, BLACK), (-.05, .035, (.16, .13, .12)), (.03, .028, (.30, .12, .08)), (.12, .05, (.12, .15, .16))): m.cyl(x, 0, .07, r, 1, r, 5, T['metal'], c, cap='')
+    [m.box(-.25, y, 0, .22, y+.006, .14, T['metal'], STEEL, 0, 'b') for y in (.04, .27, .5, .73, .96)]
+@prop
+def m_pylon(m):                                                                # a leaning black blade that Meridian put up in the middle of other people's yards
+    I = T['metal']; m.box(-1.0, 0, -.72, 1.0, .5, .72, T['concrete'], (.62, .66, .68), 0, 'd'); m.box(-.86, .5, -.58, .86, .62, .58, I, STEEL, 0, 'd')
+    R = [(-.62, 0), (.08, .32), (.62, 0), (.08, -.32)]; lv = [(.62, 1, 0), (8.2, .72, .10), (14.4, .34, .52), (15.0, .04, .66)]
+    P = lambda i, k: (R[i % 4][0]*lv[k][1]+lv[k][2], lv[k][0], R[i % 4][1]*lv[k][1])
+    for k in range(3): [m.quad(P(i, k), P(i+1, k), P(i+1, k+1), P(i, k+1), I, BLACK) for i in range(4)]
+    for s in (1, -1):                                                          # two bright lines down its long faces
+        e = lambda k, u: ((R[1][0]*(1-u)+R[2][0]*u)*lv[k][1]+lv[k][2]+.012, lv[k][0], s*((R[1][1]*(1-u)+R[2][1]*u)*lv[k][1]+.014))
+        for k in (0, 1): q = [e(k, .10), e(k, .24), e(k+1, .24), e(k+1, .10)]; m.quad(*(q if s > 0 else [q[1], q[0], q[3], q[2]]), GLOW, (.75, .75, .75))
+    for y, w in ((10.4, .95), (11.6, .75), (12.8, .55)): x = .10+(y-8.2)*.068; m.box(x-w, y, -.05, x+w, y+.09, .05, I, STEEL); [m.box(x+s*w-.05, y-.16, -.06, x+s*w+.05, y+.02, .06, GLOW, (.5, .5, .5)) for s in (-1, 1)]
+    m.rect(-.5, .20, .5, .30, .725, GLOW, (.30, .30, .30))
+    for s in (-1, 1): m.tube([(s*.8, .3, .5*s), (s*1.3, .07, .8*s), (s*2.1, .05, .7*s), (s*2.9, .05, 1.3*s)], .06, 5, I, BLACK); m.tube([(s*.7, .3, -.4*s), (s*1.25, .06, -.7*s), (s*2.4, .05, -.5*s)], .045, 5, I, (.30, .12, .08))
+    m.box(-.40, .62, .20, .10, 1.7, .34, I, STEEL, 0, 'd'); m.rect(-.32, 1.25, .02, 1.6, .345, GLOW, (.16, .16, .16))
+@prop
+def m_ticker(m): m.box(-.5, 0, 0, .5, 1, .9, T['metal'], BLACK, 0, 'bf'); m.rect(-.5, 0, .5, 1, .9, T['metal'], BLACK); m.rect(-.492, .06, .492, .94, 1.0, TICK, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+@prop
+def m_charger(m):
+    I = T['metal']; m.box(-.30, 0, -.22, .30, .08, .22, T['concrete'], (.7, .7, .7), 0, 'd'); m.box(-.20, .08, -.10, .20, 1.45, .10, I, BLACK, 0, 'dt'); m.quad((-.20, 1.45, .10), (.20, 1.45, .10), (.20, 1.62, -.10), (-.20, 1.62, -.10), I, STEEL); m.quad((.20, 1.45, -.10), (-.20, 1.45, -.10), (-.20, 1.62, -.10), (.20, 1.62, -.10), I, BLACK)
+    m.rect(-.13, 1.02, .13, 1.34, .105, GLOW, (.22, .22, .22)); m.rect(-.17, .14, -.14, .96, .105, GLOW, (.75, .75, .75)); m.tube([(.20, .95, 0), (.34, .8, .03), (.36, .4, .05), (.27, .22, .04), (.24, .5, .08), (.21, .62, .09)], .022, 5, I, (.05, .05, .055))
+@prop
+def m_dronepad(m):
+    I = T['metal']; m.cyl(0, 0, 0, .56, .07, .56, 10, I, BLACK); [m.cyl(math.sin(a)*.42, .07, math.cos(a)*.42, .05, .085, .05, 4, GLOW, (.6, .6, .6)) for a in (0, 1.571, 3.142, 4.712)]; m.box(-.05, -.30, -.70, .05, .02, .2, I, STEEL)
+@prop
+def m_drone(m):                                                                # asleep on its pad: a flat shell, four ducts and one eye
+    I = T['metal']; m.cyl(0, .16, 0, .15, .24, .30, 8, I, STEEL, cap=''); m.cyl(0, .24, 0, .30, .33, .12, 8, I, BLACK)
+    for a in (.785, 2.356, 3.927, 5.498): x, z = math.sin(a)*.44, math.cos(a)*.44; m.cyl(x, .20, z, .19, .28, .17, 8, I, BLACK, cap=''); m.cyl(x, .28, z, .13, .20, .15, 8, I, STEEL, cap=''); m.tube([(math.sin(a)*.2, .24, math.cos(a)*.2), (x, .24, z)], .025, 4, I, STEEL); m.tube([(x, .22, z), (math.sin(a)*.40, .085, math.cos(a)*.40)], .012, 3, I, STEEL)
+    m.rect(-.05, .20, .05, .25, .285, GLOW, (.9, .9, .9))
+@prop
+def m_pump(m):                                                                 # keeps the old city from drowning a little more
+    I = T['metal']; R = (.44, .20, .13); m.box(-.85, 0, -.5, .85, .22, .5, T['concrete'], (.7, .72, .72), 0, 'd'); m.cyl(-.38, .22, 0, .36, 1.25, .36, 10, I, (.24, .32, .33), cap=''); m.cyl(-.38, 1.25, 0, .36, 1.5, .14, 10, I, (.24, .32, .33)); m.cyl(-.38, .72, 0, .40, .80, .40, 10, I, STEEL, cap='td'); m.box(.10, .22, -.32, .78, 1.02, .32, I, BLACK, 0, 'd'); m.rect(.18, .66, .50, .92, .325, GLOW, (.45, .45, .45)); [m.rect(.56, .40+i*.12, .72, .46+i*.12, .325, I, STEEL) for i in range(4)]
+    for x in (-.38, .30): m.tube([(x, .55, -.30), (x, .55, -.72), (x, .85, -.95), (x, .85, -1.75), (x, .4, -2.0), (x, -4.6, -2.0)], .11, 7, I, R); m.box(x-.16, .39, -.62, x+.16, .71, -.56, I, STEEL)
+    m.tube([(-.05, .9, .2), (.1, .9, .2)], .05, 5, I, R)
+@prop
+def m_datamast(m):
+    I = T['metal']; L = [(math.sin(a)*.34, math.cos(a)*.34) for a in (0, 2.094, 4.189)]
+    for x, z in L: m.tube([(x, 0, z), (x*.45, 8.4, z*.45)], .045, 4, I, BLACK)
+    for i in range(7): k = lambda t: 1-.55*t/8.4; a, b = i*1.2, i*1.2+1.2; [m.tube([(L[j][0]*k(a), a, L[j][1]*k(a)), (L[(j+1) % 3][0]*k(b), b, L[(j+1) % 3][1]*k(b))], .018, 3, I, STEEL) for j in range(3)]
+    for y, r, a in ((4.3, .52, .3), (5.7, .40, 2.6), (6.9, .32, 4.4)):
+        c, s = math.cos(a), math.sin(a); Q = lambda p: (p[0]*c+p[2]*s, p[1]+y, -p[0]*s+p[2]*c); N = 10; A = [i/N*2*math.pi for i in range(N+1)]; F = lambda t, z: Q((math.sin(t)*r, math.cos(t)*r, z))
+        for i in range(N): m.quad(F(A[i], .25), F(A[i], .55), F(A[i+1], .55), F(A[i+1], .25), I, STEEL)
+        for i in range(0, N, 2): m.quad(Q((0, 0, .55)), F(A[i+2], .55), F(A[i+1], .55), F(A[i], .55), I, (.50, .53, .54)); m.quad(Q((0, 0, .25)), F(A[i], .25), F(A[i+1], .25), F(A[i+2], .25), I, BLACK)
+    m.box(-.03, .4, .32, .03, 3.6, .35, GLOW, (.6, .6, .6)); m.cyl(0, 8.4, 0, .07, 8.62, .07, 5, GLOW, (1, .10, .06))
+
 # ---------------------------------------------------------------- light versions for the distance
 @prop
 def m_lantern_(m): m.cyl(0, -.32, 0, .18, 0, .31, 5, GLOWP, cap='', uv=True); m.cyl(0, 0, 0, .31, .32, .18, 5, GLOWP, cap='', uv=True)
@@ -384,8 +440,8 @@ def m_chiller_(m): m.box(-.5, 0, -.5, .5, 1, .5, T['metal'], (.56, .60, .60), 0,
 def m_vending_(m): m.box(-.55, 0, 0, .55, 2.0, .80, T['metal'], (.50, .62, .64), 0, 'bd'); m.rect(-.46, .82, .30, 1.86, .81, GLOW, (.13, .14, .14))
 @prop
 def m_bulkhead_(m): m.cyl(0, -.06, .12, .09, .10, .09, 4, GLOW, cap='')
-FAR = {k: k for k in ('board', 'blade', 'tram', 'mastlamp', 'worklamp', 'arch', 'span', 'lattice', 'barge', 'cabin', 'crate', 'skylight', 'dial', 'kite', 'glasshouse', 'herons')}
-FAR.update({k: k+'_' for k in ('lantern', 'lamppost', 'awning', 'tank', 'antenna', 'treebed', 'stall', 'chiller', 'vending', 'bulkhead')}); FAR['stringlamp'] = 'bulkhead_'; FAR['duct'] = 'chiller_'
+FAR = {k: k for k in ('board', 'blade', 'tram', 'mastlamp', 'worklamp', 'arch', 'span', 'lattice', 'barge', 'cabin', 'crate', 'skylight', 'dial', 'kite', 'glasshouse', 'herons', 'strip', 'vstrip', 'pylon', 'ticker', 'dronepad')}
+FAR.update({k: k+'_' for k in ('lantern', 'lamppost', 'awning', 'tank', 'antenna', 'treebed', 'stall', 'chiller', 'vending', 'bulkhead')}); FAR['stringlamp'] = 'bulkhead_'; FAR['duct'] = 'chiller_'; FAR['datamast'] = 'antenna_'; FAR['bundle'] = 'cable'
 
 def occlusion(V, F, wall):
     """how open each vertex is, by casting rays against the module itself"""
@@ -397,7 +453,7 @@ def occlusion(V, F, wall):
         if wall: hit |= (d[:, 2] < -.05) & (o[2] > 0) & (o[2]/np.maximum(-d[:, 2], 1e-6) < 1.6)
         out[i] = (w*~hit).sum()/w.sum()
     return out
-SIZES = dict(tank=(2.7, 4.1, 2.7), chiller=(1.5, 1.15, 1), planter=(3, .55, .9), crate=(1, 1, 1), barrel=(.7, 1, .7), arch=(4.6, 5, 1.2), span=(26, 3, 10), board=(3, .8, .24), blade=(.24, 5, 1.4), railing=(2.8, 1, 1.25), awning=(3, 1, 1.7), laundry=(4.4, 2.1, 1), treebed=(3.6, .8, 3.6), mastlamp=(2.2, 2.6, 2.2), lattice=(4.4, 11.4, 4.4), skylight=(2.8, .5, 2), cabin=(1.9, 1.5, 2.8), duct=(6, .8, .9), dial=(6.4, 6.4, .5), glasshouse=(4, 2.6, 3))
+SIZES = dict(tank=(2.7, 4.1, 2.7), chiller=(1.5, 1.15, 1), planter=(3, .55, .9), crate=(1, 1, 1), barrel=(.7, 1, .7), arch=(4.6, 5, 1.2), span=(26, 3, 10), board=(3, .8, .24), blade=(.24, 5, 1.4), railing=(2.8, 1, 1.25), awning=(3, 1, 1.7), laundry=(4.4, 2.1, 1), treebed=(3.6, .8, 3.6), mastlamp=(2.2, 2.6, 2.2), lattice=(4.4, 11.4, 4.4), skylight=(2.8, .5, 2), cabin=(1.9, 1.5, 2.8), duct=(6, .8, .9), dial=(6.4, 6.4, .5), glasshouse=(4, 2.6, 3), strip=(10, 1, 1), vstrip=(1, 14, 1), bundle=(9, 1, 1), riser=(1, 14, 1), ticker=(3.6, .45, .14))
 def library():
     out = {}
     for kind, D in (('panel', PANELS), ('prop', PROPS)):

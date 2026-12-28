@@ -6,11 +6,19 @@ export const LAMP = { state: 0, eye: 1, beacon: 2, joint: 3, hold: 4, belly: 5, 
 export const MOVES = {
   warden_gust: { by: ['warden'], windup: .95, swing: .32, active: .30, recover: .55, reach: 8.5, arc: .50, range: [2.5, 7.5], step: 0, damage: 5, push: 12, lift: 3.2, stun: .5, kind: 'heavy', parry: 'no' },
   warden_grab: { by: ['warden'], windup: .90, swing: .36, active: .10, recover: .80, reach: 1.75, arc: 3.2, range: [2.5, 10], step: 9, damage: 5, push: 1, lift: 0, stun: .35, kind: 'light', parry: 'yes' },
+  mule_stamp: { by: ['mule'], windup: 1.05, swing: .30, active: .08, recover: .95, reach: 5.2, arc: 3.2, range: [0, 5], step: 0, damage: 18, push: 8, lift: 4, stun: .9, kind: 'heavy', parry: 'no', hop: true },
+  mule_charge: { by: ['mule'], windup: 1.15, swing: .30, active: 1.7, recover: .7, reach: 1.55, arc: 1.2, range: [6, 19], step: 0, damage: 24, push: 13, lift: 4.4, stun: 1, kind: 'heavy', parry: 'no' },
+  mule_shove: { by: ['mule'], windup: .74, swing: .28, active: .10, recover: .55, reach: 2.5, arc: 1.0, range: [0, 3.2], step: 1.2, damage: 12, push: 9, lift: 2.8, stun: .7, kind: 'heavy', parry: 'yes' },
 };
 export const TUNE = {
+  mule: { hp: 210, plate: 34, thick: .14, bare: 1.25, open: 1.7, walk: 2.3, stalk: 3.4, turn: 1.7, charge: 14.5, run: 21, range: 24, angle: .30, rest: [.9, 1.8], dazed: 3.8, parried: [2.2, 3.2], patience: 2.0, stays: 90 },
   warden: { hp: 92, cruise: 4.2, chase: 10.5, accel: 13, high: 5.6, hunt: 4.1, range: 27, angle: .23, keep: 6.2, rest: [1.5, 2.6], first: 1.3, reel: [2.3, 3.5], carry: 3.4, carryV: 8, presses: 5, ride: 5.2, rideV: 12.5, throwV: 25, blast: 3.6, stays: 50 },
 };
 export const WORDS = {
+  mule: {
+    roam: ['Water and blankets. Water and blankets.', 'Please keep to the left of the carrier.', 'Next stop, Tenfold. Next stop, Tenfold.'], look: ['Is somebody in the road?', 'Please step where I can see you.'], hunt: ['The way is blocked. Clearing the way.', 'Obstacle. One.'],
+    charge: ['Coming through. Coming through.', 'Mind yourselves, please.'], stamp: ['Checking the ground.', 'Please keep clear of the legs.'], open: ['Cover lost. Joints exposed.', 'Service needed. Service needed.'], back: ['One seated. Please hold the rail.'], lost: ['Way is clear. Thank you.'],
+    end: ['Load delivered. Step up, please, there is room.', 'This is my stop. Blankets are on the left.'] },
   warden: {
     roam: ['This is a Meridian rescue unit. Please show a light.', 'If you can hear me, knock three times.', 'This building is not safe. I can take two.'],
     look: ['Is someone there?', 'I heard you. Please wave.', 'Hold still. I am coming to look.'], hunt: ['Found you. Stay where you are.', 'One person. Awake. Moving.', 'Do not be frightened. I can see you now.'],

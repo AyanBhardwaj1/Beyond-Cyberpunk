@@ -35,7 +35,7 @@ export function createStory(W) {
   function ring() { const m = nextUp(); if (!m) { rest = 1e9; return; } call = m; if (m.call && save.seen < MISSIONS.indexOf(m)+1) { X.radio.say(m.call); save.seen = MISSIONS.indexOf(m)+1; write(); } W.emit('objective', { text: m.go ?? m.place, state: 'start', p: m.p, id: 'call' }); X.tell('call', { name: m.name, p: m.p }); X.changed(); }
   let away = 0;
   function roam(dt) {
-    if (call) { const d = Math.hypot(call.p[0]-H.p[0], (call.p[1]-H.p[1])*.7, call.p[2]-H.p[2]); if (d < (call.r ?? 14) && H.hp > 0 && !events.on && W.ai.eyes.k < .99) { run.start(call, 0, false); return; } away += dt; if (away > 75 && d > 60 && !events.on) { away = 0; W.ui?.hud?.recall?.(8); } }
+    if (call) { const d = Math.hypot(call.p[0]-H.p[0], (call.p[1]-H.p[1])*.7, call.p[2]-H.p[2]); if (d < (call.r ?? 14) && H.hp > 0 && !events.on && !W.world?.busy && W.ai.eyes.k < .99) { run.start(call, 0, false); return; } away += dt; if (away > 75 && d > 60 && !events.on) { away = 0; W.ui?.hud?.recall?.(8); } }
     else if (!X.radio.busy && !events.on && (rest -= dt) < 0) { away = 0; ring(); }
     events.update(dt, call);
   }

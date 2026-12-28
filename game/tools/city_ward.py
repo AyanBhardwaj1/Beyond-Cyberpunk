@@ -31,6 +31,19 @@ TINTS_OLD = [(.86, .74, .60), (.72, .62, .54), (.60, .66, .64), (.80, .58, .46),
 TINTS_NEW = [(.50, .57, .61), (.44, .48, .54), (.58, .56, .54), (.38, .46, .50), (.62, .60, .58)]
 
 
+# one strong colour per street: a sign takes the colour of the street it faces
+JADE = (.24, 1.0, .58); ICE = (.66, .86, 1.0)
+STREETS = [('x', 19, -999, 999, CORAL), ('x', -19, -999, 999, CYAN), ('x', 85, -999, 70, AMBER), ('x', 71, 70, 999, AMBER), ('x', 146, -999, 70, JADE), ('x', 132, 70, 999, JADE), ('x', -77, -999, 70, CORAL), ('x', -85, 70, 999, CORAL), ('x', -144, -999, 70, AMBER), ('x', -136, 70, 999, AMBER),
+           ('z', -159, 0, 0, CYAN), ('z', -99, 0, 0, AMBER), ('z', -51, 0, 0, CYAN), ('z', 8, 0, 0, JADE), ('z', 66, 0, 0, CORAL), ('z', 131, 0, 0, CYAN)]
+def hue(x, z):
+    best = (1e9, CORAL)
+    for a, c, lo, hi, col in STREETS:
+        if a == 'x' and not lo <= z < hi: continue
+        best = min(best, (abs((x if a == 'x' else z)-c), col))
+    return best[1]
+KEEP = [(-100, 31), (-100, 41), (-109, 36), (-112, 44), (-121, 31), (-121, 42), (-18, -108), (-19, -118), (-19, -99), (-20, -89), (-21, -80), (-51, 99), (-51, 84), (-53, 90), (-55, 100), (-57, 27), (-60, 50), (-60, 91), (-92, 44), (-96, 19), (106, -86), (112, -86), (20, -152), (20, -178), (20, -196), (34, -132), (36, -113), (57, -121),
+        (60, -119), (60, -134), (62, -138), (70, 104), (71, 102), (80, -113), (80, 100), (84, -54), (84, 100), (84, 80), (84, -10), (84, -44), (84, 28), (84, 2), (84, 62), (86, -86), (88, 74), (96, -4)]      # places the missions use
+
 def build():
     w = Ward(); r = w.r; block_of = {}
     pick = lambda a: a[r.randrange(len(a))]
@@ -160,7 +173,8 @@ def build():
     # ------------------------------------------------------------------ buildings
     def sign(f, x, y, z, sw, sh, color, bl, art, proj=0, gain=None, thick=.24):
         """a flat sign on a wall (proj 0) or a blade standing out from it"""
-        big = sw*sh
+        big = sw*sh; q = f.at(x, 0, z+3.5)
+        if (gain or 0) < 40 and math.sin(q[0]*12.9898+q[2]*78.233)*43758.5453 % 1 > .14: color = hue(q[0], q[2])
         if proj: b = w.obox(f, x-thick/2, y, z+.18, x+thick/2, y+sh, z+.18+sw, 'sign', bl, None); p = f.at(x, y+sh/2, z+sw+.75); n = f.dir(0, 1); size = (.2, sh*.42, sw*.4)
         else: b = w.obox(f, x-sw/2, y, z, x+sw/2, y+sh, z+thick, 'sign', bl, None); p = f.at(x, y+sh/2, z+thick+.55); n = f.dir(0, 1); size = (sw*.42, sh*.4, .1)
         l = w.lamp(p, color, 12+min(14, big*.75), gain or 9+min(34, big*2.0), 'sign', bl, n, size); l['yaw'] = f.a; b['lamp'] = l['id']
@@ -480,6 +494,82 @@ def build():
         f = Frame(x, WATER, z, a); bl = near(x, z); w.obox(f, -1.7, -.3, -5.2, 1.7, .75, 5.2, 'crate', bl, None); w.prop('barge', f, bl); l = w.lamp(f.at(0, 2.3, -3.6), pick([AMBER, WARM, CORAL]), 13, 12, 'lantern', bl); w.prop('lantern', f.sub(0, 2.3, -3.6), bl, tint=l['color'], lamp=l)
         w.obox(f, -.95, .75, 1.2, .95, 2.3, 4.0, 'crate', bl, None); w.prop('cabin', f.sub(0, .75, 2.6), bl, (1.9, 1.55, 2.8)); w.obox(f, -.05, .75, -3.65, .05, 2.7, -3.55, 'post', bl, None); w.prop('mastpole', f.sub(0, .75, -3.6), bl, (.6, 1.95, .6))
 
+    # ------------------------------------------------------------------ the future, bolted onto the old brick. Its own dice, so nothing above moves
+    import random; d = random.Random(2079); seed = lambda: d.randrange(256); far2 = lambda l, p, m: all(math.hypot(p[0]-q[0], p[2]-q[2]) > m for q in l); keep = lambda x, z, m=3.4: all(math.hypot(x-a, z-b) > m for a, b in KEEP); dim = lambda c, k: tuple(v*k for v in c); count = {}
+    def note(k): count[k] = count.get(k, 0)+1
+    # Meridian pylons, in the middle of yards, courts, squares and landings
+    pyl = []
+    def pylon(x, z, y, a, reach=5):
+        for q in range(36):
+            t = q*2.4; X, Z = x+math.cos(t)*reach*math.sqrt(q/36), z+math.sin(t)*reach*math.sqrt(q/36); level = lambda i, j: (w.top(X+i, Z+j, y+.3) or (-99,))[0]
+            if not keep(X, Z) or w.ground(X, Z, y) is None or not w.free(X, y+.05, Z, 1.7, 2.4) or not w.free(X, y+3, Z, .9, 12) or any(abs(level(i*1.2, j)-y) > .06 for i in (-1, 1) for j in (-1, 1)): continue
+            f = Frame(X, y, Z, a); bl = near(X, Z); w.obox(f, -1.0, 0, -.72, 1.0, .62, .72, 'post', bl, None); w.obox(f, -.55, .62, -.26, .58, 8.2, .26, 'post', bl, None); w.obox(f, -.05, 8.2, -.14, .72, 14.9, .14, 'post', bl, None)
+            l = w.lamp(f.at(.4, 6.5, 1.0), ICE, 17, 26, 'sign', bl, f.dir(0, 1), (.2, 5.5, .1)); w.prop('pylon', f, bl, (1, 1, 1), dim(ICE, .62), l, seed()); w.perches.append((f.at(.45, 14.9, 0), bl)); pyl.append((X, y, Z)); note('pylon'); return True
+        return False
+    for b in list(w.blocks):
+        if 'court' in b: pylon(b['court'][0]-4.2, b['court'][1]-3.6, b['y'], .5+d.random())
+    for p, _, k in list(w.encounters):
+        if k == 'yard': pylon(p[0]-5.4, p[2]-4.2, p[1], d.random()*6.28)
+    for x, z, y in ((20.5, -96, LOW), (-20.5, -172, LOW), (-20.5, -6, MID), (20.5, 46, MID), (-20.5, 118, HIGH), (20.5, 132, HIGH), (52, -128, LOW), (85, -160, LOW), (-77, -114, LOW), (146, -100, LOW), (-144, 8, MID), (120, 66, MID), (-40, 131, HIGH), (71, 150, HIGH), (150, 131, HIGH)):
+        if far2(pyl, (x, 0, z), 24): pylon(x, z, y, d.random()*6.28)
+    # light strips under eaves and down corners, on the side that faces a street
+    eaves = []
+    for f, hw, hd, tiers, y, bl, style, roof in stacks:
+        if roof == 'crown' or y < 8: continue
+        for q in outward(f)[:2 if style in ('slab', 'glass') else 1]:
+            hh = sum(n for _, n in tiers)*FH+GH-FH; ins = tiers[-1][0]; fw, fd = (hw-ins, hd-ins) if q % 2 == 0 else (hd-ins, hw-ins); g = f.sub(0, 0, 0, q*PI/2); top, z = (hh-.17, fd+.50) if roof == 'tiles' else (hh-.45, fd+.28); e = g.at(0, 0, fd+5); col = hue(e[0], e[2])
+            if top < 6 or not clear(g, -fw+.3, fw-.3, top-.35, top-.07, z+.16, z+1.2) or not far2(eaves, g.at(0, 0, fd), 9): continue
+            l = w.lamp(g.at(0, top-.5, fd+.85), col, 11+min(6, fw*.5), 13+fw*1.6, 'sign', bl, (0, -1, 0), (fw*.8, .05, .05)); l['yaw'] = g.a; w.prop('strip', g.sub(0, top, z), bl, (fw*2-.5, 1, 1), dim(col, .66), l, seed()); eaves.append(g.at(0, 0, fd)); note('eave strip')
+            if style in ('slab', 'glass', 'mid') and len(tiers) > 1 and tiers[1][1] > 3 and d.random() < .62:
+                i1 = tiers[1][0]; a1, b1 = (hw-i1, hd-i1) if q % 2 == 0 else (hd-i1, hw-i1); y0 = tiers[0][1]*FH+GH-FH+1.0; h1 = min(46, tiers[1][1]*FH-1.8); sx = 1 if d.random() < .5 else -1
+                if all((w.inside(g.at(sx*(a1-.35), y0+h1*j/16, b1+.3)) or dict(kind='ledge'))['kind'] == 'ledge' for j in range(17)): l = w.lamp(g.at(sx*(a1-.35), y0+h1/2, b1+.9), col, 13, 16+h1*.7, 'sign', bl, g.dir(0, 1), (.05, h1*.42, .05)); w.prop('vstrip', g.sub(sx*(a1-.35), y0, b1+.01), bl, (1, h1, 1), dim(col, .66), l, seed()); note('corner strip')
+    # cable bundles over the streets, and what they feed down the walls
+    for x, z, y, ax in [(x, z, y, 'x') for x, zs, y in ((85, (-193, -141, -71), LOW), (-77, (-183, -131, -62), LOW), (85, (-34, -15, 25, 46), MID), (-77, (-25, -6, 35), MID), (71, (89, 110, 160, 184), HIGH), (-85, (99, 148, 172), HIGH), (146, (-182, -132), LOW), (-144, (-160, -35), LOW), (146, (-19, 36), MID), (132, (100, 161), HIGH), (-136, (100, 160), HIGH)) for z in zs]+[(x, z, y, 'z') for z, y in ((-159, LOW), (8, MID), (131, HIGH)) for x in (43, 57, 107, 121, 168, 184, -43, -56, -99, -114, -165, -182)]:
+        yy = y+9.6+d.random()*5; q = span(x, z, yy, ax)
+        if not q or sum(q) < 4.5: continue
+        a, b = q; L = a+b; mid = (b-a)/2; bl = near(x, z); fx = Frame(x+(mid if ax == 'x' else 0), yy, z+(mid if ax == 'z' else 0), 0 if ax == 'x' else PI/2)
+        if any(w.inside(fx.at(L*(i/12-.5), h, 0), .15) for i in range(1, 12) for h in (.1, -.35, -.7)): continue
+        w.obox(fx, -L/2, -.14, -.14, L/2, .06, .14, 'rail', bl, None); w.prop('bundle', fx, bl, (L, 1, 1), seed=seed()); note('bundle')
+    ticks = []
+    for q in w.facades:
+        if not q['ground'] or not q['side']: continue
+        g, fw, bl, h = q['f'], q['w'], q['block'], q['h']
+        if h > 9 and d.random() < .26: x = (1 if d.random() < .5 else -1)*(fw/2-.78); hh = min(h-.6, 30); clear(g, x-.3, x+.3, 4.7, hh, .10, .3) and (w.prop('riser', g.sub(x, 4.4, .02), bl, (1, hh-4.4, 1), seed=seed()), note('riser'))
+        if q.get('open', 0) < 6 or fw < 5: continue
+        at = g.at(0, 0, 3); col = hue(at[0], at[2])
+        if d.random() < .42 and far2(ticks, at, 17):                               # running text over the shutters
+            for x in (0, fw*.22, -fw*.22):
+                W2 = min(3.9, fw-1.4); y0 = 3.86
+                if clear(g, x-W2/2, x+W2/2, y0, y0+W2/8, .10, .5): l = w.lamp(g.at(x, y0+.2, .75), col, 8, 7, 'sign', bl, g.dir(0, 1), (W2*.4, .1, .05)); w.obox(g, x-W2/2, y0, 0, x+W2/2, y0+W2/8, .14, 'sign', bl, None); w.prop('ticker', g.sub(x, y0, 0), bl, (W2, W2/8, .14), dim(col, .9), l, seed(), art=d.randrange(24)); ticks.append(at); note('ticker'); break
+        elif h > 15 and d.random() < .5 and far2(ticks, at, 26):                   # a long one between the floors
+            W2 = min(13, fw-1.6); y0 = GH+FH*(2 if h < 22 else 3)-.75
+            if W2 > 6 and clear(g, -W2/2, W2/2, y0, y0+W2/8, .10, .7): l = w.lamp(g.at(0, y0+.7, 1.2), col, 15, 24, 'sign', bl, g.dir(0, 1), (W2*.42, .5, .05)); w.obox(g, -W2/2, y0, 0, W2/2, y0+W2/8, .24, 'sign', bl, None); w.prop('ticker', g.sub(0, y0, 0), bl, (W2, W2/8, .24), dim(col, .9), l, seed(), art=d.randrange(24)); ticks.append(at); note('long ticker')
+    # charging posts at the kerb, pumps on the quays, pads for drones, masts on the high roofs
+    posts = []
+    for x, z, y in [(s*22.2, z, LOW) for s in (-1, 1) for z in range(-190, -60, 26)]+[(s*22.2, z, MID) for s in (-1, 1) for z in range(-30, 64, 27)]+[(s*22.2, z, HIGH) for s in (-1, 1) for z in range(90, 148, 27)]+[(s*x, z, y) for s in (-1, 1) for x in range(44, 200, 31) for z, y in ((-162, LOW), (-84.4, LOW), (5, MID), (128.6, HIGH))]:
+        if keep(x, z, 2.2) and far2(posts, (x, 0, z), 15) and w.free(x, y+.05, z, .75, 2) and w.ground(x, z, y) is not None: f = Frame(x, y, z, (PI/2 if x < 0 else -PI/2) if abs(x) < 25 else PI*(d.random() < .5)); bl = near(x, z); col = hue(x, z); w.obox(f, -.22, 0, -.12, .22, 1.6, .12, 'post', bl, None); l = w.lamp(f.at(0, 1.1, .7), col, 6, 4, 'sign', bl, f.dir(0, 1), (.1, .4, .05)); w.prop('charger', f, bl, tint=dim(col, .8), lamp=l, seed=seed()); posts.append((x, y, z)); note('charger')
+    for s in (-1, 1):
+        for z, y in ((-186, LOW), (-134, LOW), (-68, LOW), (-24, MID), (38, MID), (110, HIGH)):
+            f = Frame(s*14.9, y, z, s*PI/2)
+            if keep(s*14.9, z, 2.5) and w.free(s*14.9, y+.05, z, 1.15, 1.7) and w.ground(s*14.9, z, y) is not None: bl = near(s*14, z); w.obox(f, -.85, 0, -.5, .85, 1.25, .5, 'crate', bl, None); l = w.lamp(f.at(.34, .8, .8), AMBER, 5, 4, 'sign', bl, f.dir(0, 1), (.2, .1, .05)); w.prop('pump', f, bl, tint=dim(AMBER, .8), lamp=l, seed=seed()); note('pump')
+    pads, masts = [], []
+    for f, hw, hd, tiers, y, bl, style, roof in stacks:
+        if roof != 'flat': continue
+        a, b = hw-tiers[-1][0], hd-tiers[-1][0]; k = [(sx, sz) for sx in (-1, 1) for sz in (-1, 1)]; d.shuffle(k)
+        if y > 24 and min(a, b) > 3 and far2(masts, f.at(0, 0, 0), 34):
+            for sx, sz in k:
+                g = f.sub(sx*(a-1.5), y, sz*(b-1.5), d.random()*6.28)
+                if w.free(*g.at(0, .05, 0), .7, 8): e = g.at(0, 0, 0); w.obox(g, -.30, 0, -.30, .30, 4.2, .30, 'post', bl, None); w.obox(g, -.17, 4.2, -.17, .17, 8.5, .17, 'post', bl, None); l = w.lamp(g.at(0, 2, .9), hue(e[0], e[2]), 8, 7, 'sign', bl, g.dir(0, 1), (.05, 1.4, .05)); w.prop('datamast', g, bl, tint=dim(l['color'], .7), lamp=l, seed=seed()); w.perches.append((g.at(0, 8.5, 0), bl)); masts.append(e); note('data mast'); break
+        if 7 < y < 70 and far2(pads, f.at(0, 0, 0), 17):
+            for sx, sz in k:
+                g = f.sub(sx*(a+.75), y+.74, sz*(b-1.4), sx*PI/2)
+                if clear(g, -.6, .6, .08, .9, -.5, .6):
+                    e = g.at(0, 0, 2); c = hue(e[0], e[2]); l = w.lamp(g.at(0, .55, .5), c, 5, 3, 'sign', bl, (0, 1, 0), (.3, .05, .3)); w.obox(g, -.5, 0, -.5, .5, .07, .5, 'ledge', bl, None); w.prop('dronepad', g, bl, tint=dim(c, .9), lamp=l, seed=seed()); pads.append(e); note('pad')
+                    if d.random() < .6: w.prop('drone', g, bl, tint=dim(c, .9), lamp=l, seed=seed()); w.obox(g, -.42, .07, -.42, .42, .32, .42, 'crate', bl, None); note('drone')
+                    else: w.perches.append((g.at(0, .07, 0), bl))
+                    break
+    print('grafted:', count)
+
     # ------------------------------------------------------------------ places for people: perches, patrols, encounters
     w.solids = [b for b in w.solids if not b.get('off')]; w.grid = {}
     for i, b in enumerate(w.solids):
@@ -527,6 +617,13 @@ def build():
         p = stand(x, z, y); p and w.encounters.append((p, near(x, z), k))
     roofs = [b for b in w.solids if b.get('facade') and 9 < b['c'][1]+b['h'][1] < 46 and min(b['h'][0], b['h'][2]) > 6]; r.shuffle(roofs)
     for b in roofs[:26]: p = stand(b['c'][0], b['c'][2], b['c'][1]+b['h'][1]); p and abs(p[1]-b['c'][1]-b['h'][1]) < .1 and w.encounters.append((p, b['block'], 'roof'))
+    def roomy(x, y, z, q=.62): return w.free(x, y, z) and not any(w.inside((x+math.cos(a*PI/6)*q*k, y+h, z+math.sin(a*PI/6)*q*k)) for a in range(12) for k in (.5, 1) for h in (.12, .3, .5))
+    for i, (p, bl, k) in enumerate(w.encounters):                                  # step aside from low things like skylights and planters
+        if roomy(*p): continue
+        for n in range(1, 90):
+            x, z = p[0]+math.cos(n*2.4)*n**.5*.32, p[2]+math.sin(n*2.4)*n**.5*.32; t = w.top(x, z, p[1]+.3)
+            if t is not None and abs((t[0] if isinstance(t, tuple) else t)-p[1]) < .05 and roomy(x, p[1], z): w.encounters[i] = ((x, p[1], z), bl, k); break
+        else: print('encounter', i, 'has no room', p)
     w.spawn = dict(p=(21.3, 0.0, -152.0), yaw=-.06); w.bounds = (-205, -205, 205, 205)
     return w
 

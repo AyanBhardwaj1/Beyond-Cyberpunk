@@ -36,6 +36,14 @@ sodium amber, coral and cyan signage, wet stone, warm windows. Not black and red
 **Opposition.** *The Choir* (a gang who share one nervous system and attack on a beat),
 *Palisade* (an engineer who rearranges buildings), *Ledger* (repossesses people's implants).
 
+## Style: the night after tomorrow
+The user wants the feeling of late-nineties animated future noir: a young hero in a sleek dark suit, a city that has grown too tall, a dry older voice in his ear, driving electronic music. We reach it with our own shapes, never with somebody else's.
+- **Two cities on top of each other.** Below: Lantern Ward, old brick, wet stone, warm lamps, market noise. Above: the Meridian heights, built over it without asking: black glass and pale stone slabs that go up into the cloud, long vertical light strips, roads in the air, giant slow advertisements, landing decks. The higher, the colder, cleaner and emptier.
+- **Big simple shapes, hard light.** Strong silhouettes, long diagonals, deep blacks, one saturated colour per picture next to near-monochrome. Searchlights, haze between layers, rim light on the hero.
+- **Technology with a job.** Everything folds, slides or lights up for a reason. Thin bright lines on dark bodies.
+- **Sound:** heavy drums, distorted bass, cold pads, the rig's hum in key with the music.
+- Never: bat shapes or emblems, a red and black hero, clowns, names, places, vehicles, villains or music from an existing series.
+
 ## Order of work
 1. One district, **Lantern Ward**: movement, combat, stealth and visuals to a finished standard.
 2. The wider city, then story and quests.

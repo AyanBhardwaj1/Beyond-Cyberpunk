@@ -11,6 +11,8 @@ float fogLay(float y){return y<0.?y:30.*(1.-exp(-y/30.));}
 float fogClear(vec3 p){float d=distance(p,eye),y=p.y-eye.y,l=abs(y)>.5?(fogLay(p.y)-fogLay(eye.y))/y:exp(-max(eye.y,0.)/30.);return exp(-d*fogDen*(.26+.74*l));}
 vec3 fogged(vec3 c,vec3 p){return mix(fogTint(normalize(p-eye)),c,fogClear(p));}
 `;
+// Where a direction lies in the painted sky: compass bearing across, height above the horizon upwards, with more room near the horizon
+export const PANO = `vec2 pano(vec3 d){return vec2(atan(d.x,d.z)*.15915494,clamp(pow(asin(clamp(d.y,0.,1.))*.63662,.62),.004,.996));}`;
 // Value noise in 3D from one filtered read of the grain map
 export const N3 = `uniform highp sampler2D grain;float n3(vec3 x){vec3 p=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 r=textureLod(grain,((p.xy+vec2(37.,17.)*p.z)+f.xy+.5)/256.,0.).rg;return mix(r.x,r.y,f.z);}`;
 export function createAir(W) {

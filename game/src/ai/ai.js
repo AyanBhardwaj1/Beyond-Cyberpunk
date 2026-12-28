@@ -5,7 +5,8 @@
 //   W.ai.waves[]    feelings running through the Choir { on, p, t, kind, reach }, speed in W.ai.waveSpeed, for effects and sound
 //   actor.scripted = true   hands off: no thinking, no senses, no place in the ring, never sleeps. Walking (actor.m), clips (actor.n.doing), head, lights and flinches still run. Set it to false to give the actor back
 //   W.ai.spawn(figure, p, { yaw, group, type }): a figure not in tune.js gets a blade's numbers, changed by type { r, h, hp, walk, wary, run, ring .. }.   W.beat.hold = bpm sets the tempo from outside, 0 gives it back
-//   W.ai.room(n)    is there room for n more people (the ward holds 28, sleeping ones included)
+//   W.ai.room(n)    is there room for n more people (the ward holds 24 of mine, sleeping ones included; the Choir has 18 places of its own, so a full street never keeps an encounter asleep)
+//   W.ai.civs.most = 0 stops my own passers-by, .adopt(actor, from) gives me a civilian to run (from: scared of that point), .release(actor) gives one back
 //   W.ai.eyes       { k 0..1 how close anybody is to seeing the hero, actor, exposure }     W.ai.rescue { left, total, p, reach } or null
 //   W.ai.encounters [{ id, p, name, state: wait|set|done }]     events added to ENGINE.md: encounter {id, state, p}, rescued {actor}, taken {actor}
 //   W.beat          { bpm, phase, count, broken (seconds the Choir is out of step), heat 0..1, pulse, in(n) }
@@ -33,7 +34,7 @@ export function createAI(W) {
     const last = said.get(key) ?? -1; let i = Math.floor(rand()*L.length); if (i === last) i = (i+1)%L.length; said.set(key, i); voice.prio = prio; voice.reply = null; const l = L[i]; if (Array.isArray(l)) { speak(a, l[0]); if (partner) { voice.reply = partner; voice.replyT = voice.next+.35; voice.text = l[1]; } } else speak(a, l); return true;
   };
 
-  X.walk = createWalk(W, nav, rand); X.nerve = createNerve(W); X.senses = createSenses(W); const { walk, nerve, senses } = X; const brain = X.brain = createBrain(X), ring = createRing(X), anim = X.anim = createAnimate(X); X.spawn = spawn; X.remove = remove; X.room = n => everyone.length+n <= FULL; X.drop = g => { const i = brain.groups.indexOf(g); if (i >= 0) brain.groups.splice(i, 1); }; const civs = X.civs = createCivs(X), enc = X.enc = createEncounters(X);
+  X.walk = createWalk(W, nav, rand); X.nerve = createNerve(W); X.senses = createSenses(W); const { walk, nerve, senses } = X; const brain = X.brain = createBrain(X), ring = createRing(X), anim = X.anim = createAnimate(X); X.spawn = spawn; X.remove = remove; X.room = n => everyone.length+n <= FULL; X.places = n => choir.length+n <= 18; X.drop = g => { const i = brain.groups.indexOf(g); if (i >= 0) brain.groups.splice(i, 1); }; const civs = X.civs = createCivs(X), enc = X.enc = createEncounters(X);
 
   function spawn(figure, p, opt = {}) {
     const t = TYPE[figure] ??= { ...TYPE.choir_blade, bare: true, ...opt.type }, civ = figure === 'civilian', names = NAMES[figure] ?? NAMES.civilian; nav.need(p); const a = { id: figure+(++serial), team: civ ? 'civ' : 'choir', figure, p: [p[0], p[1]+.03, p[2]], v: [0, 0, 0], yaw: opt.yaw ?? 0, r: t.r, h: t.h, hp: t.hp, maxHp: t.hp, grounded: true, wall: null, hidden: false, asleep: false, flash: 0, seams: 1, seams0: 1, state: '', stun: 0, dead: false, alert: 0, mode: 'calm', group: null, channel: null, blind: 0, act: null, hurtAt: 0, voice: names[serial%names.length] };

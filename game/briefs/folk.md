@@ -1,0 +1,8 @@
+# The people of the ward. No desk (listed under Sol)
+You own `src/folk/**`, `tools/folk_*.py`, `assets/folk/**`, `test/scenarios/folk.js`. Your lead is Sol (`a5cb6183a102c83a1`), who owns the walking grid and `src/ai/civ.js`: agree with Sol who controls a person at any moment. The far crowds under umbrellas belong to the city life builder (`a0100978fe659874f`), the civilian models to the character artist (`ad0eeea1e3dbba12e`).
+Goal: a ward full of people who have something to do. The user asked for many more of them.
+1. **Many, and different:** 40 to 60 in view on a busy street, hundreds in the ward. At least fourteen looks from shared bodies: age, build, skin, hair, coats, hats, umbrellas, bags, work clothes, a wheelchair, children with a parent. Far ones cheap and instanced, near ones full figures, no visible switch.
+2. **Lives:** vendors who serve, cooks, sweepers, lamp fitters on ladders, couriers, card players, a busker, dancers under an awning, people who queue, sleep, argue, film, wait for the tram. Groups that talk and turn to each other. Places and times made from what the street offers.
+3. **They notice him:** look up when he passes over, step back when he lands, point, cheer, film, run from a fight, come back afterwards, light torches in a blackout, thank him later by name if he helped them.
+4. **You can talk to them (E):** short lines in our writer's tone (`a5995e40accaf819c`), about the weather, Tenfold, prices, him, what just happened in the ward. Twelve of them have names, a place and a small thread of three or four talks, some lead to a favour in `src/world`.
+Budget: 2 ms of script, 200k triangles, 12 draw calls with the street full. Ship the busy market street first.

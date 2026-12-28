@@ -8,8 +8,8 @@ export function createEvents(W, X) {
   const line = (key, all) => { const u = used[key] ??= []; if (u.length >= all.length) u.length = 0; const left = all.map((_, i) => i).filter(i => !u.includes(i)), i = pick(left); u.push(i); return all[i]; };      // every variant once before one comes back
   const track = a => { mine.push(a); return a; }, on = (n, f) => off.push(W.on(n, f)), show = (name, p) => { mark.name = name; mark.p = p; X.changed(); };
   // ---- places
-  const street = (r0, r1, from = H.p) => { stops ??= W.city.points.patrols.flat(); for (let k = 0; k < 26; k++) { const p = pick(stops), d = flat(p, from); if (d < r0 || d > r1 || p[1] > 16 || (d < 48 && !W.ai.civs.hidden(p))) continue; W.ai.nav.need(p); const n = W.ai.nav.node(p, 4, 2.5); if (n >= 0 && W.ai.nav.open(n) >= 6) return W.ai.nav.pos(n); } return null; };
-  const beside = (p, r0, r1) => { const n = W.ai.nav.around(p, r0, r1, rand, W.ai.nav.node(p, 3, 2)); return n >= 0 ? W.ai.nav.pos(n) : [...p]; };
+  const street = (r0, r1, from = H.p) => { stops ??= W.city.points.patrols.flat(); for (let k = 0; k < 26; k++) { const p = pick(stops), d = flat(p, from); if (d < r0 || d > r1 || p[1] > 16 || (d < 48 && !W.ai.civs.hidden(p))) continue; W.ai.nav.need(p); const n = W.ai.nav.node(p, 4, 2.5); if (n >= 0 && W.ai.nav.kind(n) === 0 && W.ai.nav.open(n) >= 6) return W.ai.nav.pos(n); } return null; };
+  const beside = (p, r0, r1) => { const n = W.ai.nav.around(p, r0, r1, rand, W.ai.nav.node(p, 3, 2), true); return n >= 0 ? W.ai.nav.pos(n) : [...p]; };
   const edge = () => { const P = W.city.points.perches; for (let k = 0; k < 60; k++) { const p = pick(P), d = flat(p, H.p); if (d < 38 || d > 105 || p[1] < 20 || p[1] > 75) continue; for (let i = 0; i < 8; i++) { const a = i*.7854, x = Math.sin(a), z = Math.cos(a); for (let r = .8; r < 3; r += .5) { const q = [p[0]+x*r, p[1], p[2]+z*r], g = solid.ground(q[0], p[1]+.4, q[2], 80); if (g && g.p[1] > p[1]-1.2) continue; if (!g || p[1]-g.p[1] < 17 || g.box.kind === 'water') break; const h = [q[0]+x*.25, p[1]+.1, q[2]+z*.25]; if (solid.ray([h[0], h[1]-1, h[2]], [0, -1, 0], 14) || solid.ray([h[0], h[1]-1.2, h[2]], [x, 0, z], 3.5)) break; return { p: h, yaw: a+Math.PI, ground: g.p[1], out: [x, z] }; } } } return null; };
   // ---- waiting
   function* wait(s) { const t = E.t+s; while (E.t < t) yield; } function* until(f, s = 1e9) { const t = E.t+s; while (!f()) { if (E.t > t) return false; yield; } return true; }
@@ -68,7 +68,7 @@ export function createEvents(W, X) {
   E.kinds = Object.keys(KINDS);
   E.update = dt => {
     if (gen) { E.t += dt; if (H.hp <= 0) { E.stop(); return; } if (gen.next().done) { clear(); E.wait = LEAST+rand()*(MOST-LEAST); } return; }
-    if (W.combat.engaged > 0 || H.hp <= 0 || radio.busy || W.ai.rescue) return; if ((E.wait -= dt) > 0) return; if (W.actors.length > 25) { E.wait = 5; return; }
+    if (W.combat.engaged > 0 || H.hp <= 0 || radio.busy || W.ai.rescue || W.world?.busy) return; if ((E.wait -= dt) > 0) return; if (W.actors.length > 25) { E.wait = 5; return; }
     const l = E.kinds.filter(k => k !== E.last); while (l.length) { const i = Math.floor(rand()*l.length); if (E.start(l[i])) return; l.splice(i, 1); } E.wait = 8;
   };
   return E;

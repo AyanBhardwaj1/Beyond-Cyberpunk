@@ -10,7 +10,7 @@ float h(vec2 p){p=fract(p*vec2(.1031,.1130)+k.x*.37);p+=dot(p,p.yx+33.33);return
 void main(){vec3 X=dFdx(wp),Y=dFdy(wp),N=normalize(cross(X,Y));if(dot(N,eye-wp)<0.)N=-N;float d=distance(wp,eye);
 if(k.y>1.5){float on=k.y>2.5?1.:.25+.75*pow(.5+.5*sin(time*1.7+k.x*40.),6.);vec3 e=k.z<.33?vec3(1.,.50,.17):k.z<.66?vec3(1.,.32,.25):vec3(.22,.82,.95);o=vec4(mix(fogTint(normalize(wp-eye)),e*k.w*on,fogClear(wp)),1.);return;}
 float up=step(.7,N.y);vec3 c=mix(vec3(.013,.019,.025),vec3(.024,.022,.021),fract(k.x*7.3));c=c*(.55+.45*up)+c*max(dot(N,normalize(moonDir)),0.)*moonCol*3.2;
-if(up<.5){float s=abs(dot(N.xz,n.xz)),x=s>.5?l.z:l.x,y=wp.y-(${SEA.toFixed(2)});                       // which pair of sides this is
+if(up<.5){float s=step(.5,abs(dot(N.xz,n.xz))),x=s>.5?l.z:l.x,y=wp.y-(${SEA.toFixed(2)});                       // which pair of sides this is
 vec2 g=vec2(x/k.w,y/3.6),w=fwidth(g),i=floor(g),f=fract(g);float fine=clamp(1.35-max(w.x,w.y)*1.5,0.,1.),lit=k.z;float r=h(i+s*19.),row=h(vec2(i.y,3.)),on=step(r,lit*(.45+1.3*row)),tall=step(.86,h(vec2(i.x*3.,floor(i.y/9.))));
 vec2 q=smoothstep(vec2(.16,.22)-w,vec2(.16,.22)+w,f)*(1.-smoothstep(vec2(.84,.80)-w,vec2(.84,.80)+w,f));float pane=q.x*q.y;
 float t=h(i+7.);vec3 warm=mix(vec3(1.,.56,.24),vec3(1.,.74,.46),t),e=t>.88?vec3(.45,.80,.95):warm;
@@ -29,8 +29,8 @@ export function createSkyline(W, C) {
     if (H > 46) { if (r() < .75) box(x+(r()-.5)*a*.4, y, z+(r()-.5)*b*.4, a*.14, 1.5+r()*2.2, b*.14, yaw, s, 0, 0, bay); if (r() < .7) { const m = 5+r()*H*.10; box(x, y, z, .34, m, .34, yaw, s, 0, 0, bay); box(x, y+m*2, z, .75, .75, .75, yaw, r(), 2, 0, 3.2); } }
     if (H > 20 && r() < .30) { const hh = 4+r()*H*.10, side = r() < .5 ? 1 : -1, face = r() < .5, c = Math.cos(yaw), q = Math.sin(yaw), lx = face ? w/2*side*1.02 : (r()-.5)*w*.6, lz = face ? (r()-.5)*d*.6 : d/2*side*1.02; box(x+lx*c+lz*q, base+H*(.18+r()*.2), z+lz*c-lx*q, face ? .4 : 1.5, hh, face ? 1.5 : .4, yaw, r(), 3, r(), 1.5+r()*1.6); } };
   for (let i = -15; i <= 15; i++) for (let j = -15; j <= 15; j++) {
-    const x = cx+(i+.5*(j&1)*.6)*P+(r()-.5)*10, z = cz+j*P+(r()-.5)*10, dx = x-cx, dz = z-cz, e = Math.max(Math.abs(dx), Math.abs(dz)), d = Math.hypot(dx, dz); if (d > 800 || e < E+24) { r(); continue; }
-    const harbour = sm(-250, -330, dz)*sm(420, 250, Math.abs(dx)), gate = sm(150, 60, Math.abs(dx-dz*.02))*sm(200, 260, dz); if (r() < .08+harbour*.86) continue;                       // open water
+    const x = cx+(i+.5*(j&1)*.6)*P+(r()-.5)*10, z = cz+j*P+(r()-.5)*10, dx = x-cx, dz = z-cz, e = Math.max(Math.abs(dx), Math.abs(dz)), d = Math.hypot(dx, dz); if (d > 800 || e < E+13) { r(); continue; }
+    const harbour = sm(-205, -262, dz)*sm(420, 250, Math.abs(dx)), gate = sm(150, 60, Math.abs(dx-dz*.02))*sm(200, 260, dz); if (r() < .08+harbour*.86) continue;                       // open water
     let H = 13+r()*r()*30+8*sm(-250, 250, dz); for (const [hx, hz, s, a] of hubs) H += a*Math.exp(-((dx-hx)**2+(dz-hz)**2)/(s*s))*(.35+r()*.9); H *= mix(1, .42, gate); H = Math.min(H, mix(210, 30, gate)); if (e < E+70) H = Math.min(H, 34+r()*22);
     const near = d < 520, n = near && H < 45 ? 2+(r() < .5) : 1, yaw = Math.round(r()*3-1)*.09+(r()-.5)*.05, lit = (.10+r()*.24)*mix(1, .6, gate);
     if (n === 1) tower(x, z, 20+r()*16, 20+r()*16, H, yaw, lit); else for (let k = 0; k < n; k++) { const a = k/n*6.283+r(), q = 11; tower(x+Math.cos(a)*q, z+Math.sin(a)*q, 13+r()*8, 13+r()*8, H*(.55+r()*.7), yaw, lit); }

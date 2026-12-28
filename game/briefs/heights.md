@@ -1,0 +1,8 @@
+# The city above the roofs. No desk (listed under Iris)
+You own `src/heights/**`, `tools/heights_*.py`, `assets/heights/**`, `test/scenarios/heights.js`. Your lead is Iris (`a52bd8e919d12e8b9`), the distant skyline and haze belong to the sky engineer (`a74e10ebc31f917bf`), flying traffic to the city life builder (`a0100978fe659874f`).
+Read "Style" in DESIGN.md first: this is the part of the city that makes the game look like the night after tomorrow. Today the ward is lovely but could be old Europe. You put the future on top of it.
+1. **Meridian towers:** eight to twelve slabs between 120 and 320 m that stand round and in the ward, with long light strips, stepped tops, landing decks, giant numbers, glass that shows rooms behind it, tops lost in cloud. Real to fly between, land on and climb: solids through `W.city.solid.add`.
+2. **Sky roads:** two or three elevated roads and a monorail beam crossing the ward at 40 to 90 m on slim legs, with light lines, signs, noise walls, stairs and undersides worth flying under. Leave room for the traffic builder's vehicles and give them the lanes as paths.
+3. **Great signs:** building-high moving advertisements and holograms seen from streets away, original brands only (Meridian Lift, Bella Tide, Nightmilk and the ward's own shops), drawn in the shader, reflected in the wet stone.
+4. **Reasons to go up:** drafts between towers, decks with crates and guards, a rooftop garden, a broken deck of Tenfold.
+Do not block spawn, missions (src/story/missions.js) or the first flight line up the Long Cut. Frames stay readable: dark mass, few lights in clear rows, not a carpet of windows. Budget: 250k triangles, 15 draw calls, 1.5 ms GPU, 8 MB. Ship two towers and one sky road first, then grow.

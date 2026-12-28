@@ -16,8 +16,9 @@ DA, DF, HY = bend()
 import hero_suit as hs
 from rig import *
 SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE, LINE = range(8)
-PALETTE = [mat('midnight suit', (.028, .034, .056), .58, .10), mat('panel', (.120, .150, .245), .38, .45), mat('gunmetal', (.30, .33, .40), .32, .85), mat('solar seam', (1, .42, .08), .4, 0, (7.0, 2.35, .30)),
-           mat('black glass', (.004, .005, .008), .07), mat('skin', (.56, .335, .235), .5), mat('sole', (.012, .012, .015), .88), mat('helmet line', (1, .62, .25), .3, 0, (11., 5.2, 1.25))]
+# near-black. The colour and the shine he has in play come from the lamps around him, not from the suit
+PALETTE = [mat('midnight suit', (.012, .013, .017), .62), mat('panel', (.030, .032, .041), .38), mat('gunmetal', (.110, .120, .145), .32, .80), mat('solar seam', (1, .42, .08), .4, 0, (7.0, 2.35, .30)),
+           mat('black glass', (.004, .005, .008), .07), mat('skin', (.56, .335, .235), .5), mat('sole', (.010, .010, .012), .88), mat('helmet line', (1, .62, .25), .3, 0, (11., 5.2, 1.25))]
 J = skeleton((0, 1.005, -.008), (0, 1.120, -.018), (0, 1.270, -.028), (0, 1.585, -.040), (0, 1.672, -.014), hf.S, hf.E, hf.W, hf.H, hf.K, hf.A, hf.T)
 
 # ---- ribs: pivot, lean from straight down when folded (degrees), folded length, fan when open (degrees from straight down), how much it grows
@@ -33,6 +34,19 @@ def fins(F):
     W_ = union(*[cone((s*.010, q[0][1]-.01, -.160), (s*q[0][0], q[0][1], q[0][2]+.010), .0165, .0130) for s in (1, -1) for q in RIB], rbox((0, 1.440, -.148), (.030, .088, .034), .014), k=.012)
     F.add('hub', W_, PLATE, ((-.09, 1.32, -.21), (.09, 1.55, -.09)), .0032, 700, {'chest': 1}, hide=[hs.G(.001)])
 
+def rings(R):                                                  # closed bands stacked from top to bottom, every fold a crisp edge
+    n = len(R[0]); j = np.roll(np.arange(n), -1); i = np.arange(n); v, t, N = [], [], []
+    for a, b in zip(R[:-1], R[1:]):
+        m = np.cross(b-a, np.roll(a, -1, 0)-np.roll(a, 1, 0)); m /= np.maximum(length(m), 1e-9)[:, None]; k = 2*n*len(v); v.append(np.concatenate([a, b])); N.append(np.concatenate([m, m])); t += [np.stack([i, j, j+n], 1)+k, np.stack([i, j+n, i+n], 1)+k]
+    v, t, N = np.concatenate(v), np.concatenate(t), np.concatenate(N); return v, orient(v, t, N), N
+def neckring(n=44):                                            # a stand-up collar: an even ring that sinks into the shoulders at the sides
+    F_ = hs.Frame((0, 1.50, -.036), (0, 1.70, -.028), (0, 0, 1), 1.); a = np.arange(n)/n*2*np.pi; y = 1.6255-.0155*np.cos(a); P = F_.hit(np.stack([a, y-1.5], 1), hs.FORM, .16); r = np.hypot(P[:, 0], P[:, 2]+.031)
+    for _ in range(3): r = np.maximum(r, (np.roll(r, 1)+np.roll(r, -1))/2)
+    for _ in range(6): r = (np.roll(r, 1)+2*r+np.roll(r, -1))/4
+    at = lambda r, y: np.stack([np.sin(a)*r, y, np.cos(a)*r-.031], 1); return rings([at(r-.004, y-.010), at(r+.0050, y), at(r+.0070, y-.0024), at(r+.0135, y-.0375), at(r+.0115, y-.0395), at(r-.004, y-.041)])
+def beltring(n=60):
+    a = np.arange(n)/n*2*np.pi; mid = np.interp(np.abs((np.degrees(a)+180) % 360-180), [0, 12, 30, 60, 90, 130, 180], [.929, .937, .966, 1.000, 1.017, 1.015, 1.004]); row = lambda dy, g: (lambda P: P+normals(hs.FORM, P, .004)*g)(hs.TF.hit(np.stack([a*hs.TF.R, mid+dy-.9], 1), hs.FORM, .235)); return rings([row(.0105, -.001), row(.0105, .0064), row(.0085, .0082), row(-.0085, .0082), row(-.0105, .0064), row(-.0105, -.001)])
+
 def panel(outline, hit, g, base, r=.0020, gap=.0165, edge=.0108, sink=-.0015):
     """A plate from its true outline: `outline` is a closed 2D path, `hit` lays 2D points on the body. Face, bevel and wall follow the same line, so the edge is as clean as the drawing."""
     from scipy.spatial import Delaunay
@@ -45,7 +59,11 @@ def panel(outline, hit, g, base, r=.0020, gap=.0165, edge=.0108, sink=-.0015):
     f = np.roll(O, -1, 0)-O; f /= length(f)[:, None]; e = np.roll(f, 1, 0); m = np.stack([-(e+f)[:, 1], (e+f)[:, 0]], 1); m /= np.maximum((m*np.stack([-f[:, 1], f[:, 0]], 1)).sum(1), .45)[:, None]*1; I = O+m*r           # the bevel, mitred at the corners
     sd = poly(I); lo, hi = I.min(0), I.max(0); X, Y = np.meshgrid(np.arange(lo[0], hi[0]+gap, gap), np.arange(lo[1], hi[1]+gap, gap*.87)); X[1::2] += gap/2; G_ = np.stack([X.ravel(), Y.ravel()], 1); G_ = G_[sd(G_) < -gap*.50]
     A = np.concatenate([I, G_]); T = Delaunay(A).simplices; c = A[T].mean(1); T = T[sd(c) < -1e-5]; n = len(O)
-    P = hit(A); N = normals(base, P, .0012); Q = hit(O); M = normals(base, Q, .0012); top = P+N*g; mid = Q+M*(g-r*.8); low = Q+M*sink; j = np.roll(np.arange(n), -1); ring = lambda a, b: np.concatenate([np.stack([a+np.arange(n), a+j, b+j], 1), np.stack([a+np.arange(n), b+j, b+np.arange(n)], 1)])
+    P = hit(A); N = normals(base, P, .003); Q = hit(O); M = normals(base, Q, .003); top = P+N*g; k = len(I); E = np.unique(np.sort(np.concatenate([T[:, :2], T[:, 1:], T[:, ::2]]), 1), axis=0); E = np.concatenate([E, E[:, ::-1]])
+    for _ in range(3):                                         # a stiff plate bridges small hollows and never dips under the skin of the suit
+        s = np.zeros_like(top); np.add.at(s, E[:, 0], top[E[:, 1]]); s /= np.bincount(E[:, 0], minlength=len(top))[:, None]; top[k:] = .4*top[k:]+.6*s[k:]; top += N*np.maximum(g-base(top), 0)[:, None]
+    fn = np.cross(top[T[:, 1]]-top[T[:, 0]], top[T[:, 2]]-top[T[:, 0]]); fn *= np.sign((fn*N[T[:, 0]]).sum(1))[:, None]; s = np.zeros_like(top); np.add.at(s, T.reshape(-1), np.repeat(fn, 3, 0)); s /= np.maximum(length(s), 1e-12)[:, None]; N = np.where((s*N).sum(1)[:, None] > .5, s, N)
+    mid = Q+M*(g-r*.8); low = Q+M*sink; j = np.roll(np.arange(n), -1); ring = lambda a, b: np.concatenate([np.stack([a+np.arange(n), a+j, b+j], 1), np.stack([a+np.arange(n), b+j, b+np.arange(n)], 1)])
     W_ = np.cross(np.roll(Q, -1, 0)-np.roll(Q, 1, 0), M); W_ /= np.maximum(length(W_), 1e-9)[:, None]; W_ *= np.sign(((Q-P[:n])*W_).sum(1))[:, None]; B = .55*M+.84*W_; B /= length(B)[:, None]
     v = np.concatenate([top, top[:n], mid, mid, low]); nn = np.concatenate([N, .80*N[:n]+.6*B, B, W_, W_]); nn /= length(nn)[:, None]; k = len(top); t = np.concatenate([T, ring(k, k+n), ring(k+2*n, k+3*n)]); return v, orient(v, t, nn), nn
 
@@ -60,6 +78,7 @@ def lay(F, lines, m, w, lift=.0009, h=.0012):
             for k in (-.5, -.25, 0, .25, .5): o = P[i]+S_[i]*ww[i]*k+N[i]*.022; r = T.ray_cast(Vector(o), Vector(-N[i]), .04)[3]; up[i] = max(up[i], .022-r if r is not None else -.004)
         q = np.pad(up, 1, mode='edge'); up = np.maximum(up, .5*(q[:-2]+q[2:])); q = np.pad(up, 1, mode='edge'); up = np.maximum(up, (q[:-2]+q[1:-1]+q[2:])/3); F.ribbon(P+N*(up+lift)[:, None], N, wd, h, m, w, name='line')
 
+FINE = {n: dict(gap=.0195, edge=.0125) for n in ('gaunt', 'thigh', 'thighout', 'ham', 'shin', 'calf')} | {n: dict(gap=.0125, edge=.0130) for n in ('ridge', 'shin2')}      # step sizes of the big limb plates
 BUDGET = dict(chestU=520, chestL=580, ribs=500, scap=300, lat=320, latlow=200, loin0=110, loin1=110, loin2=110, midbelt=640, hip=260, seat=280, midcup=180, thighout=320, ham=260, abs0=60, abs1=150, abs2=150, abs3=200, shoulder=460, upper=260, gaunt=520, ridge=130, thigh=520, knee=240, shin=460, shin2=130, calf=360, boot=900, sole=420, toe=300, collar=520)
 def boot_w(F, v): t = S(v[:, 2]-.35*(v[:, 1]-.03)-hf.A[2], .085, .140); W = F.body_w(v); a = W[:, F.B['footL']].copy(); W[:, F.B['footL']] = a*(1-t); W[:, F.B['toeL']] = a*t; return W
 def build(quick=False):
@@ -68,17 +87,18 @@ def build(quick=False):
     F.meta = dict(fins=[dict(bone=f'fin{s}{i+1}', side=1 if s == 'L' else -1, dir=np.round(rib_frame(i)[1]*V(1 if s == 'L' else -1, 1, 1), 4).tolist(), fan=round(float(np.radians(RIB[i][3]-RIB[i][1])), 3), mid=round(float(np.radians(RIB[1][3]-RIB[i][1])), 3), sweep=-.05, grow=RIB[i][4], late=round(i*.07, 2)) for s in 'LR' for i in range(3)])
     plates = [q for q in hs.PARTS if q[0] not in ('suit', 'gloves')];
     for n, f, box, st, m in plates:
+        if n in ('collar', 'midbelt'): F.put(*(neckring if n == 'collar' else beltring)(), m, bw, name=n); continue
         leg = n in ('boot', 'sole', 'toe'); out = getattr(f, 'outline', None)
-        if out: v, t, nn = panel(*out); F.put(v, t, nn, m, bw, n in hs.MIRROR, name=n); continue
+        if out: v, t, nn = panel(*out, **FINE.get(n, {})); F.put(v, t, nn, m, bw, n in hs.MIRROR, name=n); continue      # crisp plates
         F.add(n, f, m, box, max(st, .0036) if quick else st*.85, tris(n), (lambda v: boot_w(F, v)) if leg else bw, mirror=n in hs.MIRROR, hide=[] if n == 'sole' else [suit])
-    F.add('h_shell', lambda p: hs.HFORM(p-hf.HO), PLATE, (hf.HO+V(-.13, -.14, -.16), hf.HO+V(.13, .15, .14)), .0030, 2400, 'head', hard=False); parts, rim = hs.face_parts()
+    F.add('h_shell', lambda p: hs.HBASE(p-hf.HO), PLATE, (hf.HO+V(-.13, -.14, -.16), hf.HO+V(.13, .15, .14)), .0030, 2000, 'head', hard=False); parts, rim = hs.face_parts()
     for v, t, n, m in parts: F.put(v+hf.HO, t, n, m, 'head', name='h_face')
     F.ribbon(rim[0]+hf.HO, rim[1], rim[2], .0017, GUN, 'head', taper=False, name='h_rim')
-    for s in (1, -1): v, t, n = hs.fin_mesh(9, s); F.put(v+hf.HO, t, n, PLATE, 'head', name='helmfin'); P, n, w = hs.fin_line(); F.ribbon((P+hf.HO)*V(s, 1, 1), n*V(s, 1, 1), w, .0010, LINE, 'head', name='line')
+    for s in (1, -1): v, t, n = hs.fin_mesh(s); F.put(v+hf.HO, t, n, PLATE, 'head', name='helmfin'); P, n, w = hs.fin_line(); F.ribbon((P+hf.HO)*V(s, 1, 1), n*V(s, 1, 1), w, .0010, LINE, 'head', name='line')
     fins(F)
     F.add('glove', grow(hf.HAND, .0015), SUIT, (hf.W-V(.06, .14, .07), hf.W+V(.12, .05, .10)), .0028, 1500, {'handL': 1}, mirror=True, hard=False)
     cover = [lambda v, f=f, n0=n0: f.reg(v if n0 == 'midabs' else np.abs(v[:, :1])*V(1, 0, 0)+v*V(0, 1, 1)) for n0, f, *_ in plates if hasattr(f, 'reg')]
-    F.add('suit', both(suit, lambda p: p[..., 1]-1.672, .003), SUIT, (hs.PARTS[0][2][0], (hs.PARTS[0][2][1][0], 1.69, .22)), .0062 if quick else .0046, 12300, bw, hard=False, hide=cover, depth=.006)
-    lay(F, hs.lines(), GLOW, bw); lay(F, [(P+hf.HO, n, w) for P, n, w in hs.helmet_lines()], LINE, 'head')
+    F.add('suit', both(suit, lambda p: p[..., 1]-1.672, .003), SUIT, (hs.PARTS[0][2][0], (hs.PARTS[0][2][1][0], 1.69, .22)), .0062 if quick else .0046, 11700, bw, hard=False, hide=cover, depth=.002)
+    lay(F, hs.lines(), GLOW, bw, h=.0022); lay(F, [(P+hf.HO, n, w) for P, n, w in hs.helmet_lines()], LINE, 'head')
     F.export(int(os.environ.get('RAYS', 12 if quick else 40))); register(F.id, {**json.load(open(f'{OUT}/cast.json'))['people'][F.id], 'height': 1.88})      # the crown, without the fins
 if __name__ == '__main__': build('quick' in sys.argv[1:])

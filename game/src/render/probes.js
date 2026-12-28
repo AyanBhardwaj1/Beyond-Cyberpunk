@@ -5,7 +5,7 @@
 export const SAMPLE = 13;
 const curve = top => Float32Array.from({ length: 256 }, (_, i) => (i/255)**2.2*top), SKY = curve(2.4), LAMP = curve(8);   // the same tops as pack() in city_scene.py
 const CELL = 8, OFF = 256, N = 64;
-export const stopsLight = b => b.kind !== 'sign' && b.kind !== 'rail' && !(b.kind === 'post' && Math.min(b.h[0], b.h[2]) < .2);
+export const stopsLight = b => !b.moving && b.kind !== 'sign' && b.kind !== 'rail' && !(b.kind === 'post' && Math.min(b.h[0], b.h[2]) < .2);
 export function createProbes(city) {
   const A = city.arrays?.probes, H = city.header?.probeGrid, blocks = city.blocks, w = new Float32Array(8), at = new Int32Array(8), P = { ready: !!(A && H) };
   // ---- boxes that stop light, as flat numbers in a grid of cells: no objects are made while the game runs

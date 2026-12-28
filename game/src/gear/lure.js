@@ -8,7 +8,7 @@ import { moveActor } from '../engine/solid.js';
 import { clamp, damp, wrap, smooth } from '../engine/math.js';
 import { walk, idle, strideOf } from '../body.js';
 import { GOLD, AMBER, IVORY } from './ring.js';
-const TUNE = { speed: 15.5, lift: .20, g: 17, life: 11, walk: 1.75, steps: 5.5, hp: 3, see: 24, hear: 10, burst: 5.2, blind: 2.4, lamp: 1.5, most: 5 }, DT = .045, POINTS = 46;
+const TUNE = { speed: 18, lift: .20, g: 17, life: 11, walk: 1.75, steps: 5.5, hp: 3, see: 24, hear: 10, burst: 5.2, blind: 2.4, lamp: 1.5, most: 5 }, DT = .045, POINTS = 46;
 export function createLure(X) {
   const { W, H, D } = X, solid = W.city.solid, thin = b => b.kind === 'rail' || b.kind === 'post' || b.kind === 'sign', arc = new Float32Array(POINTS*3), end = { n: 0, hit: false, ok: false, p: [0, 0, 0], ny: 0 }, from = [0, 0, 0], dir = [0, 0, 0], v = [0, 0, 0], q = [0, 0, 0], u = [0, 0, 0], hand = [0, 0, 0], eye = [0, 0, 0], opt = { step: .3, gravity: 20 }, tail = new Float32Array(3*12);
   const bead = { on: false, p: [0, 0, 0], v: [0, 0, 0], yaw: 0, hops: 0, t: 0 }, L = { id: 'lure', team: 'lure', figure: 'halflight', p: [0, 0, 0], v: [0, 0, 0], yaw: 0, r: .34, h: 1.84, hp: 0, maxHp: TUNE.hp, grounded: true, hidden: false, dead: false, act: null }, held = []; let on = false, t = 0, phase = 0, far = 0, torn = 0, rise = 0, thinT = 0, leave = 0, look = 0, aim = 0, tossT = 9, lit = 0, spin = 0, fooled = 0, stop = 0, tl = 0;

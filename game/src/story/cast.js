@@ -9,7 +9,7 @@ import { clamp, damp, wrap } from '../engine/math.js';
 const AMBER = [2.4, 1.15, .3];
 // people with a name wear one strong colour, so that they are found in torch light and in the rain. Coral stays the Choir's
 const LOOKS = {
-  Bel: { skin: [.29, .15, .09], hair: [.012, .010, .010], top: [.030, .260, .235], bottom: [.030, .045, .085], shoes: [.42, .30, .08], accent: [.62, .46, .06] },
+  Bel: { skin: [.29, .15, .09], hair: [.012, .010, .010], top: [.010, .105, .125], bottom: [.030, .045, .085], shoes: [.42, .30, .08], accent: [.62, .46, .06] },
   Dole: { skin: [.60, .40, .30], hair: [.30, .29, .28], top: [.560, .330, .040], bottom: [.075, .060, .045], shoes: [.075, .055, .045], accent: [.33, .30, .26] },
   Brandt: { skin: [.54, .35, .23], hair: [.42, .41, .39], top: [.050, .085, .260], bottom: [.060, .058, .066], shoes: [.02, .02, .02], accent: [.50, .46, .38] },
   Teo: { skin: [.40, .215, .135], hair: [.03, .018, .012], top: [.500, .440, .330], bottom: [.120, .040, .075], shoes: [.26, .25, .23], accent: [.42, .16, .02] },
@@ -35,7 +35,9 @@ export function createCast(W, X) {
   C.course = (a, pts, speed) => { C.stop(a); live.set(a, { how: 'course', pts, i: 0, speed, t: 0, done: false }); a.scripted = true; };
   C.there = a => a.m.mode !== 1 && !a.m.job;
   C.free = a => { live.delete(a); if (a.gone) return; let1(a); a.scripted = false; if (a.team === 'civ') { a.n.plan = 'stand'; a.n.stay = 6; a.n.planT = 0; a.n.scared = 0; a.n.doing = 'look'; if (!W.ai.civs.list.includes(a)) W.ai.civs.list.push(a); } };
-  C.remove = a => { live.delete(a); if (C.carried === a) C.carried = null; if (C.falling === a) C.falling = null; if (!a.gone) W.ai.remove(a); };
+  C.remove = a => { live.delete(a); if (C.carried === a) C.carried = null; if (C.falling === a) C.falling = null; if (!a.gone) a.foe ? W.foes?.remove?.(a) : W.ai.remove(a); };
+  // somebody whose part is over walks off and is taken away once nobody sees them. They never turn into just another enemy
+  const going = []; C.leave = (a, to) => { live.delete(a); if (a.gone || a.dead) return; a.scripted = true; a.voice = ''; C.doing(a, 'idle', 0); if (to) C.walk(a, to, 1.7, 1.5); else { const n = W.ai.nav.around(a.p, 26, 44, Math.random, W.ai.nav.node(a.p, 3, 2)); if (n >= 0) C.walk(a, W.ai.nav.pos(n), 1.7, 1.5); } going.push({ a, t: 5 }); };
 
   // back to standing somewhere, whatever happened to them before
   C.put = (a, p, { yaw = 0, doing = 'idle' } = {}) => { if (C.carried === a) C.carried = null; if (C.falling === a) C.falling = null; live.delete(a); a.hidden = false; a.scripted = true; C.stop(a); let1(a); const g = floor(p, 1.5, 6); a.p[0] = p[0]; a.p[1] = g ? g.p[1]+.02 : p[1]; a.p[2] = p[2]; a.yaw = yaw; a.m.face = null; a.grounded = true; a.n.doing = doing; return a; };
@@ -45,7 +47,7 @@ export function createCast(W, X) {
   C.lay = (a, p, yaw) => { if (C.carried === a) C.carried = null; live.delete(a); let1(a); if (p) { a.p[0] = p[0]; a.p[1] = p[1]; a.p[2] = p[2]; } if (yaw !== undefined) a.yaw = yaw; solid.push(a.p, a.r, a.h); a.grounded = true; };
 
   C.update = dt => {
-    const H = W.hero;
+    const H = W.hero; for (let i = going.length-1; i >= 0; i--) { const g = going[i]; if (g.a.gone) { going.splice(i, 1); continue; } if ((g.t -= dt) < 0) { g.t = .5; const d = hyp(g.a.p[0]-H.p[0], g.a.p[2]-H.p[2]); if (d > 60 || d > 14 && W.ai.civs.hidden(g.a.p)) { going.splice(i, 1); C.remove(g.a); } } }
     for (const [a, s] of live) {
       if (a.gone) { live.delete(a); continue; } s.t += dt;
       if (s.how === 'hang') { act(a, 'hoisted', .5+.5*Math.sin(s.t*2.1)); a.p[0] = s.p[0]; a.p[1] = s.p[1]-(a.h ?? 1.7)*1.17; a.p[2] = s.p[2]; a.yaw = s.yaw+Math.sin(s.t*1.3)*.07; a.v[0] = a.v[1] = a.v[2] = 0; }

@@ -31,12 +31,12 @@ float dv=dot(rd,b.xyz),cv=dot(co,b.xyz),A=dv*dv-ct*ct,B=2.*(dv*cv-dot(rd,co)*ct*
 if(A>0.){if(dv>0.){t0=hi;t1=1e4;}else{t0=-1e4;t1=lo;}}else{t0=lo;t1=hi;if(cv+dv*(lo+hi)*.5<0.)discard;}
 t0=max(t0,0.);if(abs(dv)>1e-3){float e=(a.w-cv)/dv;if(dv>0.)t1=min(t1,e);else t0=max(t0,e);}float t2=min(t1,far),sum=0.;
 if(t2>t0){float st=(t2-t0)/7.;for(int i=0;i<7;i++){vec3 p=eye+rd*(t0+st*(float(i)+.5));vec3 r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);float n=texture(cloud,p.xz*.11+vec2(p.y*.09+T*.02,-T*.015)).x;sum+=pow(max(0.,1.-g),2.4)*(.15+1.7*n)/(1.+z*z*.055)*smoothstep(a.w,a.w*.55,z);}sum*=min(st,.8);}
-vec3 col=c.rgb*sum*.040*air;float pool=0.;
+vec3 col=c.rgb*sum*.024*air;float pool=0.;
 if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,rd)>0.)n=-n;pool=c.g*smoothstep(1.,.62,g)*(.6+.4*smoothstep(.6,.2,g))*(.12+max(0.,-dot(n,normalize(r))))*2.6/(1.+z*z*.10)*smoothstep(a.w,a.w*.6,z);pool/=1.+pool*.5;}}
 o=vec4(col*exp(-distance(eye,wp)*fogDen*.5),pool);}`;
 // lays the sum over the picture. Each pixel takes the half-size texels that lie at its own depth, so nothing glows past an outline.
 // Light in the air can never add more than AIR; light on a surface multiplies what is there, at most 1+LIT times, so cloth keeps its colour.
-const LAY_FS = `${DEPTH}uniform sampler2D sum;uniform vec2 res,hres;in vec2 uv;out vec4 o;const float AIR=.050,LIT=1.15;
+const LAY_FS = `${DEPTH}uniform sampler2D sum;uniform vec2 res,hres;in vec2 uv;out vec4 o;const float AIR=.058,LIT=1.15;
 void main(){vec2 q=uv/hres-.5,f=fract(q);ivec2 b=ivec2(floor(q)),top=textureSize(sum,0)-1;float z=metres(uv),w=0.;vec4 s=vec4(0.);
 for(int i=0;i<4;i++){ivec2 k=ivec2(i&1,i>>1),t=clamp(b+k,ivec2(0),top);vec2 m=mix(1.-f,f,vec2(k));float d=metres((vec2(t)*2.+.5)*res),g=(m.x*m.y+.02)/(.02+abs(d-z)/z);s+=texelFetch(sum,t,0)*g;w+=g;}
 s/=w;float l=dot(s.rgb,vec3(.3,.5,.2)),p=LIT*(1.-exp(-s.a*.9/LIT));if(l+p<2e-4)discard;o=vec4(s.rgb/(1.+l/AIR)+vec3(.003,.005,.006)*p,1.+p);}`;

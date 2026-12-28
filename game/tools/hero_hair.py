@@ -61,9 +61,9 @@ def beard(rng, n=14000):
     d = unit(rng.normal(size=(n*5, 3))*V(1, 1, 1)+V(0, -.9, .9)); r = np.full(len(d), .15); c = V(0, -.03, .01)
     for _ in range(16): r -= HEADF((c+d*r[:, None])*1.)*.8
     p = c+d*r[:, None]; w = stubble(p); m = rng.random(len(p)) < w; p = p[m][:n]; e = normals(HEADF, p, .001); g = unit(e*.75+V(0, -.75, .1)+rng.normal(size=p.shape)*.22); return np.stack([p-e*.0002, p+g*.0005, p+g*.0010], 1)
-def stubble(p):                                                # 0..1: where a day of beard shows
-    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; jaw = S_(-y-.62*np.maximum(.052-x, -.02)*0, .029, .070)*S_(-y, .026+.40*np.maximum(.052-x, 0), .062+.30*np.maximum(.052-x, 0))**1.3; lipz = S_(np.maximum(np.abs(y+.069)/.0125, x/.0285), .92, 1.12); tash = .85*S_(-y, .046, .050)*S_(-x, -.029, -.022)*(y > -.066); side = S_(x, .054, .062)*S_(z, -.004, .004)*S_(-y, -.004, .02)*S_(-z, -.040, -.026)
-    return np.clip(np.maximum(np.maximum(jaw, tash), side), 0, 1)*lipz*S_(z, -.012, .002)*(1-.0*x)
+def stubble(p):                                                # 0..1: where a day of beard shows, fading out up the cheek
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; top = np.interp(x, [0, .018, .030, .045, .056, .062, .068], [-.0465, -.0460, -.0480, -.0450, -.0330, -.0140, .0020]); soft = np.interp(x, [0, .020, .036], [.006, .008, .026]); lip = S_(np.maximum(np.abs(y+.069)/.0125, x/.0285), .92, 1.30)
+    return S_(top-y, -.001, soft)*lip*S_(z, -.014, .004)*S_(y, -.150, -.118)*np.interp(x, [0, .006, .014], [.55, .8, 1])**(y > -.060)
 # ================================================================ the game version: a bare head of about 13,000 triangles
 # from hero_hair import GAME_PALETTE, bare_head;  PALETTE += GAME_PALETTE;  bare_head(F, skin=5, first=8, bones=bw)      F is a rig.Figure
 # The skin is cut along the edges of lips, brows and hairline, so flat palette colours still give clean outlines.

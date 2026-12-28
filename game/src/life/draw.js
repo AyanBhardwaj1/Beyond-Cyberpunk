@@ -46,13 +46,13 @@ else if(mat==2)c=solidly(N,V,col,.38,.75,wet*.6);
 else if(mat==3)c=solidly(N,V,col,.72,0.,wet*.8);
 else if(mat==4){vec3 k=uv.x>.5&&par.x<-.5?vec3(1.,.05,.02):col;c=(k*power*3.4+k*.03)*(.35+.65*max(dot(N,V),0.));}
 else if(mat==5)c=tb.rgb*col*power*3.2+tb.rgb*.02;
-else if(mat==6)c=col*vec3(1.,.74,.45)*(power*(.42+.30*N.y*N.y+.22*ao)*ao+.015);
+else if(mat==6){float a=ao*ao;c=col*vec3(1.,.72,.42)*(power*(.16+.52*max(N.y,0.)+.20*abs(N.x)+.10*max(-N.y,0.))*(.35+.95*a)+.012);vec3 r=reflect(-V,N);c+=vec3(1.,.74,.44)*pow(max(r.y,0.),14.)*.10*power*a;}
 else if(mat==7){                                                             // windows from far away: lamplight with people in it. uv: metres along, 0..1 up
  float w=fwidth(uv.x),x=uv.x+seed*31.,i=floor(x/.62),f=fract(x/.62)-.5,a=h1(i+floor(seed*50.)),b=h1(i*1.7+3.),fig=0.;if(a<.62){float t=b<.45?.80:.46;vec2 q=vec2(f*.62,(uv.y-t)*1.);fig=max(step(length(q*vec2(1.,.95)),.115),step(abs(f*.62),.20-.10*smoothstep(-.32,-.08,q.y))*step(q.y,-.10));}
- float band=.55+.55*smoothstep(.15,1.,uv.y);vec3 g=mix(vec3(1.,.60,.26),vec3(1.,.80,.52),h1(seed*7.3))*band*1.55;c=g*mix(1.-.80*fig,.62,smoothstep(.08,.5,w))*power;float F=.05+.9*pow(1.-max(dot(N,V),0.),5.);c+=soft(reflect(-V,N))*F+cityLight(reflect(-V,N))*F;}
+ float band=.55+.55*smoothstep(.15,1.,uv.y);vec3 g=mix(vec3(1.,.60,.26),vec3(1.,.80,.52),h1(seed*7.3))*band*1.55;c=g*col*mix(1.-.85*fig,.62,smoothstep(.08,.5,w))*power;float F=.05+.9*pow(1.-max(dot(N,V),0.),5.);c+=soft(reflect(-V,N))*F+cityLight(reflect(-V,N))*F;}
 else if(mat==8){c=solidly(N,V,ta.rgb*col,.8,0.,wet*.5);c+=ta.rgb*col*lm.rgb*.12*max(dot(-N,ld),0.);}
 else if(mat==9){int k=int(uv.x+.5),w=int(col.g*5.+.5),n=int(seed+.5);vec3 a=w==0?ta.rgb:w==1?LEGS[(n/36)%5]:w==2?SKIN[n%6]:w==3?HAIR[(n/6)%6]:w==4?SHOE[(n/180)%4]:tb.rgb;a*=col.r;
- if(power>1.001)c=a*vec3(1.,.74,.45)*(power-1.)*(.34+.42*max(N.y,0.)+.20*abs(N.x))*ao+a*.02;                    // in a tram: under its ceiling lamps
+ if(power>1.001)c=a*vec3(1.,.72,.42)*(power-1.)*(.13+.62*max(N.y,0.)+.17*abs(N.x)+.08*max(N.z,0.))*ao+a*.01;                    // in a tram: under its ceiling lamps
  else{c=solidly(N,V,a,k==5?.32:.72,0.,k==5?wet:wet*.4);if(k==5)c+=a*lm.rgb*.22*max(dot(-N,ld),0.);}
  if(k==7&&w==2)c=vec3(.75,.90,1.)*2.2;}
 else if(mat==10){                                                            // lamps in rows: writing that runs past. uv: columns, rows. par.z: line of the text map
@@ -63,7 +63,7 @@ const DEPTH = `layout(location=0) in vec3 P;layout(location=4) in vec4 i0;layout
 // light in the air. a: from, size. b: to, kind. c: colour, a number
 const GVS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;uniform mat4 vp;uniform vec3 eye,right,top;uniform float pix;out vec2 q;out vec3 wp;flat out vec4 k;flat out int kind;flat out float len;
 void main(){vec2 s=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));q=s*2.-1.;k=c;kind=int(b.w+.5);len=length(b.xyz-a.xyz);vec3 p;
-if(kind==0){float d=distance(a.xyz,eye),r=max(a.w,d*pix*1.6);k.rgb*=min(1.,a.w*a.w/(r*r)*1.5);p=a.xyz+(right*q.x+top*q.y)*r;p+=(eye-p)/max(d,.01)*min(a.w*.5,.3);}
+if(kind==0){float d=distance(a.xyz,eye),r=max(a.w,d*pix*1.6);k.rgb*=min(1.,a.w*a.w/(r*r)*1.5)*clamp(d/34.,.16,1.);p=a.xyz+(right*q.x+top*q.y)*r;p+=(eye-p)/max(d,.01)*min(a.w*.5,.3);}
 else if(kind==1){vec3 e=mix(a.xyz,b.xyz,s.x),d=normalize(b.xyz-a.xyz+1e-5);float D=distance(e,eye),r=max(a.w,D*pix*1.2);k.rgb*=min(1.,a.w/r*1.2);p=e+normalize(cross(d,eye-e)+1e-5)*q.y*r+d*q.x*r;}
 else if(kind==2){p=a.xyz+vec3(q.x,0.,q.y)*a.w;}
 else if(kind==3){vec3 e=mix(a.xyz,b.xyz,s.x),d=normalize(b.xyz-a.xyz);p=e+normalize(cross(d,eye-e)+1e-5)*q.y*mix(.25,a.w,s.x);}
@@ -75,7 +75,7 @@ in vec2 q;in vec3 wp;flat in vec4 k;flat in int kind;flat in float len;uniform s
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
 void main(){float a=0.,v=0.;vec3 c=k.rgb;
-if(kind==0){float r=dot(q,q);if(r>1.)discard;v=pow(1.-r,3.)*.55+exp(-r*26.)*1.8;}
+if(kind==0){float r=length(q);if(r>1.)discard;v=pow(1.-r,3.)*.42+exp(-r*r*60.)*2.2;}
 else if(kind==1){float r=abs(q.y);v=pow(1.-r,2.)*smoothstep(-1.,1.,-q.x*k.a+(1.-abs(k.a)))*smoothstep(1.,.92,abs(q.x));}
 else if(kind==2){float r=dot(q,q);if(r>1.)discard;v=pow(1.-r,2.);}
 else if(kind==3){float x=q.x*.5+.5,r=abs(q.y);v=pow(1.-r,1.6)*pow(1.-x,1.3)*(.7+.5*nz(wp.xz*.35+vec2(clock*.4,wp.y*.5)));}
@@ -94,7 +94,7 @@ export function createDraw(W, letters) {
     const all = models.flatMap(m => m.meshes), p = pack(all); let k = 0; for (const m of models) { m.lods.forEach(l => { l.start = p.at[k].start; l.count = p.at[k++].count; }); m.meshes = null; } stats.verts = p.nv; stats.model = p.ni/3;
     vb = gl.createBuffer(); ib = gl.createBuffer(); inst = gl.createBuffer(); vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, p.verts, gl.STATIC_DRAW);
     for (const [l, n, t, no, o] of [[0, 3, gl.FLOAT, false, 0], [1, 4, gl.BYTE, true, 12], [2, 4, gl.UNSIGNED_BYTE, true, 16], [3, 2, gl.SHORT, false, 20]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, t, no, 24, o); }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.index, gl.STATIC_DRAW); for (let l = 4; l < 13; l++) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.index, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, dv.byteLength, gl.DYNAMIC_DRAW); for (let l = 4; l < 13; l++) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); } point(0, 9); gl.bindVertexArray(null);
     gbuf = gl.createBuffer(); gvao = gl.createVertexArray(); gl.bindVertexArray(gvao); gl.bindBuffer(gl.ARRAY_BUFFER, gbuf); gl.bufferData(gl.ARRAY_BUFFER, glow.byteLength, gl.DYNAMIC_DRAW); for (let l = 0; l < 3; l++) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, G_*4, l*16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); };
   // ---- light for one thing: the probes, plus the lamps close by, kept as one colour and the way it comes from
   const S = new Float32Array(13), P = [0, 0, 0]; let lx = 0, ly = 0, lz = 0, lr = 0, lg = 0, lb = 0, dx = 0, dy = 0, dz = 0, near = 0;
@@ -114,7 +114,7 @@ export function createDraw(W, letters) {
   R.draw = vp => { stats.draws = stats.tris = 0; if (!upload()) return; G.use(prog, W.light.uniforms(W.cam.p, true)); U.vp = vp; U.clock = W.time; G.set(prog, U); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst); let anim = 0;
     for (const m of models) { if (m.anim) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); for (const l of m.lods) { if (!l.n) continue; if (m.anim !== anim) { anim = U.anim = m.anim; G.set(prog, U); } point(l.at, 9); gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_INT, l.start, l.n); stats.draws++; stats.tris += l.count/3*l.n; } } if (anim) U.anim = 0; gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); };
   // casters for the moon's shadow map. fill(put) is called to say what is near; it uses the same lists, so the frame starts over afterwards
-  R.depth = (vp, fill) => { R.begin(); fill(); let n = 0; for (const m of models) for (const l of m.lods) n += l.n; if (!n) return; upload(); G.use(depth, D); D.vp = vp; G.set(depth, D); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst); for (const m of models) if (m.shadow) for (const l of m.lods) if (l.n) { point(l.at, 3); gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_INT, l.start, l.n); } gl.bindVertexArray(null); };
+  R.depth = (vp, fill) => { R.begin(); fill(); let n = 0; for (const m of models) for (const l of m.lods) n += l.n; if (!n) return; upload(); D.vp = vp; G.use(depth, D); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst); for (const m of models) if (m.shadow) for (const l of m.lods) if (l.n) { point(l.at, 3); gl.drawElementsInstanced(gl.TRIANGLES, l.count, gl.UNSIGNED_INT, l.start, l.n); } gl.bindVertexArray(null); };
   R.drawGlow = (vp, right, top) => { stats.glows = ng; if (!ng) return; gl.bindVertexArray(gvao); gl.bindBuffer(gl.ARRAY_BUFFER, gbuf); gl.bufferData(gl.ARRAY_BUFFER, glow.byteLength, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, glow, 0, ng*G_); G.use(blend, W.light.uniforms(W.cam.p, true)); B.vp = vp; B.right = right; B.top = top; B.clock = W.time; B.pix = Math.tan(W.cam.fov/2)*2/G.canvas.height; G.set(blend, B);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ng); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null); stats.draws++; };
   // ---- is a ball in the picture?

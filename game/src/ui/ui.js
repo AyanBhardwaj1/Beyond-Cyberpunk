@@ -81,7 +81,7 @@ export function createUI(W) {
       if (W.input.any('map') && (W.state === 'play' || W.state === 'pause') && !over) { pause(); front.night(); }
       waking(dt); dying(dt); const playing = W.state === 'play' && !(over && !back); if (front.mode === 'off') words.update(dt); showSample(dt);
       hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; ask();
-      cards.update(dt, hud.fighting); hud.titled = cards.titled; radio.update(dt, hud.fighting); if (cards.titled || cards.reading) { if (hints.now) hints.stop(); unnote(); } else if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked && !hud.fighting ? 'Click to steer with the pointer' : ''); } else hints.update(dt);
+      cards.update(dt, hud.fighting); hud.titled = cards.titled; radio.update(dt, hud.fighting); if (cards.titled || cards.reading) { if (hints.now) hints.stop(); unnote(); } else if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked && !hud.fighting ? 'Click to steer with the pointer' : ''); } else hints.update(dt, words.busy || !!W.story?.X?.radio?.busy);
       const H = W.hero; sawDown = (H.hp ?? 1) <= 0 && !over ? sawDown+dt : 0; if (sawDown > 1.2) W.emit('died');                // nobody called it, so we do
     } };
 }

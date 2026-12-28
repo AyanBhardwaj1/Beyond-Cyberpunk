@@ -31,9 +31,10 @@ export const court = {
         for (const b of all) if (!b.dead && b.mode === 'calm') W.ai.brain.stir(b, a.p, .55); M.set('loud', loud); } },
     { at: [-111, 7, 38, 1.2], lumen: 75, set(M, fresh) { const cold = !M.get('dole'), a = dole(M); M.voice('Dole', a); if (!fresh || cold) M.cast.put(a, M.stand(COURT), { yaw: 1.4 }); M.cast.doing(a, 'huddle'); M.dark(BLOCK); },
       *run(M) {
-        const { cast, W } = M, a = M.get('dole'); M.say(M.get('loud') ? 'Dole: Is it over? Are they cross?' : 'Dole: Oh. Hello. Are you the receipt?'); M.goal('Fly him out. The yard at Dovetail.', OUT);
+        const { cast, W } = M, a = M.get('dole'); M.say(M.get('loud') ? 'Dole: Is it over? Are they cross?' : 'Dole: Oh. Hello. Are you the receipt?'); M.goal('Get him out. The yard at Dovetail.', OUT);
         yield* M.until(() => { if (cast.carried === a) return true; if (M.near(a.p, 2.4)) { M.ask('use', 'Take him up', a); if (W.input.hit('use')) cast.carry(a); } return false; });
-        M.say(['Reid: This is going to feel like a lift with no floor.', "Dole: I don't care for lifts."], { after: .3 }); yield* M.setDown(a, OUT, 15, 'Take him up'); M.done('Out.'); cast.doing(a, 'talk'); M.guard(() => M.attend(a));
+        // by air or on foot, each has its own words
+        let told = false, foot = 0; M.guard(dt => { if (told || cast.carried !== a) return; const H = M.H; if (!H.grounded && (H.v[1] > 9 || H.above > 5)) { told = true; M.say(['Reid: This is going to feel like a lift with no floor.', "Dole: I don't care for lifts."]); } else if (H.grounded && Math.hypot(H.v[0], H.v[2]) > 2 && (foot += dt) > 3.2) { told = true; M.say(['Dole: Are we walking?', 'Reid: I thought you might prefer it.', 'Dole: I do. Thank you. Nobody ever asks.']); } }); yield* M.setDown(a, OUT, 15, 'Take him up'); M.done('Out.'); cast.doing(a, 'talk'); M.guard(() => M.attend(a));
         yield* M.hear(["Dole: It isn't words. I thought it would be words.", 'Reid: What is it?', 'Dole: A stair. I was going up a stair with a hundred other people, all in step, and none of us could stop.', "Dole: And somebody was glad I'd come. That's the part I don't like.", 'Teo: Did he get his receipt?', 'Dole: I did, as it happens.'], { after: .5 }); } },
   ],
 };

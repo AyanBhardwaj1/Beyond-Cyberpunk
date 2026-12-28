@@ -39,7 +39,8 @@ export function createWalk(W, nav, rand) {
       if (a.stun > 0) wx = wz = 0; const ex = wx-a.v[0], ez = wz-a.v[2], e = hypot(ex, ez), k = Math.min(1, t.acc*(moving ? 1 : 1.4)*dt/(e || 1)); a.v[0] += ex*k; a.v[2] += ez*k;
       if (!moving && a.grounded && a.v[0]*a.v[0]+a.v[2]*a.v[2] < .0025 && a.v[1] <= 0) { a.v[0] = a.v[2] = 0; if (m.rest > .3) { M.measure(a, dt, t); return; } m.rest = (m.rest ?? 0)+dt; } else m.rest = 0;   // standing still costs nothing
       if (m.mode === 2 && m.node < 0 && a.grounded && a.v[0]*a.v[0]+a.v[2]*a.v[2] > .01 && solid.ground(a.p[0], a.p[1]+.3, a.p[2], .9) && !solid.ground(a.p[0]+a.v[0]*.12, a.p[1]+.3, a.p[2]+a.v[2]*.12, .9)) a.v[0] = a.v[2] = 0;      // off the map: never over an edge by accident
-      moveActor(solid, a, dt, opt); M.measure(a, dt, t); if (moving) M.unstick(a, dt); else m.stuck = 0;
+      // a low kerb counts as floor and would eat the stride of somebody who speeds up gently: without a wall, keep the speed
+      const vx = a.v[0], vz = a.v[2]; moveActor(solid, a, dt, opt); if (a.grounded && !a.wall) { a.v[0] = vx; a.v[2] = vz; } M.measure(a, dt, t); if (moving) M.unstick(a, dt); else m.stuck = 0;
     },
     // is there real floor to step on? Asked where the map has no answer: beyond its edge, on crates, in corners too tight for it
     floor(p, x, z, y = p[1]) { tmp[0] = x; tmp[1] = y+.7; tmp[2] = z; const g = solid.ground(x, y+.7, z, 1.3); if (!g || g.box.kind === 'water' || Math.abs(g.p[1]-y) > .47) return false; A[0] = p[0]; A[1] = p[1]+.75; A[2] = p[2]; B[0] = x; B[1] = y+.75; B[2] = z; return solid.clear(A, B); },

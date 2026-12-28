@@ -2,7 +2,7 @@
 // They stay part of the merged meshes until someone takes one, so they cost nothing while they stand there.
 import { createStamper } from './stamp.js';
 const SLOTS = 6, CAP = 960, FL = 8, G = 14, LIFE = 7, BACK = 75, SAFE = 70;
-export function createCrates(W, C, gl, layout) {
+export function createCrates(W, C, gl, layout, changed) {
   const H = C.header, A = C.arrays, D = A.prop, S = C.solid, small = createStamper(C, 1200, 3600), T = small.S, zero = new Float32Array(CAP*FL), list = [], by = new Map();
   // ---- who they are: a crate or barrel model that stands in a box of its own
   const names = H.kitNames, boxes = new Map(), k3 = (x, y, z) => `${Math.round(x*20)},${Math.round(y*20)},${Math.round(z*20)}`; for (const b of S.boxes) if (b.kind === 'crate') boxes.set(k3(b.c[0], b.c[1]-b.h[1], b.c[2]), b);
@@ -13,7 +13,7 @@ export function createCrates(W, C, gl, layout) {
     for (let o = 0; ok && o < D.length; o += 7) if (Math.abs(D[o+1]-hi) < .12 && Math.abs(D[o]-x) < b.h[0] && Math.abs(D[o+2]-z) < b.h[2]) ok = false; return ok; };
   // ---- their place in the merged meshes. part: { buffer, a, n, near }
   const write = (part, src, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, part.buffer); gl.bufferSubData(gl.ARRAY_BUFFER, part.a*32, src, 0, n*FL); }, stamp = (c, near) => { T.reset(); small.prop(c.i, near); return T; };
-  const hide = c => { if (c.far) write(c.far, zero, c.far.n); if (c.near) write(c.near, zero, c.near.n); }, show = c => { if (c.far) write(c.far, stamp(c, false).f, c.far.n); if (c.near) write(c.near, stamp(c, true).f, c.near.n); };
+  const hide = c => { if (c.far) write(c.far, zero, c.far.n); if (c.near) write(c.near, zero, c.near.n); changed(); }, show = c => { if (c.far) write(c.far, stamp(c, false).f, c.far.n); if (c.near) write(c.near, stamp(c, true).f, c.near.n); changed(); };
   // ---- the ones in the air: a few slots in one buffer, three vertices per triangle, moved on the processor
   const vao = gl.createVertexArray(), vb = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, SLOTS*CAP*32, gl.DYNAMIC_DRAW); for (const [l, n, t, norm, off, int] of layout) { gl.enableVertexAttribArray(l); int ? gl.vertexAttribIPointer(l, n, t, 32, off) : gl.vertexAttribPointer(l, n, t, norm, 32, off); } gl.bindVertexArray(null);
   const slots = Array.from({ length: SLOTS }, (_, id) => { const f = new Float32Array(CAP*FL); return { id, n: 0, c: null, mode: '', t: 0, f, b: new Int8Array(f.buffer), P: new Float32Array(CAP*3), N: new Float32Array(CAP*3), Q: new Uint8Array(CAP), parts: Array.from({ length: 40 }, () => ({ o: [0, 0, 0], h: [0, 0, 0], p: [0, 0, 0], v: [0, 0, 0], ax: 0, a: 0, w: 0, to: 0, floor: 0, rest: 0, down: false })), np: 0, yaw: 0, p: [0, 0, 0], v: [0, 0, 0] }; });
@@ -22,7 +22,7 @@ export function createCrates(W, C, gl, layout) {
     const t = stamp(c, true), o = c.i*7, cx = D[o], cy = D[o+1]+D[o+5]/2, cz = D[o+2], cs = Math.cos(D[o+3]), sn = Math.sin(D[o+3]); s.n = Math.min(CAP, t.k[0]); s.c = c; s.t = 0; s.np = 0; const key = new Map();
     for (let i = 0; i < s.n; i++) { const a = t.ix[0][i], e = i*FL; for (let k = 0; k < FL; k++) s.f[e+k] = t.f[a*FL+k]; const x = t.f[a*FL]-cx, z = t.f[a*FL+2]-cz, q = a*32, nx = t.i8[q+12]/127, nz = t.i8[q+14]/127; s.P[i*3] = x*cs-z*sn; s.P[i*3+1] = t.f[a*FL+1]-cy; s.P[i*3+2] = x*sn+z*cs; s.N[i*3] = nx*cs-nz*sn; s.N[i*3+1] = t.i8[q+13]/127; s.N[i*3+2] = nx*sn+nz*cs; }
     // boards: a barrel falls into staves, a crate into its six sides and its battens
-    for (let i = 0; i < s.n; i += 3) { const m = k => (s.P[i*3+k]+s.P[i*3+3+k]+s.P[i*3+6+k])/3, v = t.ix[0][i], x = m(0), z = m(2); let k = c.barrel ? (Math.hypot(x, z) < c.box.h[0]*.7 ? 'lid' : Math.floor((Math.atan2(z, x)+Math.PI)*1.5915)%10) : v < 24 ? v >> 2 : 9+Math.floor(v/24); if (!key.has(k)) key.set(k, Math.min(39, key.size)); s.Q[i] = s.Q[i+1] = s.Q[i+2] = key.get(k); }
+    for (let i = 0; i < s.n; i += 3) { const m = k => (s.P[i*3+k]+s.P[i*3+3+k]+s.P[i*3+6+k])/3, v = t.ix[0][i], x = m(0), z = m(2); let k = c.barrel ? (Math.hypot(x, z) < c.box.h[0]*.7 ? 'lid' : Math.floor((Math.atan2(x, z)+Math.PI)*1.5915)%10) : v < 24 ? v >> 2 : 9+Math.floor(v/24); if (!key.has(k)) key.set(k, Math.min(39, key.size)); s.Q[i] = s.Q[i+1] = s.Q[i+2] = key.get(k); }
     s.np = key.size; for (let j = 0; j < s.np; j++) { const q = s.parts[j], lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < s.n; i++) if (s.Q[i] === j) for (let k = 0; k < 3; k++) { const v = s.P[i*3+k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } for (let k = 0; k < 3; k++) { q.o[k] = (lo[k]+hi[k])/2; q.h[k] = (hi[k]-lo[k])/2; } }
     return s; };
   const send = s => { gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferSubData(gl.ARRAY_BUFFER, s.id*CAP*32, s.f, 0, s.n*FL); };

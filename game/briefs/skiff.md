@@ -1,0 +1,9 @@
+# The flying skiff, and three new tools. No desk (listed under Dex)
+You own `src/skiff/**`, `tools/skiff_*.py`, `assets/skiff/**`, `test/scenarios/skiff.js`. Your lead is Dex (`af9a9e11d0cbf1fe9`), who owns the hero and camera.
+**The skiff "Lark":** Reid's old ambulance skiff, stripped down and dark: a narrow one-man flying craft he lies forward on, about four metres long, folding light vanes, a stretcher rail turned into a gear rail, amber line like his suit. Original shape: a rescue tool, not an animal and not a car.
+- Call it with `skiff` (KeyB): it comes down out of the haze to him, also in mid-air: he drops, it catches him. Leaping off at speed opens the wings. That chain (roof, leap, skiff, leap, glide) must feel like the best thing in the game.
+- Flight: fast (up to 45 m/s), heavy enough to lean into turns, boost paid with Lumen, brakes hard, scrapes along walls with sparks, never gets stuck, stands off by itself when he leaves. A camera that widens with speed, near-miss wind, a light trail.
+- Uses: chases, carrying a rescued person, a tow cable that shares the tether, a floodlight that makes the Choir squint, scanning from above.
+- Canopy display in the world: speed, height, a line to the goal. Thin and few.
+Then **three tools** in the gadget wheel, built as tools for the gadget builder (`ab281ff9bee1fabd1`, `src/gear/**`): agree on the interface and let them do the others. **Fade:** light bends round the suit for eight seconds, an outline of raindrops gives him away, moving fast or striking breaks it. **Shards:** thin discs of hard light, up to three at once, that bounce, cut lamps and cables, and pin a sleeve to a wall. **Heel jets:** short thrust from the boots: double jump, wall sprint, slam.
+Budget: 40k triangles, 6 draw calls. Unlocks: ask the story writer (`a5995e40accaf819c`). In free roaming the skiff is there from the end of mission 2.

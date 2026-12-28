@@ -13,5 +13,9 @@
 import { first } from './missions/first.js';
 import { court } from './missions/court.js';
 import { runner } from './missions/runner.js';
-export const MISSIONS = [first, court, runner];
+import { beat } from './missions/beat.js';
+import { pulse } from './missions/pulse.js';
+import { water } from './missions/water.js';
+import { home } from './missions/home.js';
+export const MISSIONS = [first, court, runner, beat, pulse, water, home];
 export const TOOLS = { lure: 'first', snare: 'court', kite: 'beat', overdrive: 'pulse', prism: 'water' };

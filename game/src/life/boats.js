@@ -1,0 +1,27 @@
+// Boats on the canals: barges with a cabin and skiffs under a hoop roof, on three loops. They rock, trail a wake, and carry him if he steps on.
+// B.dark = true puts their lamps out (the search in the arcades); B.run = 0 moors them where they are.
+import { boat, BOATS } from './craft.js';
+import { lane, hash, mover, place, turnTo } from './path.js';
+import { rgb, COATS, COATS_SHUT, SHADES, code } from './people.js';
+import { GLOW } from './draw.js';
+import { smooth } from '../engine/math.js';
+const Y = -4.48;
+export const WATER = [
+  [[3, Y, -206, 8], [3, Y, 140, 6], [9, Y, 144, 5], [9, Y, 153, 7.5], [-9, Y, 153, 7.5], [-9, Y, 144, 5], [-3, Y, 140, 6], [-3, Y, -206, 6], [-9, Y, -213, 6], [-9, Y, -230, 8], [9, Y, -230, 8], [9, Y, -213, 6]],
+  [[19, Y, -104.5, 5.5], [100, Y, -104.5, 14], [111, Y, -97.5, 14], [129, Y, -97.5, 14], [140, Y, -104.5, 14], [222, Y, -104.5, 5.5], [222, Y, -93, 5.5], [19, Y, -93, 5.5]],
+  [[-19, Y, -93, 5.5], [-90, Y, -93, 14], [-101, Y, -99.6, 14], [-119, Y, -99.6, 14], [-130, Y, -93, 14], [-222, Y, -93, 5.5], [-222, Y, -104.5, 5.5], [-19, Y, -104.5, 5.5]]];
+const FLEET = [8, 3, 3], PAINT = [[.020, .085, .080], [.085, .020, .024], [.025, .040, .095], [.095, .080, .035], [.040, .075, .035], [.060, .058, .055]].map(c => rgb(...c)), CLOTH = [[.16, .11, .06], [.05, .13, .13], [.13, .04, .07], [.12, .12, .10]].map(c => rgb(...c)), WARM = [1, .60, .24];
+export function createBoats(W, R, text, people) {
+  const { solid } = W.city, B = { list: [], run: 1, pace: 1, clock: 0, dark: false, lamp: 1, lanes: [] }, model = [0, 1].map(k => R.add(k ? 'canal skiff' : 'canal barge', [boat(k, 0), boat(k, 1)], { shadow: true })), q = [0, 0, 0, 1], rand = i => hash(i*3.77+9.1);
+  WATER.forEach((pts, l) => { const L = lane(pts, { even: 4 }).timed({ v: l ? 2.7 : 3.3, side: .9, acc: .4 }); B.lanes.push(L); for (let i = 0; i < FLEET[l]; i++) { const n = B.list.length, kind = rand(n) < .55 ? 0 : 1, S = BOATS[kind], b = { id: n, kind, line: L, S, shift: L.round*(i+rand(n+40)*.35)/FLEET[l], P: L.make(), q: [0, 0, 0, 1], y: Y, paint: PAINT[Math.floor(rand(n+7)*PAINT.length)], cloth: CLOTH[Math.floor(rand(n+9)*CLOTH.length)], L: R.light(), lit: n, folk: [], boxes: [mover(solid, 'ledge', [S.half*.9, .45, S.long/2-.45], { boat: n })] };
+    if (!kind) b.boxes.push(mover(solid, 'ledge', [.88, .70, 1.62], { boat: n }));
+    const put = (x, y, z, yaw, sit, brolly) => { let c = 0; b.folk.push({ x, y, z, yaw, sit, coat: (brolly ? COATS : COATS_SHUT)[Math.floor(rand(n*3+z)*COATS.length)], shade: SHADES[Math.floor(rand(n+z*2)*SHADES.length)], code: code(() => rand(n*5+z+c++)) }); }; if (kind) { put(.05, .0, -2.55, 0, 1, true); put(.3, -.02, -.80, 0, 1, false); if (rand(n+3) < .7) put(-.28, -.02, .74, Math.PI, 1, false); } else { put(.42, .52, -3.95, 0, 0, true); if (rand(n+3) < .5) put(-.2, .52, 3.4, .4, 0, true); }
+    B.list.push(b); } });
+  B.update = dt => { B.pace += Math.max(-dt*.3, Math.min(dt*.3, B.run-B.pace)); B.clock += dt*B.pace; B.lamp += ((B.dark ? 0 : 1)-B.lamp)*Math.min(1, dt*3); const t = W.time; for (const b of B.list) { const s = b.line.when(B.clock+b.shift), P = b.line.at(s, b.P), r = b.id*1.7; b.y = Y+Math.sin(t*1.1+r)*.035+Math.sin(t*.63+r*2)*.03; b.v = 3*B.pace; b.x = P.x; b.z = P.z; turnTo(P.yaw, Math.sin(t*.9+r)*.012, Math.sin(t*1.25+r*3)*.028-P.bend*.25*B.pace, b.q); const f = -1.75, c = Math.cos(P.yaw), d = Math.sin(P.yaw); place(solid, b.boxes[0], P.x, b.y+b.S.deck-.45, P.z, P.yaw, dt); if (b.boxes[1]) place(solid, b.boxes[1], P.x+d*f, b.y+b.S.deck+.72, P.z+c*f, P.yaw, dt); } };
+  B.draw = () => { for (const b of B.list) { const P = b.P; if (--b.lit < 0) { b.lit = R.dist(P.x, b.y, P.z) < 40 ? 3 : 16; R.lit(b.L, P.x, b.y+1.2, P.z); } if (!R.sees(P.x, b.y+1, P.z, 5.4)) continue; const d = R.dist(P.x, b.y, P.z); if (d > 260) continue; const k = smooth(34, 20, d), lamp = B.lamp*(.93+.07*Math.sin(W.time*7+b.id*5)); R.put(model[b.kind], d < 26 ? 0 : 1, P.x, b.y, P.z, b.q, 1, 1, 1, b.kind ? b.cloth : b.paint, b.kind ? b.paint : 0, lamp, b.id, 1, 0, 0, b.L, k);
+      if (d < 70) { const c = Math.cos(P.yaw), s = Math.sin(P.yaw); for (const f of b.folk) { turnTo(P.yaw+f.yaw, 0, 0, q); R.put(people, d < 10 ? 0 : d < 34 ? 1 : 2, P.x+f.x*c+f.z*s, b.y+f.y, P.z-f.x*s+f.z*c, q, 1, 1, 1, f.coat, f.shade, .5, f.code, 0, 0, f.sit, b.L, k); } } } };
+  B.depth = at => { for (const b of B.list) if (Math.abs(b.P.x-at[0]) < at[3]+6 && Math.abs(b.P.z-at[2]) < at[3]+6) R.put(model[b.kind], 1, b.P.x, b.y, b.P.z, b.q, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, b.L, 0); };
+  B.glow = () => { for (const b of B.list) { const P = b.P; if (!R.sees(P.x, b.y, P.z, 12)) continue; const d = R.dist(P.x, b.y, P.z); if (d > 200) continue; const c = Math.cos(P.yaw), s = Math.sin(P.yaw), h = b.S.long/2, w = B.pace*.34*smooth(110, 60, d); if (w > .01) R.glow(GLOW.WAKE, P.x-s*h*.86, Y+.03, P.z-c*h*.86, b.S.half, P.x-s*(h+9), Y+.03, P.z-c*(h+9), .10*w, .12*w, .13*w, 0);
+      const l = B.lamp*(.9+.1*Math.sin(W.time*6.3+b.id*3)); if (l < .02) continue; const lamp = (z, y, r, g) => R.glow(GLOW.HALO, P.x+s*z, b.y+y, P.z+c*z, r, 0, 0, 0, WARM[0]*g*l, WARM[1]*g*l, WARM[2]*g*l, 0); if (b.kind) for (const z of [-1.1, 0, 1.1]) lamp(z, 1.52, .4, .6); else { lamp(4.35, 1.84, .9, 1); lamp(-4.1, 2.44, .8, .9); } if (d < 90) { const e = .055*l; R.glow(GLOW.POOL, P.x+s*(b.kind ? 0 : 3.6), Y+.05, P.z+c*(b.kind ? 0 : 3.6), 3.2, 0, 0, 0, WARM[0]*e, WARM[1]*e, WARM[2]*e, 0); } } };
+  B.update(0); return B;
+}

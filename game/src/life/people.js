@@ -24,7 +24,8 @@ export const DRESS = arr('SKIN', CLOTHES.skin)+arr('HAIR', CLOTHES.hair)+arr('LE
 const PART = { top: 0, bottom: .2, skin: .4, hair: .6, shoes: .8, shade: 1 }, HIP = .88, ARM = 1.40;
 const ring = (y, rx, rz, n, z = 0, x = 0) => Array.from({ length: n }, (_, i) => { const t = -i/n*Math.PI*2; return [x+Math.cos(t)*rx, y, z+Math.sin(t)*rz]; });
 export function person(lod) {
-  const m = new Mesh(), n = [9, 5, 4][lod], part = (p, limb, joint, k = 1) => m.use(M.BODY, [k, PART[p], 0], [limb, joint]);
+  const m = new Mesh(), n = [9, 5, 4, 3][lod], part = (p, limb, joint, k = 1) => m.use(M.BODY, [k, PART[p], 0], [limb, joint]);
+  if (lod === 3) { const six = (r, y) => Array.from({ length: 6 }, (_, i) => { const t = -i/6*Math.PI*2; return [-.12+Math.cos(t)*r, y, .13+Math.sin(t)*r]; }); part('bottom', 0, 0); m.skin([ring(0, .09, .10, 3), ring(.74, .13, .11, 3)]); part('top', 0, 0); m.skin([ring(.70, .22, .17, 4), ring(1.46, .15, .10, 4)]); part('hair', 0, 0); m.skin([ring(1.46, .08, .09, 3), ring(1.76, .06, .07, 3)]); part('shade', 5, 1.02); m.skin([six(.58, 1.93), six(.01, 2.16)]); return m; }
   // coat: hem, waist, chest, shoulders
   part('top', 0, 0); m.skin([ring(.70, .215, .165, n, -.01), ring(.95, .175, .135, n), ring(1.22, .20, .135, n), ring(1.38, .205, .115, n, -.01), ring(1.47, .085, .075, n)]);
   if (!lod) { part('top', 0, 0, .8); m.skin([ring(1.44, .11, .10, 8, -.01), ring(1.52, .095, .085, 8, -.005)]); m.box(-.012, .78, .128, .012, 1.34, .145); }

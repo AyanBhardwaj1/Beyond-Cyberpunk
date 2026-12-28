@@ -1,6 +1,6 @@
 // Reid's side of the fight: what a press of strike, parry or burst turns into, and how he travels while doing it.
 // The hero module integrates H.v while H.act is set; this file only writes H.v, H.yaw, H.act.gravity and H.act.free.
-import { clamp, wrap } from '../engine/math.js';
+import { clamp, lerp, wrap } from '../engine/math.js';
 import { MOVES } from './moves.js';
 import { standing, lying, pinned } from './react.js';
 
@@ -124,10 +124,13 @@ export function createPlayer(W, C) {
   //   W.city.crate.take(p, yaw, reach) -> c or null, lifted out of the world and its solid   .move(c, p, yaw, pitch) while it is held or flying
   //   W.city.crate.drop(c, p, v)   it hit something: break it or let it lie
   const air = { c: null, p: [0, 0, 0], v: [0, 0, 0], d: [0, 0, 0], yaw: 0, spin: 0, t: 0 }, let_go = (c, p, v) => { W.city.crate?.drop?.(c, p, v); C.crate = null; };
-  const grab = H => { if (!H.grounded || air.c) return false; const c = W.city.crate?.take?.(H.p, H.yaw, 1.9); if (!c) return false; C.crate = c; begin(H, MOVES.crate_lift, C.pick(H, 14)); return true; };
+  const from = [0, 0, 0], smooth = x => { x = clamp(x); return x*x*(3-2*x); };
+  C.canGrab = H => H.grounded && !air.c && !C.crate && !(H.act && !H.act.free) && !W.story?.X?.cast?.carried ? (c => c && C.pick(H, 14) ? c : null)(W.city.crate?.find?.(H.p, H.yaw, 1.9)) : null;      // E also lifts people and opens things, so only with somebody to throw at
+  const grab = H => { if (!C.canGrab(H)) return false; const c = W.city.crate?.take?.(H.p, H.yaw, 1.9); if (!c) return false; C.crate = c; const b = c.box?.c; from[0] = b ? b[0] : H.p[0]+Math.sin(H.yaw)*.8; from[1] = b ? b[1] : H.p[1]+.5; from[2] = b ? b[2] : H.p[2]+Math.cos(H.yaw)*.8; H.yaw = Math.atan2(from[0]-H.p[0], from[2]-H.p[2]); begin(H, MOVES.crate_lift, C.pick(H, 14)); return true; };
   const carry = (H, a, dt) => {                                                    // between the palms, whatever the pose does
-    const c = C.crate, l = H.hands?.[0], r = H.hands?.[1], k = a?.move === MOVES.crate_lift ? clamp(1+a.left/a.wind*-1) : 1, y = .5+1.75*k*k*(3-2*k), p = air.p;
-    if (l && r && Number.isFinite(l[0]) && k > .98) { p[0] = (l[0]+r[0])/2; p[1] = (l[1]+r[1])/2+.22; p[2] = (l[2]+r[2])/2; } else { const f = .72*(1-k)+.12; p[0] = H.p[0]+Math.sin(H.yaw)*f; p[1] = H.p[1]+y; p[2] = H.p[2]+Math.cos(H.yaw)*f; }
+    const c = C.crate, l = H.hands?.[0], r = H.hands?.[1], k = a?.move === MOVES.crate_lift ? clamp(1-a.left/a.wind) : 1, f = .72*(1-k)+.12, s = smooth(k/.5), g = smooth((k-.4)/.6), p = air.p;      // from where it stood, up in front of him, into the hands
+    p[0] = lerp(from[0], H.p[0]+Math.sin(H.yaw)*f, s); p[1] = lerp(from[1], H.p[1]+.5+1.75*smooth(k), s); p[2] = lerp(from[2], H.p[2]+Math.cos(H.yaw)*f, s);
+    if (l && r && Number.isFinite(l[0]+r[0])) { p[0] = lerp(p[0], (l[0]+r[0])/2, g); p[1] = lerp(p[1], (l[1]+r[1])/2+.22, g); p[2] = lerp(p[2], (l[2]+r[2])/2, g); }
     air.yaw = H.yaw; W.city.crate.move?.(c, p, air.yaw, 0); };
   C.hurl = (H, t, a) => {                                                          // flat and hard, arriving where the target will be
     const c = C.crate, p = air.p, v = air.v; if (!c) return; C.crate = null; const x = (t ? t.p[0]+t.v[0]*.25 : H.p[0]+a.dx*9)-p[0], y = (t ? t.p[1]+1 : H.p[1]+.3)-p[1], z = (t ? t.p[2]+t.v[2]*.25 : H.p[2]+a.dz*9)-p[2], d = Math.hypot(x, z) || 1, secs = Math.max(.12, d/19);
