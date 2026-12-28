@@ -89,5 +89,6 @@ export function viewAt(views, t, still = false) {
 // Newest pictures from anybody in the office: [{...picture, id, who, sub}]
 export function latestPictures(agents, n = 6) {
   const out = []; for (const [id, a] of agents) { a?.work?.pictures.forEach(p => out.push({ ...p, id, who: '', sub: -1 })); list(a?.subs).forEach((s, i) => s.work?.pictures.forEach(p => out.push({ ...p, id, who: s.name, sub: i }))); }
-  return out.sort(newest).slice(0, n);
+  // The same picture at two desks hangs once, under whoever sits further from the chief: they made it, the chief passed it on
+  return [...new Map(out.map(p => [p.key || p.src, p])).values()].sort(newest).slice(0, n);
 }
