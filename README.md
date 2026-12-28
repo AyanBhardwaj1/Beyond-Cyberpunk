@@ -27,7 +27,7 @@ Everything runs on one resource, **Lumen**.
 | **Combat** | Strikes, bursts, throws and parries. The Choir, a gang that shares one nervous system, attacks in rhythm, so you fight on the beat. |
 | **Enemies** | The Choir's blades, brutes and lanterns, and machines and bosses such as the Warden, the Mule and the Cradle. 26 more kinds, from street thugs to blade masters and drone pilots, are being built and are not in the game yet. |
 | **Story** | Nine missions, with Teo, a dry and very tired dispatcher, in your ear. |
-| **Free roam** | Walk the city at any hour, in any weather. A radar shows robberies, getaways, hostages, gang fights, duels and boss hunts nearby. |
+| **Free roam** | Walk the city by night, in any weather. Daylight is being finished. A radar shows robberies, getaways, hostages, gang fights, duels and boss hunts nearby. |
 | **Suits** | Twenty are designed, each with its own way of moving and fighting. The first ones are playable, the rest are being built. |
 
 <img src="docs/images/hours.webp" alt="The same canal at dawn, morning, noon, golden hour, dusk and night" width="100%">
