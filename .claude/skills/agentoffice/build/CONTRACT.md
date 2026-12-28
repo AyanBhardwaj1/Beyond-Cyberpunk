@@ -10,10 +10,15 @@ What the founder asked for: walking quicker; several floors; product managers, a
 - `office/roles.js` exports `ROLES` (title, team, level, what they do, greeting lines, idle picture for the screen) and `persona(id, job)` -> `{ look, name, pitch, color, lines }`. `look` is a model in `assets/people`. There are more people than models, so a model can be used again with other clothes colours and another name, never twice on one floor.
 - Only the floor you are on is loaded and drawn. The lift ride hides the loading.
 
+Order of the building: floor 0 is the plaza and the lobby, the top floor is the chief's (chief, product managers, chief software engineer, people partner), and below it the teams by rank. The founder starts outside, walks in and takes the lift.
+- `status.agents` holds everybody, `CAST[id]` and `ORDER` know every id before `onChange` runs (roles.js `adopt`). `everybody(status)` of seating.js is the steady list over all floors.
+
 ## Live feed
 - One document `live/feed`: `{ at, people: { <id>: { at, kind, now, recent: [{ at, kind, text }], steps, files } }, ended: [ids] }`. `kind` is `edit`, `run`, `read`, `look`, `think`, `talk`, `wait` or `done`. `now` is a short plain line ("Editing search.js", "Running the tests").
 - `scripts/office.py feed` makes it from what the agents of this session really do. A small helper agent, the front desk, sends it about every 45 seconds.
-- `status.live[id]` holds it in the page. Older than 3 minutes counts as quiet and is shown with its age.
+- In the page: `status.feed`, and `feedOf(status, id)` (with `age` and `quiet`). Older than 3 minutes counts as quiet and is shown with its age.
+- `live/crew` gives a desk to every agent of the session, also to those who never reported anything.
+- `status.inbox` holds the messages, `status.send(message)` writes one.
 
 ## Messages from the founder
 - The page writes `inbox/<id>`: `{ to: <desk id> | 'everyone', kind: 'suggestion' | 'question' | 'pace' | 'pat', text, pace, at, state: 'new', by: 'founder' }`. The front desk passes it to the agent, then sets `state: 'passed'` and `passedAt`. The agent's own answer comes back as `state: 'answered'`, `reply`, `replyAt`.
@@ -28,6 +33,8 @@ What the founder asked for: walking quicker; several floors; product managers, a
 | office/chat.js, office/actions.js (buttons and effects of actions), live page of the monitor, live lines in paint.js and screens.js | Talk and live |
 | office/seating.js, office/lift.js, scene.js (loading by floor), build/office_build.py, assets/floors | Floors |
 | office/you.js (own body, hands, gestures, third person camera), assets/people/you.bin | Own body |
+| office/arrival.js, build/arrival_build.py, assets/arrival (plaza, lobby, reception) | Arrival |
+| office/city.js, office/skylines.js (real cities, time of day, weather) | City |
 | build/head.py, sculpt.py, skin.py, hair.py, cast.py, clothes.py, assets/people/*.bin except you.bin | Faces |
 | office/people.js (movement at the desk, turning, talking, gestures as an answer) | Movement |
 | office/roles.js, status.js, org.js, cast.js, scripts/office.py, work.py, SKILL.md, this file | Main session |

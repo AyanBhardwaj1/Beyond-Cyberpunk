@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Status keeper for the Agent Office. Standard library only.
 
-  office.py seat <desk|any> --agent NAME --task TEXT [--level --reports-to --team --title --role --project --note
+  office.py seat <desk|any> --agent NAME --task TEXT [--job --level --reports-to --team --title --role --project --note
                             --detail --next --progress --state --blocker --screen --say FILE]
+                                                            a desk is one of the first seven, somebody from "who", or a new id such as fde-2
   office.py log  <desk> TEXT [--progress N --state S --task --detail --next --blocker --screen --reports-to]
   office.py sub  <desk> NAME [--task TEXT] [--state S] [--remove]
   office.py done <desk> [TEXT] [--progress N]
   office.py work <desk> [--live FILE] [--sub NAME] [--files F ...] [--pictures P[=CAPTION] ...] [--checks R[=NAME] ...] [--now TEXT]
                         [--log TEXT] [--task --detail --next --progress --state --blocker] [--root DIR] [--since REF] [--json]
                                                             show the real work on this desk's computer, and make the report ready to send
+  office.py feed [--wait SECONDS] [--session DIR]           what every agent of this session does right now, ready to send to live/feed and live/crew
+  office.py who  [desk]                                     which agent sits at a desk (to pass a message on)
   office.py show [--json]
   office.py org                                             print who reports to whom
   office.py ops  [desk ...] [--versions '{"iris": 3}']      JSON for the database tool (db_write)
@@ -23,6 +26,7 @@ import work
 from work import Bad
 
 DESKS = ['chief', 'iris', 'dex', 'noor', 'sol', 'juniper', 'pax']
+ID = re.compile(r'(?!(?:office|any|you|everyone|floor|main)$)[a-z0-9][a-z0-9-]{0,40}')      # the same rule as adopt() in app/office/roles.js
 LEVELS = ['chief', 'lead', 'engineer']
 # the usual seating plan: level, team, who they report to
 PLAN = {'chief': ('chief', '', 'you'), 'iris': ('lead', 'Design', 'chief'), 'dex': ('lead', 'Engineering', 'chief'), 'pax': ('lead', 'Quality', 'chief'),
@@ -80,6 +84,23 @@ def text(s, what):
     if not s: raise Bad(f'{what} is empty.')
     if SECRET.search(s): raise Bad(f'{what} looks like it holds a key or token. Leave it out.')
     return s
+def desk_id(v):
+    if not ID.fullmatch(v): raise Bad(f'"{v}" cannot be a desk. Use one of {", ".join(DESKS)}, or a new id of small letters, digits and hyphens, such as fde-2.')
+    return v
+def crowd(path):
+    """What the feed knows about people who have not reported by themselves: {desk: entry of crew.json}."""
+    try: return {c['desk']: c for c in json.loads((path.parent/'crew.json').read_text('utf-8')).values() if c.get('desk')}
+    except (OSError, ValueError, AttributeError): return {}
+def everyone(docs): return DESKS+sorted(d for d in docs if d not in DESKS and d != 'office')
+def around(data):
+    """Everybody who is at work, by their own report or in the feed: for the question who can lead whom."""
+    crew = data.get('crew') or {}; return {**crew, **{d: v for d, v in data['agents'].items() if d not in crew or not is_free(v)}}
+def blank(desk, agent, at): return {'id': desk, 'agent': agent, 'title': '', 'team': '', 'level': '', 'reportsTo': '', 'role': '', 'project': '', 'state': 'working', 'task': '', 'detail': '', 'progress': None, 'blocker': '', 'next': '', 'log': [], 'subs': [], 'screen': 'code', 'updatedAt': at}
+def persona(docs, desk, crew, job=None):
+    """Who sits at a desk that is not one of the first seven: the person the feed already shows there, or somebody new."""
+    import feed as F
+    c = crew.get(desk) or {}; old = docs.get(desk) or {}; who = next(({'name': d['name'], 'look': d.get('look') or ''} for d in (old, c) if d.get('name')), None) or F.someone(desk, {d.get('name') for d in [*docs.values(), *crew.values()]})
+    return {**who, 'job': job or c.get('job') or old.get('job') or 'engineer'}
 def one_of(v, allowed, what):
     if v not in allowed: raise Bad(f'"{v}" is not a {what}. Use one of: {", ".join(allowed)}.')
     return v
@@ -115,16 +136,19 @@ def apply(doc, a):
         if a.state != 'blocked': doc['blocker'] = ''
 
 def add_log(doc, line, at): doc['log'] = (doc.get('log') or [])[-(KEEP_LOG-1):]+[{'at': at, 'text': text(line, 'Log line')}]
-def desk_doc(data, desk):
-    one_of(desk, DESKS, 'desk'); doc = data['agents'].get(desk)
+def desk_doc(data, desk, path):
+    desk_id(desk); docs = data['agents']; doc = docs.get(desk)
+    if not doc and desk in (crew := crowd(path)):          # the feed shows them already: their first own report needs no seat
+        c = crew[desk]; doc = docs[desk] = blank(desk, c.get('name') or desk, now()); doc.update({k: c[k] for k in ('team', 'title', 'level', 'reportsTo', 'project', 'startedAt', 'pace', 'floor') if c.get(k)}); doc['task'] = c.get('task') or ((data.get('crew') or {}).get(desk) or {}).get('task') or ''
+        if desk not in DESKS: doc.update(persona({}, desk, crew))
     if not doc: raise Bad(f'Nobody sits at {desk} yet. Use: office.py seat {desk} --agent NAME --task TEXT')
     return doc
 
 # ---------------------------------------------------------------- who reports to whom
-def reports(docs, desk): return [d for d in DESKS if d != desk and docs.get(d) and docs[d].get('reportsTo') == desk and not is_free(docs[d])]
+def reports(docs, desk): return [d for d in everyone(docs) if d != desk and docs.get(d) and docs[d].get('reportsTo') == desk and not is_free(docs[d])]
 def check_boss(docs, desk, boss):
     """The boss must be the user or someone who is at a desk now, and the line must end at the user."""
-    if boss != 'you' and boss not in DESKS: raise Bad(f'"{boss}" is not someone to report to. Use you, or a desk: {", ".join(DESKS)}.')
+    if boss != 'you' and boss not in everyone(docs): raise Bad(f'"{boss}" is not someone to report to. Use you, or a desk: {", ".join(everyone(docs))}.')
     if boss == desk: raise Bad(f'{desk} cannot report to itself.')
     if desk == 'chief' and boss != 'you': raise Bad('The chief reports to you, the user.')
     if boss != 'you' and is_free(docs.get(boss)): raise Bad(f'Nobody is working at {boss}, so {desk} cannot report there. Seat {boss} first.')
@@ -135,15 +159,15 @@ def check_boss(docs, desk, boss):
     return boss
 def place(docs, desk, doc, a):
     """Fill level, reportsTo, team and title for a new arrival."""
-    level, team, boss = PLAN[desk]
+    level, team, boss = usual = PLAN.get(desk) or (doc.get('level') or 'engineer', doc.get('team') or '', doc.get('reportsTo') or 'chief')
     level = one_of(a.level, LEVELS, 'level') if a.level else level
     if (level == 'chief') != (desk == 'chief'): raise Bad('The chief level and the chief desk belong together. The main session sits there.')
     if a.reports_to: boss = text(a.reports_to, 'Reports to')
-    elif boss != 'you' and (level != PLAN[desk][0] or is_free(docs.get(boss))): boss = 'chief'       # no such lead today: straight to the chief
+    elif boss != 'you' and (level != usual[0] or is_free(docs.get(boss))): boss = 'chief' if desk in PLAN or not is_free(docs.get('chief')) else 'you'       # no such lead today: straight to the chief
     boss = check_boss(docs, desk, boss); above = docs.get(boss) or {}
     if a.team: team = text(a.team, 'Team')
-    elif level == 'engineer': team = above.get('team', '')
-    title = text(a.title, 'Title') if a.title else {'chief': 'Chief', 'lead': f'{team} lead'.strip().capitalize(), 'engineer': 'Engineer'}[level]
+    elif level == 'engineer' and not (team and desk not in PLAN): team = above.get('team', '')
+    title = text(a.title, 'Title') if a.title else doc.get('title') or '' if desk not in PLAN else {'chief': 'Chief', 'lead': f'{team} lead'.strip().capitalize(), 'engineer': 'Engineer'}[level]
     doc.update(level=level, reportsTo=boss, team=team, title=title)
 
 # ---------------------------------------------------------------- commands
@@ -155,15 +179,16 @@ def cmd_seat(a, path):
             a.level = one_of(a.level or 'engineer', LEVELS, 'level')
             order = sorted((d for d in DESKS if d != 'chief'), key=lambda d: PLAN[d][0] != a.level)      # desks meant for this level first
             desk = next((d for d in order if is_free(docs.get(d)) and not reports(docs, d)), None)
-            if not desk: raise Bad('Every desk is busy. Add this agent as a sub of its lead instead.')
-        one_of(desk, DESKS, 'desk'); old = docs.get(desk)
+            if not desk: raise Bad('The first seven desks are busy. Give this agent a desk of its own with a new id, such as: office.py seat fde-2 --agent NAME --task TEXT')
+        desk_id(desk); old = docs.get(desk); crew = crowd(path)
         if not is_free(old) and old.get('agent') != agent: raise Bad(f'{desk} is taken by {old.get("agent")}, still active. Pick another desk, or "any".')
         if old and old.get('agent') != agent and reports(docs, desk): raise Bad(f'{", ".join(reports(docs, desk))} still report to {desk}. Close them or move them first (log DESK TEXT --reports-to OTHER).')
         if old and old.get('agent') != agent:       # people who finished under the last person here move up a step, so they do not show under the new one
-            for d in docs:
-                if d != desk and docs[d].get('reportsTo') == desk: docs[d]['reportsTo'] = old.get('reportsTo') or 'you'
-        at = now(); kept = (old or {}).get('slots'); doc = {'id': desk, 'agent': agent, 'title': '', 'team': '', 'level': '', 'reportsTo': '', 'role': '', 'project': '', 'state': 'working', 'task': '', 'detail': '', 'progress': 0, 'blocker': '', 'next': '', 'log': [], 'subs': [], 'screen': 'code', 'updatedAt': at}
-        place(docs, desk, doc, a); apply(doc, a)
+            for d in everyone(docs):
+                if d != desk and d in docs and docs[d].get('reportsTo') == desk: docs[d]['reportsTo'] = old.get('reportsTo') or 'you'
+        at = now(); kept = (old or {}).get('slots'); doc = blank(desk, agent, at); job = one_of(a.job, [j for j, _ in __import__('feed').JOBS], 'job') if a.job else None
+        if desk not in DESKS: doc.update({k: crew.get(desk, {})[k] for k in ('team', 'title', 'level', 'reportsTo', 'startedAt', 'pace', 'floor') if crew.get(desk, {}).get(k)}); doc.update(persona(docs, desk, crew, job or (None if desk in crew else __import__('feed').job_of(f'{desk} {a.role or ""} {a.task}'))))
+        place(around(data), desk, doc, a); apply(doc, a)
         if a.say: doc['say'] = say(a.say)
         if kept: doc['slots'] = kept         # the picture places in the database stay with the desk
         add_log(doc, f'Started: {doc["task"]}', at); docs[desk] = doc
@@ -172,21 +197,21 @@ def cmd_seat(a, path):
             if a.project: o['project'] = doc['project']
             if a.note: o['note'] = text(a.note, 'Note')
             o['updatedAt'] = at
-    print(f'{agent} sits at {desk}.')
+    print(f'{agent} sits at {desk}{" as "+doc["name"] if doc.get("name") else ""}.')
 
 def cmd_log(a, path):
     with editing(path) as data:
-        doc = desk_doc(data, a.desk)
+        doc = desk_doc(data, a.desk, path)
         if doc.get('state') == 'done': raise Bad(f'{a.desk} is already closed. Seat an agent there first.')
         if a.reports_to:
-            doc['reportsTo'] = check_boss(data['agents'], a.desk, text(a.reports_to, 'Reports to'))
-            if doc.get('level') == 'engineer': doc['team'] = (data['agents'].get(doc['reportsTo']) or {}).get('team', '')
+            doc['reportsTo'] = check_boss(around(data), a.desk, text(a.reports_to, 'Reports to'))
+            if doc.get('level') == 'engineer': doc['team'] = (around(data).get(doc['reportsTo']) or {}).get('team', '')
         apply(doc, a); doc['updatedAt'] = now(); add_log(doc, a.text, doc['updatedAt'])
     print(f'{a.desk}: logged.')
 
 def cmd_sub(a, path):
     with editing(path) as data:
-        doc = desk_doc(data, a.desk); name = text(a.name, 'Name'); subs = doc.setdefault('subs', []); cur = next((s for s in subs if s['name'] == name), None)
+        doc = desk_doc(data, a.desk, path); name = text(a.name, 'Name'); subs = doc.setdefault('subs', []); cur = next((s for s in subs if s['name'] == name), None)
         if doc.get('state') == 'done': raise Bad(f'{a.desk} is already closed. Seat an agent there first.')
         if a.remove:
             if not cur: raise Bad(f'{a.desk} has no sub-agent called {name}.')
@@ -214,7 +239,7 @@ def read_live(files):
     return docs, ver
 SENT = ('role', 'task', 'detail', 'next', 'progress', 'state', 'blocker', 'screen', 'log', 'subs', 'work', 'slots', 'updatedAt')
 def cmd_work(a, path):
-    one_of(a.desk, DESKS, 'desk'); live, ver = read_live(a.live); root = Path(a.root).resolve() if a.root else path.parent.parent; cover = work.Cover(root)
+    desk_id(a.desk); live, ver = read_live(a.live); root = Path(a.root).resolve() if a.root else path.parent.parent; cover = work.Cover(root)
     if a.live and a.desk not in live: raise Bad(f'The saved file holds nothing for {a.desk}. Read agents/{a.desk} with db_get and as_file, or seat the desk first.')
     if not root.is_dir(): raise Bad(f'There is no folder {root}.')
     if not any((a.files, a.pictures, a.checks, a.now, a.log, a.task, a.detail, a.next, a.progress, a.state, a.blocker)): raise Bad('Nothing to report. Give at least one of --files, --pictures, --checks, --now or --log.')
@@ -234,11 +259,11 @@ def cmd_work(a, path):
         doc, send = work.build(a.desk, doc, root, a.files or (), a.since, a.pictures or (), a.checks or (), a.now, a.sub and name, at, cover, {k: v for k, v in ver.items() if k.startswith(a.desk+'-')}); return json.loads(old), doc, send
     if a.live: old, doc, send = change(live[a.desk])
     else:
-        with editing(path) as data: old, doc, send = change(desk_doc(data, a.desk)); data['agents'][a.desk] = doc
+        with editing(path) as data: old, doc, send = change(desk_doc(data, a.desk, path)); data['agents'][a.desk] = doc
     if a.json: print(json.dumps(doc, indent=1, ensure_ascii=False)); return
     base = path.parent; base.mkdir(parents=True, exist_ok=True)
     if base.name == '.agentoffice' and not (base/'.gitignore').exists(): (base/'.gitignore').write_text('*\n')
-    out = base/'send'/'-'.join([a.desk]+([re.sub(r'\W+', '-', a.sub.lower())] if a.sub else [])); shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
+    out = base/'send'/'+'.join([a.desk]+([re.sub(r'\W+', '-', a.sub.lower())] if a.sub else [])); shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
     def save(f, d): f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), 'utf-8'); return str(f)
     entry = {'op': 'update', 'path': f'agents/{a.desk}', 'file_path': save(out/'desk.json', {k: doc[k] for k in SENT if k in doc and doc[k] != old.get(k)}), 'ifVersion': ver[a.desk]} if a.live else {'op': 'set', 'path': f'agents/{a.desk}', 'file_path': save(out/'desk.json', doc)}
     files = [entry]
@@ -254,9 +279,24 @@ def cmd_work(a, path):
     if cover.n: say(f'hidden    {cover.said()}')
     say(f'\nReady. Send it with db_write_files, using this list as "files"{"" if a.live else " (add ifVersion where the online document already exists)"}:'); print(json.dumps(files, indent=1))
 
+def cmd_feed(a, path):
+    import feed as F
+    if a.wait: time.sleep(min(300, max(0, a.wait)))
+    d = F.session_dir(a.session)
+    if not d: raise Bad('No session record found. Give its folder with --session.')
+    home = path.parent; doc, desks = F.collect(d, home, seated=load(path)['agents']); out = home/'send'; out.mkdir(parents=True, exist_ok=True)
+    for name, data in (('feed', doc), ('crew', {'at': doc['at'], 'people': desks})): t = out/f'live-{name}.tmp'; t.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), 'utf-8'); os.replace(t, out/f'live-{name}.json')
+    with editing(path) as data: data['live'] = doc; data['crew'] = desks
+    on = [p for p in doc['people'].values() if p['kind'] != 'done']; print(f"{doc['at']} {len(on)} working, {len(doc['ended'])} finished\nlive/feed {out/'live-feed.json'}\nlive/crew {out/'live-crew.json'}")
+def cmd_who(a, path):
+    try: crew = json.loads((path.parent/'crew.json').read_text('utf-8'))
+    except (OSError, ValueError): raise Bad('No crew yet. Run "office.py feed" first.')
+    for aid, c in crew.items():
+        if not a.desk or c.get('desk') == a.desk: print(f"{c.get('desk')}\t{aid}\t{c.get('name') or ''}\t{c.get('title') or c.get('job') or ''}")
+
 def cmd_done(a, path):
     with editing(path) as data:
-        doc = desk_doc(data, a.desk); busy = [s['name'] for s in doc.get('subs', []) if s.get('state') != 'done']
+        doc = desk_doc(data, a.desk, path); busy = [s['name'] for s in doc.get('subs', []) if s.get('state') != 'done']
         if busy: raise Bad(f'{a.desk} still has sub-agents open: {", ".join(busy)}. Close them first (sub {a.desk} NAME --state done).')
         if reports(data['agents'], a.desk): raise Bad(f'{", ".join(reports(data["agents"], a.desk))} still report to {a.desk}. Close or move them first.')
         doc.update(state='done', progress=100 if a.progress is None else percent(a.progress), blocker='', next='', updatedAt=now()); add_log(doc, a.text or f'Finished: {doc.get("task")}', doc['updatedAt'])
@@ -267,10 +307,10 @@ def cmd_show(a, path):
     if a.json: print(json.dumps(docs, indent=1, ensure_ascii=False)); return
     o = docs.get('office') or {}
     if o: print(' | '.join(x for x in (o.get('project'), o.get('note')) if x))
-    for d in DESKS:
+    for d in everyone(docs):
         doc = docs.get(d)
         if not doc: print(f'{d:8} free'); continue
-        print(f'{d:8} {doc.get("state", "?"):9} {doc.get("progress", 0):3}%  {doc.get("agent")}: {doc.get("task")}  ({int(age(doc)//60)} min ago{", desk is free" if is_free(doc) else ""})')
+        print(f'{d:8} {doc.get("state", "?"):9} {doc.get("progress") or 0:3}%  {doc.get("agent")}: {doc.get("task")}  ({int(age(doc)//60)} min ago{", desk is free" if is_free(doc) else ""})')
         if doc.get('blocker'): print(f'{"":8} stuck on: {doc["blocker"]}')
         for s in doc.get('subs', []): print(f'{"":8} + {s["name"]} ({s["state"]}): {s["task"]}')
 
@@ -278,15 +318,15 @@ def cmd_org(a, path):
     docs = load(path)['agents']; seen = set()
     def line(d, pad, mark):
         doc = docs[d]; seen.add(d); team = f', {doc["team"]}' if doc.get('team') and doc['team'].lower() not in (doc.get('title') or '').lower() else ''
-        print(f'{pad}{mark}{doc.get("agent")} ({doc.get("title") or doc.get("level") or "no title"}{team}) at {d}: {doc.get("state")} {doc.get("progress", 0)}%, {doc.get("task")}{f" (no word for {int(age(doc)//3600)} h)" if doc.get("state") != "done" and FREE_AFTER < age(doc) < float("inf") else ""}')
+        print(f'{pad}{mark}{doc.get("agent")} ({doc.get("title") or doc.get("level") or "no title"}{team}) at {d}: {doc.get("state")} {doc.get("progress") or 0}%, {doc.get("task")}{f" (no word for {int(age(doc)//3600)} h)" if doc.get("state") != "done" and FREE_AFTER < age(doc) < float("inf") else ""}')
     def below(boss, pad):
-        kids = [('desk', d) for d in DESKS if d in docs and d not in seen and docs[d].get('reportsTo') == boss]+[('sub', x) for x in (docs.get(boss) or {}).get('subs', [])]
+        kids = [('desk', d) for d in everyone(docs) if d in docs and d not in seen and docs[d].get('reportsTo') == boss]+[('sub', x) for x in (docs.get(boss) or {}).get('subs', [])]
         for i, (kind, k) in enumerate(kids):
             last = i == len(kids)-1; mark = '`- ' if last else '|- '
             if kind == 'desk': line(k, pad, mark); below(k, pad+('   ' if last else '|  '))
             else: print(f'{pad}{mark}{k["name"]} (sub-agent): {k["state"]}, {k["task"]}')
     print('You'); below('you', '')
-    lost = [d for d in DESKS if d in docs and d not in seen]
+    lost = [d for d in everyone(docs) if d in docs and d not in seen]
     if lost:
         print('\nNot connected to you (reportsTo is missing, wrong or a loop):')
         for d in lost: line(d, '', '|- ')
@@ -298,7 +338,7 @@ def cmd_ops(a, path):
     if not isinstance(ver, dict) or not all(type(v) is int and v > 0 for v in ver.values()): raise Bad('--versions must look like {"iris": 3}.')
     ops = []
     for d in want:
-        one_of(d, DESKS+['office'], 'desk')
+        if d != 'office': desk_id(d)
         if d not in docs: raise Bad(f'The local file has nothing for {d}.')
         op = {'op': 'set', 'path': f'agents/{d}', 'data': docs[d]}
         if d in ver: op['ifVersion'] = ver[d]
@@ -313,13 +353,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if re.fullmatch(r'(localhost|127\.0\.0\.1)(:\d+)?', self.headers.get('Host', '')): return True
         self.send_error(403); return False
     def serve_status(self):
-        try: docs = load(self.status)['agents']
+        try: data = load(self.status); docs = data['agents']
         except Bad as e: self.send_error(500, 'Status file cannot be read'); print(e, file=sys.stderr); return
-        body = json.dumps({'office': docs.get('office'), 'agents': docs}, ensure_ascii=False).encode()
+        body = json.dumps({'office': docs.get('office'), 'agents': docs, 'live': data.get('live'), 'crew': data.get('crew')}, ensure_ascii=False).encode()
         self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(body))); self.end_headers()
         if self.command == 'GET': self.wfile.write(body)
     def translate_path(self, path):
-        m = re.fullmatch(r'/(pictures/[a-z]+-\d+\.json)', path.split('?')[0]); return str(self.status.parent/m[1]) if m else super().translate_path(path)
+        m = re.fullmatch(r'/(pictures/[a-z0-9][a-z0-9-]{0,40}-\d+\.json)', path.split('?')[0]); return str(self.status.parent/m[1]) if m else super().translate_path(path)
     def do_GET(self):
         if self.local(): self.serve_status() if self.path.split('?')[0].endswith('/status.json') else super().do_GET()
     def do_HEAD(self):
@@ -344,13 +384,15 @@ def main():
         q.add_argument('--task', required=task_required)
         for o in ('--detail', '--next', '--progress', '--state', '--blocker', '--screen'): q.add_argument(o)
     q = sp.add_parser('seat', help='put an agent at a desk'); q.add_argument('desk'); q.add_argument('--agent', required=True); common(q, True)
-    for o in ('--role', '--project', '--note', '--say', '--level', '--reports-to', '--team', '--title'): q.add_argument(o)
+    for o in ('--role', '--project', '--note', '--say', '--job', '--level', '--reports-to', '--team', '--title'): q.add_argument(o)
     q = sp.add_parser('log', help='report a milestone'); q.add_argument('desk'); q.add_argument('text'); common(q); q.add_argument('--reports-to')
     q = sp.add_parser('sub', help='add, update or remove a sub-agent'); q.add_argument('desk'); q.add_argument('name'); q.add_argument('--task'); q.add_argument('--state'); q.add_argument('--remove', action='store_true')
     q = sp.add_parser('work', help='show the real work on a desk'); q.add_argument('desk'); common(q); q.add_argument('--live', action='append', help='file saved by db_get or db_list with as_file'); q.add_argument('--json', action='store_true', help='print the whole document')
     for o in ('--sub', '--root', '--since', '--now', '--log'): q.add_argument(o)
     for o in ('--files', '--pictures', '--checks'): q.add_argument(o, nargs='+')
     q = sp.add_parser('done', help='close a desk'); q.add_argument('desk'); q.add_argument('text', nargs='?'); q.add_argument('--progress', help='where the work stopped, if it is not complete')
+    q = sp.add_parser('feed', help='what everybody does right now'); q.add_argument('--wait', type=float, default=0); q.add_argument('--session')
+    q = sp.add_parser('who', help='which agent sits at a desk'); q.add_argument('desk', nargs='?')
     q = sp.add_parser('show', help='print the office'); q.add_argument('--json', action='store_true')
     sp.add_parser('org', help='print who reports to whom')
     q = sp.add_parser('ops', help='print db_write ops'); q.add_argument('desks', nargs='*'); q.add_argument('--versions')

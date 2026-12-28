@@ -55,7 +55,7 @@ export function createGL(canvas) {
     for (const [l, n, t, norm, off, int] of attrs) { gl.enableVertexAttribArray(l); int ? gl.vertexAttribIPointer(l, n, t, stride, off) : gl.vertexAttribPointer(l, n, t, norm, stride, off); }
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); gl.bindVertexArray(null);
     const type = index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
-    return { vao, count: index.length, draw() { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, index.length, type, 0); } };
+    return { vao, count: index.length, draw() { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, index.length, type, 0); }, free() { gl.deleteVertexArray(vao); gl.deleteBuffer(b); gl.deleteBuffer(ib); } };
   };
   return G;
 }

@@ -1,9 +1,9 @@
 // Everything you hear is synthesised here: room tone, soft music, typing, footsteps and voices.
 export function createAudio() {
-  let ac, master, noiseBuf, music, typing = {}; const A = { on: false, muted: false };
+  let ac, master, noiseBuf, music, typing = {}; const A = { on: false, muted: false, vol: .8 }, level = () => { if (master) master.gain.value = A.muted ? 0 : A.vol; };
   const env = (g, t, a, d, v) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t+a); g.gain.exponentialRampToValueAtTime(.0001, t+a+d); };
   const tick = (t, f, q, v, d, out) => { const s = ac.createBufferSource(); s.buffer = noiseBuf; const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const g = ac.createGain(); env(g, t, .001, d, v); s.connect(b).connect(g).connect(out); s.start(t, Math.random()*1.5, d+.05); };
-  A.start = () => { if (ac) { ac.resume(); return; } try { ac = new AudioContext(); } catch { return; } A.on = true; master = ac.createGain(); master.gain.value = A.muted ? 0 : .8; const cp = ac.createDynamicsCompressor(); master.connect(cp).connect(ac.destination);
+  A.start = () => { if (ac) { ac.resume(); return; } try { ac = new AudioContext(); } catch { return; } A.on = true; master = ac.createGain(); level(); const cp = ac.createDynamicsCompressor(); master.connect(cp).connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate*2, ac.sampleRate); const d = noiseBuf.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
     const room = ac.createBufferSource(); room.buffer = noiseBuf; room.loop = true; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 190; const rg = ac.createGain(); rg.gain.value = .045; room.connect(lp).connect(rg).connect(master); room.start();
     music = ac.createGain(); music.gain.value = .05; const ml = ac.createBiquadFilter(); ml.type = 'lowpass'; ml.frequency.value = 1100; const dl = ac.createDelay(1); dl.delayTime.value = .42; const fb = ac.createGain(); fb.gain.value = .38; music.connect(ml).connect(master); ml.connect(dl); dl.connect(fb).connect(dl); dl.connect(master); A.next = ac.currentTime+.6; A.bar = 0; };
@@ -14,5 +14,5 @@ export function createAudio() {
   A.step = soft => { if (!ac) return; const t = ac.currentTime; tick(t, soft ? 260 : 420+Math.random()*120, .8, soft ? .10 : .13, soft ? .07 : .06, master); if (!soft) tick(t+.045, 900, 1.2, .03, .03, master); };
   A.voice = (pitch, ch) => { if (!ac) return; const t = ac.currentTime, v = 'aeiouy'.indexOf(ch.toLowerCase()), o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(); o.type = 'sawtooth'; const p = pitch*(1+(Math.random()-.5)*.14); o.frequency.setValueAtTime(p*1.04, t); o.frequency.linearRampToValueAtTime(p*.96, t+.07); f.type = 'bandpass'; f.frequency.value = [820, 560, 420, 640, 480, 440][v] ?? 600; f.Q.value = 2.2; env(g, t, .008, .075, .16); o.connect(f).connect(g).connect(master); o.start(t); o.stop(t+.11); };
   A.ui = () => { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 660; env(g, t, .004, .09, .05); o.connect(g).connect(master); o.start(t); o.stop(t+.12); };
-  A.mute = m => { A.muted = m; if (master) master.gain.value = m ? 0 : .8; }; A.pause = () => ac?.suspend(); A.resume = () => ac?.resume(); return A;
+  A.mute = m => { A.muted = m; level(); }; A.volume = v => { A.vol = v; level(); }; A.pause = () => ac?.suspend(); A.resume = () => ac?.resume(); return A;
 }

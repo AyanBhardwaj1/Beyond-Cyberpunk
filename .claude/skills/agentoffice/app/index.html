@@ -3,91 +3,76 @@
 <head>
 <meta charset="utf-8">
 <title>Agent Office</title>
-<meta name="claude:search" content="Agent Office, a first-person walk through a sunset high-rise office where AI agents sit at desks and work. Walk up to anyone, lean in to their monitor to see the code, pictures and test results they are working on, and ask what they are doing; one wall shows every screen at once; an org chart shows leads, engineers and sub-agent helpers. A live 3D agent dashboard and status board for any project.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="Agent Office, a first-person walk through a sunset high-rise office where AI agents sit at desks and work. Walk up to anyone, lean in to their monitor to see the code, pictures and test results they are working on, and ask what they are doing; one wall shows every screen at once; an org chart shows leads, engineers and sub-agent helpers; a plain list, a map, a tour and a search work on phone and computer. A live 3D agent dashboard and status board for any project.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16100d">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="office/monitor.css">
+<link rel="stylesheet" href="office/comfort.css">
+<link rel="stylesheet" href="office/chat.css">
 <style>
-:root{color-scheme:dark;--ink:#f6efe4;--dim:#c9bba8;--ground:#16100d;--sun:#ffb469;--c:#ffb469}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
-button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
-#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,72px);background:linear-gradient(8deg,rgba(18,10,7,.90) 0,rgba(18,10,7,.55) 34%,rgba(18,10,7,0) 66%);transition:opacity .6s}
+:root{color-scheme:dark;--ink:#f6efe4;--dim:#c9bba8;--ground:#16100d;--sun:#ffb469;--c:#ffb469;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;height:100dvh;background:var(--ground);color:var(--ink);font:1rem/1.5 Figtree,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html{font-size:16px}html.big{font-size:19px}body{position:fixed;inset:0;width:100%}
+#view{position:fixed;inset:0;width:100%;height:100%;height:100dvh;display:block;touch-action:none;outline:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+#title{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:safe flex-end;overflow:auto;padding:calc(clamp(20px,5vw,72px) + var(--st)) calc(clamp(20px,5vw,72px) + var(--sr)) calc(clamp(20px,5vw,72px) + var(--sb)) calc(clamp(20px,5vw,72px) + var(--sl));background:linear-gradient(8deg,rgba(18,10,7,.90) 0,rgba(18,10,7,.55) 34%,rgba(18,10,7,0) 66%);transition:opacity .6s}
 h1{margin:0;max-width:5ch;font:800 clamp(76px,min(15vw,25vh),204px)/.96 "Big Shoulders Display","Arial Narrow",sans-serif;letter-spacing:-.005em}
-#title p{max-width:46ch;margin:18px 0 0;font-size:18px}#title #sum{margin:8px 0 24px;color:var(--sun);font-weight:600}
-#enter{align-self:flex-start;padding:15px 30px;background:var(--sun);color:#21120a;font-weight:700;font-size:18px;border-radius:4px;transition:background .15s}
-#enter:hover{background:#ffd09c}#enter[disabled]{display:none}
-#load{max-width:420px}#load div{height:4px;background:rgba(255,255,255,.18);margin-bottom:10px}#bar{display:block;height:100%;width:0;background:var(--sun)}
-.ready #load{display:none}.in #title{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
-.hud{position:fixed;opacity:0;pointer-events:none;transition:opacity .25s}
-.in .hud.show{opacity:1;pointer-events:auto}.in .hud.on{opacity:1;pointer-events:auto}
-#top{top:14px;right:16px;display:flex;gap:18px;align-items:center;font-size:14px;color:var(--dim);text-shadow:0 1px 8px #000}
-#top button{font-weight:600;color:var(--ink);text-shadow:inherit}#top button:hover{color:var(--sun)}
-#hint{left:50%;bottom:28px;transform:translateX(-50%);width:max-content;max-width:92vw;text-align:center;font-size:15px;color:var(--ink);background:rgba(20,12,8,.72);padding:10px 18px;border-radius:4px}
-#dot{left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:rgba(255,255,255,.75)}
-#prompts{position:fixed;left:50%;top:64%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center}#prompts .hud{position:static}#prompts .hud:not(.on){display:none}
-#prompt,#look{background:rgba(20,12,8,.78);padding:8px 18px 8px 10px;border-radius:4px;font-size:17px;display:flex;align-items:center;gap:12px;white-space:nowrap}
-kbd{font:700 15px Figtree,sans-serif;background:var(--ink);color:#21120a;border-radius:4px;padding:3px 9px}
-#talk{left:0;right:0;bottom:0;padding:90px 16px clamp(16px,4vh,40px);background:linear-gradient(0deg,rgba(16,9,6,.93) 45%,rgba(16,9,6,0));transform:translateY(16px);transition:opacity .3s,transform .3s}
-#talk.on{transform:none}#talkbox{max-width:900px;margin:auto;position:relative}
-#who{font:800 34px/1 "Big Shoulders Display","Arial Narrow",sans-serif;color:var(--c)}#role{color:var(--dim);font-size:15px;margin-left:10px}
-#line{font-size:clamp(18px,2.1vw,22px);line-height:1.45;min-height:3.1em;margin:10px 0 12px;max-width:66ch;overflow-wrap:anywhere}
-#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,262px),1fr));gap:0 14px;min-height:44px;max-height:38vh;overflow-y:auto}.menu #line{min-height:0;margin:6px 0 8px}#talk.menu{padding-top:60px;padding-bottom:14px}
-#choices button{text-align:start;padding:8px 10px;border-radius:4px;display:flex;gap:12px;align-items:baseline;font-size:16px}
-#choices button:hover,#choices button:focus-visible{background:rgba(255,255,255,.10);outline:0}#choices .n{color:var(--c);font-weight:700}
-#more{position:absolute;right:0;bottom:6px;color:var(--dim);font-size:14px}#close{position:absolute;right:0;top:-8px;color:var(--dim);font-size:15px;padding:0 6px}
-#prompts small{display:block;font-size:14px;color:var(--dim);line-height:1.2}#prompt,#look{text-align:start}
-#roster{inset:0;background:rgba(18,11,8,.96);padding:18px clamp(14px,3vw,40px) 48px;overflow:auto}
-#roster h2{font:800 40px/1 "Big Shoulders Display","Arial Narrow",sans-serif;margin:6px 90px 4px 0}#roster>p{margin:0 0 16px;color:var(--dim)}
-#rclose{position:absolute;right:16px;top:14px;color:var(--dim)}#roster ul{list-style:none;margin:0;padding:0}
-#people{--l:#6d5e52;max-width:1240px;margin:auto}
-.card{display:block;width:100%;text-align:start;padding:10px 14px 12px;border-radius:4px;background:#2a1d16;border-top:4px solid var(--c);position:relative}.card:hover{background:#38271e}
-.card.big b{font-size:19px}.card.you{width:auto;min-width:150px;margin:0 auto;text-align:center;background:var(--sun);color:#21120a;border:0}.you .tt{color:inherit}
-.rt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}.rt i{font-style:normal;color:var(--dim);font-size:14px}.bad,.rt i.bad{color:#ff9d7e}
-.tt{display:block;font-size:14px;color:var(--c)}.rk{display:block;font-size:15px;line-height:1.4;margin:4px 0 8px;overflow-wrap:anywhere}.when{display:block;font-size:13px;color:var(--dim);margin-top:6px}
-.rb{display:block;height:4px;background:rgba(255,255,255,.14)}.rb span{display:block;height:100%;background:var(--c)}
-.boss{max-width:460px;margin:24px auto 0;position:relative}.boss::before{content:"";position:absolute;left:50%;top:-24px;height:24px;border-left:2px solid var(--l)}
-.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0 28px;padding-top:44px;position:relative}
-.cols::before{content:"";position:absolute;left:50%;top:0;height:22px;border-left:2px solid var(--l)}
-.col{position:relative}.col::before{content:"";position:absolute;left:50%;top:-22px;height:22px;border-left:2px solid var(--l)}
-.col::after{content:"";position:absolute;top:-22px;left:-14px;right:-14px;border-top:2px solid var(--l)}.col:first-child::after{left:50%}.col:last-child::after{right:50%}.col:only-child::after{display:none}
-.kids>li{position:relative;padding:12px 0 0 26px}.kids>li::before{content:"";position:absolute;left:10px;top:0;height:36px;width:16px;border:solid var(--l);border-width:0 0 2px 2px}
-.kids>li:not(:last-child)::after{content:"";position:absolute;left:10px;top:0;bottom:0;border-left:2px solid var(--l)}
-.hb{display:flex;gap:10px;align-items:center;width:100%;text-align:start;font-size:14px;line-height:1.35;color:var(--dim);border-radius:4px;padding:2px 6px}.hb:hover{background:rgba(255,255,255,.08)}.hb b{color:var(--ink)}.hb.off{opacity:.62}
-.ball{flex:none;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 36% 52%,var(--c) 2px,transparent 2.6px),radial-gradient(circle at 64% 52%,var(--c) 2px,transparent 2.6px),#15110f;border:3px solid #d9cfc0}
-@media(max-width:560px){#choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px;max-height:44vh}#choices button{font-size:15px;line-height:1.3;gap:8px;padding:8px 6px}}
-@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr);padding:0 0 0 22px}.cols::before,.col::after{display:none}.boss{margin-left:0;max-width:none}.card.you{margin:0}.boss::before,.col::before{left:16px}.col{padding-top:22px}
-.col::before{left:-14px;top:0;height:50px;width:14px;border:solid var(--l);border-width:0 0 2px 2px}.col:not(:last-child)::after{content:"";display:block;left:-14px;right:auto;top:0;bottom:0;border:0;border-left:2px solid var(--l)}}
-#fail{position:fixed;inset:0;display:none;place-content:center;padding:24px;background:var(--ground);text-align:center}#fail p{max-width:52ch}
-.in.leaning .hud.show,.in.leaning .hud.on{opacity:0;pointer-events:none}
-@media(max-width:640px){#title p{font-size:16px}#fps{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#title p{max-width:46ch;margin:18px 0 0;font-size:1.125rem}#title #sum{margin:8px 0 22px;color:var(--sun);font-weight:600;min-height:1.5em}
+#choose{display:flex;flex-wrap:wrap;gap:12px}
+#choose button{padding:14px 28px;min-height:56px;border-radius:4px;font-weight:700;font-size:1.125rem}
+#enter,#retry{background:var(--sun);color:#21120a}#enter:hover,#retry:hover{background:#ffd09c}#enter[aria-disabled=true]{background:#8c6845}
+#justlist{background:rgba(255,240,220,.14)}#justlist:hover{background:rgba(255,240,220,.24)}
+#load{max-width:420px;margin-top:18px;min-height:2.6em}#load div{height:4px;background:rgba(255,255,255,.18);margin-bottom:8px}#bar{display:block;height:100%;width:0;background:var(--sun)}#loadtext{color:var(--dim)}
+.ready #load{visibility:hidden}#title #failed{margin-top:18px;color:var(--dim)}
+.in #title{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
+#fail{position:fixed;inset:0;z-index:30;display:none;place-content:center;justify-items:center;gap:8px;padding:24px;background:var(--ground);text-align:center}#fail h2,#fail p{margin:0;max-width:52ch}#fail button{margin-top:12px;padding:12px 24px;background:var(--sun);color:#21120a;font-weight:700;border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:640px){#title p{font-size:1rem}#choose button{flex:1 1 100%}}
+@media(max-height:460px){h1{max-width:none;font-size:clamp(44px,17vh,76px)}#title p{margin-top:8px}#title #sum{margin:4px 0 12px}#load{margin-top:10px}#choose button{flex:none;min-height:48px;padding:10px 24px}}
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="-1" aria-label="First-person view of the office"></canvas>
+<canvas id="view" tabindex="-1" role="img" aria-label="The office, seen through your own eyes. Press L for a list of everyone, H for all keys."></canvas>
 <main id="title">
   <h1>Agent Office</h1>
   <p>Everyone who is working for you is in here. Walk up to a desk, look at the screen, ask how it is going.</p>
-  <p id="sum"></p>
-  <div id="load"><div><span id="bar"></span></div><span id="loadtext">Opening the office</span></div>
-  <button id="enter" disabled>Walk in</button>
+  <p id="sum" role="status"></p>
+  <div id="choose"><button id="enter" type="button" hidden>Walk in</button><button id="retry" type="button" hidden>Try the room again</button><button id="justlist" type="button" hidden>Just show me the list</button></div>
+  <p id="failed" hidden><span id="failtext"></span></p>
+  <div id="load"><div role="progressbar" aria-label="Loading the room" aria-valuemin="0" aria-valuemax="100"><span id="bar"></span></div><span id="loadtext">The room is loading</span></div>
 </main>
-<div id="top" class="hud show"><span id="fps"></span><button id="mute">Sound on</button><button id="wallbtn">All screens</button><button id="teambtn">Org chart</button></div>
-<div id="dot" class="hud show"></div>
-<div id="hint" class="hud">Click to look around. WASD to walk, Shift to hurry, E to talk, F to look at a screen, V for all screens, O for the org chart.</div>
-<div id="prompts"><button id="prompt" class="hud"><kbd>E</kbd><span><span id="pdo">Talk to</span> <b id="pname"></b><small id="ptitle"></small></span></button>
-<button id="look" class="hud"><kbd>F</kbd><span><span id="ldo">Look at the screen</span><small id="lwhat"></small></span></button></div>
-<section id="mon" role="dialog" hidden></section>
-<section id="wall" hidden aria-label="Everybody's screens"><div id="wallbox"></div><button id="wallback">Step back</button></section>
-<section id="talk" class="hud" aria-live="polite"><div id="talkbox"><span id="who"></span><span id="role"></span><button id="close">Leave</button><p id="line"></p><div id="choices"></div><span id="more" hidden>Space to continue</span></div></section>
-<aside id="roster" class="hud"><button id="rclose">Close</button><h2>Who runs what</h2><p id="live">Last saved report</p><div id="people"></div></aside>
-<div id="fail"><h2>The office could not open</h2><p id="why"></p></div>
+<div id="dot" class="hud"></div>
+<div id="stick" class="hud" aria-hidden="true"><i></i></div>
+<div id="ping" aria-hidden="true"></div>
+<div id="hint" class="hud"></div>
+<div id="prompts"><button id="look" class="hud" type="button"><kbd>F</kbd><span><span id="ldo">Look at the screen</span><small id="lwhat"></small></span></button>
+<button id="prompt" class="hud" type="button"><kbd>E</kbd><span><span id="pdo">Talk to</span> <b id="pname"></b><small id="ptitle"></small></span></button></div>
+<button id="going" type="button" hidden><span id="goingname"></span><b>Stop</b></button>
+<div id="air" role="status"></div>
+<aside id="since" aria-labelledby="sincehead" hidden><header><h2 id="sincehead"></h2><button id="sinceclose" class="x" type="button">Close</button></header><ul id="sincelist"></ul></aside>
+<section id="talk" class="hud" role="dialog"><div id="talkbox" tabindex="-1"><span id="who"></span><span id="role"></span><button id="close" type="button">Leave</button><p id="line" aria-hidden="true"></p><p id="heard" class="sr" aria-live="polite"></p><div id="choices"></div><span id="more" hidden>Space to continue</span></div></section>
+<section id="wall" hidden aria-label="Everybody's screens"><div id="wallbox"></div></section><button id="wallback" type="button">Step back</button>
+<section id="list" class="page" aria-labelledby="listh" hidden><header><h2 id="listh" tabindex="-1">Everyone</h2><div class="tools"><button id="lwalk" class="main" type="button">Walk in</button><button id="listorg" type="button">Org chart</button><button id="lfind" type="button">Find</button><button id="lcopy" type="button">Copy status</button><button id="lclose" class="close" type="button">Close</button></div><p class="sum"></p><p class="note"></p><p id="lnote"></p><p id="llive"></p></header><ul class="rows"></ul></section>
+<section id="roster" class="page" aria-labelledby="rosterh" hidden><header><h2 id="rosterh" tabindex="-1">Who runs what</h2><div class="tools"><button id="rosterorg" type="button">List</button><button id="rfind" type="button">Find</button><button id="rclose" class="close" type="button">Close</button></div><p id="live">Last saved report</p></header><div id="people"></div></section>
+<section id="map" tabindex="-1" aria-labelledby="maph" hidden><header><h2 id="maph">Map</h2><button id="mapclose" class="x" type="button">Close</button></header><div id="plan"></div><p id="mapnote"></p><div id="mapkey"></div></section>
+<section id="mon" role="dialog" aria-modal="true" hidden></section>
+<section id="find" class="over" role="dialog" aria-modal="true" aria-label="Find" hidden><div class="panel"><div class="ask"><input id="findbox" type="text" role="combobox" aria-expanded="true" aria-controls="findlist" aria-autocomplete="list" aria-label="Find people, helpers, tasks, files and pictures" placeholder="Person, task, file or picture" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button id="findclose" class="x" type="button">Close</button></div><ul id="findlist" role="listbox" aria-label="What was found"></ul><p id="findnote" role="status" hidden></p></div></section>
+<section id="menu" class="over" hidden></section>
+<section id="settings" class="over" hidden></section>
+<section id="help" class="over" hidden></section>
+<section id="copy" class="over" role="dialog" aria-modal="true" aria-labelledby="copyh" hidden><div class="panel"><header><h2 id="copyh">Copy status</h2><button id="copyclose" class="x" type="button">Close</button></header><p>The clipboard is closed to this page. The text below is marked, so you can copy it yourself.</p><textarea id="copytext" readonly aria-label="Status of everybody"></textarea></div></section>
+<div id="tour" role="group" aria-label="Tour" data-always hidden><p><b id="tourname"></b><span id="tourcount"></span></p><button id="tourprev" type="button">Back</button><button id="tourpause" type="button">Pause</button><button id="tournext" type="button">Next</button><button id="tourend" type="button">End</button><i id="tourline"></i></div>
+<nav id="dock" aria-label="Office"></nav>
+<div id="toast" role="status" data-always hidden><p id="toasttext"></p><button id="toastdo" type="button"></button><button id="toastclose" class="x" type="button">Close</button></div>
+<div id="fail" role="alert"><h2>The office could not open</h2><p id="why"></p><button type="button" onclick="location.reload()">Try again</button></div>
 <script type="module">
-const fail = e => { console.error(e); document.getElementById('why').textContent = e?.message || String(e); document.getElementById('fail').style.display = 'grid'; };
-const start = () => import('./office/main.js').then(m => m.boot()).catch(fail);
+// The first file may fail on a weak connection, so it is asked for again before anybody is bothered.
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const fail = e => { console.error(e); document.getElementById('why').textContent = /fetch|import|load/i.test(e?.message) ? 'A part of the page did not load. Check the connection and try again.' : e?.message || String(e); document.getElementById('fail').style.display = 'grid'; };
+const start = async () => { for (let n = 0; ; n++) try { (await import(n ? `./office/app.js?again=${n}` : './office/app.js')).start(); return; } catch (e) { if (n >= 2) { fail(e); return; } await wait(800*(n+1)); } };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
 </script>
 </body>
