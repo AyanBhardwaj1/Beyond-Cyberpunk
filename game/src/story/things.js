@@ -36,7 +36,8 @@ export function createThings(W, X) {
   const cut = (l, x) => { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); };
   const T = { live,
     make(kind, p, { yaw = 0, scale = 1, glow = 1 } = {}) { const figure = ready(kind), a = { id: 'thing'+(++serial), team: 'prop', figure, kind, body: BODY, p: [p[0], p[1], p[2]], v: [0, 0, 0], yaw, scale, r: .3, h: .5, hp: 1, maxHp: 1, grounded: true, dead: false, hidden: false, seams: glow, flash: 0, alert: 0, stun: 0, act: null, on: null, at: null, gone: false }; a.remove = () => { if (a.gone) return; a.gone = true; cut(W.actors, a); cut(live, a); }; W.actors.push(a); live.push(a); return a; },
-    ride(a, who, at = [0, 1.12, -.24]) { a.on = who; a.at = at; }, drop(a) { a.on = null; },
-    update() { for (const a of live) { const w = a.on; if (!w) continue; if (w.gone) { a.on = null; continue; } const s = Math.sin(w.yaw), c = Math.cos(w.yaw), o = a.at; a.p[0] = w.p[0]+o[0]*c+o[2]*s; a.p[1] = w.p[1]+o[1]*(w.crouch ? .7 : 1); a.p[2] = w.p[2]-o[0]*s+o[2]*c; a.yaw = w.yaw; a.hidden = w.hidden; } } };
+    // passed from hand to hand: it travels there, it does not appear there
+    ride(a, who, at = [0, 1.12, -.24]) { if (a.on !== who) { a.k = a.on ? 0 : 1; a.from = [a.p[0], a.p[1], a.p[2]]; } a.on = who; a.at = at; }, drop(a) { a.on = null; },
+    update(dt) { for (const a of live) { const w = a.on; if (!w) continue; if (w.gone) { a.on = null; continue; } const s = Math.sin(w.yaw), c = Math.cos(w.yaw), o = a.at; a.p[0] = w.p[0]+o[0]*c+o[2]*s; a.p[1] = w.p[1]+o[1]*(w.crouch ? .7 : 1); a.p[2] = w.p[2]-o[0]*s+o[2]*c; if (a.k < 1) { a.k = Math.min(1, a.k+dt/.55); const q = 1-a.k*a.k*(3-2*a.k), f = a.from; for (let i = 0; i < 3; i++) a.p[i] += (f[i]-a.p[i])*q; a.p[1] += Math.sin(a.k*Math.PI)*.25; } a.yaw = w.yaw; a.hidden = w.hidden; } } };
   return T;
 }

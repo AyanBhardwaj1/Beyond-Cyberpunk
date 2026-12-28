@@ -68,7 +68,7 @@ export function createLure(X) {
     if ((lit -= dt) <= 0) { lit = .11; X.flash([L.p[0], L.p[1]+1.1, L.p[2]], 5, 3.4*(1-torn*.6)*rise, .24, AMBER); } }
   let stopT = 0; const ctx = { phase: 0, speed: 1 }, pose = (R, time) => { const w = smooth(.15, .8, L.sp ?? 0); if (w > .5) walk(R, time, ctx); else idle(R, time, ctx); R.fins(.10+.06*Math.sin(t*1.7), .8); if (w <= .5 && far <= 0) { const k = smooth(0, .5, Math.sin(t*1.1)); R.arm('R', .35+.9*k, .3, .2, .7+.3*k); } };
 
-  const api = { id: 'lure', name: 'LURE', cost: 14, cool: 1.6, on: false, tune: TUNE, get actor() { return on ? L : null; }, held, end,
+  const api = { id: 'lure', name: 'LURE', line: 'A walking light in your shape. They go for it instead of you.', cost: 14, cool: 1.6, on: false, tune: TUNE, get actor() { return on ? L : null; }, held, end,
     press() { if (on && rise > .5) { burst('call'); return true; } return bead.on; },
     ready() { X.shot('ignite2', { gain: .16, rate: 1.7, wet: .2 }); aim = 0; },
     hold(dt, secs, active) { if (!active) return; aim = Math.min(1, aim+dt*7); cast(); const s = Math.sin(H.yaw), c = Math.cos(H.yaw), d = W.cam.dir; q[0] = H.p[0]-c*.24+s*.42+d[0]*.12; q[1] = H.p[1]+1.12+d[1]*.2; q[2] = H.p[2]+s*.24+c*.42+d[2]*.12; X.body.reach('R', q, 1, { turn: .35, len: .8, pole: POLE }); X.body.ribs(.20+.05*Math.sin(W.time*9), .6); },

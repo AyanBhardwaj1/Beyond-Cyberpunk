@@ -26,3 +26,8 @@ export function lane(pts, { closed = true, even = 7 } = {}) {
     when(time) { const t = L.clock; time -= Math.floor(time/L.round)*L.round; let a = 0, b = m; while (b-a > 1) { const c = a+b >> 1; t[c] <= time ? a = c : b = c; } const f = (time-t[a])/(t[b]-t[a] || 1), v0 = L.pace[a], v1 = L.pace[b]; return (a+f*(2*v0+(v1-v0)*f)/(v0+v1 || 1))*ds; } };
   return L;
 }
+// moves a solid box and tells whoever stands on it how: vel in m/s, step in metres (and radians) this frame. A jump of more than 6 m is no movement
+export const mover = (solid, kind, h, more) => { const b = solid.add({ c: [0, -500, 0], h, yaw: 0, kind, block: -1, ...more }); b.moving = true; b.vel = [0, 0, 0]; b.step = [0, 0, 0, 0]; b.first = true; return b; };
+export function place(solid, b, x, y, z, yaw, dt) { const dx = x-b.c[0], dy = y-b.c[1], dz = z-b.c[2]; let a = yaw-(b.yaw || 0); a -= Math.PI*2*Math.round(a/(Math.PI*2)); const far = b.first || Math.abs(dx)+Math.abs(dy)+Math.abs(dz) > 6, i = far || !dt ? 0 : 1/dt, k = far ? 0 : 1; b.first = false; b.vel[0] = dx*i; b.vel[1] = dy*i; b.vel[2] = dz*i; b.step[0] = dx*k; b.step[1] = dy*k; b.step[2] = dz*k; b.step[3] = a*k; solid.move(b, x, y, z, yaw); }
+// a turn as a quaternion, written into o: heading, then nose down, then lean round its own long axis
+export function turnTo(yaw, pitch, roll, o) { const a = Math.sin(yaw/2), b = Math.cos(yaw/2), p = Math.sin(pitch/2), q = Math.cos(pitch/2), c = Math.sin(roll/2), d = Math.cos(roll/2), x = b*p, y = a*q, z = -a*p, w = b*q; o[0] = x*d+y*c; o[1] = y*d-x*c; o[2] = z*d+w*c; o[3] = w*d-z*c; return o; }

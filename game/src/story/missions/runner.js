@@ -15,6 +15,8 @@ function* chase(M, a, pts, slips, lines) {
     if (s.done && !(a.m.hop > 0)) return got >= slips; yield;
   }
 }
+// knocked off the bridge she comes back up by herself, in one long jump
+const ashore = (M, a) => { if (a.p[1] < BRIDGE[1]-1.6 && a.grounded && !a.act && M.cast.live.get(a)?.how !== 'course') M.cast.course(a, [leap(BRIDGE[0], BRIDGE[1], BRIDGE[2]-1.5)], () => 6); }, dry = a => a.grounded && a.p[1] > BRIDGE[1]-1.6;
 export const runner = {
   id: 'runner', name: 'Light Feet', line: "Something of Reid's is leaving over the roofs.", place: 'Dovetail', p: PERCH, r: 12, cells: 2, end: 'The recorder is back. So, a little, is Tamsin.', go: 'Dovetail. The roof over the locker.',
   call: ["Teo: Somebody's been in my locker. They left the sandwich.", 'Reid: What did they take?', 'Teo: Your recorder, Reid. The Tenfold one.', "Reid: Which way?"],
@@ -29,10 +31,11 @@ export const runner = {
         const a = M.get('tamsin'); M.goal('Catch her.', a.p); M.say(["Teo: She's heading for the water. Everybody heads for the water.", "Tamsin: Is that your dispatcher? He sounds nice.", "Teo: I am nice. Tell her to stop."], { after: 1.5 });
         yield* chase(M, a, rest(M, a, TWO), 1, ['Tamsin: Get off!']); const { cast, H } = M, left = cast.live.get(a);
         if (M.flat(a.p, BRIDGE) > 6) { // caught on a roof: she stops running, but she will not talk up here
-          M.goal('Follow her down.', BRIDGE); M.say(["Tamsin: All right! All right. Not up here. Roofs have ears tonight.", 'Reid: Lead on, then.'], { after: .2 }); const go = left?.how === 'course' ? left.pts.slice(left.i) : TWO; cast.course(a, go, () => M.dist(a.p, H.p) > 26 ? 0 : 6.2); const s = cast.live.get(a); yield* M.until(() => { a.hp = a.maxHp; return s.done && !(a.m.hop > 0); }, 60); } } },
+          M.goal('Follow her down.', BRIDGE); M.say(["Tamsin: All right! All right. Not up here. Roofs have ears tonight.", 'Reid: Lead on, then.'], { after: .2 }); const go = left?.how === 'course' ? left.pts.slice(left.i) : TWO; cast.course(a, go, () => M.dist(a.p, H.p) > 26 ? 0 : 6.2); const s = cast.live.get(a); yield* M.until(() => { a.hp = a.maxHp; return s.done && !(a.m.hop > 0); }, 60); }
+        cast.live.delete(a); yield* M.until(() => { ashore(M, a); return dry(a); }, 12); } },
     { at: [-24, 1.1, -91, 3.1], lumen: 70, set(M, fresh) { const a = tamsin(M, BRIDGE, 0); M.cast.live.delete(a); M.cast.stop(a); if (!fresh || M.dist(a.p, BRIDGE) > 14) M.cast.put(a, BRIDGE, { yaw: 0 }); },
       *run(M) {
-        const { cast, W } = M, a = M.get('tamsin'); if (a.act) a.act = null; cast.doing(a, 'folded'); let turn = true; M.guard(() => { a.hp = a.maxHp; if (turn) M.attend(a); }); M.goal('Hear her out.', a.p); yield* M.until(() => M.dist(a.p, M.H.p) < 6, 25); cast.doing(a, 'talk');
+        const { cast, W } = M, a = M.get('tamsin'); if (a.act) a.act = null; cast.doing(a, 'folded'); let turn = true; M.guard(() => { a.hp = a.maxHp; ashore(M, a); if (turn) M.attend(a); }); M.goal('Hear her out.', a.p); yield* M.until(() => M.dist(a.p, M.H.p) < 6, 25); cast.doing(a, 'talk');
         yield* M.hear(['Tamsin: All right. All right. Ow.', 'Reid: Are you in the count?', "Tamsin: No. My brother is. Ned. You carried him off Tenfold.", 'Reid: Eighth floor. He had a broken wrist and he apologised for it.', "Tamsin: He went back to them in spring. He said it was too quiet, just him in there.", 'Tamsin: Maren wants to hear the last nine minutes. She says you have them.', "Reid: I do. I've never played it."], { after: .4 });
         const box = M.get('box'); M.X.things.ride(box, M.H, [.12, 1.02, -.27]); W.emit('objective', { text: '', state: 'done' }); const p = M.stand([-24, 0, -118], 5), q = M.stand([-28, 0, -82], 5), men = [M.foe('choir_blade', p, { hands: true, yaw: 0 }), M.foe('choir_blade', M.stand([p[0]+2, p[1], p[2]-1.5]), { hands: true, yaw: 0 }), M.foe('choir_brute', q, { hands: true, yaw: 3 })]; M.voice('Choir', men[0]);
         cast.walk(men[0], [-24, 1, -104], 2.2, 1); cast.walk(men[1], [-23.4, 1, -106], 2.2, 1); cast.walk(men[2], [-24, 1, -91], 2, 1); M.say(["Choir: Tamsin. You're late, and you're loud.", "Tamsin: Oh no.", 'Reid: Stand behind me.', "Tamsin: You're the one they're looking at."], { after: .5 }); M.goal('Hold the bridge.', a.p); yield* M.until(() => men.some(b => M.dist(b.p, M.H.p) < 7), 7);
