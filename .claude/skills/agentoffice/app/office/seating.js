@@ -6,8 +6,8 @@ export const SLOTS = ['chief', 'iris', 'dex', 'noor', 'sol', 'juniper', 'pax'], 
 const FULL = SLOTS.length, TOP = '(top)', TOPJOBS = new Set(['chief', 'pm', 'cse', 'hr', 'frontdesk']), LEVEL = { chief: 0, lead: 1, engineer: 2 }, rank = l => LEVEL[l] ?? 2;
 const TEAMS = ['Product', 'Engineering', 'Design', 'Art', 'Story', 'Data', 'Customers', 'Quality', 'People'];      // from just under the top floor downwards; teams with other names come after these
 // How a floor looks: see STYLES in styles.js. A team keeps its colours if nobody else has them.
-const LIKES = { Leadership: 'emerald', Product: 'mustard', Engineering: 'cobalt', Design: 'terracotta', Art: 'blush', Story: 'plum', Data: 'slate', Customers: 'sand', Quality: 'sage', People: 'blush' }, STYLE = ['cobalt', 'terracotta', 'sage', 'plum', 'mustard', 'slate', 'sand', 'blush', 'emerald', 'petrol'];
-const ROOMS = {};      // team: room, once there is more than one room (assets/floors)
+const LIKES = { __proto__: null, Leadership: 'emerald', Product: 'mustard', Engineering: 'cobalt', Design: 'terracotta', Art: 'blush', Story: 'plum', Data: 'slate', Customers: 'sand', Quality: 'sage', People: 'blush' }, STYLE = ['cobalt', 'terracotta', 'sage', 'plum', 'mustard', 'slate', 'sand', 'blush', 'emerald', 'petrol'];
+const ROOMS = { __proto__: null };      // team: room, once there is more than one room (assets/floors)
 const place = t => { const i = TEAMS.indexOf(t); return i < 0 ? TEAMS.length : i; }, by = (...f) => (a, b) => { for (const g of f) { const x = g(a), y = g(b); if (x < y) return -1; if (x > y) return 1; } return 0; };
 const bare = s => (s ?? '').replace(/ [A-H]$/, ''), hash = s => { let h = 7; for (const c of s) h = (h*31+c.charCodeAt(0)) >>> 0; return h; };
 
@@ -51,7 +51,7 @@ function dress(floors) { const used = new Set(floors.map(f => f.style).filter(Bo
   for (const f of floors) f.room ??= ROOMS[f.key === TOP ? 'Leadership' : bare(f.groups[0])] ?? 'studio'; }
 
 // What is written on the wall and in the lift: one or two words. The biggest team gives the name, the second one is added when both are short.
-const SHORT = { 'Agent Office': 'Office tools' }, brief = g => { const t = SHORT[g] ?? g; return t.length > 16 ? t.split(/ (?:and|&) |, /)[0] : t; };
+const SHORT = { __proto__: null, 'Agent Office': 'Office tools' }, brief = g => { const t = SHORT[g] ?? g; return t.length > 16 ? t.split(/ (?:and|&) |, /)[0] : t; };
 function names(floors) { const used = new Set(), out = new Map(); for (const f of [...floors].reverse()) { if (f.only) { out.set(f, 'Main floor'); continue; } if (f.key === TOP) { used.add('Leadership'); out.set(f, 'Leadership'); continue; }
     const n = [...new Set(f.groups.map(bare))].map(g => [g, f.list.filter(p => (p.group === TOP ? p.team : p.group) === g).length]).sort((a, b) => b[1]-a[1]), [a, b] = n.map(([g]) => brief(g)), both = n[1]?.[1] > 1 && `${a} and ${b[0].toLowerCase()}${b.slice(1)}`, free = t => t && t.length <= 18 && !used.has(t);
     const lead = f.list.filter(p => rank(p.level) < 2).sort(by(p => -p.reports))[0], name = [both, ...n.map(([g]) => brief(g)), lead && `${CAST[lead.id].name.split(' ')[0]}'s team`, `More ${a[0].toLowerCase()}${a.slice(1)}`].find(free) ?? [3, 4, 5, 6, 7, 8, 9].map(k => `${a} ${k}`).find(free) ?? `${a} ${out.size+1}`; used.add(name); used.add(a); out.set(f, name); }

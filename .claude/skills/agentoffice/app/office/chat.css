@@ -57,3 +57,5 @@
 /* in the room the card hangs under the bar, so it covers neither the person nor the hint at the bottom */
 .in:not(.paged):not(.leaning):not(.monfull):not(.talking):not(.compact) #slip{bottom:auto;top:calc(84px + var(--st))}
 @media(max-width:620px){#talk .alt,#talk .send{min-height:44px}#talk .sayrow textarea{min-height:46px;padding:9px 12px}#talk #line{margin:4px 0 6px}}
+.compact #suggest h2{font-size:1.9rem}.typing.compact #suggest .chips{display:none}
+body:has(#messages:not([hidden])) #slip{display:none!important}

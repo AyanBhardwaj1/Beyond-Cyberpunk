@@ -6,18 +6,19 @@ import { loadScene } from './scene.js';
 import { Person } from './people.js';
 import { createScreens } from './screens.js';
 import { createBots } from './bots.js';
-import { deskOf, busy, list } from './status.js';
-import { liveOf } from './live.js';
+import { deskOf, feedOf, busy, list } from './status.js';
+import { liveOf, paceOf } from './live.js';
 import { CAST } from './cast.js';
 import { rayTo, hit, ahead, pose, path } from './look.js';
 import { WALL, wallTiles } from './paint.js';
 import { createFloor, follow, standAt, turn } from './walk.js';
 import { createHands } from './touch.js';
 import { createLift } from './lift.js';
+import { loadArrival } from './arrival.js';
 import { createTalk } from './talk.js';
 import { calm, drawing, prefs } from './prefs.js';
 import { $, el, btn } from './ui.js';
-const FONTS = ['800 40px "Big Shoulders Display"', '600 40px "Big Shoulders Display"', '400 20px Figtree', '500 20px Figtree', '600 20px Figtree', '700 20px Figtree', '400 20px "JetBrains Mono"'], WALLSPOT = { x: 3.5, z: -1.95, yaw: -Math.PI/2, pitch: .06 }, START = { p: [4.3, 1.64, -7.6], yaw: 3.12, pitch: -.03 };       // near the glass room, with whoever leads this floor in the picture
+const FONTS = ['800 40px "Big Shoulders Display"', '600 40px "Big Shoulders Display"', '400 20px Figtree', '500 20px Figtree', '600 20px Figtree', '700 20px Figtree', '400 20px "JetBrains Mono"'], WALLSPOT = { x: 3.5, z: -1.95, yaw: -Math.PI/2, pitch: .06 }, START = { p: [4.25, 1.64, -11.3], yaw: -2.68, pitch: -.06 };       // near the glass room, with whoever leads this floor in the picture
 // A file that does not arrive is asked for again, twice, before anybody is bothered with it.
 const sturdy = L => Object.fromEntries(Object.entries(L).map(([k, f]) => [k, typeof f !== 'function' ? f : async (...a) => { for (let n = 0; ; n++) try { return await f(...a); } catch (e) { if (n >= 2) throw Object.assign(e, { loading: true }); await new Promise(r => setTimeout(r, 700*(n+1)**2)); } }]));
 
@@ -27,11 +28,11 @@ export async function boot(app, was = {}) {
   listen(canvas, 'webglcontextlost', e => { e.preventDefault(); lost = true; if (!dead) app.lost(); });
   const G = createGL(canvas), { gl } = G, post = createPost(G), { audio, monitor, pics, panels } = app; let D = drawing(), scale = D.scale, tmp;
   const L = sturdy(loader((got, total) => app.loading(clamp(got/Math.max(total, 1)), got)));
-  const S = await loadScene(G, L, 'assets/', { status: () => app.status, roomy: () => !D.light });
+  const S = await loadScene(G, L, 'assets/', { status: () => app.status, roomy: () => !D.light }); S.add({ n: 0, name: 'Lobby', note: 'Front desk, and the way out to the plaza', load: () => loadArrival(G, L, 'assets/', app) }); app.plaza = true;
   const back = S.floors.find(f => f.key === was.floor), first = was.started ? back?.n ?? S.top : prefs.all.arrive === 'outside' ? 0 : back?.n || S.top; if (!was.started && !first) was = {}; await S.show(first).catch(e => { if (first === S.top) throw e; console.warn('The way in did not load, so you start upstairs:', e); return S.show(S.top); }); await Promise.race([Promise.all(FONTS.map(f => document.fonts.load(f).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]);   // the screens are canvases, so their fonts must be loaded first
   if (lost) throw new Error('The graphics stopped while the room was opening.');
   const ids = S.ids, people = [], byId = {}; let screens, bots, solid, floor, area;      // of the floor you are on: furnish() fills them again on every floor
-  const moods = () => people.forEach(p => { const a = deskOf(app.status, p.c.id); p.idle = !busy(a) || a.state === 'waiting'; p.mood = a?.state === 'blocked' ? -.12 : a?.state === 'done' ? .5 : .25; });
+  const moods = () => people.forEach(p => { const a = deskOf(app.status, p.c.id); p.idle = !busy(a) || a.state === 'waiting'; p.mood = a?.state === 'blocked' ? -.12 : a?.state === 'done' ? .5 : .25; const f = feedOf(app.status, p.c.id); p.state = a?.state ?? 'free'; p.pace = paceOf(app.status, p.c.id).pace; p.doing = f && !f.quiet ? f.kind : null; });
   // Another floor, or somebody has come or left on this one: whoever was here already goes on without a break
   function furnish(f, o = {}) { if (o.name) { screens.redraw(app.status); return; } const had = o.same ? { ...byId } : {}; people.splice(0, people.length, ...ids.map((id, i) => { const c = S.cast[id], p = had[id]; if (p && p.c.slot === c.slot && p.c.look === c.look) { p.c = c; return p; } return new Person(c, S.people, i); })); for (const k in byId) delete byId[k]; for (const p of people) byId[p.c.id] = p;
     screens?.free(); bots?.free(); screens = createScreens(G, S.meta, ids, pics); bots = createBots(G, S.meta, ids); area = S.place?.area ?? { x0: 0, x1: 24, z0: -15, z1: 0 }; solid = S.meta.collide.concat(ids.map(id => { const s = S.meta.desks[id].seat; return [s[0]-.3, s[2]-.3, s[0]+.3, s[2]+.3]; })); floor = createFloor(solid, { area }); moods(); screens.redraw(app.status); }
@@ -68,7 +69,7 @@ export async function boot(app, was = {}) {
   function goPoint(x, z) { const n = floor.space(x, z) >= .03 ? [x, z] : null, c = n ?? (r => r && r.at(-1))(floor.route([me.p[0], me.p[2]], [x, z], .9)); if (c) walk({ x: c[0], z: c[1] }); return !!c; }
 
   // ---------------- input
-  const hint = () => { const show = started && idle() && !locked && !app.touch, short = looked > 1.2 && moved > 1.2; $('hint').textContent = noLock ? 'Drag to look around, click the floor to walk there. WASD walks too, H shows all keys.' : short ? 'Click to look around' : 'Click to look around, or hold and drag. WASD walks, E talks, F looks at a screen, H shows all keys.'; $('hint').classList.toggle('on', show && !(noLock && short) && !(noLock && t-since > 25)); }; let since = 0;
+  const hint = () => { const show = started && idle() && !locked && !app.touch, short = looked > 1.2 && moved > 1.2; $('hint').textContent = noLock ? 'Drag to look around, click the floor to walk, H shows all keys.' : short ? 'Click to look around' : 'Click to look around, or hold and drag. WASD walks, E talks, F looks at a screen, H shows all keys.'; $('hint').classList.toggle('on', show && !(noLock && short) && !(noLock && t-since > 25)); }; let since = 0;
   const refused = () => { if (!everLocked && !noLock) { noLock = true; since = t; hint(); } };
   const lock = () => { if (app.touch || noLock || !started || !idle()) { hint(); return; } try { canvas.requestPointerLock()?.catch?.(refused); } catch { refused(); } };
   listen(document, 'pointerlockerror', refused); listen(document, 'pointerlockchange', () => { locked = document.pointerLockElement === canvas; everLocked ||= locked; hint(); }); const unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
@@ -89,7 +90,7 @@ export async function boot(app, was = {}) {
   function tap(nx, ny) { const asp = view.w/view.h, fv = asp < 1 ? Math.min(1.5, cam.fov*1.18) : cam.fov, dir = rayTo(cam, fv, asp, nx, ny), all = [], slack = app.touch ? 1.35 : 1;
     for (const b of bots.slots) { if (b.size < .5) continue; const to = v3.sub(b.p, cam.p), d = v3.dot(to, dir); if (d > 0 && d < 12 && v3.len(v3.mad(to, dir, -d)) < .12*slack+.006*d) all.push({ kind: 'helper', d: d-.2, do: () => d < 3 ? leanIn(mainScreen(b.id), { sub: b.i, tab: 'now' }) : go(b.id, { then: 'look', sub: b.i, tab: 'now' }) }); }
     const h = hit(cam.p, dir, screens.list.filter(seen), 28); if (h) all.push(h.s.kind === 'over' ? { kind: 'wall', d: h.d, do: () => { const q = h.d < 6 ? tileAt(h) : null; if (q?.id) visit(q); else goWall(); } } : { kind: 'screen', d: h.d, do: () => h.d < 3.2 ? leanIn(h.s) : go(h.s.id, { then: 'look' }) });
-    for (const p of people) { const s = p.c.desk.seat, flat = Math.hypot(dir[0], dir[2]) || 1e-6, d = ((s[0]-cam.p[0])*dir[0]+(s[2]-cam.p[2])*dir[2])/(flat*flat); if (d < .3 || d > 28) continue; const q = v3.mad(cam.p, dir, d), side = Math.hypot(q[0]-s[0], q[2]-s[2]); if (side < .30*slack+.008*d && q[1] > .35 && q[1] < 1.52+.01*d) all.push({ kind: 'person', d, do: () => d < 2.6 ? startTalk(p) : go(p.c.id, { then: 'talk' }) }); }
+    for (const p of people) { const s = p.c.desk.seat, flat = Math.hypot(dir[0], dir[2]) || 1e-6, d = ((s[0]-cam.p[0])*dir[0]+(s[2]-cam.p[2])*dir[2])/(flat*flat); if (d < .3 || d > 28) continue; const q = v3.mad(cam.p, dir, d), side = Math.hypot(q[0]-s[0], q[2]-s[2]); if (side < (h && h.s.kind !== 'over' ? .22 : .30*slack+.008*d) && q[1] > .35 && q[1] < 1.52+.01*d) all.push({ kind: 'person', d, do: () => d < 2.6 ? startTalk(p) : go(p.c.id, { then: 'talk' }) }); }
     if (dir[1] < -.02) { const d = -cam.p[1]/dir[1], q = v3.mad(cam.p, dir, d); if (d < 26 && q[0] > area.x0+.1 && q[0] < area.x1-.1 && q[2] > area.z0+.1 && q[2] < area.z1-.1) all.push({ kind: 'floor', d: d+.3, do: () => goPoint(q[0], q[2]) }); }
     const up = lift.hit(cam.p, dir); if (up !== null) all.push({ kind: 'lift', d: up-.2, do: () => up < 3.4 ? lift.open() : walk({ x: 2.6, z: -1.6, yaw: 0, pitch: 0 }, { name: 'the lift', act: () => lift.open() }) }); const own = S.place?.tap?.(cam.p, dir); if (own) all.push(own);
     return all.sort((a, b) => a.d-b.d)[0] ?? null; }
@@ -149,13 +150,13 @@ export async function boot(app, was = {}) {
     const resting = started && !way && !lift.busy && !S.lift.open && !talk.now && !lean && !hands.id && !hands.looking && me.amp < .02 && !Object.values(keys).some(Boolean); if (resting && D.rest < 60 && now-drawn < 1000/D.rest-4) return;
     const dt = Math.min((now-drawn)/1000, .1); drawn = now; render(Math.min(dt, lean?.k === 1 ? .1 : .05)); if (started && t-since > 24) hint();
     if (!resting || D.rest >= 60) ema += (Math.min(raw, 100)-ema)*.05; frames++; if (now-fpsT > 500) { app.fps = Math.round(frames*1000/(now-fpsT)); frames = 0; fpsT = now; }
-    if (now-lastScale > 1500 && now > 4000) { if (ema > 19.5 && scale > D.least) { scale = Math.max(D.least, scale-.1); lastScale = now; } else if (ema > 30 && prefs.all.quality === 'auto' && !D.light && ++slow > 3) { D = drawing('light'); scale = D.scale; lastScale = now; } else if (ema < 17.2 && scale < D.scale && now-lastScale > 9000) { scale = Math.min(D.scale, scale+.1); lastScale = now; } } }       // too slow even at its coarsest: change over to the light drawing
+    if (now-lastScale > 1500 && now > 4000) { if (ema > 19.5 && scale > D.least) { scale = Math.max(D.least, scale-.1); lastScale = now; } else if (ema > 30 && prefs.all.quality === 'auto' && !D.light && ++slow > 3) { D = drawing('light'); S.city?.quality(true); scale = D.scale; lastScale = now; } else if (ema < 17.2 && scale < D.scale && now-lastScale > 9000) { scale = Math.min(D.scale, scale+.1); lastScale = now; } } }       // too slow even at its coarsest: change over to the light drawing
   function enter() { if (started) return; started = true; fadeIn = 0; since = t; cam.p = [...me.p]; cam.yaw = me.yaw; cam.pitch = me.pitch; canvas.focus({ preventScroll: true }); lock(); hint(); }
   listen(document, 'visibilitychange', () => { last = drawn = performance.now(); if (document.hidden) rest(); });
   const room = { go, goPoint, goWall, visit, leanIn, stepBack, letGo, stopWalk, startTalk, endTalk: r => talk.end(r), skip: () => talk.skip(), enter, render, key, rest, hint, mainScreen, unlock, jumpTo, me, cam, people, byId, ids, S, meta: S.meta, lift, reach: id => !!byId[id] || S.floorOf(id) !== null, get screens() { return screens; }, get bots() { return bots; }, get floor() { return floor; },
     status() { S.replan(); S.place?.status?.(app.status); moods(); S.city?.news(app.status); screens.dirty(); lift.fresh(); }, pictures() { screens.dirty(); }, redraw() { screens.redraw(app.status); },
     get lean() { return lean; }, get talk() { return talk.now; }, get way() { return way; }, get near() { return near; }, get aim() { return aim; }, get started() { return started; }, get locked() { return locked; }, get noLock() { return noLock; }, get light() { return D.light; }, get hot() { return { p: me.p, yaw: me.yaw, pitch: me.pitch, started, floor: S.floor.key }; }, setScale(s) { scale = s; },
-    dispose() { if (dead) return; lift.dispose(); if (talk.now) talk.end(false); stopWalk(); after = null; letGo(false); dead = true; redo(); off.abort(); unlock(); hands.letGo(); for (const id of ['prompt', 'look', 'hint']) $(id).classList.remove('on'); if (!lost) gl.getExtension('WEBGL_lose_context')?.loseContext(); } };
+    dispose() { if (dead) return; lift.dispose(); if (talk.now) talk.end(false); stopWalk(); after = null; letGo(false); dead = true; redo(); S.city?.dispose(); off.abort(); unlock(); hands.letGo(); for (const id of ['prompt', 'look', 'hint']) $(id).classList.remove('on'); if (!lost) gl.getExtension('WEBGL_lose_context')?.loseContext(); } };
   // for the scripts that look at the office from outside: these go there at once
   window.office = { setStatus: s => app.setStatus(s), leanIn, stepBack, goWall: () => { app.enter(); app.clear(); goWall(true); }, visit, mainScreen, monitor, get screens() { return screens; }, pics, get bots() { return bots; }, S, lift, me, people, byId, render, enter: () => app.enter(), startTalk, endTalk: r => talk.end(r), setScale: s => { scale = s; }, skip: () => talk.skip(), walkTo: jumpTo, cam, app, room, get lean() { return lean; }, get talk() { return talk.now; }, get status() { return app.status; } };
   if (!window.__manual) requestAnimationFrame(frame);

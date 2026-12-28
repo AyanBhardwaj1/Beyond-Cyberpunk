@@ -61,6 +61,7 @@ def base(p): return os.path.basename(str(p).rstrip('/')) or 'a file'
 def short(s, n=140):
     s = re.sub(r'\s+', ' ', hush(str(s or ''))).strip()
     return s if len(s) <= n else s[:n-1].rstrip()+'…'
+def plain(s): return re.sub(r'\*\*|`|^\s*(?:#+|[-*>]|\d+\.)\s+', '', re.sub(r'\[([^\]\n]*)\]\([^)\s]*\)', r'\1', s.strip()), flags=re.M).strip() or 'Writing'      # without the marks of formatted text
 def snippet(text, n=16):
     if BLOCK.search(str(text or '')): return []
     rows = [hush(r.replace('\t', '  '))[:150].rstrip() for r in str(text or '').split('\n')[:400]]
@@ -171,7 +172,7 @@ def read_new(path, st):
                 m = re.match(r'(?:Editing|Writing) (\S+)$', t) if k == 'edit' else None; f = code['file'] if code else m and m[1]
                 if f: st['files'] = ([f]+[q for q in st['files'] if q != f])[:8]
                 if code and code['lines'] and not NEVER.search(code['file']): st['code'] = {**code, 'at': at}          # never the inside of a file that holds secrets
-            elif x.get('type') == 'text' and str(x.get('text')).strip(): st['words'] = [at, short(re.split(r'(?<=[.!?])\s|\n', x['text'].strip())[0], 180)]
+            elif x.get('type') == 'text' and str(x.get('text')).strip(): st['words'] = [at, short(re.split(r'(?<=[.!?])\s|\n', plain(x['text']))[0], 180)]
             elif x.get('type') == 'thinking': st['think'] = at
     st['steps'] = st['steps'][-KEEP*4:]; st['open'] = dict(list(st['open'].items())[-6:])
     return st

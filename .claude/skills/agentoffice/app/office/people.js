@@ -1,5 +1,5 @@
-// The people: how their file is unpacked, how skin, eyes, hair and cloth are shaded, and how they move.
-import { v3, quat, m4, clamp, lerp, damp, smooth, wrap, rng } from '../engine/math.js';
+// The people: how their file is unpacked, and how skin, eyes, hair and cloth are shaded. How they move is in motion.js.
+import { v3, clamp, smooth, rng } from '../engine/math.js';
 
 // ---- the packed figure, see build/rig.py for the layout
 const ATTR = gl => [[0, 3, gl.UNSIGNED_SHORT, true, 0], [1, 1, gl.UNSIGNED_BYTE, true, 6], [2, 1, gl.BYTE, true, 7], [3, 2, gl.SHORT, true, 8], [4, 3, gl.BYTE, true, 12], [5, 1, gl.UNSIGNED_BYTE, true, 15], [6, 2, gl.UNSIGNED_SHORT, true, 16], [7, 3, gl.UNSIGNED_BYTE, false, 20, true], [8, 1, gl.UNSIGNED_BYTE, false, 23, true], [9, 3, gl.UNSIGNED_BYTE, true, 24], [10, 1, gl.UNSIGNED_BYTE, true, 27]];
@@ -32,13 +32,13 @@ function poreTile(G) {
 }
 
 const VS = `layout(location=0) in vec3 aP;layout(location=1) in float aJ;layout(location=2) in float aL;layout(location=3) in vec2 aN;layout(location=4) in vec3 aD;layout(location=5) in float aO;layout(location=6) in vec2 aU;layout(location=7) in uvec3 aB;layout(location=8) in uint aM;layout(location=9) in vec3 aW;layout(location=10) in float aT;
-uniform mat4 vp,bones[18];uniform vec3 lo,hi,org,eyeC,hinge,eye;uniform vec2 mouthP,gazeA;uniform vec4 face;uniform float hs,lidMax;
+uniform mat4 vp,bones[56];uniform vec3 lo,hi,org,eyeC,hinge,eye;uniform vec2 mouthP,gazeA;uniform vec4 face;uniform float hs,lidMax;
 out vec3 P,N,D,H,EL,EV;out vec2 U;out float O,T;flat out int M;
 vec3 oct(vec2 e){vec3 v=vec3(e,1.-abs(e.x)-abs(e.y));if(v.z<0.)v.xy=(1.-abs(v.yx))*vec2(v.x>=0.?1.:-1.,v.y>=0.?1.:-1.);return normalize(v);}
 vec3 rx(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x,v.y*c-v.z*s,v.z*c+v.y*s);}
 vec3 ry(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c+v.z*s,v.y,v.z*c-v.x*s);}
 void main(){mat4 m=bones[aB.x]*aW.x+bones[aB.y]*aW.y+bones[aB.z]*aW.z;vec3 p=lo+aP*(hi-lo),n=oct(aN),d=aD;M=int(aM);EL=EV=vec3(0.);
-float hd=(aB.x==5u?aW.x:0.)+(aB.y==5u?aW.y:0.)+(aB.x>15u?1.:0.);
+float hd=(aB.x==5u?aW.x:0.)+(aB.y==5u?aW.y:0.)+(aB.x==16u||aB.x==17u?1.:0.);
 if(hd>0.){vec3 h=(p-org)/hs;float sx=h.x<0.?-1.:1.;
  if(M==3){vec3 c=vec3(sx*eyeC.x,eyeC.yz);float y=gazeA.x-sx*.045;EL=h-c;h=c+ry(rx(EL,-gazeA.y),y)*vec3(1.17,1.,1.);n=normalize(ry(rx(n,-gazeA.y),y)*vec3(.855,1.,1.));EL.x*=1.17;p=org+h*hs;vec3 w=transpose(mat3(m))*(eye-(m*vec4(p,1.)).xyz);EV=rx(ry(w,-y),gazeA.y);}
  else{float fr=smoothstep(30.,62.,h.z);vec2 q=vec2(abs(h.x)-mouthP.x*1.04,h.y-mouthP.y);float g=exp(-dot(q,q*vec2(1.,1.3))/210.)*fr;
@@ -51,7 +51,7 @@ if(hd>0.){vec3 h=(p-org)/hs;float sx=h.x<0.?-1.:1.;
   p=mix(p,org+h*hs,min(hd,1.));}}
 vec4 w=m*vec4(p,1.);P=w.xyz;N=mat3(m)*n;D=mat3(m)*d;H=(p-org)/hs;U=aU;if(M==15){EL=oct(aU*2.-1.);EV=mat3(m)*EL;EL*=.05+max(aL,0.);}O=aO;T=aT;gl_Position=vp*w;}`;
 
-const FS = room => `${room}uniform vec3 sh[9],eye,envC,eyeC;uniform vec4 pal[16],face;uniform vec2 mouthP;uniform float fill,close,strand,hs;uniform samplerCube env;uniform sampler2D colT,relT,poreT;in vec3 P,N,D,H,EL,EV;in vec2 U;in float O,T;flat in int M;out vec4 o;
+const FS = room => `${room}uniform vec3 sh[9],eye,envC,eyeC;uniform vec4 pal[17],face;uniform vec2 mouthP;uniform float fill,close,strand,hs;uniform samplerCube env;uniform sampler2D colT,relT,poreT;in vec3 P,N,D,H,EL,EV;in vec2 U;in float O,T;flat in int M;out vec4 o;
 float h1(float n){return fract(sin(n)*43758.5453);}float h2(vec2 p){p=fract(p*vec2(.3183,.3678)+.1);p+=dot(p,p+19.19);return fract(p.x*p.y*95.43);}
 float h3(vec3 p){p=fract(p*vec3(.3183,.3678,.4113)+.1);p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z*37.7);}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 e=vec2(0,1);return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+1.),f.x),f.y),f.z);}
@@ -91,7 +91,7 @@ if(M==0||M==10){                                                // skin
  c+=alb*SUNC*sun*thin*vec3(.42,.12,.07)*pow(clamp(dot(-n,SUN)*.8+.2,1e-5,1.),1.5);float nv=max(dot(nb,v),.02);c+=textureLod(env,boxed(P,reflect(-v,nb),envC),mix(4.6,2.8,gl)).rgb*(.014+.22*pow(max(1.-nv,1e-5),5.))*(.3+gl)*ao*ao;c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.90);o=vec4(c,1.);return;}
 // cloth and everything made of stuff. The palette's fourth number picks the weave.
 float rough=.85,F0=.035,sheen=.35,met=0.;int k=int(pc.w+.5);alb*=T*2.;vec2 m=U*1300.;vec3 bump=vec3(0.);float fd=1.;
-if(M==6||M==8||M==5||M==13){sheen=0.;rough=M==5?.5:M==13?.24:.42;F0=.045;if(M==13){met=1.;}}
+if(M==6||M==8||M==5||M==13||M==16){sheen=0.;rough=M==5?.5:M==13?.24:M==16?.30:.42;F0=.045;if(M==13){met=1.;}}
 else{vec3 dp1=dFdx(P),dp2=dFdy(P);vec2 u1=dFdx(m),u2=dFdy(m);vec3 a=cross(dp2,n),b=cross(n,dp1);vec3 X=normalize(a*u1.x+b*u2.x+1e-9),Y=normalize(a*u1.y+b*u2.y+1e-9);float px=max(length(u1),length(u2));vec2 g=vec2(0.);float fz=n2(m*.16)*.6+n2(m*.5)*.4;
  if(k==1||k==2){vec2 ce=k==1?vec2(4.6,3.6):vec2(6.4,3.4);fd=smoothstep(ce.y*.75,ce.y*.22,px);vec2 q=m/ce;float ax=(fract(q.x)-.5)*2.;q.y+=abs(ax)*.62;float ry=fract(q.y)*2.-1.;float hx=1.-ax*ax,hy=1.-ry*ry;float ht=sqrt(max(hx,0.))*.55+.45*hy;float dv=smoothstep(.0,.35,abs(ax))*smoothstep(1.,.78,abs(ax));g=vec2(-sign(ax)*(abs(ax)-.5)*1.5,-ry*.95)*fd*(k==2?1.15:1.);alb*=mix(1.,.52+.62*dv*(.45+.55*hy),fd*.9);if(k==2){float rb=cos(m.x/ce.x*3.14159);alb*=.84+.16*rb;g.x-=sin(m.x/ce.x*3.14159)*.55;}ao*=mix(1.,.80+.2*ht,fd);sheen=.55;rough=.92;}
  else if(k==3){fd=smoothstep(2.6,.6,px);g=(vec2(n2(m*1.3),n2(m*1.3+9.))-.5)*.55*fd+(vec2(n2(m*.22),n2(m*.22+5.))-.5)*.22;alb*=.86+.22*fz;sheen=.75;rough=.95;}
@@ -104,50 +104,4 @@ float nv=max(dot(n,v),.03);vec3 dif=alb*(1.-met),f0=mix(vec3(F0),alb,met);c=dif*
 for(int i=0;i<2;i++){vec3 l=i==0?SUN:key,lc=i==0?SUNC*sv:KEYC*kv*.9;float nl=clamp((dot(n,l)+.12)/1.12,0.,1.);c+=dif*lc*nl*mix(1.,ao,.4)+f0*lc*3.14159*ggx(n,v,l,max(rough,.2))*ao*(1.+6.*fres(v,l));c+=sheen*mix(dif,vec3(dot(dif,vec3(.33))),.3)*lc*pow(max(1.-nv,1e-5),2.5)*.55*clamp(dot(n,l)*.6+.4,0.,1.)*ao;}
 c+=sheen*dif*irr(n)*pow(max(1.-nv,1e-5),3.)*ao*1.1;c+=textureLod(env,boxed(P,reflect(-v,n),envC),rough*6.5).rgb*(f0+(max(vec3(1.-rough),f0)-f0)*pow(max(1.-nv,1e-5),5.))*ao*(met>.5?1.1:.7);o=vec4(c,1.);}`;
 
-export class Person {
-  constructor(c, people, i) {
-    this.c = c; this.names = people.bones; this.parent = people.parent; this.rest = c.joints; this.B = Object.fromEntries(this.names.map((n, k) => [n, k])); this.r = rng(i*977+13); this.seed = i*1.7;
-    this.home = c.desk.yaw+Math.PI; this.yaw = this.home; this.yawV = 0; this.bones = new Float32Array(18*16); this.blink = 0; this.nextBlink = 1+this.r()*3; this.mouth = 0; this.smile = .25; this.mood = .25; this.gaze = [0, 0, 1]; this.look = [0, 0]; this.turn = 0; this.think = 0; this.nextThink = 6+this.r()*14; this.talk = 0; this.talking = false; this.speech = 0; this.glance = [0, 0]; this.nextGlance = 0; this.brow = 0; this.nod = 0; this.visible = true; this.focus = false; this.fill = 0; this.idle = false; this.wide = 0; this.lids = 0;
-    this.hand = { L: [...this.rest[this.B.handL]], R: [...this.rest[this.B.handR]] };
-  }
-  get head() { const s = this.c.desk.seat; return [s[0], 1.27, s[2]]; }
-  update(dt, t, player, near) {
-    const s = this.c.desk.seat, to = [player[0]-s[0], player[1]-1.27, player[2]-s[2]], want = this.focus ? Math.atan2(to[0], to[2]) : this.home, d = Math.hypot(to[0], to[2]);
-    this.turn = damp(this.turn, this.focus || this.idle || Math.abs(wrap(this.yaw-this.home)) > .12 ? 1 : 0, 6, dt);            // hands leave the desk before the chair moves
-    const go = this.focus ? smooth(.35, .8, this.turn) : 1, err = wrap(want-this.yaw); this.yawV = damp(this.yawV, clamp(err*4.2, -3.4, 3.4)*go, 7, dt); this.yaw += this.yawV*dt;
-    this.fill = damp(this.fill, this.focus ? .68 : .10, 3, dt);
-    // blinking, thinking, glancing
-    this.nextBlink -= dt; if (this.nextBlink < 0) { this.blinkT = 0; this.nextBlink = this.r() < .18 ? .22 : 1.8+this.r()*4; } if (this.blinkT !== undefined) { this.blinkT += dt; const b = this.blinkT/.17; this.blink = b < 1 ? Math.sin(b*Math.PI)**.6 : (this.blinkT = undefined, 0); }
-    this.nextThink -= dt; if (this.nextThink < 0) { this.thinking = !this.thinking; this.nextThink = this.thinking ? 3+this.r()*3 : 9+this.r()*16; } this.think = damp(this.think, this.thinking && !this.focus ? 1 : 0, 3.2, dt);
-    this.nextGlance -= dt; if (this.nextGlance < 0) { this.nextGlance = .5+this.r()*2.2; this.glance = [(this.r()-.5)*(this.focus ? .10 : this.idle ? 1.7 : .75), (this.r()-.5)*(this.idle ? .3 : .10)+(this.focus || this.idle ? 0 : -.16-(this.r() < .2 ? .28 : 0))]; }
-    this.talk = damp(this.talk, this.talking ? 1 : 0, 5, dt); this.speech = damp(this.speech, this.talking ? this.speechTarget ?? 0 : 0, 22, dt); this.mouth = this.speech; this.smile = damp(this.smile, this.mood+(near ? .15 : 0), 3, dt);
-    // where the head wants to look, relative to the body
-    const notice = this.focus || near; let ly, lp; if (notice) { ly = wrap(Math.atan2(to[0], to[2])-this.yaw); lp = Math.atan2(to[1], Math.max(d, .3)); if (Math.abs(ly) > 1.75 && !this.focus) { ly = this.glance[0]; lp = this.glance[1]; } } else { ly = this.glance[0]; lp = this.glance[1]; if (this.think > .4) { lp += .16; ly += .12; } }
-    ly = clamp(ly, -1.15, 1.15); lp = clamp(lp, -.45, .5); const k = notice ? 5 : 3.2; this.look[0] = damp(this.look[0], ly*.82, k, dt); this.look[1] = damp(this.look[1], lp*.8, k, dt);
-    const gy = clamp(ly-this.look[0], -.5, .5), gp = clamp(lp-this.look[1], -.3, .3); this.eyeY = damp(this.eyeY ?? 0, gy, 18, dt); this.eyeP = damp(this.eyeP ?? 0, gp, 18, dt); this.gaze = v3.norm([Math.sin(this.eyeY), Math.sin(this.eyeP), 1]);
-    // the mouth also widens and rounds as it talks, and the lids follow the eyes down
-    this.wide = damp(this.wide, this.talking ? .75*Math.sin(t*6.1+this.seed)*Math.sin(t*3.7) : 0, 14, dt); this.lids = clamp(this.blink+Math.max(0, -this.eyeP)*1.1-Math.max(0, this.eyeP)*.25+.05*Math.max(this.smile, 0)*0, -.10, 1);
-    this.pose(t+this.seed*3);
-  }
-  pose(t) {
-    const { rest, B, parent, talk, turn, think } = this, n = this.names.length, Q = Array.from({ length: n }, quat.id), P = Array.from({ length: n }), X = [1, 0, 0], q = quat.axis, br = Math.sin(t*1.35);
-    const beat = Math.sin(t*2.3)*.5+Math.sin(t*3.7+1)*.5, L = {};
-    L.root = quat.id(); L.pelvis = quat.id(); L.spine = q(1, 0, 0, .035+.012*br-.05*turn+.05*think); L.chest = quat.mul(q(1, 0, 0, -.015*br+.03*think), q(0, 1, 0, .03*Math.sin(t*.31)+.05*beat*talk));
-    const hy = this.look[0], hp = this.look[1], sway = .02*Math.sin(t*.47); L.neck = quat.mul(q(0, 1, 0, hy*.38), q(1, 0, 0, -hp*.35)); L.head = quat.mul(q(0, 1, 0, hy*.62), quat.mul(q(1, 0, 0, -hp*.65+(.045*beat*this.speech)+this.nod), q(0, 0, 1, sway+.05*talk*Math.sin(t*.9)+.09*think)));
-    for (const b of ['browL', 'browR']) L[b] = q(0, 0, 1, (b === 'browL' ? 1 : -1)*(.10*this.brow));
-    for (let i = 0; i < n; i++) { const nm = this.names[i]; if (/^(arm|fore|hand|fing)/.test(nm)) continue; const p = parent[i]; if (p < 0) { P[i] = [0, 0, 0]; continue; } P[i] = v3.add(P[p], quat.rot(Q[p], v3.sub(rest[i], rest[p]))); if (nm.startsWith('brow')) P[i] = v3.add(P[i], quat.rot(Q[p], [0, .0035*this.brow+.0022*talk*Math.max(0, beat), 0])); if (i) Q[i] = quat.mul(Q[p], L[nm] ?? quat.id()); }
-    for (const s of 'LR') {
-      const sg = s === 'L' ? 1 : -1, a = B['arm'+s], f = B['fore'+s], h = B['hand'+s], c = B.chest; P[a] = v3.add(P[c], quat.rot(Q[c], v3.sub(rest[a], rest[c])));
-      const burst = smooth(-.25, .2, Math.sin(t*.63+sg*.4)+Math.sin(t*.27+1)*.6), type = [rest[h][0]+.018*Math.sin(t*1.1+sg), rest[h][1]+.004*Math.sin(t*9+sg*2)*burst, rest[h][2]+.010*Math.sin(t*.8+sg*2)];
-      const lap = [sg*.115, .655, .235], ges = [sg*(.21+.05*Math.sin(t*1.7+sg)), .86+.07*Math.sin(t*2.3+sg*1.3), .30+.05*Math.sin(t*1.9+sg*.6)], chin = v3.add(P[B.head], quat.rot(Q[B.head], [sg*.028, -.135, .120]));
-      const gw = talk*(s === 'R' ? .95 : smooth(.1, .7, Math.sin(t*.7)))*smooth(-.7, .3, Math.sin(t*.9+(s === 'L' ? 2 : 0))); let T = v3.mix(type, v3.mix(lap, ges, gw), turn); const th = s === 'R' ? think*(1-turn) : 0; T = v3.mix(T, chin, th);
-      const la = v3.len(v3.sub(rest[f], rest[a])), lb = v3.len(v3.sub(rest[h], rest[f])); let D = v3.sub(T, P[a]), l = v3.len(D); const m = la+lb-.004; if (l > m) { D = v3.mul(D, m/l); l = m; T = v3.add(P[a], D); } const u = v3.mul(D, 1/l), x = (la*la-lb*lb+l*l)/(2*l), y = Math.sqrt(Math.max(la*la-x*x, 0));
-      let pole = [sg*(.55+.2*gw), -1, -.25+.4*th]; pole = v3.norm(v3.mad(pole, u, -v3.dot(pole, u))); P[f] = v3.add(v3.mad(P[a], u, x), v3.mul(pole, y)); P[h] = T;
-      const r1 = v3.sub(rest[f], rest[a]), r2 = v3.sub(rest[h], rest[f]); Q[a] = quat.mul(quat.between(quat.rot(Q[c], r1), v3.sub(P[f], P[a])), Q[c]); Q[f] = quat.mul(quat.between(quat.rot(Q[a], r2), v3.sub(P[h], P[f])), Q[a]);
-      let hq = quat.id(); const open = quat.mul(q(0, 0, 1, sg*-1.05), q(1, 0, 0, -.35+.25*Math.sin(t*2.1+sg))); hq = quat.slerp(hq, quat.slerp(q(1, 0, 0, .35), open, gw), turn); if (th > .001) hq = quat.slerp(hq, quat.mul(q(0, 0, 1, sg*.25), q(1, 0, 0, -1.35)), th); Q[h] = hq;
-      for (const [fn, ph] of [['fingA', 0], ['fingB', 1.9]]) { const k = B[fn+s], tap = Math.max(0, Math.sin(t*(11+sg)+ph+sg)*Math.sin(t*4.3+ph*2))*burst*(1-turn)*(1-th); P[k] = v3.add(P[h], quat.rot(Q[h], v3.sub(rest[k], rest[h]))); Q[k] = quat.mul(Q[h], q(1, 0, 0, .10+.34*tap+.35*turn*(1-gw)+.12*gw+1.1*th)); }
-    }
-    const root = m4.trs([this.c.desk.seat[0], 0, this.c.desk.seat[2]], quat.axis(0, 1, 0, this.yaw));
-    for (let i = 0; i < n; i++) { const m = m4.trs(P[i], Q[i]), r = rest[i]; m[12] -= m[0]*r[0]+m[4]*r[1]+m[8]*r[2]; m[13] -= m[1]*r[0]+m[5]*r[1]+m[9]*r[2]; m[14] -= m[2]*r[0]+m[6]*r[1]+m[10]*r[2]; this.bones.set(m4.mul(root, m), i*16); }
-  }
-}
+export { Person } from './motion.js';
