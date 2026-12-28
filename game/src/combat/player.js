@@ -75,7 +75,7 @@ export function createPlayer(W, C) {
   C.start = (name, target, o) => { const H = W.hero; if (!H || H.hp <= 0 || !MOVES[name] || (H.act && !H.act.free)) return false; begin(H, MOVES[name], target, o); return true; };
 
   const strike = H => {
-    const q = C.quiet(H); if (q) return hush(H, q, C.quietHow); if (C.crate) return hurl(H);
+    const q = C.quiet(H); if (q) return hush(H, q, C.quietHow);
     if (clock > chain.until) chain.n = 0;
     const beat = buf.good, air = !H.grounded, t = air && W.input.down('crouch') ? null : C.pick(H, air ? TUNE.airReach : TUNE.reach);
     if (!t) { if (air && (H.above ?? 9) > 1.6) { begin(H, MOVES.slam, null, { y0: H.p[1] }); return; } if (stick(dir) > .25) H.yaw = Math.atan2(dir[0], dir[2]); else { const e = C.nearest(H, 14); if (e) H.yaw = Math.atan2(e.p[0]-H.p[0], e.p[2]-H.p[2]); } begin(H, chain.odd ? MOVES.palm_off : MOVES.palm, null); chain.odd = !chain.odd; chain.n = 0; return; }
@@ -118,9 +118,24 @@ export function createPlayer(W, C) {
     const look = high ? [(a.p[0]+H.p[0])/2, a.p[1]+1.6, (a.p[2]+H.p[2])/2] : [a.p[0], a.p[1]+1.15, a.p[2]], r = high ? 5.2 : 2.7; if (!H.shot) return;
     for (const s of [1, -1]) { const g = Math.atan2(act.dx, act.dz)+s*1.95, y = high ? .30 : .22, l = Math.hypot(1, y), u = [Math.sin(g)/l, y/l, Math.cos(g)/l]; if (!S.ray(look, u, r+.3)) { H.shot({ p: look.map((q, i) => q+u[i]*r), look, fov: .82, time: name === 'hush_hoist' ? 1.3 : 1.05 }); break; } } };
   const hushed = (H, a, m) => { W.emit('takedown', { to: a, p: [a.p[0], a.p[1]+1, a.p[2]], kind: m.how }); C.finish(a, H, a.p); if (m.loud) W.emit('noise', { p: a.p, loud: m.loud }); H.gain?.(8); };
-  // ---- crates: only where the city hands them out through W.city.crate { take(p, yaw), move(c, p, yaw), drop(c) }
-  const grab = H => { const c = W.city.crate?.take?.(H.p, H.yaw); if (c) { C.crate = c; begin(H, MOVES.crate_lift, null); } };
-  const hurl = H => { begin(H, MOVES.crate_hurl, C.pick(H, 14)); };
+  // ---- crates: picked up and thrown in one motion, only where the city hands them out:
+  //   W.city.crate.take(p, yaw, reach) -> c or null, lifted out of the world and its solid   .move(c, p, yaw, pitch) while it is held or flying
+  //   W.city.crate.drop(c, p, v)   it hit something: break it or let it lie
+  const air = { c: null, p: [0, 0, 0], v: [0, 0, 0], d: [0, 0, 0], yaw: 0, spin: 0, t: 0 }, let_go = (c, p, v) => { W.city.crate?.drop?.(c, p, v); C.crate = null; };
+  const grab = H => { if (!H.grounded || air.c) return false; const c = W.city.crate?.take?.(H.p, H.yaw, 1.9); if (!c) return false; C.crate = c; begin(H, MOVES.crate_lift, C.pick(H, 14)); return true; };
+  const carry = (H, a, dt) => {                                                    // between the palms, whatever the pose does
+    const c = C.crate, l = H.hands?.[0], r = H.hands?.[1], k = a?.move === MOVES.crate_lift ? clamp(1+a.left/a.wind*-1) : 1, y = .5+1.75*k*k*(3-2*k), p = air.p;
+    if (l && r && Number.isFinite(l[0]) && k > .98) { p[0] = (l[0]+r[0])/2; p[1] = (l[1]+r[1])/2+.22; p[2] = (l[2]+r[2])/2; } else { const f = .72*(1-k)+.12; p[0] = H.p[0]+Math.sin(H.yaw)*f; p[1] = H.p[1]+y; p[2] = H.p[2]+Math.cos(H.yaw)*f; }
+    air.yaw = H.yaw; W.city.crate.move?.(c, p, air.yaw, 0); };
+  C.hurl = (H, t, a) => {                                                          // flat and hard, arriving where the target will be
+    const c = C.crate, p = air.p, v = air.v; if (!c) return; C.crate = null; const x = (t ? t.p[0]+t.v[0]*.25 : H.p[0]+a.dx*9)-p[0], y = (t ? t.p[1]+1 : H.p[1]+.3)-p[1], z = (t ? t.p[2]+t.v[2]*.25 : H.p[2]+a.dz*9)-p[2], d = Math.hypot(x, z) || 1, secs = Math.max(.12, d/19);
+    v[0] = x/secs; v[2] = z/secs; v[1] = y/secs+7*secs; air.c = c; air.t = 0; air.spin = 0; H.shake?.(.12, [v[0]/20, 0, v[2]/20]); W.emit('swish', { p, kind: 'throw' }); };
+  C.updateCrate = (H, dt) => {
+    if (C.crate) { const m = H.act?.move; if (m === MOVES.crate_lift || m === MOVES.crate_hurl) carry(H, H.act, dt); else { one[0] = one[1] = one[2] = 0; let_go(C.crate, air.p, one); } }
+    const c = air.c, p = air.p, v = air.v; if (!c) return; air.t += dt; v[1] -= 14*dt; air.spin += dt*7; const l = Math.hypot(v[0], v[1], v[2]) || 1, d = air.d; d[0] = v[0]/l; d[1] = v[1]/l; d[2] = v[2]/l; let end = air.t > 3;
+    for (const e of W.actors) { if (e.team !== 'choir' || e.dead) continue; const x = e.p[0]-p[0], z = e.p[2]-p[2], y = p[1]-e.p[1]; if (x*x+z*z > .72*.72 || y < -.2 || y > (e.h ?? 1.8)+.4) continue; const m = MOVES.crate_hurl, h = Math.hypot(d[0], d[2]) || 1; C.strike(H, e, { move: m.name, damage: m.damage, push: m.push, lift: m.lift, stun: m.stun, kind: m.kind, effect: m.effect, quiet: true }, d[0]/h, d[2]/h); end = true; break; }
+    const q = end ? null : W.city.solid.ray(p, d, l*dt+.35); if (q) { end = true; p[0] = q.p[0]; p[1] = q.p[1]; p[2] = q.p[2]; } else if (!end) { p[0] += v[0]*dt; p[1] += v[1]*dt; p[2] += v[2]*dt; }
+    if (end) { air.c = null; W.emit('noise', { p: [p[0], p[1], p[2]], loud: 16, kind: 'crate' }); W.emit('crate', { p: [p[0], p[1], p[2]], v: [v[0], v[1], v[2]] }); let_go(c, p, v); } else W.city.crate.move?.(c, p, air.yaw, air.spin); };
 
   // ---- the act he is in
   const damp = (H, k, dt) => { const f = Math.exp(-k*dt); H.v[0] *= f; H.v[2] *= f; };
@@ -132,7 +147,8 @@ export function createPlayer(W, C) {
     if (a.hush) return quietly(H, a, m, t, dt);
     if (m.kind === 'guard') { damp(H, 8, dt); a.free = a.t > m.free; if (m.name === 'guard' && a.t > m.active && !a.spent) { a.spent = true; emptyGuard = clock; } if (a.t > m.active+m.recover) done(H); return; }
     if (m.name === 'gather') return gather(H, a, m, dt); if (m.name === 'shield') return shield(H, a, m, dt); if (m.drop) return slam(H, a, m, dt);
-    if (m === MOVES.crate_lift || m === MOVES.crate_hurl || m === MOVES.flare || m === MOVES.wave) { damp(H, 8, dt); if (!H.grounded) a.gravity = 9; if (!a.struck && a.left <= 0) { a.struck = true; if (m === MOVES.crate_hurl) C.hurl?.(H, t, a); if (m === MOVES.flare) flare(H); if (m === MOVES.wave) wave(H, m, m.reach, 1); } }
+    if (m === MOVES.crate_lift || m === MOVES.crate_hurl || m === MOVES.flare || m === MOVES.wave) { damp(H, 8, dt); if (!H.grounded) a.gravity = 9; if (!a.struck && a.left <= 0) { a.struck = true; if (m === MOVES.crate_hurl) C.hurl(H, t, a); if (m === MOVES.flare) flare(H); if (m === MOVES.wave) wave(H, m, m.reach, 1); }
+      if (m === MOVES.crate_lift && a.struck && -a.left > m.free) { if (!C.crate) return done(H); return begin(H, MOVES.crate_hurl, t && !t.dead ? t : C.pick(H, 14)); } }
     else if (m === MOVES.sweep) {
       if (a.left > -m.active) { const s = m.slide*clamp(1+a.left*1.2, .55, 1); H.v[0] = a.dx*s; H.v[2] = a.dz*s; } else damp(H, 9, dt);
       if (a.left <= 0 && a.left > -m.active) for (const e of W.actors) { if (e.team !== 'choir' || e.dead || a.seen.includes(e) || lying(e)) continue; const dx = e.p[0]-H.p[0], dz = e.p[2]-H.p[2], d = Math.hypot(dx, dz) || 1; if (d < m.reach && Math.abs(e.p[1]-H.p[1]) < 1.2) { a.seen.push(e); land(H, e, a, m, a.dx*.6+dx/d*.4, a.dz*.6+dz/d*.4); } }
@@ -183,7 +199,7 @@ export function createPlayer(W, C) {
 
   // ---- each frame
   C.updatePlayer = (H, dt) => {
-    clock += dt; C.clock = clock; const I = W.input; if (C.shield > 0 && H.act?.name !== 'shield') C.shield = Math.max(0, C.shield-dt*7); if (H.hp <= 0) return;
+    if (C.crate || air.c) C.updateCrate(H, dt); clock += dt; C.clock = clock; const I = W.input; if (C.shield > 0 && H.act?.name !== 'shield') C.shield = Math.max(0, C.shield-dt*7); if (H.hp <= 0) return;
     if (I.hit('strike')) { const b = C.beat(), gap = 60/b.bpm; buf.good = Math.min(b.phase, 1-b.phase)*gap <= TUNE.beat && clock-buf.last > TUNE.mash; buf.strike = buf.last = clock; }
     if (I.hit('parry')) buf.parry = clock; if (I.hit('burst')) buf.burst = clock; if (I.hit('use')) buf.use = clock;
     if (H.act?.move) advance(H, dt); const a = H.act, open = !a || a.free;
@@ -192,7 +208,7 @@ export function createPlayer(W, C) {
     else if (!open) return;
     else if (clock-buf.burst < TUNE.guardBuffer) { buf.burst = -9; burst(H); }
     else if (clock-buf.strike < TUNE.buffer) { buf.strike = -9; strike(H); }
-    else if (clock-buf.use < .1) { buf.use = -9; const q = C.quiet(H); if (q) hush(H, q, C.quietHow); else if (C.crate) hurl(H); else grab(H); }
+    else if (clock-buf.use < .1) { buf.use = -9; const q = C.quiet(H); if (q) hush(H, q, C.quietHow); else grab(H); }
   };
   C.resetPlayer = () => { chain.n = 0; chain.until = -9; buf.strike = buf.parry = buf.burst = buf.use = buf.last = emptyGuard = -9; C.counter.until = -9; C.shield = 0; C.flow = 0; C.numb = 0; };
 }

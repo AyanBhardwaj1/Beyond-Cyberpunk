@@ -1,0 +1,11 @@
+# Story and missions. No desk (listed under the chief)
+You own `game/src/story/**` and `game/test/scenarios/story.js`. The main session adds the one line in `main.js` that creates your module (`createStory(W, load)`, updated after combat) as soon as you ask.
+The player opens the page and within a minute should know who he is, what is wrong tonight and where to go, while already flying. Then the first night plays as one connected story in Lantern Ward, about 25 to 35 minutes, with free roaming between and after.
+**Build**
+- A small mission system: steps with conditions (reach, follow, drain a block, free someone, win a fight, stay unseen, catch a falling person, chase, find a clue with the sense view), checkpoints, retry from the last checkpoint, saved progress in localStorage inside try/catch.
+- Eight story missions with different play in each: a rescue in the air, a stealth infiltration of a blacked-out court, a rooftop chase, tracing the Choir's pulse to its source, a fight that has to be won on the beat, a flooded canal search, and a finale on the stump of Tenfold against the Choir's conductor in three phases (use the enemy and combat modules; ask Sol and Noor for what the finale needs early).
+- Street events that start by themselves while roaming: a mugging, someone about to fall, a lamp-thief crew, a runaway delivery drone. Never the same twice in a row.
+- Collectibles with a reason: Reid's old rescue log entries, each a short, well-written text that adds up to what happened to Tenfold.
+- Six upgrades for the rig bought with what missions give, each changing how something plays, not only a number.
+**Writing.** Reid: calm, dry, tired, kind. Teo in his ear: funny, worried. The Choir are people, not monsters. Short lines that can be read in flight. Everything original: see the rule in DESIGN.md. No line may explain what the player can already see.
+Use what exists: `W.emit('objective' | 'say')`, `W.ui.prompt`, `W.city.points`, `W.ai.spawn`, `W.ai` encounters, `W.combat`. Agree with the interface (`a80eca27352157906`) on a mission list, map marks and the upgrade screen, with Sol (`a5cb6183a102c83a1`) on scripted enemies and civilians, with Noor (`ae221af635097c136`) on the finale. Test every mission end to end with a scripted player in `node game/test/sim.mjs`.

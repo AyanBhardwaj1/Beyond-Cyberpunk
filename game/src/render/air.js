@@ -3,7 +3,7 @@ import { rng } from '../engine/math.js';
 export const SEA = -4.48;                      // level of the drawn water, .12 m above the top of its collision box
 // The colour far things fade to, by direction. The sky's horizon is this same colour, so nothing ends in a hard line.
 export const TINT = `
-vec3 fogTint(vec3 d){float a=exp(-abs(d.y+.01)*6.5),g=.72+.28*dot(normalize(d.xz+1e-5),vec2(.83,.56));return fogCol*mix(vec3(.50,.56,.64),vec3(1.10,1.02,.94),a)+vec3(.030,.0145,.0052)*a*a*g;}
+vec3 fogTint(vec3 d){float a=exp(-abs(d.y+.01)*6.5),g=.72+.28*dot(normalize(d.xz+1e-5),vec2(.83,.56));return fogCol*mix(vec3(.50,.56,.64),vec3(1.10,1.02,.94),a)+vec3(.0125,.0070,.0030)*a*a*g;}
 `;
 // Drop-in fogged(): a thin haze everywhere, and a heavier layer that lies in the streets and thins out with height. Uses eye, fogCol, fogDen.
 export const FOG = `${TINT}

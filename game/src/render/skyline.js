@@ -14,8 +14,8 @@ if(up<.5){float s=abs(dot(N.xz,n.xz)),x=s>.5?l.z:l.x,y=wp.y-(${SEA.toFixed(2)});
 vec2 g=vec2(x/k.w,y/3.6),w=fwidth(g),i=floor(g),f=fract(g);float fine=clamp(1.35-max(w.x,w.y)*1.5,0.,1.),lit=k.z;float r=h(i+s*19.),row=h(vec2(i.y,3.)),on=step(r,lit*(.45+1.3*row)),tall=step(.86,h(vec2(i.x*3.,floor(i.y/9.))));
 vec2 q=smoothstep(vec2(.16,.22)-w,vec2(.16,.22)+w,f)*(1.-smoothstep(vec2(.84,.80)-w,vec2(.84,.80)+w,f));float pane=q.x*q.y;
 float t=h(i+7.);vec3 warm=mix(vec3(1.,.56,.24),vec3(1.,.74,.46),t),e=t>.88?vec3(.45,.80,.95):warm;
-c+=mix(vec3(1.,.62,.32)*lit*.36,e*on*pane*(.55+1.1*h(i+11.)),fine)*k.y;c*=1.-.25*tall;
-float foot=max(y,0.);c+=vec3(1.,.50,.18)*exp(-foot*.16)*.10+vec3(.10,.055,.026)*exp(-foot*.022)*.55;                                          // lamplight climbing out of the streets
+c+=mix(vec3(1.,.62,.32)*lit*.17,e*on*pane*(.30+.75*h(i+11.)*h(i+11.)),fine)*k.y;c*=1.-.25*tall;
+float foot=max(y,0.);c+=vec3(1.,.50,.18)*exp(-foot*.16)*.06+vec3(.045,.026,.013)*exp(-foot*.028)*.55;                                          // lamplight climbing out of the streets
 float u=x/11.+k.x*9.,m=fwidth(u);c+=vec3(1.,.52,.19)*3.*mix(.10,smoothstep(.12+m,.02,abs(fract(u)-.5)),clamp(1.2-m*2.,0.,1.))*smoothstep(1.1,.2,abs(y-3.2));}
 o=vec4(mix(fogTint(normalize(wp-eye)),c,fogClear(wp)),1.);}`;
 export function createSkyline(W, C) {

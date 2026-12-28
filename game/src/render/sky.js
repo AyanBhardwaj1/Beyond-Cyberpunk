@@ -12,18 +12,18 @@ export { MOON, WET, FOG };
 // Clouds are painted into a panorama a thin slice at a time, about one panorama every two seconds, and two finished ones are mixed. So a frame pays almost nothing for them.
 const CLOUD = `uniform vec3 fogCol,moonDir,moonCol;uniform float time,ward;in vec2 uv;out vec4 o;${N3}
 const float B=430.,H=380.;
-float shape(vec3 p,int n){vec3 q=vec3(p.x+time*3.1,p.y*1.6,p.z+time*1.7)/540.;float a=.5,s=0.;for(int i=0;i<n;i++){s+=a*n3(q);q=q*2.13+vec3(7.3,3.1,5.7);a*=.5;}float h=(p.y-B)/H;return clamp((s/(1.-exp2(-float(n)))-.50+.12*n3(vec3(p.xz/1900.,time*.004)))*4.6,0.,1.)*smoothstep(0.,.14,h)*smoothstep(1.,.30,h);}
-vec3 below(vec2 p){float r=length(p);return vec3(1.,.47,.16)*(.115+.52*ward*exp(-r*r/3.2e5))+vec3(1.,.30,.22)*.20*exp(-dot(p-vec2(900.,520.),p-vec2(900.,520.))/5e5)+vec3(.14,.72,.86)*.24*exp(-dot(p-vec2(-1000.,300.),p-vec2(-1000.,300.))/6e5)+vec3(.12,.60,.72)*.10*exp(-dot(p-vec2(200.,-900.),p-vec2(200.,-900.))/9e5);}
-void main(){float a=uv.x*6.2831853,y=uv.y*uv.y,r=sqrt(max(0.,1.-y*y));vec3 d=vec3(sin(a)*r,y,cos(a)*r);float dy=y+.045*exp(-y*9.),t0=B/dy,t1=(B+H)/dy,T=1.;vec3 c=vec3(0.),M=normalize(moonDir);const int K=14;float ds=min((t1-t0)/float(K),130.);
-float md=max(dot(d,M),0.),ph=.35+1.9*pow(md,9.)+7.*pow(md,90.);
-for(int i=0;i<K&&T>.02;i++){float t=t0+(float(i)+.5)*(t1-t0)/float(K);vec3 p=vec3(d.x*t,B+(float(i)+.5)/float(K)*H,d.z*t);float s=shape(p,5);if(s<=.003)continue;float h=(p.y-B)/H,k=1.-exp(-s*ds*.0085),up=shape(p+M*85.,3);
-vec3 l=below(p.xz)*exp(-h*3.4)*.50*exp(-t*.00035)+moonCol*ph*exp(-up*2.6-(1.-h)*1.1)*.30+fogCol*.42;c+=T*k*l;T*=1.-k;}o=vec4(c,T);}`;
+float shape(vec3 p,int n,float clear){vec3 q=vec3(p.x+time*3.1,p.y*1.6,p.z+time*1.7)/540.;float a=.5,s=0.;for(int i=0;i<n;i++){s+=a*n3(q);q=q*2.13+vec3(7.3,3.1,5.7);a*=.5;}float h=(p.y-B)/H;return clamp((s/(1.-exp2(-float(n)))-.665+.23*n3(vec3(p.xz/1500.,time*.004+3.))-clear)*6.,0.,1.)*smoothstep(0.,.14,h)*smoothstep(1.,.30,h);}
+vec3 below(vec2 p){float r=length(p);return vec3(1.,.50,.18)*(.10+.50*ward*exp(-r*r/4e5))+vec3(1.,.36,.22)*.14*exp(-dot(p-vec2(900.,520.),p-vec2(900.,520.))/5e5)+vec3(.14,.72,.86)*.24*exp(-dot(p-vec2(-1000.,300.),p-vec2(-1000.,300.))/6e5)+vec3(.12,.60,.72)*.10*exp(-dot(p-vec2(200.,-900.),p-vec2(200.,-900.))/9e5);}
+void main(){float a=uv.x*6.2831853,y=uv.y*uv.y,r=sqrt(max(0.,1.-y*y));vec3 d=vec3(sin(a)*r,y,cos(a)*r);float dy=y+.045*exp(-y*9.),t0=B/dy,t1=(B+H)/dy,T=1.;vec3 c=vec3(0.),M=normalize(moonDir);const int K=14;float ds=min((t1-t0)/float(K),110.);
+float md=max(dot(d,M),0.),ph=.35+1.9*pow(md,9.)+7.*pow(md,90.),clr=.10*smoothstep(.93,.998,md);
+for(int i=0;i<K&&T>.02;i++){float t=t0+(float(i)+.5)*(t1-t0)/float(K);vec3 p=vec3(d.x*t,B+(float(i)+.5)/float(K)*H,d.z*t);float s=shape(p,5,clr);if(s<=.003)continue;float h=(p.y-B)/H,k=1.-exp(-s*ds*.0075),up=shape(p+M*85.,3,clr);
+vec3 l=below(p.xz)*exp(-h*3.4)*.50*exp(-t*.00035)+moonCol*ph*exp(-up*2.6-(1.-h)*1.1)*.30+fogCol*.13;c+=T*k*l;T*=1.-k;}o=vec4(c,T);}`;
 const SKY = `uniform sampler2D domeA,domeB,ripple;uniform mat4 inv;uniform vec3 eye,fogCol,moonDir,moonCol;uniform float phase,time,pix;in vec2 uv;out vec4 o;${TINT}
 vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
-void main(){vec4 w=inv*vec4(uv*2.-1.,1.,1.);vec3 d=normalize(w.xyz/w.w-eye);float y=max(d.y,0.);vec2 u=vec2(atan(d.x,d.z)*.15915494,sqrt(y));vec2 e=textureLod(ripple,u*vec2(26.,9.),0.).rg-.5;u+=e*vec2(.0022,.006)*smoothstep(.02,.2,y);u.y=clamp(u.y,.004,.996);
+void main(){vec4 w=inv*vec4(uv*2.-1.,1.,1.);vec3 d=normalize(w.xyz/w.w-eye);float y=max(d.y,0.);vec2 u=vec2(atan(d.x,d.z)*.15915494,sqrt(y));vec2 e=textureLod(ripple,u*vec2(9.,3.),0.).ba-.5;u+=e*vec2(.004,.012)*smoothstep(.02,.2,y);u.y=clamp(u.y,.004,.996);
 vec4 cl=mix(textureLod(domeA,u,0.),textureLod(domeB,u,0.),phase);vec3 c=fogCol*mix(vec3(.60,.66,.74),vec3(.17,.23,.32),smoothstep(0.,.75,y));
 if(y>.08){vec3 q=d*170.,i=floor(q),h=h3(i),s=i+.25+.5*h;float r=length(cross(d,normalize(s)))*170.,z=max(.045,pix*170.*.8);c+=mix(vec3(.75,.88,1.),vec3(1.,.86,.66),h.y)*step(.986,h.z)*exp(-r*r/(z*z))*(.0020/(z*z))*(.7+.3*sin(time*(2.+5.*h.x)+h.y*60.))*smoothstep(.08,.35,y)*(.25+h.x*h.x);}
-vec3 M=normalize(moonDir);float m=dot(d,M),R=.0215,g=length(d-M);vec3 mx=normalize(cross(M,vec3(0.,1.,0.))),my=cross(mx,M);vec2 k=vec2(dot(d,mx),dot(d,my))/R;float disc=m>0.?smoothstep(1.+pix/R*1.2,1.-pix/R*1.2,length(k)):0.;
+vec3 M=normalize(moonDir);float m=dot(d,M),R=.0265,g=length(d-M);vec3 mx=normalize(cross(M,vec3(0.,1.,0.))),my=cross(mx,M);vec2 k=vec2(dot(d,mx),dot(d,my))/R;float disc=m>0.?smoothstep(1.+pix/R*1.2,1.-pix/R*1.2,length(k)):0.;
 if(disc>0.){float s=textureLod(ripple,k*.11+.37,1.).b,q=textureLod(ripple,k*.31+.1,1.).a,l=sqrt(max(0.,1.-dot(k,k)));vec3 f=vec3(.92,1.,1.06)*(.62+.38*l)*mix(1.,.52,smoothstep(.40,.66,s))*(.86+.28*q)*2.1;c=mix(c,f,disc);}
 if(m>0.)c+=moonCol*(.30*exp(-g*g*90.)+.10*exp(-g*7.));
 c=c*cl.a+cl.rgb;c=mix(c,fogTint(d),exp(-y*11.));o=vec4(c,1.);}`;

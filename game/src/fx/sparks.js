@@ -21,7 +21,7 @@ void main(){float t=T-A.w,u=t/B.w;gl_Position=vec4(2.,2.,2.,1.);if(t<0.||u>1.)re
 vec3 m=p;if(chip>.5){float a=E.y*20.+t*(9.+E.y*14.);vec3 X=normalize(vec3(cos(a),sin(a*.7),sin(a))),Y=normalize(cross(X,vec3(.3,.8,.5)));m+=(X*q.x+Y*q.y*1.7)*w;fade*=.35+.65*abs(dot(cross(X,Y),normalize(p-eye)));}
 else if(E.x>0.){vec3 b=way(max(t-E.x,0.)),s=cross(b-p,p-eye);float l=length(b-p);s/=max(length(s),1e-5);if(l<w*2.){m+=(camR*q.x+camU*q.y)*w;}else m=mix(p,b,q.y*.5+.5)+s*w*q.x;}else m+=(camR*q.x+camU*q.y)*w;
 col=C.rgb*fade*k*clear(p)*smoothstep(.25,.9,d);if(E.z>0.)col*=mix(vec3(1.),lit(p,2.6),E.z);gl_Position=vp*vec4(m,1.);}`;
-const SPARK_FS = `in vec2 q;in vec3 col;flat in float chip;out vec4 o;void main(){float a;if(chip>.5){float d=1.-abs(q.x)-abs(q.y);if(d<0.)discard;a=.45+1.6*smoothstep(.22,.0,d);}else{float x=1.-q.x*q.x,y=1.-q.y*q.y;a=x*y*(1.+1.6*x*x*smoothstep(.4,-1.,q.y));}o=vec4(col*a,0.);}`;
+const SPARK_FS = `in vec2 q;in vec3 col;flat in float chip;out vec4 o;void main(){float a;if(chip>.5){float d=1.-abs(q.x)-abs(q.y);if(d<0.)discard;a=.45+1.6*smoothstep(.22,.0,d);}else{float x=max(0.,1.-q.x*q.x),y=max(0.,1.-q.y*q.y);a=x*y*(1.+1.6*x*x*smoothstep(.4,-1.,q.y));}o=vec4(col*a,0.);}`;
 // A: centre, birth. B: first axis, life. C: second axis, kind. D: colour, seed. E: size at birth, size at death, thickness, -
 export const KIND = { star: 0, glass: 1, ring: 2, kite: 3, glow: 4, shell: 6 };
 const SHAPE_VS = `layout(location=0) in vec4 A;layout(location=1) in vec4 B;layout(location=2) in vec4 C;layout(location=3) in vec4 D;layout(location=4) in vec4 E;${COMMON}out vec2 q;flat out vec4 c,e;

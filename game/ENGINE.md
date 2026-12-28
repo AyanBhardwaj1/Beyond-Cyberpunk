@@ -7,7 +7,8 @@ Units: metres, seconds, radians. y is up. Colours are linear, HDR. `yaw = 0` fac
 ## Owners
 | Path | Owner |
 |---|---|
-| `src/main.js`, `src/engine/**`, `src/render/figures.js`, `index.html`, this file | main session |
+| `src/main.js`, `src/engine/**` except post, `index.html`, this file | main session |
+| `src/engine/post.js`, `src/render/figures.js` | image finishing |
 | `src/city/**`, `src/render/**` except figures, `tools/city_*.py`, `assets/city/**` | city (Iris shares these out to the light and sky engineers) |
 | `src/hero/**` | movement |
 | `src/combat/**` | combat |
@@ -15,6 +16,7 @@ Units: metres, seconds, radians. y is up. Colours are linear, HDR. `yaw = 0` fac
 | `src/fx/**` | weather and effects |
 | `src/sound/**` | sound and music |
 | `src/ui/**` | interface |
+| `src/story/**` | story and missions |
 | `src/body.js`, `assets/cast/**` except the hero, `tools/{figure,rig,cast_build,preview}.py` | characters |
 | `assets/cast/halflight.bin` and its entry in `cast.json`, `tools/hero_{suit,cast}.py` | hero suit |
 | `tools/hero_{form,hair,render,clay}.py` | hero head |
@@ -23,7 +25,7 @@ Units: metres, seconds, radians. y is up. Colours are linear, HDR. `yaw = 0` fac
 ## W, the shared world
 `W.time, W.dt, W.frame, W.slow` (1 normal, .3 slow motion), `W.freeze` (seconds of hit-stop), `W.state` (`title|play|pause|dead`), `W.G` (gl helpers), `W.input`, `W.cam {p, dir, fov, roll, exposure, vp, inv}`, `W.actors`, `W.hero`, `W.city`, `W.combat`, `W.ai`, `W.fx`, `W.sound`, `W.ui`, `W.light`, `W.figures`, `W.grade` (overrides for post.finish), `W.settings`, `W.stats {fps, ms, scale}`, `W.on(name, fn)`, `W.emit(name, data)`.
 
-Modules never import each other, only `engine/*`, `render/light.js` and `body.js`. Every module exports `createX(W, load)` and returns `{ update(dt), draw?(vp, right, up) }`. `dt` is 0 when not in play. Update order: city, ai, hero, combat, fx, light, camera, sound, ui. Draw order: city, figures, fx (blended, HDR), then post.
+Modules never import each other, only `engine/*`, `render/light.js` and `body.js`. The city may import all of `render/*` except figures, because one team owns both. Every module exports `createX(W, load)` and returns `{ update(dt), draw?(vp, right, up) }`. `dt` is 0 when not in play. Update order: city, ai, hero, combat, fx, light, camera, sound, ui. Draw order: city, figures, fx (blended, HDR), then post.
 
 ## Actor
 `{ id, team: 'hero'|'choir'|'civ', figure: 'halflight'|'choir_blade'|'choir_brute'|'choir_lantern'|'civilian', p: feet [x,y,z], v, yaw, r, h, hp, maxHp, grounded, wall, body, hidden, flash 0..1 (white hit flash), seams (glow multiplier), state, stun (seconds), dead }`
@@ -51,7 +53,7 @@ Read by others: `p, v, yaw, state` (`ground air glide wall ledge dash slide perc
 Death: whoever sees the hero's hp reach 0 emits `died` once. The interface sets the state to `dead` and later emits `respawn`; the hero module moves him to the last safe place and refills hp; the interface sets `play`.
 
 ## Events
-`ready, lock, click, step {p, loud}, jump, land {p, speed}, dash, glide on/off as {on}, skim {lamp, gain}, drain {lamp}, blackout {block}, relight {block}, hit {from, to, damage, kind, p, dir}, parry {from, to, p}, takedown {to, p}, down {actor}, hurt {damage, from}, spotted {actor}, lost {actor}, noise {p, loud}, beat {count}, start, pause, resume, died, respawn, objective {text}, say {who, text, secs}`. Combat also emits `tell, swing, evade, blocked, shield, burst, quake, slammed, floored, caught, pinned, swish, empty`, described at the top of `src/combat/combat.js`.
+`ready, lock, click, step {p, loud}, jump, land {p, speed}, dash, glide on/off as {on}, skim {lamp, gain}, drain {lamp}, blackout {block}, relight {block}, hit {from, to, damage, kind, p, dir}, parry {from, to, p}, takedown {to, p}, down {actor}, hurt {damage, from}, spotted {actor}, lost {actor}, noise {p, loud}, beat {count}, start, pause, resume, died, respawn, objective {text}, say {who, text, secs}`. Combat also emits `tell, swing, evade, blocked, shield, burst, quake, slammed, floored, caught, pinned, swish, empty, crate`, described at the top of `src/combat/combat.js`. Enemies also emit `encounter, rescued, taken`.
 
 ## Budgets (M1 MacBook Air, 1440x900 at 60 fps)
 City 4.5 ms GPU, figures 1.5, effects 1.5, post 2. All JavaScript under 5 ms per frame with 10 enemies: no per-frame allocation in hot loops. Downloads: whole game under 45 MB, at most 200 files. City 24 MB, cast 10 MB, sound is synthesised.

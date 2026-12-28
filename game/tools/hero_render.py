@@ -2,7 +2,9 @@
 import warnings; warnings.filterwarnings('ignore')
 import bpy, sys, os, numpy as np
 from mathutils import Vector
+import hero_form, hero_hair as hair
 from hero_suit import *
+from figure import tube, orient
 out, shot = sys.argv[1:3]; W_, H_ = map(int, (sys.argv[3] if len(sys.argv) > 3 else '700x900').split('x')); SPP = int(sys.argv[4]) if len(sys.argv) > 4 else 32
 CACHE = os.environ.get('HERO_CACHE', '/tmp'); MASK = shot in ('mask', 'back'); FACE = shot == 'face'; YAW = {'face': -.42, 'full': -.40, 'mask': .50, 'back': 2.55}[shot]; TURN = {'face': .30, 'full': .34, 'mask': -.30, 'back': -.62}[shot]; NOD = -.05
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; rng = np.random.default_rng(4)
@@ -36,47 +38,49 @@ def obj(name, v, f, mat, n=None, smooth=True):
     if n is not None: me.normals_split_custom_set_from_vertices(n.tolist())
     o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); return o
 JOBS = {(n, st): (n, f, b, st, mir) for n, f, b, st, mir in jobs()}
-def sculpt(name, step, mat, off=(0, 0, 0)):
-    z = np.load(bake(JOBS[name, step], CACHE)); v, t, n = z['v'], z['t'], z['n']
+def sculpt(name, step, mat, off=(0, 0, 0)):                    # HERO_STALE=1 takes whatever is in the cache, for quick looks while the suit is being worked on
+    c = f'{CACHE}/{name}_{step}.npz'; z = np.load(c if os.environ.get('HERO_STALE') and os.path.exists(c) else bake(JOBS[name, step], CACHE)); v, t, n = z['v'], z['t'], z['n']
     if not len(v): print('EMPTY', name); return None, v
     p, q = place(v+np.array(off), n); return obj(name, p, t, mat, q), v
+def own(name, f, box, step):                                   # the same cache for the pieces made here, keyed by the form file alone
+    c = f'{CACHE}/{name}_{step}.npz'
+    if not os.path.exists(c) or os.path.getmtime(c) < os.path.getmtime(hero_form.__file__): v, t = mesh(f, *box, step, slack=1.2); v = snap(f, v, 2, step); np.savez(c, v=v, t=orient(v, t, normals(f, v, step*.45)), n=normals(f, v, step*.45))
+    z = np.load(c); return z['v'], z['t'], z['n']
 def paint(o, col): at = o.data.color_attributes.new('col', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.concatenate([col, np.ones((len(col), 1))], 1).astype(np.float32).ravel())
 def ribbon(P, N, w, mat, off=(0, 0, 0), h=.0007): v, t, n = strip(P, N, w, h); p, q = place(v+np.array(off), n); obj('line', p, t, mat, q)
 def strands(P, mat, radius, off=HO):                           # P: (strands, points, 3) in head space
-    n, k, _ = P.shape; p = place((P.reshape(-1, 3)+np.array(off))); h = bpy.data.hair_curves.new('hair'); h.add_curves([k]*n); h.points.foreach_set('position', p.astype(np.float32).ravel()); r = np.tile(radius*np.linspace(1, .25, k), n); h.points.foreach_set('radius', r.astype(np.float32)); h.materials.append(mat); o = bpy.data.objects.new('hair', h); sc.collection.objects.link(o)
+    n, k, _ = P.shape; p = place((P.reshape(-1, 3)+np.array(off))); h = bpy.data.hair_curves.new('hair'); h.add_curves([k]*n); h.points.foreach_set('position', p.astype(np.float32).ravel()); r = np.tile(radius*np.interp(np.linspace(0, 1, k), [0, .6, 1], [1, .9, .22]), n); h.points.foreach_set('radius', r.astype(np.float32)); h.materials.append(mat); o = bpy.data.objects.new('hair', h); sc.collection.objects.link(o)
 def hairmat(mel, red=.35): m = bpy.data.materials.new('hair'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); h = t.nodes.new('ShaderNodeBsdfHairPrincipled'); h.parametrization = 'MELANIN'; h.inputs['Melanin'].default_value = mel; h.inputs['Melanin Redness'].default_value = red; h.inputs['Roughness'].default_value = .28; h.inputs['Radial Roughness'].default_value = .45; h.inputs['Random Color'].default_value = .25; h.inputs['Random Roughness'].default_value = .2; o = t.nodes.new('ShaderNodeOutputMaterial'); t.links.new(h.outputs[0], o.inputs[0]); return m
-def roots(n, test):
-    d = rng.normal(size=(n*4, 3)); d /= length(d)[:, None]; r = np.full(len(d), .17); c = V(0, .01, -.005)
-    for _ in range(14): r -= HEADF(c+d*r[:, None])*.92
-    p = c+d*r[:, None]; p = p[test(p)][:n]; return p, normals(HEADF, p)
+# ---- the head
+_NK = ax(NECK())
+def skinf(p):                                                  # head, neck and the top of the chest in one skin
+    h = smin(HEADF(p), _NK(p+HO), .020); m = p[..., 1] < -.045
+    if m.any(): h = h.copy(); h[m] = smin(h[m], TORSO(p[m]+HO), .028)
+    return h
+def tint(v):                                                   # skin colour of every point
+    x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; g = lambda c, r: np.exp(-((x-c[0])**2+(y-c[1])**2+(z-c[2])**2)/r**2); col = np.tile(V(.600, .372, .268), (len(v), 1))
+    def mix(c, k): nonlocal col; k = np.clip(k, 0, 1)[:, None]; col = col*(1-k)+V(*c)*k
+    e = hair.edge(v); ear = EAR(np.stack([x, y, z], 1)) < .0015
+    mix((.66, .44, .33), .45*g((0, .045, .085), .040)); mix((.590, .270, .195), .42*np.maximum(np.maximum(g((.044, -.028, .066), .022), g((0, -.034, .104), .012)), .9*g((.012, -.038, .090), .009))); mix((.60, .26, .19), .40*ear)
+    mix((.44, .235, .190), .34*g((.0318, -.012, .069), .010)); mix((.42, .22, .175), .30*g((.0318, .0085, .070), .009)); mix((.50, .29, .22), .25*g((.018, -.004, .070), .008))
+    mix((.300, .225, .200), .42*hair.stubble(v)); bx = np.interp(x, hair.BROW[:, 0], hair.BROW[:, 1]); bh = np.interp(x, hair.BROW[:, 0], hair.BROW[:, 2], .0002, .0002); mix((.17, .11, .09), .45*np.clip(1.25-np.abs(y-bx)/bh, 0, 1)*(z > .035)); mix((.080, .060, .055), .88*hair.S_(e, -.0015, .006)*~ear)
+    X_, dy, u, l = lipco(v); t = np.where(dy > 0, u, l); k = np.clip((1.06-t)/.16, 0, 1)*np.clip((.0268-x)/.003, 0, 1)*(z > .06)*(np.abs(dy) < .02); mix((.485, .200, .170), .74*k); mix((.20, .060, .055), .70*np.exp(-(dy/.0009)**2)*np.clip((.0268-x)/.002, 0, 1)*(z > .06))
+    q = np.stack([x, y, z], 1); a = aperture(q); mix((.52, .215, .185), .75*np.clip(1-a/.0007, 0, 1)*(np.abs(y) < .009)*(z > .045)); n_ = g((.0066, -.0425, .092), .0040); mix((.16, .05, .04), .9*n_*(y < -.040)); return np.clip(col, 0, 1)
+def eyeball(s):                                                # rings round the line of sight, so the edges of iris and pupil stay clean
+    nr, ns = 150, 160; a = np.concatenate([np.linspace(0, .55, 110), np.linspace(.56, 2.3, nr-110)]); th = np.arange(ns)*2*np.pi/ns; A_, T = np.meshgrid(a, th, indexing='ij'); d = a[:, None]*ER; look = V(.055 if FACE else .03, -.012, 1.); look /= np.linalg.norm(look); sx = np.cross(V(0, 1, 0), look); sx /= np.linalg.norm(sx); sy = np.cross(look, sx)
+    r = ER+.00115*np.clip(1-(d/.0066)**2, 0, 1)**1.15; P = (np.sin(A_)*np.cos(T))[..., None]*sx+(np.sin(A_)*np.sin(T))[..., None]*sy+np.cos(A_)[..., None]*look; dr = np.gradient(r[:, 0], a)[:, None, None]; tn = (np.cos(A_)*np.cos(T))[..., None]*sx+(np.cos(A_)*np.sin(T))[..., None]*sy-np.sin(A_)[..., None]*look; n = P*r[..., None]-tn*dr; n /= length(n)[..., None]; P = P*r[..., None]
+    f = [(i*ns+j, (i+1)*ns+j, (i+1)*ns+(j+1) % ns, i*ns+(j+1) % ns) for i in range(nr-1) for j in range(ns)]; d = np.broadcast_to(d, A_.shape); R_, PU = .0060, .0023; q = np.clip((d-PU)/(R_-PU), 0, 1); fib = .5+.5*np.sin(T*37+2.5*np.sin(T*9+s)+q*3); fib = .55*fib+.45*(.5+.5*np.sin(T*83+3*np.sin(T*13)-q*5)); st = lambda e, w: np.clip((e-d)/w+.5, 0, 1)[..., None]
+    c = V(.74, .69, .655)-V(.05, .20, .19)*np.clip((d-.0085)/.007, 0, 1)[..., None]; iris = V(.070, .175, .330)*(1-.55*fib[..., None]*0)+V(.150, .200, .200)*(fib*(1-.5*q))[..., None]; iris = iris*(1-.72*np.clip((q-.72)/.28, 0, 1)[..., None]**1.3)+V(.16, .13, .07)*(np.exp(-(q/.16)**2)*.6)[..., None]; c = c*(1-st(R_, .0007))+iris*st(R_, .0007); c = c*(1-st(PU, .00022))+V(.002, .002, .003)*st(PU, .00022)
+    e = EYE*V(s, 1, 1)+HO; p, m_ = place(P.reshape(-1, 3)+e, n.reshape(-1, 3)); m, tr, b = nodes('eye'); vc = tr.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'col'; tr.links.new(vc.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .30; b.inputs['Subsurface Weight'].default_value = .05; b.inputs['Subsurface Scale'].default_value = .002; b.inputs['Coat Weight'].default_value = 1; b.inputs['Coat Roughness'].default_value = .015; b.inputs['Coat IOR'].default_value = 1.45; o = obj('eye', p, f, m, m_); paint(o, np.clip(c.reshape(-1, 3), 0, 1))
+    x = np.linspace(-.0118, .0128, 24); y = LOL(x)+.00025; L_ = np.stack([x, y, np.sqrt(np.maximum((ER+.0001)**2-x**2-y**2, 1e-6))], 1)*V(1, 1, 1)+EYE; v, t, n = tube(L_*V(s, 1, 1), .00042*np.sin(np.linspace(.25, 2.9, 24)), 8); p, n = place(v+HO, n); obj('tear', p, t, pbr('tear', (.60, .40, .36), .06, 0, 1), n)
+    v, t = mesh(ellipsoid((-.0136, -.0018, .0062), (.0024, .0019, .0022)), (-.018, -.006, .002), (-.009, .003, .010), .0005); v = (v+EYE)*V(s, 1, 1); p = place(v+HO); obj('caruncle', p, t, pbr('car', (.56, .25, .21), .22, 0, .6))
 def head_parts():
-    o, v = sculpt('head', .0013 if FACE else .0019, MATS[SKIN], HO)
-    x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; g = lambda c, r: np.exp(-((x-c[0])**2+(y-c[1])**2+(z-c[2])**2)/r**2)[:, None]; col = np.tile(V(.560, .335, .235), (len(v), 1)); mix = lambda c, k: col*(1-k)+V(*c)*k
-    col = mix((.56, .24, .17), .42*np.clip(g((.045, -.030, .065), .022)+g((0, -.032, .100), .013)+g((.075, 0, -.015), .025), 0, 1)); col = mix((.40, .21, .17), .35*g((.030, -.013, .080), .011)); col = mix((.64, .41, .30), .35*g((0, .055, .080), .040))
-    shade = np.clip((-.046-y)/.020, 0, 1)*np.clip((z+.010)/.030, 0, 1)*np.clip((y+.150)/.035, 0, 1); shade = np.maximum(shade, 0)[:, None]; col = mix((.300, .200, .165), .40*shade)
-    lip = np.clip(1-np.maximum(np.maximum((y+.0572+.10*np.maximum(x-.006, 0)), (-.0788+.13*x-y)), (x-.0262)*.6)/.0012, 0, 1)*(z > .07); col = mix((.44, .175, .150), .72*lip[:, None]); paint(o, col)
-    for s in (1, -1):                                          # eyes: painted ball under a clear cornea
-        v, t = mesh(sphere((0, 0, 0), .0129), (-.016,)*3, (.016,)*3, .0008); t = t[:, ::-1]; n = v/length(v)[:, None]; look = V(-.10*s-.06, -.015, 1); look = look/np.linalg.norm(look); a = np.arccos(np.clip(n@look, -1, 1))*.0129; ang = np.arctan2(n[:, 1], n[:, 0]); e = V(*EYE)*V(s, 1, 1)+HO; fib = .5+.5*np.sin(ang*46+3*np.sin(ang*11)); c = np.tile(V(.70, .66, .63), (len(v), 1)); iris = V(.075, .190, .330)*(.55+.75*fib[:, None])*(.55+.9*np.clip((a/.0060), 0, 1)[:, None]); st = lambda q, w: np.clip((q-a)/w, 0, 1)[:, None]
-        c = c*(1-st(.0064, .0004))+V(.012, .024, .040)*st(.0064, .0004); c = c*(1-st(.0058, .0008))+iris*st(.0058, .0008); c = c*(1-st(.0025, .0003)); p, q = place(v+e, n); m, tr, b = nodes('eye'); vc = tr.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'col'; tr.links.new(vc.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .35; b.inputs['Coat Weight'].default_value = 1; b.inputs['Coat Roughness'].default_value = .02; o = obj('eye', p, t, m, q); paint(o, np.clip(c, 0, 1))
-    # hair: short dark sides, longer top swept up, back and to his left
-    def scalp(p): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; line = np.where(z > .020, .060+.012*np.clip((x-.026)/.022, 0, 1)-.030*np.clip((x-.052)/.014, 0, 1), np.where(z > -.004, -.012, np.where(z > -.034, .034, -.066))); ear_ = (x > .066) & (y < .030) & (z < .006) & (z > -.040); return (y > line) & ~ear_
-    K = 1 if FACE else .55; p, n = roots(int(34000*K), scalp); N_ = len(p); top = np.clip((p[:, 1]-.066)/.028, 0, 1); top = top*top*(3-2*top); fr = np.clip((p[:, 2]-.0)/.075, 0, 1); part = np.clip((p[:, 0]+.032)/.02, -1, 1)
-    cl = rng.integers(0, 420, N_); cx = np.stack([rng.uniform(-.08, .08, 420), rng.uniform(-.10, .09, 420)], 1); cl = np.argmin(((p[:, None, [0, 2]]-cx[None])**2).sum(-1), 1) if N_ < 60000 else cl; crand = rng.normal(size=(420, 3)); L = (.0085+.006*rng.random(N_))*(1-top)+top*(.050+.022*fr+.010*rng.random(N_)); k = 10; Q = np.empty((N_, k, 3)); q = p-n*.001; back = V(.0, -.05, -1)
-    side = np.stack([part*.55+.15, 0*part, 0*part], 1); d0 = n*(.55+.75*fr[:, None])+V(0, .55, .10)*fr[:, None]+side*.6+back*.25; ds = np.stack([0*part, -.62+0*part, -.55+0*part], 1)+n*.45
-    for i in range(k):
-        Q[:, i] = q; s = i/(k-1); a = d0*(1-s)**1.3+(back*1.05+side*1.0+V(0, -.32, 0)*s)*s**.8+crand[cl]*.20; dr = a*top[:, None]+ds*(1-top[:, None])+rng.normal(size=(N_, 3))*.07; dr /= length(dr)[:, None]; q = q+dr*(L/(k-1))[:, None]; dep = HEADF(q); q = q+normals(HEADF, q, .003)*np.maximum(.0016-dep, 0)[:, None]
-    hm = hairmat(.93, .30); strands(Q, hm, .000075 if FACE else .00012)
-    def brow(n):
-        t = rng.random(n); x = .0105+t*.0440; y = .0165+.0100*np.sin(np.clip(t*1.25, 0, 1.25)*1.45)-.0085*np.clip((t-.62)/.38, 0, 1)**1.4+rng.normal(size=n)*(.0019*(1-t*.62)); s = np.where(rng.random(n) < .5, 1, -1); z = np.full(n, .13); 
-        for _ in range(60): z -= np.maximum(HEADF(np.stack([x, y, z], 1)), 1e-6)*.8
-        p = np.stack([x*s, y, z], 1); n_ = normals(HEADF, p); d = np.stack([s*(.45+.65*t), .75-1.05*t, 0*t], 1)+n_*.28+rng.normal(size=(n, 3))*.14; d /= length(d)[:, None]; ln = .0068+.0025*rng.random(n); return np.stack([p-n_*.0004+d*(ln*i/4)[:, None]-n_*(.0010*(i/4)**2) for i in range(5)], 1)
-    strands(brow(int(1500*(1 if FACE else .7))), hm, .000075 if FACE else .00012)
-    def lash(n, up):
-        x = rng.uniform(-.92, .95, n); s = np.where(rng.random(n) < .5, 1, -1); y = (.0046*(1-np.abs(x)**2.4) if up else -.0044*(1-np.abs(x)**2))+.0012*x; X_ = x*.0138; z = np.sqrt(np.maximum(.0148**2-X_**2-y**2, 1e-6)); p = np.stack([(EYE[0]+X_)*s, EYE[1]+y, EYE[2]+z], 1); d = np.stack([s*x*.75, np.full(n, .55 if up else -.45), np.full(n, .85)], 1)+rng.normal(size=(n, 3))*.10; d /= length(d)[:, None]; ln = .0068 if up else .0036; return np.stack([p+d*(ln*i/4)+np.array([0, (.0022 if up else -.0006)*(i/4)**2, 0]) for i in range(5)], 1)
-    strands(lash(420, True), hm, .00006); strands(lash(200, False), hm, .000045)
-    if FACE:                                                   # a day of stubble
-        def beard(p): x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; lipz = (y < -.056) & (y > -.080) & (x < .028) & (z > .06); return (y < -.044-.0*x) & (y > -.128) & (z > -.004) & ~lipz & ((y < -.056+.50*(x-.02)) | ((y < -.045) & (x < .026)))
-        p, n = roots(9000, beard); d = n*.8+V(0, -.6, .1)+rng.normal(size=n.shape)*.15; d /= length(d)[:, None]; strands(np.stack([p, p+d*.0006, p+d*.0011], 1), hm, .000042)
+    st = float(os.environ.get('HEAD_STEP', .0011 if FACE else .0018)); v, t, n = own('skin', skinf, ((-.125, -.175, -.135), (.125, .125, .125)), st); v2 = v+HO; keep = COLLAR(v2) < .012; t = t[keep[t].any(1)]; p, q = place(v2, n); o = obj('head', p, t, MATS[SKIN], q); paint(o, tint(v))
+    for s in (1, -1): eyeball(s)
+    K = float(os.environ.get('HAIR', 1 if FACE else .5)); r = np.random.default_rng(11); w = .000066/np.sqrt(K); hm = hairmat(.96, .22)
+    for q in hair.strands(r, int(26000*K), int(16000*K)): strands(q, hm, w)
+    strands(hair.brows(r, int(1700*min(1, K*1.3))), hairmat(.90, .35), w*.95); strands(hair.lashes(r, True, 320), hm, .000062); strands(hair.lashes(r, False, 170), hm, .000045)
+    if FACE: strands(hair.beard(r, 11000), hairmat(.85, .4), .000040)
 for nm, f, box, st, m in PARTS:
     if FACE and box[1][1] < 1.40: continue
     if FACE and nm in ('gloves',): continue

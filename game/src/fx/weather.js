@@ -9,7 +9,8 @@ if(p.y<skyAt(p.xz).x)return;
 vec3 d=(vel-camV)*(1./25.);float l=length(d);d*=min(1.,1.5/l);vec3 p1=p-d;float dist=distance(p,eye),e=gl_VertexID<2?0.:1.;vec3 m=mix(p,p1,e),s=cross(d,m-eye);s/=max(length(s),1e-4);
 float w0=close?.0026:.0042,w=max(w0,pix*dist*.62),k=w0/w*(1./(1.+l*.6));vec3 r=abs(g)*2.;float f=(1.-smoothstep(.72,1.,max(r.x,max(r.y,r.z))))*smoothstep(.45,1.5,dist);
 q=vec2((gl_VertexID&1)*2-1,e);col=(lit(p,3.4)*(close?.50:1.1)+inTorch(p)*.85)*k*f*clear(p);gl_Position=vp*vec4(m+s*w*q.x,1.);}`;
-const RAIN_FS = `in vec2 q;in vec3 col;out vec4 o;void main(){float a=(1.-q.x*q.x)*smoothstep(1.,.25,q.y)*smoothstep(0.,.06,q.y);o=vec4(col*a,0.);}`;
+const RAIN_FS = `in vec2 q;in vec3 col;out vec4 o;// clamped: with multisampling thin quads are shaded at points outside them, and a negative falloff would draw black
+void main(){float a=max(0.,1.-q.x*q.x)*smoothstep(1.,.25,q.y)*smoothstep(0.,.06,q.y);o=vec4(col*a,0.);}`;
 // each slot: even instances are a ring lying on the ground, odd ones the little crown of water above it
 const SPLASH_VS = `${COMMON}${SKY}${TORCH}uniform float rain;out vec2 q;flat out vec4 k;out vec3 col;
 void main(){int i=gl_InstanceID>>1;bool ring=(gl_InstanceID&1)==0;vec3 a=h3(i,7,1);float per=mix(.42,.62,a.z),t=T/per+a.x*9.,cyc=floor(t),f=t-cyc;vec3 r=h3(i,int(cyc),5);gl_Position=vec4(2.,2.,2.,1.);if(r.z>rain)return;
@@ -28,7 +29,7 @@ if(u<0.){float g=smoothstep(0.,.55,t)*.006;g=max(g,pix*dist*.6);p+=camR*q.x*g+ve
 else if(u<fall){float y=4.9*u*u,l=clamp(9.8*u*.028,.012,.28),w=max(.0032,pix*dist*.6);col=lit(P.xyz-vec3(0.,y,0.),3.4)*1.3*(.0032/w);p.y-=y;p+=camR*q.x*w+vec3(0.,q.y*l,0.);}
 else if(u<fall+.4){float f=(u-fall)/.4;ring=1.;p.y-=P.w-.014;p.xz+=q*mix(.03,.17,sqrt(f));col=lit(p,1.4)*.5*(1.-f);}
 else return;col*=clear(p);gl_Position=vp*vec4(p,1.);gl_Position.z-=.0003*gl_Position.w;}`;
-const DRIP_FS = `in vec2 q;flat in float ring;in vec3 col;out vec4 o;void main(){float r=length(q),a=ring>.5?smoothstep(max(fwidth(r)*1.2,.14),0.,abs(r-.82)):(1.-q.x*q.x)*(1.-q.y*q.y);o=vec4(col*a,0.);}`;
+const DRIP_FS = `in vec2 q;flat in float ring;in vec3 col;out vec4 o;void main(){float r=length(q),a=ring>.5?smoothstep(max(fwidth(r)*1.2,.14),0.,abs(r-.82)):max(0.,1.-q.x*q.x)*max(0.,1.-q.y*q.y);o=vec4(col*a,0.);}`;
 // motes: warm specks shaken loose by the hum of a sign. They rise, wander and wink out.
 const MOTE_VS = `${COMMON}out vec2 q;out vec3 col;
 void main(){int i=gl_InstanceID,L=i%24;vec4 l=lp[L];gl_Position=vec4(2.,2.,2.,1.);if(l.w<=0.)return;vec3 a=h3(i,3,9);float per=mix(2.6,5.2,a.x),t=T/per+a.y*7.,c=floor(t),f=t-c;vec3 r=h3(i,int(c),4);

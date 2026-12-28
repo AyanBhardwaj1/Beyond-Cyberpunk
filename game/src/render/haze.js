@@ -1,12 +1,12 @@
-// Light hanging in the wet air: around every lamp near the camera, the exact amount of light scattered towards the eye along each line of sight.
+// Light hanging in the wet air around every lamp near the camera: how much of it each line of sight gathers, in closed form (no marching). Tight halos, with a faint wide glow.
 // Quarter size, then laid over the picture with depth-aware enlargement. It follows the live power of each lamp, so a drained block loses its haze too.
 import { FULL } from '../engine/gl.js';
 import { N3 } from './air.js';
 export const NH = 48;
 const GLOW = `uniform highp sampler2D depthMap;uniform mat4 inv;uniform vec2 nearFar;uniform vec3 eye;uniform float fogDen,time;uniform vec4 hp[${NH}];uniform vec3 hc[${NH}],hn[${NH}];uniform int hN;in vec2 uv;out vec4 o;${N3}
 void main(){float z=textureLod(depthMap,uv,0.).r;vec4 w=inv*vec4(vec3(uv,z)*2.-1.,1.);vec3 d=w.xyz/w.w-eye;float D=length(d),far=D;d/=D;D=min(D,150.);vec3 c=vec3(0.);
-for(int i=0;i<hN;i++){vec3 q=hp[i].xyz-eye;float R=hp[i].w,b=dot(q,d),h2=dot(q,q)-b*b;if(h2>R*R||b<-R)continue;float h=sqrt(max(h2,0.)+.30),I=(atan((D-b)/h)+atan(b/h))/h,k=1.-h2/(R*R);vec3 x=eye+d*clamp(b,0.,D),l=x-hp[i].xyz;
-c+=hc[i]*I*k*k*k*(.60+.40*dot(l,hn[i])/(length(l)+.4))*mix(1.5,.75,smoothstep(-5.,30.,x.y))*exp(-max(b,0.)*fogDen*1.2);}
+for(int i=0;i<hN;i++){vec3 q=hp[i].xyz-eye;float R=hp[i].w,b=dot(q,d),h2=dot(q,q)-b*b;if(h2>R*R||b<-R)continue;float H=max(h2,0.)+.55,e=D-b,I=(e/sqrt(H+e*e)+b/sqrt(H+b*b))*(1./H+.05/sqrt(H+2.)),k=1.-h2/(R*R);vec3 x=eye+d*clamp(b,0.,D),l=x-hp[i].xyz;
+c+=hc[i]*I*k*k*(.60+.40*dot(l,hn[i])/(length(l)+.4))*mix(1.5,.75,smoothstep(-5.,30.,x.y))*exp(-max(b,0.)*fogDen*1.2);}
 vec3 m=eye+d*min(D,16.);float n=n3(m*.16+vec3(time*.10,-time*.03,time*.05))*.6+n3(m*.42-vec3(time*.13,0.,0.))*.4;
 o=vec4(c*(.55+.9*n),far);}`;
 const LAY = `uniform highp sampler2D src,depthMap;uniform mat4 inv;uniform vec3 eye;uniform vec2 px;in vec2 uv;out vec4 o;

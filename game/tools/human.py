@@ -182,9 +182,14 @@ def hair_cap(edge, sides=.0035, top=.0150, clump=.0030, sweep=(1, .35)):
     return h, skull
 
 # ---------------------------------------------------------------- clean gridded parts: straight edges, exact triangle counts
-def grid(P, closed=False, lip=.004, edges=(1, 1, 1, 1), inner=False):
-    """Triangles for a (rows, cols, 3) grid of points, with a turned-in rim along its free edges (top, bottom, left, right). inner adds the reverse side, lip below. Returns verts, tris, normals."""
-    m, n = P.shape[:2]; W = np.concatenate([P[:, -1:], P, P[:, :1]], 1) if closed else P; du = np.gradient(W, axis=1)[:, 1:-1] if closed else np.gradient(P, axis=1); dv = np.gradient(P, axis=0); N = np.cross(du, dv); N /= np.maximum(length(N)[..., None], 1e-12); c = P.reshape(-1, 3).mean(0)
+def grid(P, closed=False, lip=.004, edges=(1, 1, 1, 1), inner=False, rows=0, cols=0, flip=None):
+    """Triangles for a (rows, cols, 3) grid of points, with a turned-in rim along its free edges (top, bottom, left, right). inner adds the reverse side, lip below. rows / cols = n: crisp stitching every n rows / columns, so quilted channels read as separate pillows. Returns verts, tris, normals."""
+    if rows or cols:
+        m, n = P.shape[:2]; c = P.reshape(-1, 3).mean(0); V_, T_, N_, b = [], [], [], 0; R_ = [(i, min(i+rows, m-1)) for i in range(0, m-1, rows)] if rows else [(0, m-1)]; C_ = [(i, min(i+cols, n-1)) for i in range(0, n-1, cols)] if cols else [(0, n-1)]
+        for r0, r1 in R_:
+            for c0, c1 in C_: v, t, nn = grid(P[r0:r1+1] if closed else P[r0:r1+1, c0:c1+1], closed, lip, (edges[0] and r0 == 0, edges[1] and r1 == m-1, edges[2] and c0 == 0, edges[3] and c1 == n-1), inner, flip=c); V_.append(v); T_.append(t+b); N_.append(nn); b += len(v)
+        return np.concatenate(V_), np.concatenate(T_), np.concatenate(N_)
+    m, n = P.shape[:2]; W = np.concatenate([P[:, -1:], P, P[:, :1]], 1) if closed else P; du = np.gradient(W, axis=1)[:, 1:-1] if closed else np.gradient(P, axis=1); dv = np.gradient(P, axis=0); N = np.cross(du, dv); N /= np.maximum(length(N)[..., None], 1e-12); c = P.reshape(-1, 3).mean(0) if flip is None else flip
     if ((P-c)*N).sum() < 0: N = -N
     v, t, nn = [P.reshape(-1, 3)], [], [N.reshape(-1, 3)]; b = m*n; k = n if closed else n-1; I = np.arange(m*n).reshape(m, n)
     def quads(A, B): return [q for i in range(len(A)-1) for q in ((A[i], A[i+1], B[i+1]), (A[i], B[i+1], B[i]))]
@@ -202,11 +207,11 @@ def lay(f, frame, U, S_, bump=0., **kw):
 def band(f, frame, s0, s1, n=28, rows=1, bump=0., **kw):
     """A closed belt or cuff between two heights (numbers, or functions of the angle)."""
     a = np.arange(n)*2*np.pi/n; g = lambda s: s(a) if callable(s) else np.full(n, float(s)); q = np.linspace(0, 1, rows+1)[:, None]; return lay(f, frame, np.tile(a*frame.R, (rows+1, 1)), g(s0)*(1-q)+g(s1)*q, bump, closed=True, **kw)
-def collar_ring(c0, c1, r0, r1, n=24, puffs=3, bump=.006, thick=.018, front=.0, sq=1.):
+def collar_ring(c0, c1, r0, r1, n=24, puffs=3, bump=.006, thick=.018, front=.0, sq=1., rise=0., drop=0.):
     """A stand-up quilted collar: outside in puffed channels, rolled top, plain inside."""
     a = np.arange(n)*2*np.pi/n; c0, c1 = V(*c0), V(*c1); rows = []; T_ = [(i/(2*puffs), bump*(1 if i % 2 else 0)) for i in range(2*puffs)]+[(.97, .002), (1.05, -thick*.45), (.96, -thick), (.45, -thick)]
-    for t, h in T_: r = r0*(1-t)+r1*t+h; C = c0*(1-t)+c1*t; rows.append(np.stack([C[0]+np.sin(a)*r*sq, C[1]-front*t*(.5+.5*np.cos(a))**2, C[2]+np.cos(a)*r], 1))
-    return grid(np.array(rows), closed=True, edges=(0, 0, 0, 0))
+    for t, h in T_: r = r0*(1-t)+r1*t+h; C = c0*(1-t)+c1*t; rows.append(np.stack([C[0]+np.sin(a)*r*sq, C[1]-front*t*(.5+.5*np.cos(a))**2+(rise*(1-t)-drop*t)*(.5-.5*np.cos(a)), C[2]+np.cos(a)*r], 1))
+    return grid(np.array(rows), closed=True, edges=(0, 0, 0, 0), rows=2)
 def bevel_box(o, h, b=.004, R=np.eye(3)):
     """A box with chamfered edges: 44 triangles, flat faces, soft edges."""
     o, h = V(*o), V(*h); v, n, key = [], [], {}

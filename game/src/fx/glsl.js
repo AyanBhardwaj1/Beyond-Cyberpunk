@@ -6,7 +6,9 @@ uvec3 pcg(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v
 vec3 h3(int a,int b,int c){return vec3(pcg(uvec3(a,b,c)))*(1./4294967296.);}
 // light arriving at a drop of water or a wisp of mist. fwd: how much stronger it is with the lamp behind it.
 vec3 lit(vec3 p,float fwd){vec3 d0=normalize(p-eye),c=amb;for(int i=0;i<${MAXF};i++){float r=lp[i].w;if(r<=0.)continue;vec3 d=lp[i].xyz-p;float q=dot(d,d),w=clamp(1.-q*q/(r*r*r*r),0.,1.);if(w<=0.)continue;float k=max(dot(d0,d*inversesqrt(q+1e-4)),0.);k*=k;c+=lc[i]*(w*w/(q+1.6)*(.45+fwd*k*k*k));}return c;}
-float clear(vec3 p){return exp(-distance(p,eye)*fogDen*mix(1.,.35,smoothstep(0.,120.,p.y)));}
+// how much of it reaches the eye: the same layers of haze as fogClear() in render/air.js
+float layer(float y){return y<0.?y:30.*(1.-exp(-y/30.));}
+float clear(vec3 p){float d=distance(p,eye),y=p.y-eye.y,l=abs(y)>.5?(layer(p.y)-layer(eye.y))/y:exp(-max(eye.y,0.)/30.);return exp(-d*fogDen*(.26+.74*l));}
 `;
 // The four nearest torches, for drops that fall through them. bp: lamp, reach. bd: direction, half angle. bc: colour.
 export const TORCH = `uniform vec4 bp[4],bd[4];uniform vec3 bc[4];

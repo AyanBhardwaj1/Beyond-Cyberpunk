@@ -6,7 +6,7 @@
 //   hit(from, to, opts)          one hit from outside              target, prompt, flow, shield, counter, numb     for the interface and effects
 //   numb 0..1: how hardened the gang is against off-beat hits.  prompt is null or { kind: 'hush_back'|'hush_drop'|'hush_hoist'|'pin'|'counter', actor }
 // Events besides those in ENGINE.md: tell {from,to,t,parry,move,feint}, swing {from,to,t,parry,color}, evade, blocked {broken}, shield {on}, burst {p,r,kind}, quake {p,r},
-//   slammed {actor,p,n,force}, floored {actor,p,speed}, caught {actor,p}, pinned {actor,p}, swish {p,kind}, empty {p}
+//   slammed {actor,p,n,force}, floored {actor,p,speed}, caught {actor,p}, pinned {actor,p}, swish {p,kind}, empty {p}, crate {p,v} (a thrown crate hit something)
 import { clamp, wrap } from '../engine/math.js';
 import { MOVES, optionsOf } from './moves.js';
 import { createReact, lying } from './react.js';

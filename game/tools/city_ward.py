@@ -197,6 +197,7 @@ def build():
         if r.random() < .4 and (p := spot(2.2, .3)):
             for sx in (-2.2, 2.2): w.obox(f, p[0]+sx-.05, y, p[1]-.05, p[0]+sx+.05, y+2.1, p[1]+.05, 'post', bl, None)
             w.prop('laundry', f.sub(p[0], y, p[1]), bl, (4.4, 2.1, 1))
+    stacks = []
     def tower(f, hw, hd, tiers, bl, style, tint, sides=(1, 1, 1, 1), roof='flat', shops=(1, 1, 1, 1), balc=.5):
         """tiers: [(inset, floors)], stacked. f stands on the ground in the middle. style: old, mid, slab, glass"""
         y = 0
@@ -220,6 +221,7 @@ def build():
                 for i in range(m): w.obox(g, -L-.55+i*.12, y+i*.4-.12*(i == 0), -(D+.7)+i*d, L+.55-i*.12, y+(i+1)*.4, (D+.7)-i*d, 'building', bl, 'tiles', tint=(.55, .42, .38) if r.random() < .5 else (.36, .44, .46), course=True)
                 w.perches.append((g.at(0, y+m*.4, 0), bl)); w.perches.append((g.at(L*.8, y+m*.4, 0), bl)); y += m*.4
             else: ring(f, a, b, y, bl)
+        stacks.append((f, hw, hd, tiers, y, bl, style, roof))
         if roof != 'tiles':
             a, b = hw-tiers[-1][0], hd-tiers[-1][0]; roof_kit(f, a, b, y, bl, y > 45)
         return y
@@ -313,7 +315,7 @@ def build():
     for lx, lz, h in legs: w.obox(f, lx-1.1, 1, lz-1.1, lx+1.1, h, lz+1.1, 'building', tb, 'concrete', tint=(.56, .58, .60)); w.perches.append((f.at(lx, h, lz), tb))
     for i in range(1, 15):
         y = 1+i*FT; cut = -16+min(26, max(0, (i-2)*2.6))+(r.random()-.5)*5; ex = 16-max(0, i-10)*2.0-r.random()*1.5; wx = -16+max(0, i-9)*.6
-        if cut < 13: w.obox(f, wx, y-.45, max(cut, -16), ex, y, 16, 'ledge', tb, 'concrete', tint=(.5, .52, .54), slab=True); r.random() < .6 and w.perches.append((f.at(-10+r.random()*18, y, max(cut, -16)+.6), tb))
+        if cut < 13: w.obox(f, wx, y-.45, max(cut, -16), ex, y, 16, 'ledge', tb, 'concrete', tint=(.5, .52, .54), slab=True); r.random() < .6 and w.perches.append((f.at(-10+r.random()*18, y, max(cut, -16)+.9), tb))
         if i % 3 == 0: l = w.lamp(f.at((9+r.random()*4)*(1 if i % 2 else -1), y+2.4, max(cut, -16)+2.5), CORAL if i % 2 else AMBER, 18, 17, 'lamp', tb); w.prop('worklamp', Frame(*l['p'], PI+.14), tb, tint=l['color'], lamp=l)
     w.perches += [(f.at(5, 98, 0), tb), (f.at(-5, 98, 6), tb), (f.at(0, 98, -4), tb)]
     l = w.lamp(f.at(0, 100.2, 1), CORAL, 34, 60, 'lamp', tb, size=(1, 1, 1)); w.prop('mastlamp', f.sub(0, 98, 1), tb, (2, 2.6, 2), CORAL, l)
@@ -366,6 +368,31 @@ def build():
         if w.inside(f.at(0, 3.2, hd-1.1), .4): continue
         l = sign(f, 0, 1.9, hd-1.3, sw, 3.0, col, block_of[key], r.randrange(12), gain=52); l['r'] = 34
         for sx in (-1, 1): w.obox(f, sx*sw*.38-.08, 0, hd-1.3, sx*sw*.38+.08, 1.9, hd-1.14, 'post', block_of[key], 'metal')
+
+    # ------------------------------------------------------------------ big signs high up: boards on roofs and tall blades on tower corners, so the lanes above the streets have colour and marks to fly by
+    def clear(f, x0, x1, y0, y1, z0, z1): return all(w.inside(f.at(x0+(x1-x0)*i/6, y0+(y1-y0)*j/4, z0+(z1-z0)*k/2), .05) is None for i in range(7) for j in range(5) for k in range(3))
+    def outward(f, sides=(0, 1, 2, 3)):
+        """the faces of a building, the one that looks at the Long Cut first, then the one towards the spawn"""
+        c = f.at(0, 0, 0); return sorted(sides, key=lambda q: -(f.sub(0, 0, 0, q*PI/2).dir(0, 1)[0]*(-1 if c[0] > 0 else 1)*1.0+f.sub(0, 0, 0, q*PI/2).dir(0, 1)[2]*-.7))
+    tops, blades = [], []; r.shuffle(stacks)
+    for f, hw, hd, tiers, y, bl, style, roof in stacks:
+        a, b = hw-tiers[-1][0], hd-tiers[-1][0]; far = lambda l, d: all(math.dist(q, f.at(0, y, 0)) > d for q in l)
+        if roof == 'flat' and len(tops) < 22 and 11 < y < 95 and min(a, b) > 3 and far(tops, 34):
+            for q in outward(f)[:2]:
+                fw, fd = (a, b) if q % 2 == 0 else (b, a); g = f.sub(0, 0, 0, q*PI/2); sw = min(fw*2-1.2, 13 if y > 30 else 8.5); sh = sw/4.1; z = fd-1.0
+                if sw < 5 or not clear(g, -sw/2, sw/2, y+.75, y+2.3+sh, z-.3, z+.5): continue
+                sign(g, 0, y+1.9, z, sw, sh, pick([CORAL, CYAN, AMBER, CORAL, CYAN]), bl, r.randrange(24), gain=34, thick=.32); tops.append(f.at(0, y, 0)); w.perches.append((g.at(0, y+1.9+sh, z+.16), bl))
+                for sx in (-.38, 0, .38): w.obox(g, sw*sx-.09, y, z-.22, sw*sx+.09, y+2.1+sh*.6, z-.04, 'post', bl, 'metal')
+                break
+        if len(blades) < 34 and y > 21 and len(tiers) > 1 and far(blades, 15):
+            for q in outward(f)[:3]:
+                base = tiers[0][1]*FH+GH-FH; ins = tiers[1][0]; fw, fd = (hw-ins, hd-ins) if q % 2 == 0 else (hd-ins, hw-ins); g = f.sub(0, 0, 0, q*PI/2); top = base+tiers[1][1]*FH; sh = min(11.5, (top-base)-2.2); sw = sh/4; ok = False
+                if sh < 5: break
+                for sx in (1, -1):
+                    x, y0 = sx*(fw-.9), base+1.3+r.random()*max(0, top-base-sh-2)
+                    if clear(g, x-.4, x+.4, y0-.2, y0+sh+.2, fd+.12, fd+sw+1.3): sign(g, x, y0, fd, sw, sh, pick([CORAL, CYAN, AMBER, CYAN, CORAL]), bl, r.randrange(24), proj=1, gain=32, thick=.36); blades.append(f.at(0, y, 0)); w.perches.append((g.at(x, y0+sh, fd+sw*.5), bl)); ok = True; break
+                if ok: break
+    print(len(tops), 'roof signs', len(blades), 'tall blades')
 
     # ------------------------------------------------------------------ street lamps, lantern strings, crates and clutter
     def lamppost(x, z, y, c=AMBER):
@@ -468,7 +495,7 @@ def build():
                 if a and c and abs(a[1]-y) < .1 and abs(c[1]-y) < .1 and walk(a, c) is not None: w.patrols.append(dict(block=near(s*13, z0), pts=[a, c])); break
     for b in w.blocks:
         if 'court' in b: p = stand(b['court'][0]+4, b['court'][1]+3, b['y']); p and w.encounters.append((p, b['id'], 'court'))
-    for x, z, y, k in ((46, -131, LOW, 'market'), (34, -141, LOW, 'market'), (0, -73, LOW, 'bridge'), (0, 8, MID, 'bridge'), (0, 131, HIGH, 'bridge'), (85, -40, LOW+1.75, 'steps'), (-85, 79, MID+1.75, 'steps'), (16, 60, LOW, 'gallery'), (-16, -20, LOW, 'gallery'), (16, -180, ARC, 'arcade'), (-16, 30, ARC, 'arcade'), (-30, 131, HIGH, 'street'), (110, 131, HIGH, 'street'), (110, -159, LOW, 'street'), (-110, 8, MID, 'street')):
+    for x, z, y, k in ((46, -131, LOW, 'market'), (34, -141, LOW, 'market'), (0, -73, LOW, 'bridge'), (0, 8, MID, 'bridge'), (0, 131, HIGH, 'bridge'), (85, -66, LOW, 'steps'), (-85, 79, MID+1.75, 'steps'), (16, 60, LOW, 'gallery'), (-16, -20, LOW, 'gallery'), (16, -180, ARC, 'arcade'), (-16, 30, ARC, 'arcade'), (-30, 131, HIGH, 'street'), (110, 131, HIGH, 'street'), (110, -159, LOW, 'street'), (-110, 8, MID, 'street')):
         p = stand(x, z, y); p and w.encounters.append((p, near(x, z), k))
     roofs = [b for b in w.solids if b.get('facade') and 9 < b['c'][1]+b['h'][1] < 46 and min(b['h'][0], b['h'][2]) > 6]; r.shuffle(roofs)
     for b in roofs[:26]: p = stand(b['c'][0], b['c'][2], b['c'][1]+b['h'][1]); p and abs(p[1]-b['c'][1]-b['h'][1]) < .1 and w.encounters.append((p, b['block'], 'roof'))

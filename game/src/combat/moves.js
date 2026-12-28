@@ -38,7 +38,7 @@ export const MOVES = {
   air_turn:    { by: ['halflight'], windup: .15, active: .07, recover: .24, free: .11, reach: 1.45, arc: 1.6, damage: 12, push: 1.6, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true },
   air_drive:   { by: ['halflight'], windup: .18, active: .08, recover: .30, free: .18, reach: 1.45, arc: 1.6, damage: 22, push: 3,   lift: -13, stun: 1.5, kind: 'heavy', effect: 'fling', air: true },
   swoop:       { by: ['halflight'], windup: .42, active: .08, recover: .32, free: .18, reach: 1.35, arc: 1.4, damage: 20, push: 9,   lift: 2.6, stun: 1.2, kind: 'heavy', effect: 'down', air: true },
-  slam:        { by: ['halflight'], windup: .16, active: .10, recover: .42, free: .26, reach: 3.4,  arc: 3.2, damage: 18, push: 6.5, lift: 3.6, stun: 1.2, kind: 'heavy', effect: 'down', drop: true, safe: true },
+  slam:        { by: ['halflight'], windup: .16, active: .10, recover: .42, free: .26, reach: 4.5,  arc: 3.2, damage: 24, push: 6.5, lift: 3.6, stun: 1.2, kind: 'heavy', effect: 'down', drop: true, safe: true },
   sweep:       { by: ['halflight'], windup: .10, active: .34, recover: .28, free: .30, reach: 1.45, arc: 1.9, damage: 12, push: 2.4, lift: 2.6, stun: 1.0, kind: 'light', effect: 'down', slide: 9 },
   // guard
   guard:       { by: ['halflight'], windup: 0, active: .24, recover: .18, free: .24, kind: 'guard' },

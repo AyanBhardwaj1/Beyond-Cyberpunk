@@ -11,8 +11,8 @@ import { NAMES, make } from './bank.js';
 const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'rescued', 'taken', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost'];
 
 // the bank is computed once, in a worker if the page allows one, otherwise in small helpings here
-function fill() {
-  const raw = new Map(); let left; const slow = async () => { for (const n of NAMES) if (!raw.has(n)) { raw.set(n, make(n, RATE)); await new Promise(r => setTimeout(r, 0)); } };
+function fill(S) {
+  const raw = new Map(); S.madeBy = 'worker'; const slow = async () => { S.madeBy = 'page'; for (const n of NAMES) if (!raw.has(n)) { raw.set(n, make(n, RATE)); await new Promise(r => setTimeout(r, 0)); } };
   const ready = new Promise(res => { try { const w = new Worker(new URL('./bank.worker.js', import.meta.url), { type: 'module' }), give = () => { w.terminate(); slow().then(res); }; let t = setTimeout(give, 9000); w.onerror = e => { e.preventDefault?.(); clearTimeout(t); give(); }; w.onmessage = e => { clearTimeout(t); if (e.data.done) { w.terminate(); res(); } else { raw.set(e.data.name, e.data); t = setTimeout(give, 9000); } }; w.postMessage({ sr: RATE }); } catch { slow().then(res); } });
   return ready.then(() => raw);
 }
@@ -20,7 +20,7 @@ export function buffers(raw) { const map = new Map(), irs = {}; for (const [n, b
 
 export function createSound(W) {
   let raw = null, ctx = null, want = false, M = null, mus, world, rig, fight, heldFor = 0, opened = 0; const S = { on: false }, G = { playing: false, fight: 0, hidden: 0, fly: 0, heat: 0, dark: 0, speed: 0, world: 1, quiet: false, foes: 0, near: [] };
-  const load = () => raw ??= fill().then(buffers); if (typeof window !== 'undefined' && !window.__manual) load();
+  const load = () => raw ??= fill(S).then(buffers); if (typeof window !== 'undefined' && !window.__manual) load();
   // ---- starting. The context is made inside the click; the graph follows as soon as the bank is ready
   S.wake = () => { want = true; if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ctx = new A({ sampleRate: RATE, latencyHint: .012 }); } catch { ctx = new A(); } load().then(bank => S.begin(ctx, bank)).catch(e => console.warn('sound is off:', e.message)); } if (ctx.state !== 'running' && !document.hidden) ctx.resume?.().catch?.(() => {}); };
   S.load = load; S.begin = (c, bank) => {
@@ -42,7 +42,7 @@ export function createSound(W) {
     if ((scan -= dt) <= 0 && H?.p) { scan = .1; G.near.length = 0; let foes = 0, close = 0; for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.hidden || (a.hp !== undefined && a.hp <= 0)) continue; const d = Math.hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]); if (d > 60) continue; if (d < 45) close++; if ((a.alert ?? 0) > .75) foes++; if (d < 50) { let i = G.near.length; while (i > 0 && near[i-1] > d) { near[i] = near[i-1]; G.near[i] = G.near[i-1]; i--; } near[i] = d; G.near[i] = a; } } if (G.near.length > 3) G.near.length = 3; G.foes = foes; G.close = close; if (foes) foughtAt = t;
       const b = W.city.blockAt?.(H.p), out = b && b.power < .22 && Math.hypot(b.c[0]-H.p[0], b.c[2]-H.p[2]) < (b.r ?? 30)*1.3; G.dark = out ? 1-b.power*3 : 0; }
     const recent = t-fight.last < 2.6, live = !G.dead && (G.foes > 0 || t-foughtAt < 1.6 || (recent && G.close > 0)); G.fight = G.playing ? damp(G.fight, live ? 1 : 0, live ? 9 : 2.2, dt) : G.fight; if (live && !wasFight) { wasFight = true; downs0 = fight.downs; spotAt = t; } else if (!live && wasFight) { wasFight = false; if (!G.dead && fight.downs > downs0 && G.foes === 0) mus.cadence(); }
-    const bpm = W.beat?.bpm ?? 100; G.heat = clamp(.18+G.foes*.11+(bpm-90)/130+(H?.hp < (H?.maxHp ?? 100)*.35 ? .15 : 0)+Math.min(.2, (t-spotAt)*.01)); const st = H?.stealth ?? 0, hide = G.playing && st > .55 && (G.close > 0 || G.dark > .5 || H.crouch) && !live; G.hidden = damp(G.hidden, hide ? 1 : 0, hide ? 1.4 : 1, dt);
+    const bpm = W.beat?.bpm ?? 100; G.heat = clamp(.18+G.foes*.11+(bpm-90)/130+(H?.hp < (H?.maxHp ?? 100)*.35 ? .15 : 0)+Math.min(.2, (t-spotAt)*.01)); const st = H?.stealth ?? 0, hide = G.playing && st > .55 && !live && G.speed < 9.5 && (G.dark > .5 || (H.crouch && G.close > 0) || (G.near.length > 0 && near[0] < 24)); G.hidden = damp(G.hidden, hide ? 1 : 0, hide ? 1.4 : 1, dt);
     const air = H && !H.grounded && H.state !== 'perch' && H.state !== 'ledge', fast = G.playing && air ? smooth(11, 24, G.speed) : 0; G.fly = damp(G.fly, fast, fast > G.fly ? .9 : .28, dt); G.world = damp(G.world, G.dead ? .25 : 1, 3, dt); if (G.dead && G.playing && H?.hp > 0 && (G.back = (G.back ?? 0)+dt) > .6) G.dead = false; else if (!G.dead) G.back = 0; G.quiet = !!G.dead;
   }
   function tone(held) {                                        // the last word: blackout, death, slow motion and wounds all close the top of the mix
