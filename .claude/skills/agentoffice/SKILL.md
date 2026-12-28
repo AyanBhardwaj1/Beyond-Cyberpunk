@@ -139,7 +139,7 @@ If an agent type has no database tools, report for it yourself when it starts an
 
 ## 6. Show the real work
 
-Anyone at a desk can be looked at: F or a click leans in to the monitor, with the pages Now, Code, Pictures and Checks. The big wall by the entrance shows every screen at once (V). The first page is always the live one.
+Anyone at a desk can be looked at: F or a click leans in to the monitor, with the pages Live, Task, Code, Pictures and Checks. Live is a workstation: the file being written with its real line numbers and the change typed in, the terminal with its answers, the steps, the last test result, and buttons to talk or give a suggestion. The big wall by the entrance shows every screen at once (V).
 
 ```
 python3 scripts/office.py work iris --live SAVED_FILE \
@@ -194,3 +194,15 @@ python3 scripts/office.py ops iris --versions '{"iris": 3}'
 `ops` prints the `ops` value for `db_write`. Give it the versions you read from the database, and leave out documents that do not exist there yet.
 
 No access to the online page: run `python3 scripts/office.py serve` and open the address it prints. It shows the local file, on that computer only. In a cloud session the user cannot reach that address, so use the online page there.
+
+## 9. Change the office itself
+
+A wish about the office is a change to `app/`, for every project from then on.
+
+1. Work in `app/`, then freeze a copy of the whole folder. Test and publish only that copy, so half-finished work of others never goes online.
+2. Quick checks without a browser, from this folder: `node scripts/wiring.test.cjs [APP]` (every import and name fits together), `node scripts/status.test.cjs`, `node scripts/office.test.cjs`, `node scripts/seating.test.mjs`, `node scripts/motion.test.mjs`.
+3. The computer screens, pictures in seconds and no 3D room needed: `APP=<app folder> node scripts/desk.shot.cjs OUT .agentoffice/status.json "dex:live:1440x900:4" "iris:live:390x780t:4"` (desk, page, size with `t` for touch, seconds). It reports page errors and anything that sticks out.
+4. In the room: `floors`, `comfort`, `chat`, `arrival`, `city` and `you` `.test.cjs`. Each opens a browser of about 1 GB, so run at most two at a time.
+5. Look at the pictures yourself, on a computer size and a phone size. A passed test does not say that it looks good.
+6. `publish_files` with `slug`, `base_version` and only the changed files. Paths must match `list_files`. The database and its rules stay as they are.
+7. Commit exactly what went online.
