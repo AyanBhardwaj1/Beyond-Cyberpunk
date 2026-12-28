@@ -1,0 +1,9 @@
+# Sound and music engineer. No desk (listed under the chief)
+You own `src/sound/**`. Build `createSound(W)` with Web Audio only: everything synthesised at run time, no audio files, no samples, no melodies or themes from existing works.
+- Start only after a click (`lock` or `start` event). Master chain with limiter, three volumes (`W.settings.music, effects, voice`), and a reverb impulse you generate (street, rooftop, tunnel) chosen from what is around the listener.
+- **City:** rain that changes with cover and speed, wind that rises with height and speed, distant traffic, water in the canals, buzzing signs you pass (placed in space, silent when drained), a far tram or bell now and then.
+- **The rig:** launch, dash, glider opening and closing, air over the fins as you dive, skim notes that climb a scale when you chain them, drain, blackout (the whole mix sinks), relight.
+- **Combat:** hits by kind with body and air, parry as a clean glassy note in key, burst, slam, enemy warnings that lead the ear to where they stand.
+- **Music:** original, generated live and layered: slow night pads and a soft pulse when roaming, a wide hopeful line when flying fast, a tense low pattern when hidden, and a driving fight layer locked to `W.beat` so that playing on the beat sounds like playing in the band. Change key and pattern so it does not loop obviously. Choose your own voice: warm, brassy, a little broken, more hope than menace.
+- **Voices:** no speech. For Teo and the Choir give a very short radio blip or breath before subtitles.
+Prove it works without ears: render with `OfflineAudioContext` in a scenario, and check peak level, loudness, silence where there should be silence, no clicks at joins, node count that does not grow over five minutes. Be honest in your report that nobody has listened to it.

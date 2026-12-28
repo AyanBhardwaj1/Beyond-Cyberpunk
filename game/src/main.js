@@ -1,0 +1,39 @@
+// Beyond: Halflight. Boot and frame loop. Systems talk through W and never import each other.
+import { createGL, loader } from './engine/gl.js';
+import { createPost } from './engine/post.js';
+import { createInput } from './engine/input.js';
+import { events } from './engine/events.js';
+import { m4, v3, clamp } from './engine/math.js';
+import { createLight } from './render/light.js';
+import { createFigures } from './render/figures.js';
+import { createCity } from './city/city.js';
+import { createHero } from './hero/hero.js';
+import { createCombat } from './combat/combat.js';
+import { createAI } from './ai/ai.js';
+import { createFx } from './fx/fx.js';
+import { createSound } from './sound/sound.js';
+import { createUI } from './ui/ui.js';
+const canvas = document.getElementById('view'), W = { time: 0, dt: 0, frame: 0, slow: 1, freeze: 0, actors: [], state: 'title', settings: { scale: 0, quality: 'auto' }, cam: { p: [0, 3, 0], dir: [0, 0, 1], fov: 1.05, near: .12, far: 900, roll: 0, vp: m4.id(), inv: m4.id() }, stats: { fps: 60, ms: 16, scale: 1 } };
+events(W);
+async function boot() {
+  const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; W.post = createPost(G);
+  W.input = createInput(canvas, { onClick: () => W.emit('click'), onLock: l => W.emit('lock', l) }); W.ui = createUI(W); W.light = createLight(W);
+  W.figures = await createFigures(W, load); W.city = await createCity(W, load); W.fx = await createFx(W, load); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); W.emit('ready');
+  if (!window.__manual) requestAnimationFrame(tick);
+}
+export function size() { const q = W.stats.scale, d = Math.min(devicePixelRatio || 1, 2), w = Math.max(320, Math.round(innerWidth*d*q)), h = Math.max(180, Math.round(innerHeight*d*q)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; W.post.resize(w, h, 4); } }
+// one simulation step. hit-stop sets W.freeze (seconds), slow motion sets W.slow (1 = normal)
+export function step(real) {
+  W.input.update(real); if (W.freeze > 0) W.freeze -= real; const dt = W.dt = W.state === 'play' ? real*W.slow*(W.freeze > 0 ? .02 : 1) : 0; W.time += W.state === 'pause' ? 0 : dt || real*.5; W.frame++;
+  W.city.update(dt); if (dt) { W.ai.update(dt); W.hero.update(dt); W.combat.update(dt); } W.fx.update(W.state === 'pause' ? 0 : dt || real*.5); W.light.update(dt); W.hero.camera(real); W.sound.update(real); W.ui.update(real);
+}
+export function render() {
+  size(); const c = W.cam, f = v3.norm(c.dir); let up = [0, 1, 0]; if (c.roll) { const r = v3.norm(v3.cross(f, up)), u = v3.cross(r, f); up = v3.add(v3.mul(u, Math.cos(c.roll)), v3.mul(r, Math.sin(c.roll))); }
+  const view = m4.view(c.p, f, up); m4.mul(m4.perspective(c.fov, canvas.width/canvas.height, c.near, c.far), view, c.vp); m4.inv(c.vp, c.inv = m4.inv(c.vp)); const right = [view[0], view[4], view[8]], top = [view[1], view[5], view[9]];
+  W.city.prepare?.(c); W.post.begin(); W.city.draw(c.vp, c); W.figures.draw(c.vp, W.actors); W.fx.draw(c.vp, right, top); W.post.resolve(); W.city.after?.(c); W.fx.after?.(c); W.post.finish({ time: W.time, exposure: W.cam.exposure ?? 1.5, bloom: .13, vignette: .42, saturation: 1.08, ...W.grade });
+}
+let last = 0, acc = 16; function tick(t) { const real = clamp((t-last)/1000, .001, .05); last = t; const t0 = performance.now(); step(real); render(); acc += (real*1000-acc)*.05; W.stats.fps = 1000/acc; W.stats.ms = performance.now()-t0; autoScale(real); requestAnimationFrame(tick); }
+// keep 60 fps by trading resolution, in small steps
+let calm = 0; function autoScale(real) { if (W.settings.scale) { W.stats.scale = W.settings.scale; return; } calm += real; if (calm < 1.2) return; if (W.stats.fps < 54 && W.stats.scale > .45) { W.stats.scale = Math.max(.45, W.stats.scale*.90); calm = 0; } else if (W.stats.fps > 59 && W.stats.ms < 7 && W.stats.scale < 1 && calm > 5) { W.stats.scale = Math.min(1, W.stats.scale*1.06); calm = 0; } }
+window.game = { W, step, render, run(n, dt = 1/60) { for (let i = 0; i < n; i++) step(dt); render(); }, press: a => W.input.virtual.add(a), release: a => W.input.virtual.delete(a), tap(a) { W.input.virtual.add(a); step(1/60); W.input.virtual.delete(a); step(1/60); }, move(x, z) { W.input.virtualMove = x === null ? null : [x, z]; } };
+boot().catch(e => { console.error(e); W.ui?.fail ? W.ui.fail(e) : document.body.append(Object.assign(document.createElement('p'), { textContent: e.message, style: 'position:fixed;inset:auto 24px 24px;color:#fff' })); });

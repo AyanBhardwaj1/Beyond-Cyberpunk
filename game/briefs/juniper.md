@@ -1,0 +1,8 @@
+# Juniper Lind, Weather and effects engineer. Desk `juniper`, team World, reports to `iris`, screen `waves`
+You own `src/fx/**`. Your lead is Iris (light and city).
+Build `createFx(W, load)`: all blended HDR effects, drawn after figures. One pooled, instanced system with fixed buffers, no allocation per frame, few draw calls.
+- **Rain and air:** depth-aware rain that streaks with camera speed, ripples and splashes on nearby ground (use `W.city.solid.ground`), drips from ledges, steam from vents, mist in canals, drifting sparks near signs, lit by nearby lamps so it glows coral near a coral sign.
+- **The rig:** seams that leave short light ribbons at speed, the glider as a lozenge of amber hard light stretched between six fins (use the body's fin sockets when they exist, else points around the hero), opening and closing with a snap, launch burst, dash streak, landing ring scaled by speed, skim sparks that flow from a lamp into the hero, drain (light pulled out of a sign in threads), blackout wave across a block and the relight.
+- **Combat:** hit sparks by kind, a cracked-glass flash on a parry, the Choir's cyan cords pulsing on `W.beat`, a burst shockwave that bends the picture a little, knockdown dust, enemy torch cones with visible beams and soft edges.
+- **Screen:** speed lines at the edge only when very fast, rain on the lens after a dive, a low-health closing of light, a sense view (`sense` action) that shows enemies and lamps through walls. Use `W.fx.after(cam)` and `W.grade`.
+Listen to the events in ENGINE.md. Everything must also look good in stills. Avoid grey smoke puffs, rainbow sparks and anything that hides the action. Respect reduced motion (`W.settings.reduceMotion`).
