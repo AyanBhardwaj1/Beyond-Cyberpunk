@@ -37,9 +37,9 @@ Give the user the link. If they only wanted to look and nobody is at work, you a
 
 ## 2. Make it live
 
-`python3 scripts/office.py feed`, run from the project, reads the record this session keeps of every agent's steps and writes two documents into `.agentoffice/send/`: `live/feed` (what each one does this moment, the last steps, the files, the newest lines of code) and `live/crew` (a desk, a name, a face and a job for everybody). No agent has to report for it. Keys, addresses, home folders and files such as `.env` are left out.
+`python3 scripts/office.py feed`, run from the project, reads the record this session keeps of every agent's steps and writes three documents into `.agentoffice/send/`: `live/feed` (what each one does this moment, the last steps, test results), `live/crew` (a desk, a name, a face and a job for everybody) and `live/screens` (what is on each computer: the files being written, with real line numbers and the change marked, and the terminal with its answers). No agent has to report for it. Keys, addresses, home folders and files such as `.env` are left out.
 
-- **Start the front desk** as soon as the first agent runs: one small helper with the prompt in `FRONT_DESK.md`. It sends the two documents about every 40 seconds and carries the founder's messages. Without it nothing in the office is live. A session that cannot start helpers runs the two commands of its round itself now and then.
+- **Start the front desk** as soon as the first agent runs: one small helper with the prompt in `FRONT_DESK.md`. It sends the three documents about every 40 seconds and carries the founder's messages. Without it nothing in the office is live. A session that cannot start helpers runs the two commands of its round itself now and then.
 - **Say who is who** in `.agentoffice/crew.json`, one entry per agent id (`feed` makes the file and guesses; correct it when you start somebody):
   `{"<agent id>": {"desk": "search-ui", "job": "engineer", "team": "Search", "title": "Search engineer", "reportsTo": "dex", "level": "engineer", "task": "one line"}}`. The main session is `main` and sits at `chief`.
 - **Floors** follow from it: the plaza and lobby below, then the teams by rank, the chief with the product manager and the chief software engineer at the top. Up to seven people share a floor, so any number fits.

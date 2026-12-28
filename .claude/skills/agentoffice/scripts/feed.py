@@ -3,7 +3,7 @@
 Nobody has to report anything for this: each agent gets a desk, a name, a job and a line that says what they do this moment.
 crew.json (beside status.json) can say more about them: { "<agent id>": {"desk": "dex", "job": "engineer", "team": "Movement", "title": "...", "reportsTo": "chief"} }
 """
-import datetime as dt, glob, hashlib, json, os, re, time
+import datetime as dt, difflib, glob, hashlib, json, os, re, time
 from pathlib import Path
 from work import BLOCK, NEVER, Cover
 _cover = Cover()
@@ -13,6 +13,48 @@ HERE = Path(__file__).resolve().parent
 RECENT, KEEP, FIRST = 9, 60, 3_000_000
 IMAGE = re.compile(r'\.(png|jpe?g|webp|gif|svg)$', re.I)
 FILE = r'[\w./~$@+-]*[\w-]+\.(?:js|mjs|cjs|ts|tsx|jsx|css|html|py|json|md|txt|sh|sql|go|rs|java|kt|swift|c|cc|cpp|h|rb|php|vue|svelte|yml|yaml|toml|glsl|csv)\b'
+
+# ---------------------------------------------------------------- what is on their screen: the piece of code just written, and the terminal
+LINES, OLDER, TERM, WHOLE = 40, 18, 5, 180_000                           # lines of the newest file and of the ones before it, commands kept, bytes for everybody together
+def place(path):
+    """The folder as people say it: from the project on, or just the last two names."""
+    d = re.sub(r'\$\{?\w+\}?/?', '', os.path.dirname(str(path))); root = str(Path.cwd())
+    if d == root or not d: return ''
+    if d.startswith(root+'/'): return hush(d[len(root)+1:])
+    return hush('/'.join([q for q in d.split('/') if q and not re.fullmatch(r'[0-9a-f-]{8,}|tmp|scratchpad', q)][-2:]))
+def rows_of(text): return [hush(r.replace('\t', '  '))[:170].rstrip() for r in text.split('\n')]
+def screen(path, new, old=None, how=''):
+    """The lines around a change as they stand in the file now, with their real line numbers; without the file, the new text alone."""
+    new = str(new or '').strip('\n')
+    if not new.strip() or NEVER.search(str(path)) or BLOCK.search(new): return None
+    fresh = new.split('\n'); before = str(old).strip('\n').split('\n') if old else []; plus, minus, marks = len(fresh), len(before), set(range(len(fresh)))
+    if old is not None:
+        plus = minus = 0; marks = set()
+        for tag, a, b, c, d in difflib.SequenceMatcher(None, before[:600], fresh[:600], autojunk=False).get_opcodes():
+            if tag != 'equal': plus += d-c; minus += b-a; marks |= set(range(c, d))
+    whole, at = fresh, 0
+    try:
+        f = Path(path)
+        if os.path.isabs(str(path)) and f.is_file() and f.stat().st_size < 1_500_000:
+            text = f.read_text('utf-8', 'replace'); i = -1 if BLOCK.search(text) else text.find(new)
+            if i >= 0: whole = text.split('\n'); at = text.count('\n', 0, i)
+    except OSError: pass
+    first = at+(min(marks) if marks else 0); a = max(0, first-6); b = min(len(whole), a+LINES)
+    lines = rows_of('\n'.join(whole[a:b]))
+    return {'file': base(path), 'dir': place(path), 'from': a+1, 'lines': lines, 'on': sorted(at+m-a for m in marks if a <= at+m < b), 'plus': plus, 'minus': minus, **({'how': how} if how else {}), **({'new': True} if old is None else {})}
+def says(content):
+    """The plain text of a tool's answer."""
+    if isinstance(content, str): return content
+    return '\n'.join(str(x.get('text') or '') for x in content or [] if isinstance(x, dict) and x.get('type') == 'text')
+ANSI = re.compile(r'\x1b\[[0-9;?]*[ -/]*[@-~]')
+def command(cmd):
+    """A command as you would see it typed: the first lines, never the inside of a file that is being written."""
+    c = re.sub(r'^\s*cd\s+[^\n;&]+(?:;|&&)\s*', '', cmd); c = re.sub(r'(<<-?\s*["\']?(\w+)["\']?[^\n]*)\n[\s\S]*?\n\2(?=\n|$)', r'\1 …', c); return [r for r in (short(q, 170) for q in c.split('\n')) if r][:3]
+def answer(text):
+    rows = [r for r in (short(ANSI.sub('', q), 150) for q in text[-6000:].split('\n')) if r and not re.match(r'^(Shell cwd was reset|\[agent-proxy\])', r)]; return rows[-5:]
+def tally(text):
+    """'41 passed, 2 failed', only when a test run said so itself."""
+    m = re.findall(r'(\d+) (?:passed|passing)\b(?:[^\n]{0,24}?(\d+) (?:failed|failing)\b)?', text[-8000:]); m = [q for q in m if int(q[0]) or int(q[1] or 0)]; return f'{m[-1][0]} passed, {m[-1][1] or 0} failed' if m else ''
 
 # ---------------------------------------------------------------- one step in plain words
 def base(p): return os.path.basename(str(p).rstrip('/')) or 'a file'
@@ -28,12 +70,12 @@ def shell(cmd):
     """(kind, sentence, code) for a shell command."""
     c = re.sub(r'\\\n', ' ', cmd)
     m = re.search(r'\bcat\s*>+\s*["\']?([^\s"\'<|;&]+)["\']?\s*<<-?\s*["\']?(\w+)["\']?[^\n]*\n([\s\S]*?)(?:\n\2\b|$)', c) or re.search(r'\bcat\s*<<-?\s*["\']?(?P<e>\w+)["\']?\s*>+\s*(\S+)', c)
-    if m and 'e' not in m.groupdict(): return 'edit', f'Writing {base(m[1])}', {'file': base(m[1]), 'lines': snippet(m[3])}
+    if m and 'e' not in m.groupdict(): return 'edit', f'Writing {base(m[1])}', {'file': base(m[1]), 'lines': snippet(m[3]), 'raw': (m[1], m[3], None, '')}
     if m: return 'edit', f'Writing {base(m[2])}', None
     here = re.search(r'python3?\b[^\n]*<<-?\s*["\']?(\w+)["\']?[^\n]*\n([\s\S]*?)(?:\n\1\b|$)', c)
     if here and re.search(r"\.write\(|write_text|json\.dump\(", here[2]):
         f = re.search(r'["\']('+FILE+r')["\']', here[2])
-        if f: return 'edit', f'Editing {base(f[1])}', None
+        if f: return 'edit', f'Editing {base(f[1])}', {'file': base(f[1]), 'lines': [], 'raw': (base(f[1])+'.edit.py', here[2], None, f'The script that changes {base(f[1])}')}
     m = re.search(r'\bsed\s+(?:-\w+\s+)*-i\b[^\n;|&]*?\s('+FILE+')', c)
     if m: return 'edit', f'Editing {base(m[1])}', None
     if re.search(r'\bfor \w+ in \$\(seq|\buntil\b|\bwhile\b', c) and re.search(r'\bsleep\b', c): return 'wait', 'Waiting for a run to finish', None
@@ -64,8 +106,8 @@ def step(name, i):
         return k, d or t, code
     if name in ('Edit', 'MultiEdit', 'NotebookEdit'):
         e = i.get('edits') or [i]; new = e[-1].get('new_string') or i.get('new_source') or ''
-        return 'edit', f'Editing {base(f)}', {'file': base(f), 'lines': snippet(new)}
-    if name == 'Write': return 'edit', f'Writing {base(f)}', {'file': base(f), 'lines': snippet(i.get('content'))}
+        return 'edit', f'Editing {base(f)}', {'file': base(f), 'lines': snippet(new), 'raw': (f, new, e[-1].get('old_string') or '', '')}
+    if name == 'Write': return 'edit', f'Writing {base(f)}', {'file': base(f), 'lines': snippet(i.get('content')), 'raw': (f, i.get('content'), None, '')}
     if name == 'Read': return ('look', f'Looking at the picture {base(f)}', None) if IMAGE.search(str(f)) else ('read', f'Reading {base(f)}', None)
     if name in ('Grep', 'Glob'): return 'read', f'Searching for {short(i.get("pattern"), 60)}', None
     if name in ('WebSearch', 'WebFetch'): return 'read', f'Looking up {short(i.get("query") or i.get("url"), 90)}', None
@@ -93,13 +135,23 @@ def session_dir(given=None):
 def read_new(path, st):
     """Follow one record from where we stopped, keep only short plain lines."""
     size = os.path.getsize(path); pos = st.get('pos')
-    if pos is None or pos > size: pos = max(0, size-FIRST); st.update(steps=[], open={}, files=[], code=None, words=None)
+    if pos is None or pos > size: pos = max(0, size-FIRST); st.update(steps=[], open={}, files=[], code=None, words=None, codes=[], term=[], result=None)
     with open(path, 'rb') as h: h.seek(pos); raw = h.read()
     if pos and 'pos' not in st: k = raw.find(b'\n')+1; raw = raw[k:]; pos += k
     cut = raw.rfind(b'\n')+1; st['pos'] = pos+cut                          # not from the size: the record can grow while it is read
     for row in raw[:cut].split(b'\n'):
         if b'"tool_result"' in row[:200000] and b'"tool_use_id"' in row:
-            for t in re.findall(rb'"tool_use_id"\s*:\s*"([^"]+)"', row[:400000]): st['open'].pop(t.decode(), None)
+            ids = [t.decode() for t in re.findall(rb'"tool_use_id"\s*:\s*"([^"]+)"', row[:400000])]
+            for t in ids: st['open'].pop(t, None)
+            mine = [q for q in st.setdefault('term', []) if q['id'] in ids]
+            if mine and len(row) < 1_000_000:
+                try: parts = (json.loads(row).get('message') or {}).get('content') or []
+                except ValueError: parts = []
+                for x in parts if isinstance(parts, list) else []:
+                    q = next((q for q in mine if isinstance(x, dict) and q['id'] == x.get('tool_use_id')), None)
+                    if not q: continue
+                    text = says(x.get('content')); q['out'] = [] if BLOCK.search(text) else answer(text); q['bad'] = bool(x.get('is_error')); q['over'] = True; t = tally(text)
+                    if t: st['result'] = [q['at'], t]
             continue
         if b'"assistant"' not in row or len(row) > 2_000_000: continue
         try: d = json.loads(row)
@@ -111,7 +163,11 @@ def read_new(path, st):
             if x.get('type') == 'tool_use':
                 s = step(x.get('name') or '', x.get('input'))
                 if not s: continue
-                k, t, code = s; st['steps'].append([at, k, t]); st['open'][x.get('id') or at] = at
+                k, t, code = s; st['steps'].append([at, k, t]); st['open'][x.get('id') or at] = at; raw_code = (code or {}).pop('raw', None); cmd = str((x.get('input') or {}).get('command') or '') if x.get('name') == 'Bash' else ''
+                if cmd and not BLOCK.search(cmd): st['term'] = ([{'id': x.get('id'), 'at': at, 'what': t, 'cmd': command(cmd)}]+st.get('term', []))[:TERM]
+                if raw_code:
+                    v = screen(*raw_code)
+                    if v: v['at'] = at; st['codes'] = ([v]+[{**q, 'lines': q['lines'][:OLDER], 'on': [n for n in q['on'] if n < OLDER]} for q in st.get('codes', []) if (q['file'], q['dir']) != (v['file'], v['dir'])])[:3]
                 m = re.match(r'(?:Editing|Writing) (\S+)$', t) if k == 'edit' else None; f = code['file'] if code else m and m[1]
                 if f: st['files'] = ([f]+[q for q in st['files'] if q != f])[:8]
                 if code and code['lines'] and not NEVER.search(code['file']): st['code'] = {**code, 'at': at}          # never the inside of a file that holds secrets
@@ -141,6 +197,12 @@ def person(st, now, ended):
     o.update(at=at, kind=kind, now=text)
     if st['open'] and last: o['since'] = min(st['open'].values())
     if st.get('code') and now-secs(st['code']['at']) < 1800: o['code'] = st['code']
+    if st.get('result') and now-secs(st['result'][0]) < 900: o['result'] = st['result'][1]
+    beat = [0]*30                                                         # steps in each of the last 30 stretches of two minutes, oldest first
+    for q in steps:
+        n = int((now-secs(q[0]))//120)
+        if 0 <= n < 30: beat[29-n] += 1
+    o['beat'] = beat
     return o
 
 # ---------------------------------------------------------------- who they are
@@ -156,8 +218,19 @@ def someone(desk, used):
     pool = names(); h = int(hashlib.md5(desk.encode()).hexdigest(), 16); p = next((q for q in (pool[(h+k) % len(pool)] for k in range(len(pool))) if q['name'] not in used), pool[h % len(pool)]); return {'name': p['name'], 'look': p['look']}
 def slug(text):
     words = [w for w in re.findall(r'[a-z0-9]+', text.lower()) if w not in ('the', 'a', 'an', 'and', 'of', 'to', 'for', 'build', 'make', 'office', 'with', 'in')]; return '-'.join(words[:3])[:28] or 'agent'
+def screens(state, crew, people, now):
+    """{desk: {files, term}} for the page of each computer. Whoever moved last comes first; past the size limit only the newest file stays, then nothing."""
+    out, size = {}, 0
+    for aid in sorted((a for a in state if crew.get(a, {}).get('desk') in people), key=lambda a: people[crew[a]['desk']]['at'], reverse=True):
+        d, st = crew[aid]['desk'], state[aid]
+        if d in out: continue
+        v = {'files': [c for c in st.get('codes') or [] if now-secs(c['at']) < 7200], 'term': [{k: q[k] for k in ('at', 'what', 'cmd', 'out', 'bad', 'over') if k in q} for q in st.get('term') or [] if now-secs(q['at']) < 7200]}
+        for w in (v, {'files': v['files'][:1], 'term': v['term'][:2]}):
+            n = len(json.dumps(w, ensure_ascii=False, separators=(',', ':')).encode())
+            if size+n <= WHOLE and (w['files'] or w['term']): out[d] = w; size += n; break
+    return out
 def collect(folder, home, now=None, seated=None):
-    """Returns (feed document, {desk id: desk document} for everybody with steps). seated: the desks people reported from by themselves; whoever has a name there keeps it."""; seated = seated or {}
+    """Returns (feed document, {desk id: desk document} for everybody with steps, {desk id: files and terminal}). seated: the desks people reported from by themselves; whoever has a name there keeps it."""; seated = seated or {}
     now = now or time.time(); folder = Path(folder); keep = home/'feed_state.json'; crewf = home/'crew.json'
     def load(p):
         try: return json.loads(p.read_text('utf-8'))
@@ -194,4 +267,4 @@ def collect(folder, home, now=None, seated=None):
                     **{k: c[k] for k in ('team', 'title', 'reportsTo', 'level', 'detail', 'next', 'project', 'floor', 'pace') if c.get(k)}}
     home.mkdir(parents=True, exist_ok=True)
     for path, data in ((keep, state), (crewf, crew)): t = path.with_suffix('.tmp'); t.write_text(json.dumps(data, ensure_ascii=False, indent=1 if path is crewf else None), 'utf-8'); os.replace(t, path)
-    return {'at': dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'people': people, 'ended': sorted(set(ended))}, desks
+    return {'at': dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'people': people, 'ended': sorted(set(ended))}, desks, screens(state, crew, people, now)

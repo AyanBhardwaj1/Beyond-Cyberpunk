@@ -284,10 +284,10 @@ def cmd_feed(a, path):
     if a.wait: time.sleep(min(300, max(0, a.wait)))
     d = F.session_dir(a.session)
     if not d: raise Bad('No session record found. Give its folder with --session.')
-    home = path.parent; doc, desks = F.collect(d, home, seated=load(path)['agents']); out = home/'send'; out.mkdir(parents=True, exist_ok=True)
-    for name, data in (('feed', doc), ('crew', {'at': doc['at'], 'people': desks})): t = out/f'live-{name}.tmp'; t.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), 'utf-8'); os.replace(t, out/f'live-{name}.json')
-    with editing(path) as data: data['live'] = doc; data['crew'] = desks
-    on = [p for p in doc['people'].values() if p['kind'] != 'done']; print(f"{doc['at']} {len(on)} working, {len(doc['ended'])} finished\nlive/feed {out/'live-feed.json'}\nlive/crew {out/'live-crew.json'}")
+    home = path.parent; doc, desks, shows = F.collect(d, home, seated=load(path)['agents']); out = home/'send'; out.mkdir(parents=True, exist_ok=True)
+    for name, data in (('feed', doc), ('crew', {'at': doc['at'], 'people': desks}), ('screens', {'at': doc['at'], 'people': shows})): t = out/f'live-{name}.tmp'; t.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), 'utf-8'); os.replace(t, out/f'live-{name}.json')
+    with editing(path) as data: data['live'] = doc; data['crew'] = desks; data['screens'] = shows
+    on = [p for p in doc['people'].values() if p['kind'] != 'done']; print(f"{doc['at']} {len(on)} working, {len(doc['ended'])} finished\nlive/feed {out/'live-feed.json'}\nlive/crew {out/'live-crew.json'}\nlive/screens {out/'live-screens.json'}")
 def cmd_who(a, path):
     try: crew = json.loads((path.parent/'crew.json').read_text('utf-8'))
     except (OSError, ValueError): raise Bad('No crew yet. Run "office.py feed" first.')

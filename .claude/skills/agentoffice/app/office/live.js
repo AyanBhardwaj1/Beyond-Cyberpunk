@@ -10,7 +10,7 @@ function clean(e) {
   const recent = list(e.recent).filter(s => s && typeof s === 'object').slice(0, 12).map(s => ({ at: ms(s.at), kind: kind(s.kind), text: line(s.text), result: line(s.result, 120) })).filter(s => s.text && s.at).sort((a, b) => b.at-a.at).filter((s, i, all) => all.findIndex(q => q.at === s.at && q.text === s.text) === i);
   const rows = list(e.code?.lines).slice(0, 24).map(l => hush(String(l ?? '').slice(0, 800).replace(/\t/g, '  ').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, '')).trimEnd().slice(0, 200)); while (rows.length && !rows.at(-1).trim()) rows.pop();
   const file = line(e.code?.file, 90), at = ms(e.at) || recent[0]?.at || 0; if (!at) return null;
-  return { at, kind: kind(e.kind), now: line(e.now) || recent[0]?.text || 'Getting started', since: ms(e.since), result: line(e.result, 120), recent, hour: Math.max(0, Math.floor(+e.hour || 0)), files: list(e.files).map(f => line(f, 90)).filter(Boolean).slice(0, 12),
+  return { at, kind: kind(e.kind), now: line(e.now) || recent[0]?.text || 'Getting started', since: ms(e.since), result: line(e.result, 120), recent, hour: Math.max(0, Math.floor(+e.hour || 0)), beat: list(e.beat).slice(-30).map(n => Math.max(0, Math.min(999, Math.floor(+n || 0)))), files: list(e.files).map(f => line(f, 90)).filter(Boolean).slice(0, 12),
     code: file && rows.some(l => l.trim()) ? { file, lines: rows, from: 1, changed: rows.map((_, i) => i+1), at: ms(e.code.at) } : null, age: 0, quiet: false, still: false, on: false };
 }
 // The person's live entry, or null when the feed says nothing about them. age: seconds since the last step. quiet: nothing for 3 minutes.
@@ -19,6 +19,18 @@ export function liveOf(st, id, now = Date.now()) {
   const raw = (st?.feed ?? NONE).people?.[id]; if (!raw || typeof raw !== 'object') return null; let e = seen.get(raw); if (e === undefined) { e = clean(raw); seen.set(raw, e); } if (!e) return null;
   e.age = Math.max(0, (now-e.at)/1000); e.quiet = e.age > QUIET; e.over = e.kind === 'done' || list(st.feed.ended).includes(id); e.on = !e.quiet && !e.over; e.still = e.quiet && !e.over && e.since > 0 && e.age < 3600; return e;
 }
+// What is on their computer: the files with the lines just written, and the terminal. st.screens is written with the feed; without it the few lines in the feed itself are used.
+const shows = new WeakMap(), whole = (v, max) => Math.max(0, Math.min(max, Math.floor(+v || 0))), row = (l, n) => hush(String(l ?? '').slice(0, n*3).replace(/\t/g, '  ').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, '')).trimEnd().slice(0, n);
+function cleanScreen(v) {
+  const files = list(v.files).filter(f => f && typeof f === 'object').slice(0, 4).map(f => { const lines = list(f.lines).slice(0, 60).map(l => row(l, 200)), from = whole(f.from, 1e6) || 1, on = new Set(list(f.on).map(Number)); return { file: line(f.file, 90).replace(/\.edit\.py$/, ''), kind: line(f.file, 90), dir: line(f.dir, 120), how: line(f.how, 120), fresh: f.new === true, from, lines, changed: lines.map((_, i) => i).filter(i => on.has(i)).map(i => from+i), added: whole(f.plus, 99999), removed: whole(f.minus, 99999), at: ms(f.at) }; }).filter(f => f.file && f.lines.some(l => l.trim()));
+  const term = list(v.term).filter(q => q && typeof q === 'object').slice(0, 6).map(q => ({ at: ms(q.at), what: line(q.what, 160), cmd: list(q.cmd).slice(0, 3).map(r => row(r, 180)).filter(Boolean), out: list(q.out).slice(0, 6).map(r => row(r, 170)).filter(Boolean), bad: q.bad === true, over: q.over === true })).filter(q => q.cmd.length && q.at);
+  return { files, term };
+}
+export function screenOf(st, id) {
+  const raw = st?.screens?.[id]; if (raw && typeof raw === 'object') { let v = shows.get(raw); if (!v) { v = cleanScreen(raw); shows.set(raw, v); } if (v.files.length || v.term.length) return v; }
+  const c = liveOf(st, id)?.code; if (!c) return NOTHING; let v = shows.get(c); if (!v) { v = { files: [{ file: c.file, kind: c.file, dir: '', how: '', fresh: true, from: 1, lines: c.lines, changed: c.changed, added: 0, removed: 0, at: c.at }], term: [] }; shows.set(c, v); } return v;
+}
+const NOTHING = { files: [], term: [] };
 // ---------------------------------------------------------------- time, short
 export const span = s => s < 60 ? `${Math.max(1, Math.round(s))} s` : s < 3600 ? `${Math.floor(s/60)} min` : s < 86400 ? `${Math.floor(s/3600)} h` : `${Math.floor(s/86400)} d`;
 export const since = s => s < 6 ? 'now' : `${span(s)} ago`;

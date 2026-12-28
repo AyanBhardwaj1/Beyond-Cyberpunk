@@ -1,6 +1,6 @@
-// Do the parts of the office agree with each other? No browser: node scripts/wiring.test.cjs
+// Do the parts of the office agree with each other? No browser: node scripts/wiring.test.cjs [other app folder]
 // Every name that one file takes from another must exist there, nothing may turn text into HTML, and every element that is looked up must be in the page.
-const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', 'app'), dir = path.join(root, 'office'); const bad = [], files = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
+const fs = require('fs'), path = require('path'), root = path.resolve(process.argv[2] ?? path.join(__dirname, '..', 'app')), dir = path.join(root, 'office'); const bad = [], files = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
 const bare = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;{}(,])\/\/.*$/gm, '$1'), text = Object.fromEntries(files.map(f => [f, bare(fs.readFileSync(path.join(dir, f), 'utf8'))]));
 function exportsOf(f, seen = new Set()) { if (seen.has(f) || !text[f]) return new Set(); seen.add(f); const s = text[f], out = new Set();
   for (const m of s.matchAll(/export\s+(?:async\s+)?(?:function\*?|class)\s+([\w$]+)/g)) out.add(m[1]); if (/export\s+default/.test(s)) out.add('default');
