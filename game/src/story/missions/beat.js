@@ -8,7 +8,7 @@ export const beat = {
   call: ["Teo: I can hear Tamsin's box from here. The whole market's tapping its feet. The fishmonger's in tears.", 'Reid: How many Choir?', "Teo: All of them, I think. They don't get tired, she said. You do. I've got it in writing."],
   after: ["Teo: Bel's had the back off that box. She's made a face I haven't seen before.", "Bel: There's a lifting motor in here the size of a plum. I've put wings on it. It answers to the rig, mostly."],
   stages: [
-    { at: [60, 0, -141, 0], lumen: 75, set(M) { box(M); if (!M.get('ring')?.some(a => !a.gone)) M.set('ring', [0, 1, 2].map(i => { const an = i*2.094+.5, p = [BOX[0]+Math.sin(an)*2.5, 0, BOX[2]+Math.cos(an)*2.5], a = M.foe('choir_blade', p, { hands: true, yaw: an+Math.PI }); M.cast.doing(a, 'count'); return a; })); },
+    { at: [52, 0, -138, 0.4], lumen: 75, set(M) { box(M); if (!M.get('ring')?.some(a => !a.gone)) M.set('ring', [0, 1, 2].map(i => { const an = i*2.094+.5, p = [BOX[0]+Math.sin(an)*2.5, 0, BOX[2]+Math.cos(an)*2.5], a = M.foe('choir_blade', p, { hands: true, yaw: an+Math.PI }); M.cast.doing(a, 'count'); return a; })); },
       *run(M) {
         const l = M.get('ring'), b = M.get('box'); M.on('beat', () => ring(M, .8)); M.guard(dt => { b.seams = Math.max(.35, b.seams-dt*3.2); for (const a of l) M.cast.face(a, b.p); }); M.voice('Choir', l[0]); M.goal('The box they are standing round.', b.p);
         M.say(["Teo: That's her clock, then. With feet.", "Reid: It's a Meridian box.", "Teo: You can't see that from there.", 'Reid: I wore one.'], { after: .6 }); yield* M.until(() => l.some(a => M.dist(a.p, M.H.p) < 8 || a.hp < a.maxHp), 60); } },

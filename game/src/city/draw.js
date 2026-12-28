@@ -6,8 +6,8 @@ import { createCrates } from './crates.js';
 import { rng } from '../engine/math.js';
 const CELL = 35, ORG = -245, N = 14, NEAR = 78, FAR = 112;
 const NOWET = 'float wetGround(vec3 p,inout vec3 n,inout vec3 a,inout float r){float m=clamp(1.-r,0.,1.);a*=.62;r=mix(r,.24,.7);return .25+.3*m;}', NOMOON = 'uniform vec4 moonAt;float moonlit(vec3 p,vec3 n){return 1.;}';
-export async function createDraw(W, load, C) {
-  const { G } = W, { gl } = G, H = C.header, A = C.arrays, dir = './assets/city/', img = async (n, o) => createImageBitmap(new Blob([await load.bytes(dir+n, H.files[n])]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...o });
+export async function createDraw(W, load, C, dir = './assets/city/') {
+  const { G } = W, { gl } = G, H = C.header, A = C.arrays, img = async (n, o) => createImageBitmap(new Blob([await load.bytes(dir+n, H.files[n])]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...o });
   const stats = { draws: 0, tris: 0, near: 0 }; let Sky = null; try { Sky = await import('../render/sky.js'); if (!Sky.createSky) Sky = null; } catch (e) { console.warn('no sky yet:', e.message); }
   // ---- textures
   const array = (w, h, n, mips, wrap) => { const t = { tex: gl.createTexture(), target: gl.TEXTURE_2D_ARRAY, w, h }; gl.bindTexture(t.target, t.tex); gl.texStorage3D(t.target, mips ? Math.floor(Math.log2(Math.max(w, h)))+1 : 1, gl.RGBA8, w, h, n); gl.texParameteri(t.target, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(t.target, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(t.target, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(t.target, gl.TEXTURE_WRAP_T, wrap); const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (mips && an) gl.texParameterf(t.target, an.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; };

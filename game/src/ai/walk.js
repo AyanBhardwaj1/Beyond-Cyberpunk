@@ -7,7 +7,9 @@ export function createWalk(W, nav, rand) {
   const solid = W.city.solid, tmp = [0, 0, 0], A = [0, 0, 0], B = [0, 0, 0], opt = { gravity: G };
   const M = {
     setup(a) { a.m = { mode: 0, goal: [0, 0, 0], speed: 0, path: null, i: 0, job: null, wx: 0, wz: 0, face: null, hop: 0, hopT: 0, node: -1, nx: 1e9, nz: 1e9, px: a.p[0], pz: a.p[2], sp: 0, fwd: 0, side: 0, turn: 0, stuck: 0, tries: 0, near: .35, acc: 0, sx: 0, sz: 0, fails: 0, checkT: 0, cx: a.p[0], cz: a.p[2] }; },
-    node(a) { const m = a.m; if (m.node < 0 || Math.abs(a.p[0]-m.nx) > .3 || Math.abs(a.p[2]-m.nz) > .3) { m.node = nav.node(a.p, 2, 1.3); m.nx = a.p[0]; m.nz = a.p[2]; } return m.node; },
+    node(a) { const m = a.m; if (m.node < 0 || Math.abs(a.p[0]-m.nx) > .3 || Math.abs(a.p[2]-m.nz) > .3) { m.node = nav.node(a.p, 2, 1.3); m.nx = a.p[0]; m.nz = a.p[2]; m.edge = M.near(a.p); } return m.node; },
+    // is there a drop within one step? Asked once for every bit of way, so standing in the open costs nothing
+    near(p) { for (let i = 0; i < 8; i++) { const x = p[0]+Math.sin(i*.7854)*.75, z = p[2]+Math.cos(i*.7854)*.75; tmp[0] = x; tmp[1] = p[1]; tmp[2] = z; if (nav.node(tmp, 0, .9) < 0 && M.drop(x, p[1], z)) return true; } return false; },
     // walk to a point. Calling it again with nearly the same point keeps the current path
     go(a, x, y, z, speed, near = .35) {
       const m = a.m; m.speed = speed; m.near = near; if (m.mode === 1 && (m.goal[0]-x)**2+(m.goal[2]-z)**2 < .5) return; m.mode = 1; m.goal[0] = x; m.goal[1] = y; m.goal[2] = z; m.tries = 0; M.ask(a);
@@ -38,9 +40,9 @@ export function createWalk(W, nav, rand) {
       const moving = wx*wx+wz*wz > .01; wx += m.sx; wz += m.sz; m.sx = m.sz = 0;
       if (a.stun > 0) wx = wz = 0; const ex = wx-a.v[0], ez = wz-a.v[2], e = hypot(ex, ez), k = Math.min(1, t.acc*(moving ? 1 : 1.4)*dt/(e || 1)); a.v[0] += ex*k; a.v[2] += ez*k;
       if (!moving && a.grounded && a.v[0]*a.v[0]+a.v[2]*a.v[2] < .0025 && a.v[1] <= 0) { a.v[0] = a.v[2] = 0; if (m.rest > .3) { M.measure(a, dt, t); return; } m.rest = (m.rest ?? 0)+dt; } else m.rest = 0;   // standing still costs nothing
-      if (m.mode === 2 && m.node < 0 && a.grounded && a.v[0]*a.v[0]+a.v[2]*a.v[2] > .01 && solid.ground(a.p[0], a.p[1]+.3, a.p[2], .9) && !solid.ground(a.p[0]+a.v[0]*.12, a.p[1]+.3, a.p[2]+a.v[2]*.12, .9)) a.v[0] = a.v[2] = 0;      // off the map: never over an edge by accident
+      if (a.grounded) { M.node(a); if (m.edge) M.brink(a, dt); }
       // a low kerb counts as floor and would eat the stride of somebody who speeds up gently: without a wall, keep the speed
-      const vx = a.v[0], vz = a.v[2]; moveActor(solid, a, dt, opt); if (a.grounded && !a.wall) { a.v[0] = vx; a.v[2] = vz; } M.measure(a, dt, t); if (moving) M.unstick(a, dt); else m.stuck = 0;
+      const vx = a.v[0], vz = a.v[2]; moveActor(solid, a, dt, opt); if (a.grounded && !a.wall) { a.v[0] = vx; a.v[2] = vz; } M.measure(a, dt, t); if (moving) M.unstick(a, dt); else m.stuck = 0; if (m.mode === 2) M.jam(a, dt);
     },
     // is there real floor to step on? Asked where the map has no answer: beyond its edge, on crates, in corners too tight for it
     floor(p, x, z, y = p[1]) { tmp[0] = x; tmp[1] = y+.7; tmp[2] = z; const g = solid.ground(x, y+.7, z, 1.3); if (!g || g.box.kind === 'water' || Math.abs(g.p[1]-y) > .47) return false; A[0] = p[0]; A[1] = p[1]+.75; A[2] = p[2]; B[0] = x; B[1] = y+.75; B[2] = z; return solid.clear(A, B); },
@@ -52,6 +54,18 @@ export function createWalk(W, nav, rand) {
       M.drive(a, 0, 0); return 0;
     },
     safe(a, x, z) { const n = M.node(a); if (n < 0) return M.floor(a.p, a.p[0]+x*.95, a.p[2]+z*.95); tmp[0] = a.p[0]+x*.95; tmp[1] = a.p[1]; tmp[2] = a.p[2]+z*.95; const b = nav.node(tmp, 0, .9); return b >= 0 ? b === n || nav.line(n, b) : M.floor(a.p, a.p[0]+x*.95, a.p[2]+z*.95); },
+    // pushing against something knee high in a fight: hop onto it
+    jam(a, dt) {
+      const m = a.m, w = hypot(m.wx, m.wz); if (w < 1 || m.sp > .2 || !a.grounded || a.stun > 0) { m.jamT = 0; return; } if ((m.jamT = (m.jamT ?? 0)+dt) < .7) return; m.jamT = 0;
+      for (const k of [1.3, 1.9, 2.6]) { tmp[0] = a.p[0]+m.wx/w*k; tmp[1] = a.p[1]; tmp[2] = a.p[2]+m.wz/w*k; const n = nav.node(tmp, 1, 1.5); if (n < 0) continue; const q = nav.pos(n), d = hypot(q[0]-a.p[0], q[2]-a.p[2]); if (d < .7) continue; A[0] = a.p[0]; A[1] = B[1] = Math.max(a.p[1], q[1])+1.5; A[2] = a.p[2]; B[0] = q[0]; B[2] = q[2]; if (solid.clear(A, B)) { M.leap(a, q); return; } }
+    },
+    // nobody runs over an edge by accident: the map says cheaply where a drop may be, one ray makes sure. Along the edge is fine, across it is not
+    brink(a, dt) {
+      const m = a.m, v = a.v; if (M.drop(a.p[0], a.p[1], a.p[2])) { let x = 0, z = 0; for (let i = 0; i < 8; i++) { const sx = Math.sin(i*.7854), sz = Math.cos(i*.7854); if (!M.drop(a.p[0]+sx*.4, a.p[1], a.p[2]+sz*.4)) { x += sx; z += sz; } } const d = hypot(x, z); if (d > .01) { x /= d; z /= d; v[0] = x*1.8; v[2] = z*1.8; a.p[0] += x*2.4*dt; a.p[2] += z*2.4*dt; m.rest = 0; } return; }      // half over it after a lunge or a push: back to firm ground
+      const l = hypot(v[0], v[2]); if (l < .1) return; const k = .10+.16/l, px = a.p[0]+v[0]*k, pz = a.p[2]+v[2]*k; if (!M.drop(px, a.p[1], pz)) return;
+      const sx = !M.drop(px, a.p[1], a.p[2]), sz = !M.drop(a.p[0], a.p[1], pz); if (sx && (!sz || Math.abs(v[0]) > Math.abs(v[2]))) v[2] = 0; else if (sz) v[0] = 0; else v[0] = v[2] = 0;
+    },
+    drop: (x, y, z) => !solid.ground(x, y+.3, z, 1.9),      // stepping down from a crate is no drop
     // real speed over the ground, split along the facing, so the feet can match it exactly
     measure(a, dt, t) {
       const m = a.m, vx = (a.p[0]-m.px)/dt, vz = (a.p[2]-m.pz)/dt; m.px = a.p[0]; m.pz = a.p[2]; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), k = Math.min(1, dt*14); m.sp += (hypot(vx, vz)-m.sp)*k; m.fwd += (vx*s+vz*c-m.fwd)*k; m.side += (vx*c-vz*s-m.side)*k;
@@ -64,10 +78,12 @@ export function createWalk(W, nav, rand) {
     unseen(a) { const c = W.cam, x = a.p[0]-c.p[0], z = a.p[2]-c.p[2], d = hypot(x, z); return d > 70 || (x*c.dir[0]+z*c.dir[2])/(d || 1) < .2; },
     // keep everybody apart: a soft push before moving, a firm one after. The hero is never pushed
     apart(list, hero, dt) {
+      for (const a of list) { a.m.ox = a.p[0]; a.m.oz = a.p[2]; }
       for (let i = 0; i < list.length; i++) { const a = list[i]; if (a.dead || a.asleep) continue; for (let j = i+1; j < list.length; j++) { const b = list[j]; if (b.dead || b.asleep) continue; const dx = b.p[0]-a.p[0], dz = b.p[2]-a.p[2], d2 = dx*dx+dz*dz; if (d2 > 1.7 || Math.abs(b.p[1]-a.p[1]) > 1.6) continue; const d = Math.sqrt(d2) || .01, min = a.r+b.r+.06, same = d2 < 1e-4, nx = same ? Math.cos(i*2.4) : dx/d, nz = same ? Math.sin(i*2.4) : dz/d;      // two on one spot: part them anyway
         const soft = clamp((min+.5-d)/.5)*1.1, wa = a.act ? 0 : b.act ? 1 : (TYPE[b.figure]?.weight ?? 1)/((TYPE[b.figure]?.weight ?? 1)+(TYPE[a.figure]?.weight ?? 1)), wb = b.act ? 0 : 1-wa; const still = a.m.mode === 0 && b.m.mode === 0 && d > min; if (!still) { a.m.sx -= nx*soft*wa*1.6; a.m.sz -= nz*soft*wa*1.6; b.m.sx += nx*soft*wb*1.6; b.m.sz += nz*soft*wb*1.6; a.m.rest = b.m.rest = 0; }
         if (d < min) { const o = (min-d)*Math.min(1, dt*16); a.p[0] -= nx*o*wa; a.p[2] -= nz*o*wa; b.p[0] += nx*o*wb; b.p[2] += nz*o*wb; } }
         if (hero && !a.act && !a.dead) { const dx = a.p[0]-hero.p[0], dz = a.p[2]-hero.p[2], d = hypot(dx, dz) || .01, min = a.r+hero.r+.08; if (d < min && Math.abs(a.p[1]-hero.p[1]) < 1.6) { const o = (min-d)*Math.min(1, dt*18); a.p[0] += dx/d*o; a.p[2] += dz/d*o; a.m.rest = 0; } } }
+      for (const a of list) { const m = a.m; if (a.p[0] === m.ox && a.p[2] === m.oz || a.act || m.hop > 0 || !a.grounded || a.dead || a.asleep) continue; if (m.edge && M.drop(a.p[0], a.p[1], a.p[2]) && !M.drop(m.ox, a.p[1], m.oz)) { a.p[0] = m.ox; a.p[2] = m.oz; } }      // nor is anybody pushed over an edge
     },
   };
   const TURN = [.6, -.6, 1.2, -1.2, 1.9, -1.9];

@@ -4,7 +4,7 @@ from hero_form import *
 from figure import orient
 SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE = range(7)
 # The suit bridges the small hollows of the body: between the ribs, down the breastbone (so the light runs straight there) and at the waist. The slope from neck to shoulder is trimmed.
-FILL = union(cone((.129, 1.318, .030), (.108, 1.140, .050), .0245, .0260), ellipsoid((.070, 1.105, -.004), (.062, .130, .074)), ellipsoid((.084, 1.200, .040), (.044, .115, .036)), k=.03); STERN = union(cone((0, 1.530, .030), (0, 1.440, .071), .018), cone((0, 1.440, .071), (0, 1.310, .072), .018), k=.01)
+FILL = union(cone((.129, 1.318, .030), (.108, 1.140, .050), .0245, .0260), ellipsoid((.070, 1.105, -.004), (.062, .130, .074)), ellipsoid((.084, 1.200, .040), (.044, .115, .036)), cone((.099, 1.060, .060), (.113, .995, .053), .0215, .0215), k=.03); STERN = union(cone((0, 1.530, .030), (0, 1.440, .071), .018), cone((0, 1.440, .071), (0, 1.310, .072), .018), k=.01)
 _bell = lambda p: (np.sqrt(p[..., 0]**2+(p[..., 2]+.026)**2)-np.interp(p[..., 1], [1.50, 1.54, 1.575, 1.605, 1.640, 1.70], [.8, .260, .135, .0850, .0660, .0600]))*.55
 SLAB = lambda p: p@V(.34, .12, .93)-.2885                       # planes the breast muscles flat, as broad plates rather than balls
 TRUNK_ = sm(both(sm(TORSO, FILL, .026), SLAB, .026), STERN, .020); TRUNK_ = both(sm(TRUNK_, ax(NECK()), .030), _bell, .012)
@@ -43,7 +43,7 @@ for i in range(3): tone(f'loin{i}', [(167, 1.196-.049*i, 1), (138, 1.170-.047*i)
 BELT = lambda p: np.interp(np.abs(np.degrees(np.arctan2(p[..., 0], p[..., 2]+.015))), [0, 12, 30, 60, 90, 130, 180], [.929, .937, .966, 1.000, 1.017, 1.015, 1.004])
 belt = lambda p: np.maximum(np.abs(p[..., 1]-BELT(p))-.0105, np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235); PARTS.append(('midbelt', both(G(.0078), belt, .0022), ((-.21, .90, -.20), (.21, 1.05, .16)), .0030, GUN)); PARTS[-1][1].reg = belt
 tone('hip', [(37, .957, 1), (60, .982), (90, 1.000, 1), (121, 1.000, 1), (125, .952), (106, .902, 1), (80, .886, 1), (55, .912)], (-.20, .14)); tone('seat', [(171, .984, 1), (150, .996), (131, .998, 1), (131, .950), (140, .896, 1), (158, .872), (172, .900, 1)], BK)
-PARTS.append(('midcup', trunk([r for d in ((0, .9125), (22, .934, 1), (29, .922, 1), (15, .874, 1), (0, .862), (-15, .874, 1), (-29, .922, 1), (-22, .934, 1)) for r in ([tdeg([d[:2]])[0]]*(len(d)-1))], .0042, .0016), ((-.10, .84, -.02), (.10, .96, .14)), .0028, PLATE)); PARTS[-1][1].outline = None
+CUP = [(0, .9085), (.026, .9190), (.040, .9110), (.024, .8720), (.007, .8600)]; PARTS.append(('midcup', front(C2(*[(*q, 1) for q in CUP+[(-x, y) for x, y in CUP[:0:-1]]]), .0050), ((-.10, .84, -.02), (.10, .96, .14)), .0028, PLATE)); PARTS[-1][1].reg = (lambda q: lambda p: np.maximum(q(p[..., :2]), -p[..., 2]))(poly(CUP+[(-x, y) for x, y in CUP[:0:-1]]))
 for i in range(9): add(f'spine{i}', [(.0, 1.500-.056*i), (.018, 1.494-.056*i), (.018, 1.454-.056*i), (.0, 1.448-.056*i)], .0085, True, GUN)
 def addl(name, B, d, R, pts, g, m=PLATE, base=None): PARTS.append((name, limb(B, d, R, pts, g, base), around(B.a, B.b, .12), .0034, m))
 addl('shoulder', UA, (1, 0, .15), .06, [(-.074, .016), (-.048, -.026), (0, -.045), (.048, -.026), (.074, .016), (.056, .074), (0, .116), (-.056, .074)], .0052)

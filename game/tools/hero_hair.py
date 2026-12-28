@@ -65,7 +65,9 @@ def stubble(p):                                                # 0..1: where a d
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; top = np.interp(x, [0, .018, .030, .045, .056, .062, .068], [-.0465, -.0460, -.0480, -.0450, -.0330, -.0140, .0020]); soft = np.interp(x, [0, .020, .036], [.006, .008, .026]); lip = S_(np.maximum(np.abs(y+.069)/.0125, x/.0285), .92, 1.30)
     return S_(top-y, -.001, soft)*lip*S_(z, -.014, .004)*S_(y, -.150, -.118)*np.interp(x, [0, .006, .014], [.55, .8, 1])**(y > -.060)
 # ================================================================ the game version: a bare head of about 13,000 triangles
-# from hero_hair import GAME_PALETTE, bare_head;  PALETTE += GAME_PALETTE;  bare_head(F, skin=5, first=8, bones=bw)      F is a rig.Figure
+# In hero_cast.py: PALETTE = [... 8 entries, number 5 the skin ...]+GAME_PALETTE, then in place of the helmet parts (h_shell, h_face, h_rim, helmfin, helmet lines)
+#     bare_head(F, skin=5, first=8, bones=bw)          F is the rig.Figure, bw its body weights; needs about a minute, then kept in CAST_CACHE
+# and end the 'suit' part at hs.COLLAR(p)-.004 instead of y = 1.672, or the suit's own neck covers his.
 # The skin is cut along the edges of lips, brows and hairline, so flat palette colours still give clean outlines.
 BROWN, LIPS, HAIR, SHINE, WHITE, IRIS, PUPIL = range(7)
 _m = lambda name, color, rough, emit=(0, 0, 0): dict(name=name, color=list(color), rough=rough, metal=0., emit=list(emit))
@@ -107,7 +109,7 @@ def game_hair(seed=11):                                        # cap, long locks
         if all(((p[i]-p[j])**2).sum() > .0092**2 for j in keep): keep.append(i)
     p = p[keep]; e = edge(p); up = S_(p[:, 1], -.02, .062); back = S_(-p[:, 2], .02, .09)
     for i in range(len(p)):
-        c = p[i:i+1]; d = np.array([[0, -.75-.35*back[i], -.75+.55*back[i]]])+rng.normal(size=(1, 3))*.10; L = .021+.013*up[i]; C = []
+        c = p[i:i+1]; d = np.array([[0, -.75-.35*back[i], -.75+.55*back[i]]])+rng.normal(size=(1, 3))*.10; L = (.021+.013*up[i])*(.38+.62*S_(e[i], .002, .022)); C = []
         for s in range(4): m = nrm(c); C.append((c+m*(.0010+(.0026+.0030*up[i])*[.3, 1, .9, .35][s]*S_(e[i], -.002, .012)))[0]); f = unit(d-m*(d*m).sum(1)[:, None]); c = c+f*L/3; c = c-nrm(c)*base(c)[:, None]
         C = np.array(C); n = nrm(C)
         if not clear(C).all(): continue

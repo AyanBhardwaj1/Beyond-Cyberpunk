@@ -63,8 +63,9 @@ OPTIONAL DATA in a cast.json entry
   grip { L: [x,y,z], R: [x,y,z] }   rest direction of a held rod in each hand
   carry 'R'                         that hand holds something upright in the idle, walk, run and crouch clips (ctx.carry = false lets go)
   hold [x, y, z]                    where it holds it, as parts of the shoulder height (x, y) and metres in front (z)
-
-PASSERS-BY: dress(kit, bin, look, opt) at the end of this file puts a person together from assets/cast/kit.json.
+  build { bone: [w, h, d] | [length, thickness] }   another body from the same mesh: torso, head, hands and feet scale along the axes, arm, fore, leg and shin along the limb.
+                                    Names without L/R mean both sides. Joints, stride, IK and sockets follow; the stretch is in the matrices write() gives, so all builds share one mesh.
+                                    Ready ones are in assets/cast/builds.json: new Body({ ...def, build: builds.child })
 */
 import { clamp, lerp, smooth } from './engine/math.js';
 
@@ -110,10 +111,21 @@ class Pose {
   copy(p) { this.q.set(p.q); this.k.set(p.k); this.hips.set(p.hips); this.ik.set(p.ik); this.open.set(p.open); this.grip.set(p.grip); return this; }
 }
 
+/** def.build turned into one symmetric 3x3 per bone, and the joints it moves. */
+function shapeOf(def, I) {
+  const n = def.bones.length, J = def.joints, m = new Float32Array(n*9), N = [], next = { arm: 'fore', fore: 'hand', leg: 'shin', shin: 'foot' };
+  for (let i = 0; i < n; i++) {
+    const b = def.bones[i], s = def.build[b] ?? def.build[b.replace(/[LR]$/, '')] ?? [1, 1, 1], limb = s.length === 2, u = limb ? unit(sub(J[I[next[b.slice(0, -1)]+b.at(-1)]], J[i])) : null; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m[i*9+r*3+c] = limb ? (r === c ? s[1] : 0)+(s[0]-s[1])*u[r]*u[c] : r === c ? s[r] : 0;
+    const p = def.parents[i]; if (p < 0) { N.push([...J[i]]); continue; } const d = sub(J[i], J[p]), q = p*9; N.push([0, 1, 2].map(r => N[p][r]+m[q+r*3]*d[0]+m[q+r*3+1]*d[1]+m[q+r*3+2]*d[2]));
+  }
+  const lift = J[I.footL][1]*m[I.footL*9+4]-N[I.footL][1]; for (let i = 0; i < n; i++) { let q = i; while (q >= 0 && q !== I.hips) q = def.parents[q]; if (q >= 0) N[i][1] += lift; }      // stand on the floor again
+  return { m, joints: N };
+}
+
 export class Body {
   constructor(def) {
-    this.def = def; this.bones = def.bones; const n = this.count = def.bones.length, I = this.index = {}, at = b => def.joints[I[b]]; def.bones.forEach((b, i) => I[b] = i); this.parent = Int16Array.from(def.parents);
-    this.J = Float32Array.from(def.joints.flat()); this.off = new Float32Array(n*3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) this.off[i*3+c] = this.J[i*3+c]-(this.parent[i] < 0 ? 0 : this.J[this.parent[i]*3+c]);
+    this.def = def; this.bones = def.bones; const n = this.count = def.bones.length, I = this.index = {}, at = b => joints[I[b]]; def.bones.forEach((b, i) => I[b] = i); this.parent = Int16Array.from(def.parents);
+    const B = def.build && shapeOf(def, I), joints = B ? B.joints : def.joints; this.shape = B && B.m; this.bind = Float32Array.from(def.joints.flat()); this.J = Float32Array.from(joints.flat()); this.off = new Float32Array(n*3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) this.off[i*3+c] = this.J[i*3+c]-(this.parent[i] < 0 ? 0 : this.J[this.parent[i]*3+c]);
     this.wq = new Float32Array(n*4); this.wp = new Float32Array(n*3); this.shift = new Float32Array(6); this.world = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); this.stale = true;
     this.ring = Array.from({ length: RING }, () => new Pose(n)); this.slot = 0; this.hipsI = I.hips;
     // limb geometry, taken from the rest pose
@@ -130,7 +142,7 @@ export class Body {
     const fins = def.fins || def.bones.filter(b => /^fin[LR][123]$/.test(b)).map(b => { const k = +b[4]-1, s = b[3] === 'L' ? 1 : -1; return { bone: b, side: s, dir: [0, -1, 0], fan: [2.0, 1.52, 1.0][k], mid: 1.52, sweep: -.05, grow: 1, late: k*.08 }; });
     this.fins = fins.filter(f => f.bone in I).map(f => ({ sweep: 0, grow: 1, late: 0, mid: f.fan, ...f, i: I[f.bone] })); this.stretch = []; for (const f of this.fins) this.stretch[f.i] = f.dir;
     this.isProp = new Uint8Array(n); for (const p of def.props || []) this.isProp[I[p]] = 1;
-    const leg = this.limb[2].la+this.limb[2].lb, arm = this.limb[0].la+this.limb[0].lb; this.dim = { scale: at('legL')[1]/.88, leg, arm, height: def.height ?? at('head')[1]+.23, hipX: at('legL')[0], hipY: at('legL')[1], shoulderY: at('armL')[1], footX: at('footL')[0] };
+    const leg = this.limb[2].la+this.limb[2].lb, arm = this.limb[0].la+this.limb[0].lb; this.dim = { scale: at('legL')[1]/.88, leg, arm, height: B ? at('head')[1]+((def.height ?? def.joints[I.head][1]+.23)-def.joints[I.head][1])*B.m[I.head*9+4] : def.height ?? at('head')[1]+.23, hipX: at('legL')[0], hipY: at('legL')[1], shoulderY: at('armL')[1], footX: at('footL')[0] };
     const low = /^(root|hips|leg|shin|foot|toe)/; this.LOWER = def.bones.filter((b, i) => low.test(b) && !this.isHelper[i]); this.UPPER = def.bones.filter((b, i) => !low.test(b) && !this.isHelper[i]); this.masks = new Map();
     this.held = ['L', 'R'].map(s => unit(def.grip?.[s] || [0, 0, 1])); this.rig = this.makeRig(); this.pose(() => {}, 0, {});
   }
@@ -232,12 +244,13 @@ export class Body {
     for (const h of this.helpers) part(q, h[0]*4, q, h[1]*4, h[2]); for (let i = 0; i < n; i++) this.fk(p, i); for (const h of this.helpers) for (let c = 0; c < 3; c++) wp[h[0]*3+c] = wp[h[1]*3+c]; this.stale = false;
   }
   write(M, out) {
-    this.evaluate(); if (M) this.world.set(M); M = this.world; const p = this.cur, n = this.count, J = this.J, wq = this.wq, wp = this.wp;
+    this.evaluate(); if (M) this.world.set(M); M = this.world; const p = this.cur, n = this.count, J = this.bind, S = this.shape, wq = this.wq, wp = this.wp;
     for (let i = 0; i < n; i++) {
       const a = i*4, x = wq[a], y = wq[a+1], z = wq[a+2], w = wq[a+3], b = i*3, jx = J[b], jy = J[b+1], jz = J[b+2], dir = this.stretch[i]; let k = p.k[i];
       let m0 = 1-2*(y*y+z*z), m1 = 2*(x*y+z*w), m2 = 2*(x*z-y*w), m4 = 2*(x*y-z*w), m5 = 1-2*(x*x+z*z), m6 = 2*(y*z+x*w), m8 = 2*(x*z+y*w), m9 = 2*(y*z-x*w), m10 = 1-2*(x*x+y*y);
       if (dir) { if (k !== 1) { const s = k-1, u = dir[0], v = dir[1], t = dir[2], e = (m0*u+m4*v+m8*t)*s, f = (m1*u+m5*v+m9*t)*s, g = (m2*u+m6*v+m10*t)*s; m0 += e*u; m1 += f*u; m2 += g*u; m4 += e*v; m5 += f*v; m6 += g*v; m8 += e*t; m9 += f*t; m10 += g*t; } }
       else if (this.isProp[i]) { for (let q = this.parent[i]; q >= 0 && this.isProp[q]; q = this.parent[q]) k *= p.k[q]; if (k !== 1) { m0 *= k; m1 *= k; m2 *= k; m4 *= k; m5 *= k; m6 *= k; m8 *= k; m9 *= k; m10 *= k; } }
+      if (S) { const s = i*9, a0 = m0, a1 = m1, a2 = m2, b0 = m4, b1 = m5, b2 = m6, c0 = m8, c1 = m9, c2 = m10; m0 = a0*S[s]+b0*S[s+1]+c0*S[s+2]; m1 = a1*S[s]+b1*S[s+1]+c1*S[s+2]; m2 = a2*S[s]+b2*S[s+1]+c2*S[s+2]; m4 = a0*S[s+3]+b0*S[s+4]+c0*S[s+5]; m5 = a1*S[s+3]+b1*S[s+4]+c1*S[s+5]; m6 = a2*S[s+3]+b2*S[s+4]+c2*S[s+5]; m8 = a0*S[s+6]+b0*S[s+7]+c0*S[s+8]; m9 = a1*S[s+6]+b1*S[s+7]+c1*S[s+8]; m10 = a2*S[s+6]+b2*S[s+7]+c2*S[s+8]; }
       const tx = wp[b]-(m0*jx+m4*jy+m8*jz), ty = wp[b+1]-(m1*jx+m5*jy+m9*jz), tz = wp[b+2]-(m2*jx+m6*jy+m10*jz), o = i*16;
       for (let r = 0; r < 4; r++) { const A = M[r], B = M[4+r], C = M[8+r]; out[o+r] = A*m0+B*m1+C*m2; out[o+4+r] = A*m4+B*m5+C*m6; out[o+8+r] = A*m8+B*m9+C*m10; out[o+12+r] = A*tx+B*ty+C*tz+M[12+r]; }
     }
@@ -245,6 +258,7 @@ export class Body {
   }
   socket(name, off) {
     this.evaluate(); const s = this.def.sockets?.[name]; let x = 0, y = 0, z = 0; if (s) { name = s[0]; x = s[1][0]; y = s[1][1]; z = s[1][2]; } if (off) { x += off[0]; y += off[1]; z += off[2]; } const i = this.index[name]; if (i === undefined) throw new Error('body.js: no bone or socket called '+name);
+    if (this.shape) { const S = this.shape, s = i*9, a = x, b = y, c = z; x = S[s]*a+S[s+3]*b+S[s+6]*c; y = S[s+1]*a+S[s+4]*b+S[s+7]*c; z = S[s+2]*a+S[s+5]*b+S[s+8]*c; }
     const dir = this.stretch[i]; if (dir) { const m = (x*dir[0]+y*dir[1]+z*dir[2])*(this.cur.k[i]-1); x += dir[0]*m; y += dir[1]*m; z += dir[2]*m; }
     qrot(T3, 0, this.wq, i*4, x, y, z); x = T3[0]+this.wp[i*3]; y = T3[1]+this.wp[i*3+1]; z = T3[2]+this.wp[i*3+2]; const M = this.world; return [M[0]*x+M[4]*y+M[8]*z+M[12], M[1]*x+M[5]*y+M[9]*z+M[13], M[2]*x+M[6]*y+M[10]*z+M[14]];
   }
@@ -304,35 +318,3 @@ export function crouchWalk(R, t, c = {}) {
   for (const s of ['L', 'R']) { const m = s === 'L' ? -1 : 1, q = m*cos(a-.15)*e; R.arm(s, .40+.26*q, .24, .20, 1.0+.12*q); R.rot('hand'+s, 0, 0, m*.10); } R.fins(.03); held(R, c, (.03+.006*up)*k, .34); ready(R, c.guard, .006*up*k);
 }
 export const clips = { idle, walk, run, crouchIdle, crouchWalk };
-
-// ---------------------------------------------------------------- the crowd kit
-const mulberry = s => () => { s = s+0x6D2B79F5 | 0; let t = Math.imul(s^s >>> 15, 1|s); t = t+Math.imul(t^t >>> 7, 61|t)^t; return ((t^t >>> 14) >>> 0)/4294967296; };
-/** Puts one person together from assets/cast/kit.json (kit) and kit.bin (bin: what load.bin gives, { verts, index }).
-    look: a name in kit.looks, or { build, parts: { head, hair, top, bottom, shoes, handL, handR, bag, hold }, colours: { slot: [r,g,b] } }; any part may be left out.
-    opt:  { far: true for the cheap version, seed: picks the colours the look leaves open, height: metres }
-    Returns { def, verts, index, stride }: the same 28-byte vertices as the .bin files, and a def for new Body(def) and for the palette. Near and far share def and pose. */
-export function dress(kit, bin, look, opt = {}) {
-  if (typeof look === 'string') look = kit.looks[look]; const I = {}, n = kit.bones.length, J = kit.joints, B = typeof look.build === 'string' ? kit.builds[look.build] : look.build; kit.bones.forEach((b, i) => I[b] = i);
-  // a scale matrix per bone: torso along the axes, limbs [length, thickness] along the limb
-  const M = kit.bones.map((b, i) => {
-    const s = B?.[b.replace(/[LR]$/, '')] ?? [1, 1, 1]; if (s.length === 3) return [s[0], 0, 0, 0, s[1], 0, 0, 0, s[2]]; const e = J[I[{ arm: 'fore', fore: 'hand', leg: 'shin', shin: 'foot' }[b.slice(0, -1)]+b.at(-1)]], u = unit(sub(e, J[i])), m = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m.push((r === c ? s[1] : 0)+(s[0]-s[1])*u[r]*u[c]); return m;
-  }), inv = M.map((m, i) => { const s = B?.[kit.bones[i].replace(/[LR]$/, '')] ?? [1, 1, 1]; if (s.length === 3) return [1/s[0], 0, 0, 0, 1/s[1], 0, 0, 0, 1/s[2]]; const t = 1/s[1], k = (1/s[0]-t)/(s[0]-s[1] || 1); return m.map((v, q) => q%4 ? v*k : t+(v-s[1])*k); });
-  const at = (m, d) => [m[0]*d[0]+m[1]*d[1]+m[2]*d[2], m[3]*d[0]+m[4]*d[1]+m[5]*d[2], m[6]*d[0]+m[7]*d[1]+m[8]*d[2]], N = []; for (let i = 0; i < n; i++) { const p = kit.parents[i]; N.push(p < 0 ? [...J[i]] : at(M[p], sub(J[i], J[p])).map((v, c) => v+N[p][c])); }
-  const lift = J[I.footL][1]*M[I.footL][4]-N[I.footL][1]; for (let i = 1; i < n; i++) N[i][1] += lift;
-  const list = Object.values(look.parts).filter(Boolean).map(p => { if (!kit.parts[p]) throw new Error('no part '+p); return kit.parts[p]; }), rows = list.map(p => opt.far ? p.far : p.near), nv = rows.reduce((a, r) => a+r[1], 0), ni = rows.reduce((a, r) => a+r[3], 0);
-  const S = kit.stride, from = bin.verts, idx = bin.index, verts = new Uint8Array(nv*S), out = new DataView(verts.buffer), index = new Uint32Array(ni);
-  const grow = opt.height ? opt.height/(N[I.head][1]+.23*M[I.head][4]) : 1; let v = 0, k = 0; for (const j of N) for (let c = 0; c < 3; c++) j[c] *= grow;
-  for (const [v0, vc, i0, ic] of rows) {
-    verts.set(from.subarray(v0*S, (v0+vc)*S), v*S); for (let i = 0; i < ic; i++) index[k+i] = idx[i0+i]+v; k += ic;
-    for (let i = 0; i < vc; i++, v++) {
-      const o = v*S, x = out.getFloat32(o, true), y = out.getFloat32(o+4, true), z = out.getFloat32(o+8, true), nx = out.getInt8(o+12), ny = out.getInt8(o+13), nz = out.getInt8(o+14); let X = 0, Y = 0, Z = 0, a1 = 0, b1 = 0, c1 = 0;
-      for (let q = 0; q < 4; q++) { const w = verts[o+24+q]/255; if (!w) continue; const b = verts[o+20+q], m = M[b], r = inv[b], j = J[b], t = N[b], dx = x-j[0], dy = y-j[1], dz = z-j[2]; X += w*(t[0]+grow*(m[0]*dx+m[1]*dy+m[2]*dz)); Y += w*(t[1]+grow*(m[3]*dx+m[4]*dy+m[5]*dz)); Z += w*(t[2]+grow*(m[6]*dx+m[7]*dy+m[8]*dz)); a1 += w*(r[0]*nx+r[1]*ny+r[2]*nz); b1 += w*(r[3]*nx+r[4]*ny+r[5]*nz); c1 += w*(r[6]*nx+r[7]*ny+r[8]*nz); }
-      const l = 127/(hyp(a1, b1, c1) || 1); out.setFloat32(o, X, true); out.setFloat32(o+4, Y, true); out.setFloat32(o+8, Z, true); out.setInt8(o+12, Math.round(a1*l)); out.setInt8(o+13, Math.round(b1*l)); out.setInt8(o+14, Math.round(c1*l));
-    }
-  }
-  const rnd = mulberry(((opt.seed ?? 1)*2654435761) >>> 0), pick = l => l[Math.floor(rnd()*l.length)], face = kit.parts[look.parts.head] ?? {}, hold = kit.parts[look.parts.hold] ?? {}, C = kit.colours, own = look.colours ?? {};
-  const palette = kit.palette.map(p => { const auto = p.name === 'skin' ? face.skin : p.name === 'hair' && (face.age === 'old' || face.age === 'middle' && rnd() < .4) ? pick(C.grey) : C[p.name] && pick(C[p.name]), c = own[p.name] ?? auto ?? p.color; return { ...p, color: [...c] }; });
-  const skin = palette[0].color; palette[kit.slots.indexOf('lips')].color = [skin[0]*.86, skin[1]*.60, skin[2]*.62];
-  const def = { bones: kit.bones, parents: kit.parents, joints: N, props: [], helpers: {}, palette, height: N[I.head][1]+.23*M[I.head][4]*grow, triangles: ni/3, grip: hold.grip, carry: hold.carry, hold: hold.hold };
-  return { def, verts, index, stride: S };
-}

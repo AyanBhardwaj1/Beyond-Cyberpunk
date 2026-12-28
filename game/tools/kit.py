@@ -1,6 +1,6 @@
 """The crowd kit: heads, hair and hats, coats and work clothes, trousers, shoes, bags and umbrellas that all fit one skeleton and each other.
    python kit.py [part ...]    -> assets/cast/kit.bin + kit.json (every part has a near and a far version)
-Parts are modelled once, on an average adult. Builds are only a table of bone scales: body.js `dress(kit, data, look)` stretches and joins the parts."""
+Parts are modelled once, on an average adult. Builds are only a table of bone scales: new Body({ ...kit, build: kit.builds.child }) in body.js puts them into the skin matrices."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from human import *
@@ -8,10 +8,8 @@ from human import _boot_w
 from figure import _decimate, weld, occlusion, write_bin, pack_weights
 from rig import Figure, mat, skeleton, OUT
 from rig import S
-from choir import lathe
-from figure import tube, orient
 SLOTS = 'skin hair top trim bottom shoes accent eyewhite iris lips metal umbrella strip leather hat bag'.split(); SKIN, HAIR, TOP, TRIM, BOTTOM, SHOES, ACCENT, WHITE, IRIS, LIPS, METAL, UMBRELLA, STRIP, LEATHER, HAT, BAG = range(16)
-PAL = [mat('skin', (.40, .215, .135), .55), mat('hair', (.030, .018, .012), .6), mat('top', (.125, .165, .205), .88), mat('trim', (.075, .085, .10), .88), mat('bottom', (.060, .058, .066), .92), mat('shoes', (.075, .055, .045), .6), mat('accent', (.42, .30, .12), .9), mat('eyewhite', (.66, .63, .59), .2), mat('iris', (.030, .018, .010), .12), mat('lips', (.33, .125, .085), .45), mat('metal', (.34, .34, .35), .35, .8), mat('umbrella', (.10, .22, .24), .45), mat('strip', (.74, .74, .66), .25), mat('leather', (.060, .038, .028), .5), mat('hat', (.10, .09, .10), .85), mat('bag', (.16, .12, .08), .75)]
+PAL = [mat('skin', (.40, .215, .135), .55), mat('hair', (.030, .018, .012), .6), mat('top', (.125, .165, .205), .88), mat('trim', (.075, .085, .10), .88), mat('bottom', (.060, .058, .066), .92), mat('shoes', (.075, .055, .045), .6), mat('accent', (.30, .25, .13), .9), mat('eyewhite', (.66, .63, .59), .2), mat('iris', (.030, .018, .010), .12), mat('lips', (.33, .125, .085), .45), mat('metal', (.34, .34, .35), .35, .8), mat('umbrella', (.10, .22, .24), .45), mat('strip', (.74, .74, .66), .25), mat('leather', (.060, .038, .028), .5), mat('hat', (.10, .09, .10), .85), mat('bag', (.16, .12, .08), .75)]
 for _p, _k in zip(PAL, 'skin hair cloth cloth cloth suit cloth eye eye skin metal gloss plain gloss cloth cloth'.split()): _p['kind'] = _k
 J = skeleton((0, .950, -.005), (0, 1.065, -.014), (0, 1.205, -.022), (0, 1.468, -.030), (0, 1.552, -.010), (.160, 1.395, -.024), (.318, 1.182, -.030), (.446, 1.000, .018), (.086, .900, 0), (.096, .495, .010), (.104, .090, -.014), (.112, .030, .104))
 sh, el, wr = J['armL'], J['foreL'], J['handL']; leg = J['legL'], J['shinL'], J['footL']; RH = hand_frame(J); O = V(0, 1.606, .006); K = .98; H = lambda v: np.asarray(v)*K+O; I = lambda p: (p-O)/K; W = lambda g: (lambda p: g(I(p))*K)
@@ -103,8 +101,6 @@ def pockets(whole, y=.14, h=.0045, w_=.095):
 @part('top', 'top_raincoat', 150, long=True)
 def _():
     F = fig('top_raincoat'); whole, _ = garb(); hood = lambda p: union(ellipsoid((0, 1.438, -.108), (.088, .050, .046)), ellipsoid((0, 1.395, -.128), (.060, .060, .030)), k=.03)(p); whole = pockets(flap(whole, -.18)); F.add('coat', union(whole, hood, k=.016), TOP, box_(.745), .0056, 860, hang(F, F.body_w, .94, .74, .66)); collar(F, TOP, h=.060); return F
-@part('top', 'top_puffer', 150)
-def _(): F = fig('top_puffer'); whole, _ = garb(.0235, .835, quilt=(.078, .0125), sleeve=(.0680, .0610, .0490), folds=.002, waist=0., bunches=.5); F.add('coat', whole, TOP, box_(.835, .54), .0058, 980, hang(F, F.body_w, .96, .82, .45)); collar(F, TRIM, .0830, .080, 2, .008); return F
 @part('top', 'top_long', 170, long=True)
 def _():
     F = fig('top_long'); whole, base = garb(.0185, .560, both(fall(.134, .178, .098, .140, 1.08, .56), lambda p: np.maximum(p[..., 1]-1.10, .36-p[..., 1]), .05), sleeve=(.0610, .0530, .0470)); whole = pockets(flap(whole, -.37), .06); lap = [(.0, .30), (.0, .30), (.030, .40), (.075, .47), (.075, .47), (.066, .54), (.066, .54), (.02, .56), (.0, .48)]
@@ -160,22 +156,7 @@ def hand_part(id, side, grip):
     F = fig(id); hf = hand(.0105 if grip else None, .96, curl=1.3); o = J['handL']; g = lambda p: hf((p-o)@RH); m = V(1 if side == 'L' else -1, 1, 1); c = (o+RH@V(.006, .06, .012))*m; h = V(.09, .13, .09); F.add('hand', g if side == 'L' else flipx(g), SKIN, (c-h, c+h), .0032, 132, {'hand'+side: 1}, hard=False); return F
 for _s in 'LR':
     for _g in (0, 1): part('hand'+_s, f'hand{_s}_'+('grip' if _g else 'open'), 18)(lambda s=_s, g=_g: hand_part(f'hand{s}_'+('grip' if g else 'open'), s, g))
-def rod(side): m = V(1 if side == 'L' else -1, 1, 1); return (J['handL']+RH@ROD*.96)*m, RH[:, 0]*m, RH[:, 1]*m
-GRIP = {s: rod(s)[1].round(4).tolist() for s in 'LR'}
-def canopy(F, a, u, r, n, m, bone, top, sag=.42, k=16):
-    x = np.cross(u, (0, 0, 1) if abs(u[2]) < .8 else (1, 0, 0)); x /= np.linalg.norm(x); y = np.cross(u, x); an = np.arange(k)*2*np.pi/k; rib = np.where(np.arange(k) % 2, 1, 0); rows = []
-    for q in n: rr = r*q*(1-.055*rib*q); d = top-r*sag*q**2.1+rib*.012*q; rows.append(a+u*d[:, None]+(x*np.cos(an)[:, None]+y*np.sin(an)[:, None])*rr[:, None])
-    F.put(*grid(np.array(rows), closed=True, inner=True, lip=.003, edges=(0, 0, 0, 0)), m, bone, name='canopy')
-@part('hold', 'umbrella_open', 60, side='R', carry='R', hold=[.115, .815, .215], grip=GRIP)
-def _():
-    F = fig('umbrella_open'); a, u, _ = rod('R'); canopy(F, a, u, .56, (.012, .34, .70, 1.), UMBRELLA, 'handR', .80); P = lambda rows, m, k=6: F.put(*lathe(rows, a, u, k), m, 'handR', name='shaft'); P([(-.10, 0), (-.10, .012), (.075, .0125), (.085, .0065)], LEATHER, 7); P([(.085, .0055), (.79, .0055)], METAL, 5); P([(.785, .010), (.835, .003), (.835, 0)], METAL, 5); return F
-@part('hold', 'umbrella_shut', 30, side='R', grip=GRIP)
-def _(): F = fig('umbrella_shut'); a, _, d = rod('R'); P = lambda rows, m, k=7: F.put(*lathe(rows, a, d, k), m, 'handR', name='shaft'); P([(-.055, 0), (-.055, .011), (.05, .0115), (.055, .009)], LEATHER); P([(.055, .013), (.16, .030), (.40, .024), (.58, .006)], UMBRELLA); P([(.57, .005), (.64, .003), (.64, 0)], METAL, 5); return F
-@part('hold', 'bag_shopping', 40, side='L', grip=GRIP)
-def _():
-    F = fig('bag_shopping'); a, u, _ = rod('L'); d = V(0, -1, 0); c = a+d*.27; x = u-d*(u@d); x /= np.linalg.norm(x); z = np.cross(x, -d); R = np.stack([x, -d, z], 1); F.put(*bevel_box(c, (.115, .125, .055), .018, R), BAG, 'handL', name='bag')
-    for s in (1, -1): v, t, n = tube(np.array([c+x*-.06+z*s*.045-d*.12, a+x*-.030+z*s*.004, a+x*.030+z*s*.004, c+x*.06+z*s*.045-d*.12]), .0045, 4); F.put(v, orient(v, t, n), n, LEATHER, 'handL', name='handle')
-    return F
+GRIP = {s: (RH[:, 0]*V(1 if s == 'L' else -1, 1, 1)).round(4).tolist() for s in 'LR'}; ROD_AT = {s: ((RH@ROD*.96)*V(1 if s == 'L' else -1, 1, 1)).round(4).tolist() for s in 'LR'}      # a rod in a gripping hand: its direction and where it crosses the palm, from the hand joint
 def straps(F, x0, x1, m, a0=58, a1=-228, back=.0255): XF = Frame((0, 1.32, -.018), (1, 1.32, -.018), (0, 0, 1), .10); q = np.radians(np.linspace(a0, a1, 15))*.10; F.put(*lay(grow(T, back), XF, np.tile(q, (2, 1)), np.array([x0, x1])[:, None], lip=.012), m, F.body_w, mirror=True, name='straps')
 @part('bag', 'bag_pack', 60)
 def _():
@@ -215,24 +196,28 @@ def pack(bufs):
         u, j = np.unique(t.reshape(-1), return_inverse=True); P.append(v[u]); N.append(n[u]); M.append(np.full(len(u), m)); Wt.append(w[u]); Ti.append(j.reshape(-1, 3)+b); b += len(u)
     return [np.concatenate(q) for q in (P, N, M, Wt, Ti)]
 WEAR = dict(head='head_sam', top='top_sweater', bottom='bottom_trousers', shoes='shoes_low')
+FIRST = 'head_mira head_sam top_apron top_raincoat top_work bottom_trousers bottom_skirt shoes_low shoes_boots handL_open handR_open handL_grip handR_grip hair_short hair_bun hat_cap|head_noor head_abe head_pip hat_rain hat_scarf hair_bob bottom_loose hair_thin|top_hoodie top_bib top_long top_sweater hair_swept hat_beanie hat_hard bag_pack bag_satchel bag_courier|head_ines head_oleg head_yun top_tunic bottom_slim hair_long hair_curls'
 def main(ids):
-    os.makedirs(OUT, exist_ok=True); done = {}; t0 = time.time(); ids = ids or list(PARTS); need = list(dict.fromkeys([*WEAR.values(), *ids])); rays = int(os.environ.get('RAYS', 32))
-    for id in need: F = PARTS[id]['make'](); done[id] = (pack(F.buf), pack(far_of(F, PARTS[id]['far']))); print(id, [len(q[4]) for q in done[id]], f'{time.time()-t0:.0f}s', flush=True)
-    allP, table, vb, ib = [[] for _ in range(6)], {}, 0, 0
-    for id in ids:
-        p = PARTS[id]; lods = []; around = [done[w][0] for s, w in WEAR.items() if s != p['slot']]; row = dict(slot=p['slot'], **p['meta'])
-        for lod in done[id]:
-            P, N, M, Wt, Ti = lod; oP, oT = [done[id][0][0]], [done[id][0][4]]; b = len(oP[0])
-            for q in around: oP.append(q[0]); oT.append(q[4]+b); b += len(q[0])
-            A = occlusion(P+N*.0015, N, np.concatenate(oP), np.concatenate(oT), rays) if lod is done[id][0] else None
-            if A is None: from scipy.spatial import cKDTree; A = near_ao[cKDTree(done[id][0][0]).query(P)[1]]
-            else: near_ao = A
-            for L, q in zip(allP, (P, N, A, M, Wt, Ti)): L.append(q)
-            lods.append([vb, len(P), ib, len(Ti)*3]); vb += len(P); ib += len(Ti)*3
-        row['near'], row['far'] = lods; table[id] = row
-    P, N, A, M, Wt, Ti = map(np.concatenate, allP); f = f'{OUT}/kit.bin'; write_bin(f+'.tmp', P, N, A, M, Wt, Ti); os.replace(f+'.tmp', f); F = fig('x'); r = lambda a: np.round(np.asarray(a, float), 4).tolist()
+    """Parts come in batches, the most wanted first, and the file is written again after each one."""
+    from scipy.spatial import cKDTree
+    os.makedirs(OUT, exist_ok=True); done, body, t0, rays = {}, {}, time.time(), int(os.environ.get('RAYS', 32)); batches = [ids] if ids else [q.split() for q in FIRST.split('|')]; assert ids or sorted(sum(batches, [])) == sorted(PARTS), set(PARTS)^set(sum(batches, []))
+    for s, w in WEAR.items(): body[s] = pack(PARTS[w]['make']().buf)
+    for batch in batches:
+        for id in batch:
+            F = PARTS[id]['make'](); near, far = pack(F.buf), pack(far_of(F, PARTS[id]['far'])); P, N = near[:2]; oP, oT, b = [P], [near[4]], len(P)
+            for s, q in body.items():
+                if s != PARTS[id]['slot']: oP.append(q[0]); oT.append(q[4]+b); b += len(q[0])
+            A = occlusion(P+N*.0015, N, np.concatenate(oP), np.concatenate(oT), rays); done[id] = [(*near[:2], A, *near[2:]), (*far[:2], A[cKDTree(P).query(far[0])[1]], *far[2:])]; print(id, [len(q[5]) for q in done[id]], f'{time.time()-t0:.0f}s', flush=True)
+        save(done, t0)
+def save(done, t0):
     import looks
-    kit = dict(about='Parts for passers-by. One vertex and index block; part.near / part.far = [first vertex, vertices, first index, indices]; indices count from the first vertex of their own part. Use dress() in src/body.js.', file='kit.bin', bytes=os.path.getsize(f), stride=28, bones=F.bones, parents=[F.B[p] if p else -1 for p in F.parent], joints=[r(F.J[b]) for b in F.bones], slots=SLOTS, palette=PAL, builds={k: {b: r(q) for b, q in v.items()} for k, v in BUILDS.items()}, parts=table, looks=looks.LOOKS, colours=looks.COLOURS)
+    allP, table, vb, ib = [[] for _ in range(6)], {}, 0, 0
+    for id, levels in done.items():
+        lods = []
+        for q in levels: [L.append(x) for L, x in zip(allP, q)]; lods.append([vb, len(q[0]), ib, len(q[5])*3]); vb += len(q[0]); ib += len(q[5])*3
+        table[id] = dict(slot=PARTS[id]['slot'], **PARTS[id]['meta'], near=lods[0], far=lods[1])
+    f = f'{OUT}/kit.bin'; write_bin(f+'.tmp', *map(np.concatenate, allP)); F = fig('x'); r = lambda a: np.round(np.asarray(a, float), 4).tolist(); have = {k: v for k, v in looks.LOOKS.items() if all(q in table for q in v['parts'].values())}
+    kit = dict(about='Parts for passers-by. One vertex and index block; part.near / part.far = [first vertex, vertices, first index, indices]; indices count from the first vertex of their own part. A body: new Body({ ...kit, build: kit.builds.child }).', file='kit.bin', bytes=os.path.getsize(f+'.tmp'), stride=28, bones=F.bones, parents=[F.B[p] if p else -1 for p in F.parent], joints=[r(F.J[b]) for b in F.bones], grip=GRIP, rod=ROD_AT, slots=SLOTS, palette=PAL, builds={k: {b: r(q) for b, q in v.items()} for k, v in BUILDS.items()}, parts=table, looks=have, colours=looks.COLOURS)
     with open(f'{OUT}/kit.json.tmp', 'w') as h: json.dump(kit, h, separators=(',', ':'))
-    os.replace(f'{OUT}/kit.json.tmp', f'{OUT}/kit.json'); print('kit', len(ids), 'parts', len(P), 'verts', len(Ti), 'tris', kit['bytes'], 'bytes', f'{time.time()-t0:.0f}s')
+    os.replace(f+'.tmp', f); os.replace(f'{OUT}/kit.json.tmp', f'{OUT}/kit.json'); print('kit', len(table), 'parts', vb, 'verts', ib//3, 'tris', kit['bytes'], 'bytes', len(have), 'looks', f'{time.time()-t0:.0f}s', flush=True)
 if __name__ == '__main__': main([a for a in sys.argv[1:] if a in PARTS])

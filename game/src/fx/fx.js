@@ -7,6 +7,15 @@
 //   W.fx.line(a, b, color, width)       a taut line of light for this frame (tether)
 //   W.fx.bend(p, radius, life, amount)  bends the picture; does nothing with reduced motion
 //   W.fx.wave(p, reach, speed, color)   a line of light that sweeps over every surface
+//   For machines and tools. Ask again every step while it lasts; points are world [x, y, z], directions unit vectors, k is 0..1:
+//   W.fx.trail(id, p, { w, k, life, reach, color })     a light trail behind one point
+//   W.fx.jet(p, dir, k, { len, r, wide, color })        a boost flare; wide: how many times wider than high
+//   W.fx.scrape(p, normal, velocity, k, id)             sparks along a wall and a hot line that cools
+//   W.fx.downwash(p, k)                                 spray and rings under something that hovers
+//   W.fx.disc(p, normal, r, spin, k, { color })         a thin disc of hard light
+//   W.fx.beam(p, dir, reach, half, k, { color })        a floodlight, half is its half angle
+//   W.fx.arrive(p, dir, r)                              once: something breaks through the haze
+//   actor hero.faded 0..1                              light bends round him; the figure itself is not drawn near 1
 //   W.fx.rain = 0..1 or null            null lets the weather drift by itself
 //   W.fx.sense, W.fx.gliderOpen         0..1, read only
 // Read when present: W.ai.torches, W.ai.waves, W.beat, W.combat.shield, actor.channel, and hero wing, charge, tether, near, draining, bank.
@@ -20,6 +29,7 @@ import { createRibbons, createTrail } from './ribbons.js';
 import { createGlider } from './glider.js';
 import { createSoft } from './soft.js';
 import { createScreen } from './screen.js';
+import { createCraft } from './craft.js';
 import { anchor, facing, restDir } from './anchors.js';
 const AMBER = [1, .42, .09], GOLD = [1, .62, .26], CYAN = [.10, .85, 1.05], IVORY = [1, .90, .72], TAU = Math.PI*2, rnd = (a = 0, b = 1) => a+(b-a)*Math.random();
 
@@ -27,7 +37,7 @@ const AMBER = [1, .42, .09], GOLD = [1, .62, .26], CYAN = [.10, .85, 1.05], IVOR
 export function createFx(W) { try { return build(W); } catch (e) { console.error('effects could not start:', e); return { off: true, rain: 0, wet: 0, sense: 0, update() {}, draw() {} }; } }
 function build(W) {
   const { G } = W, { gl } = G, common = { vp: null, eye: new Float32Array(3), camR: new Float32Array(3), camU: new Float32Array(3), camF: new Float32Array(3), amb: new Float32Array(3), camV: new Float32Array(3), T: 0, fogDen: .004, pix: .002, lp: null, lc: null };
-  const sky = createSky(W), lamps = createLamps(W), S = createSparks(W, common), R = createRibbons(W, common), weather = createWeather(W, sky, common), glider = createGlider(W, common, S), soft = createSoft(W, sky, common), screen = createScreen(W, common, soft.own.cloud), U = screen.u; common.lp = lamps.P; common.lc = lamps.C;
+  const sky = createSky(W), lamps = createLamps(W), S = createSparks(W, common), R = createRibbons(W, common), weather = createWeather(W, sky, common), glider = createGlider(W, common, S), soft = createSoft(W, sky, common), screen = createScreen(W, common, soft.own.cloud), craft = createCraft(W, common, soft.own.cloud), U = screen.u; common.lp = lamps.P; common.lc = lamps.C;
   soft.own.wind = weather.own.wind; soft.own.res = U.res; soft.own.depthMap = U.depthMap; soft.own.nearFar = U.nearFar;
   const seams = ['handL', 'handR', 'footL', 'footR', 'shoulderL', 'shoulderR'].map((n, i) => ({ n, t: createTrail(26), w: i > 3 ? .010 : .016, p: [0, 0, 0] })), tips = [0, 1, 2, 3].map(() => ({ t: createTrail(26), p: [0, 0, 0] })), limbs = new Map();
   const a0 = [0, 0, 0], a1 = [0, 0, 0], a2 = [0, 0, 0], prev = [0, 0, 0], drains = [], lines = [], jobs = []; for (let i = 0; i < 8; i++) { drains.push({ l: null, at: -9, k: 0, was: 1, seed: i*1.7 }); lines.push({ on: false, a: [0, 0, 0], b: [0, 0, 0], c: AMBER, w: .012 }); }
@@ -42,7 +52,7 @@ function build(W) {
   const floorOf = p => sky.floor(p[0], p[1]+.2, p[2]);
 
   let rainSet = null;
-  const F = { S, R, weather, soft, screen, glider, sky, lamps, lowHealth: true, get rain() { return weather.own.rain; }, set rain(v) { rainSet = v; }, get wet() { return wet; }, get sense() { return sense; }, get gliderOpen() { return glider.open; }, splash,
+  const F = { S, R, weather, soft, craft, screen, glider, sky, lamps, lowHealth: true, get rain() { return weather.own.rain; }, set rain(v) { rainSet = v; }, get wet() { return wet; }, get sense() { return sense; }, get gliderOpen() { return glider.open; }, splash,
     bend: (p, r, life = .4, amt = .03) => screen.bend(p[0], p[1], p[2], r, life, amt), wave: (p, reach, speed, c, opt) => screen.wave(p, reach, speed, c[0], c[1], c[2], opt),
     line(a, b, c = AMBER, w = .012) { const l = lines.find(q => !q.on); if (!l) return; l.on = true; for (let i = 0; i < 3; i++) { l.a[i] = a[i]; l.b[i] = b[i]; } l.c = c; l.w = w; },
     spark(kind, p, d = [0, 1, 0], team = 'hero') {
@@ -90,9 +100,33 @@ function build(W) {
   on('hurt', e => { hurt = Math.min(1, hurt+.35+(e.damage ?? 10)/40); }); on('beat', () => { beatAt = now; }); on('respawn', () => { hurt = 0; wet = 0; F.wave(H().p, 26, 22, [1, .5, .15], { width: 1.3, shape: 1 }); });
   on('spotted', e => { const a = e.actor; if (!a) return; anchor(a, 'head', a0); S.face(KIND.star, a0[0], a0[1]+.05, a0[2], .25, .8, .30, CYAN[0]*3, CYAN[1]*3, CYAN[2]*3); });
 
+  // ---- for machines and tools
+  const none = {}, WARM = [1, .86, .62], paths = new Map(), floods = Array.from({ length: 4 }, () => ({ on: false, p: [0, 0, 0], d: [0, 0, 1], reach: 1, half: .2, c: WARM, k: 0 }));
+  // two lights that stay on while something burns, so a long boost is not a hundred flashes
+  const lamp = () => ({ p: [0, 0, 0], color: [1, .5, .15], r: 7, power: 0, age: 2e9, life: 1e9, want: 0, in: false }), burn = lamp(), grind = lamp();
+  const light = (l, p, c, power, r) => { if (power <= l.want) return; l.want = power; l.r = r; for (let i = 0; i < 3; i++) { l.p[i] = p[i]; l.color[i] = c[i]; } };
+  const settle = l => { const L = W.light.flashes; if (l.want > .05) { l.power = l.want; if (!l.in || !L.includes(l)) { l.age = 0; l.in = true; L.unshift(l); } l.age = 0; } else if (l.in) { l.age = 2e9; l.in = false; } l.want = 0; };
+  F.trail = (id, p, o = none) => { let q = paths.get(id); if (!q) { if (paths.size > 15) return; paths.set(id, q = { t: createTrail(44), at: -1, p: [0, 0, 0], w: .03, k: 1, life: .5, reach: 8, c: AMBER }); } q.at = W.frame; for (let i = 0; i < 3; i++) q.p[i] = p[i]; q.w = o.w ?? .03; q.k = o.k ?? 1; q.life = o.life ?? .5; q.reach = o.reach ?? 8; q.c = o.color ?? AMBER; };
+  F.jet = (p, d, k = 1, o = none) => { const len = o.len ?? 1.4, c = o.color ?? AMBER; craft.jet(p, d, k*(still() ? .7 : 1), len, o.r ?? .1, JETC(c), o.wide ?? 1); light(burn, p, c, 5*k*Math.min(1.4, len), 6); };
+  const jc = [0, 0, 0], JETC = c => { for (let i = 0; i < 3; i++) jc[i] = c[i]*2.6; return jc; };
+  F.disc = (p, n, r = .11, spin = 0, k = 1, o = none) => craft.disc(p, n, r, spin, k, JETC(o.color ?? GOLD));
+  F.beam = (p, d, reach, half, k = 1, o = none) => { for (const b of floods) if (!b.on) { b.on = true; for (let i = 0; i < 3; i++) { b.p[i] = p[i]; b.d[i] = d[i]; } b.reach = reach; b.half = half; b.k = k; b.c = o.color ?? WARM; return; } };
+  const often = (rate, dt) => { const n = rate*dt, i = Math.floor(n); return i+(Math.random() < n-i ? 1 : 0); }, sv = [0, 0, 0], sp0 = [0, 0, 0];
+  F.scrape = (p, n, v, k = 1, id = 'scrape') => { const dt = W.dt || 0, s = Math.hypot(v[0], v[1], v[2]); if (!dt || s < .5 || !(k > .02)) return; const f = floorOf(p), q = Math.min(1, s/30);
+    // sparks are torn off the wall and thrown back along the way it came, in a narrow fan
+    for (let i = 0; i < 3; i++) { sv[i] = v[i]/s*.55+n[i]*.38; sp0[i] = p[i]+n[i]*.02; } S.style(S.STREAK, 6, 2.9, .75, .0048, 1.5, 10, .034); cone(often(150*k*(.35+.65*q), dt), sp0, sv, .34, s*.25+2, s*.6+5, .18, .65, f); S.style(S.CHIP, 3.2, 1.3, .3, .012, 1.8, 10, 0); cone(often(22*k, dt), sp0, sv, .5, 2, 7, .3, .7, f);
+    if (Math.random() < dt*26*k) S.face(KIND.star, sp0[0], sp0[1], sp0[2], .10, .34+.2*q, .09, 4.4, 2.7, 1.1); F.trail(id, sp0, HOT); light(grind, sp0, AMBER, (3+3*Math.random())*k, 5); };
+  const HOT = { w: .017, life: .85, reach: 11, color: [1.5, .42, .045] };
+  let ringAt = 0; F.downwash = (p, k = 1) => { const dt = W.dt || 0, f = floorOf(p), up = p[1]-f, e = k*clamp(1-up/6); if (!dt || up < -.3 || e < .03) return; sv[0] = p[0]; sv[1] = f; sv[2] = p[2]; S.style(S.DROP, .62, .72, .78, .008, 1.5, 9, .032, 1); crown(often(120*e, dt), sv, .55+up*.10, 3.2, 7.5*(.5+.5*e), .3, 1.9*e, .25, .6, f); if ((ringAt -= dt) < 0) { ringAt = .15; S.ground(KIND.ring, p[0], f, p[2], .5, 2.6+1.4*e, .010, .55, .42*e, .52*e, .58*e); } };
+  F.arrive = (p, d = [0, -1, 0], r = 2.4) => { const k = still() ? .55 : 1, back = [-d[0], -d[1], -d[2]], hz = [1.0, .60, .27];
+    S.face(KIND.glow, p[0], p[1], p[2], r*1.2, r*3.4, .85, .75*k, .36*k, .10*k); craft.shaft(p, d, r*7, r*.62, hz, .30*k, 1.15); craft.shaft(p, back, r*3.5, r*1.1, hz, .22*k, 1.0); craft.ring(p, d, r*2.3, hz, .85*k, 1.7); craft.ring([p[0]+back[0]*r*.7, p[1]+back[1]*r*.7, p[2]+back[2]*r*.7], d, r*3.3, [.36, .50, .60], .55*k, 2.2, .10);
+    S.style(S.DROP, .75, .72, .66, .010, 1.1, 8, .045, 1); cone(60, p, d, .72, 5, 15, .5, 1.1); screen.bend(p[0], p[1], p[2], r*1.5, .5, .028); flash(p, [1, .62, .28], 14*k, 14, .5); };
+  const lark = dt => { for (const [id, q] of paths) { const on = q.at === W.frame; q.t.push(q.p[0], q.p[1], q.p[2], now, on ? q.k : 0); if (on) q.t.draw(R, now, q.life, q.w, q.c[0]*3.2, q.c[1]*3.2, q.c[2]*3.2, 0, q.p[0], q.p[1], q.p[2], q.k, q.reach); else q.t.draw(R, now, q.life, q.w, q.c[0]*3.2, q.c[1]*3.2, q.c[2]*3.2, 0, null, 0, 0, 0, q.reach); if (!on && !q.t.live) paths.delete(id); }
+    settle(burn); settle(grind); craft.update(dt); };
+
   // ---- lines rebuilt every frame
   const trails = dt => {
-    const h = H(), sp = Math.hypot(h.v[0], h.v[1], h.v[2]), dash = now-dashAt < .30 ? 1 : 0, up = now-launchAt < .5 ? .8 : 0, k = Math.max(smooth(9, 26, sp), dash*dim, up)*(h.hidden || W.state === 'title' ? 0 : 1), life = still() ? .16 : .30, long = clamp(sp*.075, .7, 2.3)*(still() ? .6 : 1)*(dash || up ? 1.6 : 1), open = glider.open;
+    const h = H(), sp = Math.hypot(h.v[0], h.v[1], h.v[2]), dash = now-dashAt < .30 ? 1 : 0, up = now-launchAt < .5 ? .8 : 0, k = Math.max(smooth(9, 26, sp), dash*dim, up)*(h.hidden || W.state === 'title' ? 0 : 1-clamp((h.faded ?? 0)*1.6)), life = still() ? .16 : .30, long = clamp(sp*.075, .7, 2.3)*(still() ? .6 : 1)*(dash || up ? 1.6 : 1), open = glider.open;
     for (const s of seams) { anchor(h, s.n, s.p); s.t.push(s.p[0], s.p[1], s.p[2], now, k); s.t.draw(R, now, life, s.w*(1+.5*dash), AMBER[0]*3.2, AMBER[1]*3.2, AMBER[2]*3.2, 0, s.p[0], s.p[1], s.p[2], k, long); }
     const o = glider.own; for (let i = 0; i < 4; i++) { const t = tips[i], q = (i < 2 ? 2 : 1)*3, side = i&1 ? -1 : 1, x = side*o.rb[q], y = o.rb[q+1], z = o.rb[q+2], on = open > .5 ? smooth(7, 24, sp) : 0; for (let j = 0; j < 3; j++) t.p[j] = o.C[j]+o.X[j]*x+o.Y[j]*y+o.Z[j]*z; t.t.push(t.p[0], t.p[1], t.p[2], now, on); t.t.draw(R, now, life*1.3, i < 2 ? .018 : .010, 2.4, 1.1, .27, 0, t.p[0], t.p[1], t.p[2], on, long*(i < 2 ? 1.35 : .8)); }
     // limbs of anyone mid-attack leave a short arc
@@ -101,11 +135,11 @@ function build(W) {
   };
   // The light along the hero's six ribs. The strips on the model are millimetres wide and break into dashes at a distance, so an
   // unbroken line is laid over each. Lengths are the ribs of tools/hero_cast.py, folded; the body says how far each has grown.
-  const RIBS = [['finL1', .47], ['finL2', .50], ['finL3', .47], ['finR1', .47], ['finR2', .50], ['finR3', .47]], ab = [0, 0, 0], ribs = () => { const h = H(), b = h.body; if (!b || h.hidden || W.state === 'title') return; const lit = (h.seams ?? 1)*(1+glider.own.flare*.6); facing(h, 'chest', 0, 0, -1, ab);
+  const RIBS = [['finL1', .47], ['finL2', .50], ['finL3', .47], ['finR1', .47], ['finR2', .50], ['finR3', .47]], ab = [0, 0, 0], ribs = () => { const h = H(), b = h.body; if (!b || h.hidden || W.state === 'title') return; const lit = (h.seams ?? 1)*(1+glider.own.flare*.6)*(1-clamp((h.faded ?? 0)*1.6)); if (lit < .01) return; facing(h, 'chest', 0, 0, -1, ab);
     for (const r of RIBS) { const i = b.index[r[0]], d = b.stretch?.[i]; if (!d || !facing(h, r[0], d[0], d[1], d[2], a1)) continue; anchor(h, r[0], a0); const k = b.cur.k[i], l0 = .05*k, l1 = (r[1]-.03)*k; R.cut(); for (let j = 0; j < 3; j++) { const l = l0+(l1-l0)*j/2; R.point(a0[0]+a1[0]*l+ab[0]*.009, a0[1]+a1[1]*l+ab[1]*.009, a0[2]+a1[2]*l+ab[2]*.009, .0048-.0014*j, (2.9-.6*j)*lit, (1.02-.24*j)*lit, .15*lit, 2); } R.cut(); } };
   // light drawn out of a sign: three threads that wander, with beads of light running down them to the hero's hand
-  const threads = dt => { anchor(H(), 'handR', a1); for (const d of drains) { if (!d.l) continue; if (H().draining !== false && d.l.charge < d.was-1e-5) d.at = now; d.was = d.l.charge; const live = now-d.at < .12; d.k = damp(d.k, live ? 1 : 0, live ? 7 : 11, dt); if (!live && d.k < .02) { d.l = null; continue; } const l = d.l, c = l.color, dx = a1[0]-l.p[0], dy = a1[1]-l.p[1], dz = a1[2]-l.p[2], len = Math.hypot(dx, dy, dz) || 1, sx = -dz/len, sz = dx/len;
-      for (let j = 0; j < 3; j++) { const ph = d.seed*3+j*2.1; R.cut(); for (let i = 0; i <= 15; i++) { const s = i/15, e = Math.sin(s*Math.PI), sw = e*(.20+.05*len*.3)*Math.sin(s*7-now*3.1+ph)*(1+.4*j), up = e*(.28*Math.sin(s*5+now*2.3+ph*1.7)+len*.045*(j-.6)), run = (s*2.4-now*2.6+j*.37)%1, b = Math.pow(run < 0 ? run+1 : run, 6), k = d.k*(.55+3.4*b)*(.6+.4*e), y0 = (j-1)*.7*(1-s); R.point(l.p[0]+dx*s+sx*sw, l.p[1]+dy*s+up+y0, l.p[2]+dz*s+sz*sw, .011+.016*b, (c[0]*(1-s)+AMBER[0]*s)*k*2, (c[1]*(1-s)+AMBER[1]*s)*k*2, (c[2]*(1-s)+AMBER[2]*s)*k*2); } R.cut(); }
+  const threads = dt => { anchor(H(), 'handR', a1); let near = null, nq = 1e9, many = 0; for (const d of drains) if (d.l) { many++; const q = (d.l.p[0]-a1[0])**2+(d.l.p[1]-a1[1])**2+(d.l.p[2]-a1[2])**2; if (q < nq) { nq = q; near = d; } } for (const d of drains) { if (!d.l) continue; if (H().draining !== false && d.l.charge < d.was-1e-5) d.at = now; d.was = d.l.charge; const live = now-d.at < .12; d.k = damp(d.k, live ? 1 : 0, live ? 7 : 11, dt); if (!live && d.k < .02) { d.l = null; continue; } const l = d.l, c = l.color, dx = a1[0]-l.p[0], dy = a1[1]-l.p[1], dz = a1[2]-l.p[2], len = Math.hypot(dx, dy, dz) || 1, sx = -dz/len, sz = dx/len;
+      for (let j = 0; j < (many < 3 || d === near ? 3 : 1); j++) { const ph = d.seed*3+j*2.1; R.cut(); for (let i = 0; i <= 15; i++) { const s = i/15, e = Math.sin(s*Math.PI), sw = e*(.20+.05*len*.3)*Math.sin(s*7-now*3.1+ph)*(1+.4*j), up = e*(.28*Math.sin(s*5+now*2.3+ph*1.7)+len*.045*(j-.6)), run = (s*2.4-now*2.6+j*.37)%1, b = Math.pow(run < 0 ? run+1 : run, 6), k = d.k*(.55+3.4*b)*(.6+.4*e), y0 = (j-1)*.7*(1-s); R.point(l.p[0]+dx*s+sx*sw, l.p[1]+dy*s+up+y0, l.p[2]+dz*s+sz*sw, .011+.016*b, (c[0]*(1-s)+AMBER[0]*s)*k*2, (c[1]*(1-s)+AMBER[1]*s)*k*2, (c[2]*(1-s)+AMBER[2]*s)*k*2); } R.cut(); }
       if (live && Math.random() < dt*40) { S.style(S.HOME, c[0]*3.4, c[1]*3.4, c[2]*3.4, .006, 1.5, 0, .04); S.emit(l.p[0]+rnd(-.4, .4), l.p[1]+rnd(-.9, .9), l.p[2]+rnd(-.4, .4), l.n[0]*2+rnd(-1, 1), rnd(-1, 1), l.n[2]*2+rnd(-1, 1), rnd(.45, .8)); } }
     for (const l of lines) { if (!l.on) continue; l.on = false; const dx = l.b[0]-l.a[0], dy = l.b[1]-l.a[1], dz = l.b[2]-l.a[2], n = 14; R.cut(); for (let i = 0; i <= n; i++) { const s = i/n, q = Math.sin(s*Math.PI)*Math.sin(s*31-now*60)*.010, b = 1.5+1.6*Math.pow((((s*2-now*4)%1)+1)%1, 5); R.point(l.a[0]+dx*s+q, l.a[1]+dy*s+q, l.a[2]+dz*s, l.w, l.c[0]*b*1.5, l.c[1]*b*1.5, l.c[2]*b*1.5); } R.cut(); } };
   // the Choir's shared nerve: a cord from each to the nearest other. A pulse runs down it on every beat, and anything one of
@@ -116,7 +150,7 @@ function build(W) {
       for (let k = 0; k <= 13; k++) { const s = k/13, e = Math.sin(s*Math.PI), g = Math.exp(-(((s-ph*1.25)*5.5)**2))*(1-lost), x = a0[0]+(a1[0]-a0[0])*s, y = a0[1]+(a1[1]-a0[1])*s-e*sag, z = a0[2]+(a1[2]-a0[2])*s; let f = 0; if (waves) for (const w of waves) { if (!w.on) continue; const r = Math.hypot(x-w.p[0], z-w.p[2])-w.t*speed; f = Math.max(f, Math.exp(-r*r*.7)); }
         const v = al*cut*(.24+.45*punch+2.4*g+3*f), hum = e*Math.sin(s*24-now*34)*.035*(punch+g+f*2); R.point(x+sx*hum, y+hum, z+sz*hum, .0065+.011*Math.max(g, f), CYAN[0]*v+f*.5*al, CYAN[1]*v, CYAN[2]*v); } R.cut(); }
     for (const a of A) if (a.channel?.p && !a.dead && !a.hidden) { anchor(a, 'handR', a0); F.line(a0, a.channel.p, CYAN, .008); } };
-  const torches = () => { soft.clearBeams(); const T = W.ai?.torches; if (!T) return; const c = W.cam.p; for (const t of T) { const a = t.actor; if (!(t.on > .02) || a?.hidden || a?.dead) continue; const d = Math.hypot(t.p[0]-c[0], t.p[1]-c[1], t.p[2]-c[2]); if (d > 90) continue; const jit = t.on < .8 ? .55+.45*Math.sin(now*61+t.p[0])*Math.sin(now*37) : 1, k = t.on*jit*(t.kind === 'lamp' ? 4.4 : 2.8)*smooth(90, 60, d); soft.beam(t.p[0], t.p[1], t.p[2], t.range, t.d[0], t.d[1], t.d[2], t.angle, .62*k, .92*k, 1.0*k, t.p[0]); } };
+  const torches = () => { soft.clearBeams(); for (const b of floods) if (b.on) { b.on = false; const k = b.k*4.2; soft.beam(b.p[0], b.p[1], b.p[2], b.reach, b.d[0], b.d[1], b.d[2], b.half, b.c[0]*k, b.c[1]*k, b.c[2]*k, 3.7); } const T = W.ai?.torches; if (!T) return; const c = W.cam.p; for (const t of T) { const a = t.actor; if (!(t.on > .02) || a?.hidden || a?.dead) continue; const d = Math.hypot(t.p[0]-c[0], t.p[1]-c[1], t.p[2]-c[2]); if (d > 90) continue; const jit = t.on < .8 ? .55+.45*Math.sin(now*61+t.p[0])*Math.sin(now*37) : 1, k = t.on*jit*(t.kind === 'lamp' ? 4.4 : 2.8)*smooth(90, 60, d); soft.beam(t.p[0], t.p[1], t.p[2], t.range, t.d[0], t.d[1], t.d[2], t.angle, .62*k, .92*k, 1.0*k, t.p[0]); } };
   // where the wing sits: on the fins and the line of the back when there is a body, else along the direction of flight
   const FINS = ['1', '2', '3'].map(n => ['finL'+n, 'finR'+n]), fl = [0, 0, 0], fr = [0, 0, 0], ax = [0, 0, 0], ay = [0, 0, 0], az = [0, 0, 0];
   const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l; v[2] /= l; }, cross = (a, b, o) => { const x = a[1]*b[2]-a[2]*b[1], y = a[2]*b[0]-a[0]*b[2], z = a[0]*b[1]-a[1]*b[0]; o[0] = x; o[1] = y; o[2] = z; };
@@ -127,7 +161,7 @@ function build(W) {
     for (let i = 0; i < 3; i++) { o.X[i] = ax[i]; o.Y[i] = ay[i]; o.Z[i] = az[i]; } anchor(h, 'chest', a0); g.C[0] = a0[0]+s*.62; g.C[1] = a0[1]-.02; g.C[2] = a0[2]+c*.62; g.X[0] = c; g.X[1] = 0; g.X[2] = -s; g.Y[0] = 0; g.Y[1] = 1; g.Y[2] = 0; g.Z[0] = s; g.Z[1] = 0; g.Z[2] = c; };
 
   F.update = dt => {
-    const h = H(), c = W.cam; if (first) { first = false; prev[0] = c.p[0]; prev[1] = c.p[1]; prev[2] = c.p[2]; } if (!dt) return; now += dt; if (now > 1024) { now -= 1024; S.shift(1024); for (const s of [...seams, ...tips]) s.t.shift(1024); for (const L of limbs.values()) for (const q of L) q.t.shift(1024); dashAt -= 1024; beatAt -= 1024; launchAt -= 1024; for (const d of drains) d.at -= 1024; }
+    const h = H(), c = W.cam; if (first) { first = false; prev[0] = c.p[0]; prev[1] = c.p[1]; prev[2] = c.p[2]; } if (!dt) return; now += dt; if (now > 1024) { now -= 1024; S.shift(1024); for (const s of [...seams, ...tips]) s.t.shift(1024); for (const L of limbs.values()) for (const q of L) q.t.shift(1024); dashAt -= 1024; beatAt -= 1024; launchAt -= 1024; for (const d of drains) d.at -= 1024; for (const q of paths.values()) q.t.shift(1024); }
     S.now = common.T = now; const V = common.camV, jump = Math.hypot(c.p[0]-prev[0], c.p[1]-prev[1], c.p[2]-prev[2]) > 14; for (let i = 0; i < 3; i++) { const v = jump ? 0 : (c.p[i]-prev[i])/dt; V[i] = damp(V[i], v, 14, dt); prev[i] = c.p[i]; }
     lamps.update(dt); weather.own.rain = rainSet ?? clamp(.56+.20*Math.sin(now*.031+1)+.14*Math.sin(now*.083)); weather.update(); soft.update(); screen.update(dt); R.begin();
     if (h) { const sp = Math.hypot(h.v[0], h.v[1], h.v[2]), playing = W.state === 'play'; anchor(h, 'chest', a2); S.own.pull[0] = a2[0]+h.v[0]*.03; S.own.pull[1] = a2[1]+h.v[1]*.03; S.own.pull[2] = a2[2]+h.v[2]*.03;
@@ -139,15 +173,15 @@ function build(W) {
       // water on the lens after a dive or a face full of rain
       if (sp > 24 && h.v[1] < -9) dive = Math.min(1, dive+dt*1.1); else if (dive > .05) { wet = Math.min(.85, Math.max(wet, dive*.85)); dive = Math.max(0, dive-dt*2); } wet = Math.max(wet-dt*.17, c.dir[1] > .35 ? .10 : 0); U.wetness = playing ? wet*Math.min(1, weather.own.rain*1.7) : 0;
       const fast = still() || !playing ? 0 : smooth(33, 62, sp); U.speed = damp(U.speed, fast, 5, dt); const vp = c.vp, x = c.p[0]+h.v[0], y = c.p[1]+h.v[1], z = c.p[2]+h.v[2], w = vp[3]*x+vp[7]*y+vp[11]*z+vp[15]; if (w > 1) { U.aim[0] = clamp((vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w, -.6, .6); U.aim[1] = clamp((vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w, -.6, .6); }
-      const f = clamp((h.hp ?? 100)/(h.maxHp ?? 100)); low = damp(low, W.state === 'dead' ? 1 : playing || W.state === 'pause' ? smooth(.42, .06, f) : 0, 3, dt); const hb = now*(1.1+low*.5)%1; U.low = low; U.beat = Math.exp(-hb*9)+.6*Math.exp(-Math.abs(hb-.24)*16); hurt = Math.max(0, hurt-dt*2.6); U.hurt = hurt*(still() ? .5 : 1);
+      const f = clamp((h.hp ?? 100)/(h.maxHp ?? 100)); low = damp(low, W.state === 'dead' ? 1 : playing || W.state === 'pause' ? smooth(.42, .06, f) : 0, 3, dt); const hb = now*(1.1+low*.5)%1; U.low = low; U.beat = Math.exp(-hb*9)+.6*Math.exp(-Math.abs(hb-.24)*16); hurt = Math.max(0, hurt-dt*3.2); U.hurt = hurt*(still() ? .5 : 1);
       const s = playing && W.input.down('sense') ? 1 : 0; if (s && sense < .05) senseR = 0; sense = damp(sense, s, s ? 7 : 6, dt); if (sense < .003) sense = 0; senseR = Math.min(90, senseR+dt*46); U.sense = sense; U.pulse = senseR; U.heart[0] = a2[0]; U.heart[1] = a2[1]; U.heart[2] = a2[2];
       if (sense) for (let i = 0; i < 24; i++) { const l = lamps.slot[i], o = i*4; if (!l || l.kind === 'window') { U.mk[o+3] = 0; continue; } U.mk[o] = l.p[0]; U.mk[o+1] = l.p[1]; U.mk[o+2] = l.p[2]; U.mk[o+3] = Math.max(.02, l.charge)*lamps.gain[i]; U.mc[o] = .25+l.color[0]*.9; U.mc[o+1] = .25+l.color[1]*.9; U.mc[o+2] = .25+l.color[2]*.9; }
       const g = W.grade ??= {}; g.saturation = 1.08*(1-.45*low)*(1-.35*sense); g.vignette = .42+.20*low+.16*sense; }
-    cords(); torches(); weather.torches(soft.list, soft.beams); };
+    lark(dt); cords(); torches(); weather.torches(soft.list, soft.beams); };
 
   const blend = () => { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE); gl.depthMask(false); };
   F.draw = (vp, right, up) => { const c = W.cam, L = W.light, C = common; C.vp = vp; for (let i = 0; i < 3; i++) { C.eye[i] = c.p[i]; C.camR[i] = right[i]; C.camU[i] = up[i]; C.amb[i] = (L.skyCol?.[i] ?? .05)*1.3+(L.moonCol?.[i] ?? .2)*.10; } const l = Math.hypot(...c.dir) || 1; for (let i = 0; i < 3; i++) C.camF[i] = c.dir[i]/l; C.fogDen = L.fogDen ?? .004; C.pix = 2*Math.tan(c.fov/2)/G.canvas.height;
-    blend(); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); R.draw(); glider.draw(); weather.draw(); S.draw(); gl.disable(gl.BLEND); gl.depthMask(true); };
-  F.after = c => { screen.begin(c); soft.own.inv = U.inv; blend(); gl.disable(gl.DEPTH_TEST); soft.draw(screen.target, W.post.scene.w, W.post.scene.h); screen.field(); screen.ghosts(); screen.bent(); screen.front(); gl.disable(gl.BLEND); gl.depthMask(true); };
+    blend(); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); R.draw(); glider.draw(); craft.draw(); weather.draw(); S.draw(); gl.disable(gl.BLEND); gl.depthMask(true); };
+  F.after = c => { screen.begin(c); soft.own.inv = U.inv; blend(); gl.disable(gl.DEPTH_TEST); soft.draw(screen.target, W.post.scene.w, W.post.scene.h); U.veil = smooth(0, 1, H()?.faded ?? 0); U.rain = weather.own.rain; if (U.veil) screen.veiled(H()); screen.field(); screen.ghosts(); screen.bent(); screen.front(); gl.disable(gl.BLEND); gl.depthMask(true); };
   return F;
 }

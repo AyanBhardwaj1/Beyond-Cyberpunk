@@ -1,5 +1,5 @@
 // 6. Knocking. Under the quays the arcades fill twice a night. Three people went down there to be out of the light, and one of them wrote the report.
-const Y = -3.9, HOLES = [[-16, Y, -186], [-16, Y, -150], [-16, Y, -124], [16, Y, -190], [16, Y, -126]], BRANDT = [16, Y, -156], STAIRS = { '-1': [-17.1, 0, -191.5], 1: [17.4, 0, -141.5] }, TOP = [20, 0, -178], SECS = 270;
+const Y = -3.9, HOLES = [[-16, Y, -186], [-16, Y, -150], [-16, Y, -124], [16, Y, -190], [16, Y, -126]], BRANDT = [16, Y, -156], STAIRS = { '-1': [-17.1, 0, -191.5], 1: [17.6, 0, -132.6] }, TOP = [20, 0, -178], SECS = 270;
 const rise = (M, secs) => { let t = secs, told = 0; M.guard(dt => { t -= dt; if (told < 1 && t < secs*.55) { told = 1; M.say("Teo: First gate's open. If your boots are wet, that's why."); } else if (told < 2 && t < 40) { told = 2; M.say('Teo: Forty seconds. Reid. Forty.'); } if (t <= 0) M.fail('The gates opened.'); }); return () => t; };
 // where to go for somebody down there: the stairs on their side first, and once he is below, to them
 const way = (M, a) => M.H.p[1] < -2 && Math.sign(M.H.p[0]) === Math.sign(a.p[0]) ? a.p : STAIRS[Math.sign(a.p[0])];

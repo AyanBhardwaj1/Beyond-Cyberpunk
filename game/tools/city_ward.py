@@ -518,7 +518,7 @@ def build():
         if roof == 'crown' or y < 8: continue
         for q in outward(f)[:2 if style in ('slab', 'glass') else 1]:
             hh = sum(n for _, n in tiers)*FH+GH-FH; ins = tiers[-1][0]; fw, fd = (hw-ins, hd-ins) if q % 2 == 0 else (hd-ins, hw-ins); g = f.sub(0, 0, 0, q*PI/2); top, z = (hh-.17, fd+.50) if roof == 'tiles' else (hh-.45, fd+.28); e = g.at(0, 0, fd+5); col = hue(e[0], e[2])
-            if top < 6 or not clear(g, -fw+.3, fw-.3, top-.35, top-.07, z+.16, z+1.2) or not far2(eaves, g.at(0, 0, fd), 9): continue
+            if top < 6 or not clear(g, -fw+.3, fw-.3, top-.35, top-.07, z+.16, z+1.2) or not far2(eaves, g.at(0, 0, fd), 13) or d.random() < .22: continue
             l = w.lamp(g.at(0, top-.5, fd+.85), col, 11+min(6, fw*.5), 13+fw*1.6, 'sign', bl, (0, -1, 0), (fw*.8, .05, .05)); l['yaw'] = g.a; w.prop('strip', g.sub(0, top, z), bl, (fw*2-.5, 1, 1), dim(col, .66), l, seed()); eaves.append(g.at(0, 0, fd)); note('eave strip')
             if style in ('slab', 'glass', 'mid') and len(tiers) > 1 and tiers[1][1] > 3 and d.random() < .62:
                 i1 = tiers[1][0]; a1, b1 = (hw-i1, hd-i1) if q % 2 == 0 else (hd-i1, hw-i1); y0 = tiers[0][1]*FH+GH-FH+1.0; h1 = min(46, tiers[1][1]*FH-1.8); sx = 1 if d.random() < .5 else -1
@@ -537,7 +537,7 @@ def build():
         if h > 9 and d.random() < .26: x = (1 if d.random() < .5 else -1)*(fw/2-.78); hh = min(h-.6, 30); clear(g, x-.3, x+.3, 4.7, hh, .10, .3) and (w.prop('riser', g.sub(x, 4.4, .02), bl, (1, hh-4.4, 1), seed=seed()), note('riser'))
         if q.get('open', 0) < 6 or fw < 5: continue
         at = g.at(0, 0, 3); col = hue(at[0], at[2])
-        if d.random() < .42 and far2(ticks, at, 17):                               # running text over the shutters
+        if d.random() < .42 and far2(ticks, at, 25):                               # running text over the shutters
             for x in (0, fw*.22, -fw*.22):
                 W2 = min(3.9, fw-1.4); y0 = 3.86
                 if clear(g, x-W2/2, x+W2/2, y0, y0+W2/8, .10, .5): l = w.lamp(g.at(x, y0+.2, .75), col, 8, 7, 'sign', bl, g.dir(0, 1), (W2*.4, .1, .05)); w.obox(g, x-W2/2, y0, 0, x+W2/2, y0+W2/8, .14, 'sign', bl, None); w.prop('ticker', g.sub(x, y0, 0), bl, (W2, W2/8, .14), dim(col, .9), l, seed(), art=d.randrange(24)); ticks.append(at); note('ticker'); break
@@ -560,7 +560,7 @@ def build():
             for sx, sz in k:
                 g = f.sub(sx*(a-1.5), y, sz*(b-1.5), d.random()*6.28)
                 if w.free(*g.at(0, .05, 0), .7, 8): e = g.at(0, 0, 0); w.obox(g, -.30, 0, -.30, .30, 4.2, .30, 'post', bl, None); w.obox(g, -.17, 4.2, -.17, .17, 8.5, .17, 'post', bl, None); l = w.lamp(g.at(0, 2, .9), hue(e[0], e[2]), 8, 7, 'sign', bl, g.dir(0, 1), (.05, 1.4, .05)); w.prop('datamast', g, bl, tint=dim(l['color'], .7), lamp=l, seed=seed()); w.perches.append((g.at(0, 8.5, 0), bl)); masts.append(e); note('data mast'); break
-        if 7 < y < 70 and far2(pads, f.at(0, 0, 0), 17):
+        if 7 < y < 70 and far2(pads, f.at(0, 0, 0), 24):
             for sx, sz in k:
                 g = f.sub(sx*(a+.75), y+.74, sz*(b-1.4), sx*PI/2)
                 if clear(g, -.6, .6, .08, .9, -.5, .6):

@@ -1,6 +1,6 @@
 // Smooth lines of light: motion trails, threads and cords. One buffer of points and one draw call for all of them.
 import { COMMON } from './glsl.js';
-const CAP = 1800, SUB = 5;
+const CAP = 2400, SUB = 5;
 const VS = `layout(location=0) in vec4 p0;layout(location=1) in vec4 c0;layout(location=2) in vec4 p1;layout(location=3) in vec4 c1;layout(location=4) in vec4 p2;layout(location=5) in vec4 c2;layout(location=6) in vec4 p3;${COMMON}out float x;out vec4 c;
 void main(){gl_Position=vec4(2.,2.,2.,1.);if(p1.w<0.||p2.w<0.)return;vec3 a=p0.w<0.?p1.xyz*2.-p2.xyz:p0.xyz,d=p3.w<0.?p2.xyz*2.-p1.xyz:p3.xyz;float s=float(gl_VertexID>>1)/${SUB}.;x=float((gl_VertexID&1)*2-1);
 vec3 A=2.*p1.xyz,B=p2.xyz-a,C=2.*a-5.*p1.xyz+4.*p2.xyz-d,D=-a+3.*p1.xyz-3.*p2.xyz+d,p=.5*(A+s*(B+s*(C+s*D))),t=B+s*(2.*C+s*3.*D),v=p-eye;float dist=length(v);vec3 n=cross(t,v);float l=length(n),turn=l/max(length(t)*dist,1e-5);n/=max(l,1e-6);

@@ -18,4 +18,5 @@ import { pulse } from './missions/pulse.js';
 import { water } from './missions/water.js';
 import { home } from './missions/home.js';
 export const MISSIONS = [first, court, runner, beat, pulse, water, home];
-export const TOOLS = { lure: 'first', snare: 'court', kite: 'beat', overdrive: 'pulse', prism: 'water' };
+// skiff (the Lark), heel, fade and shards belong to src/skiff and its neighbours; has(id) answers for them in the same way
+export const TOOLS = { skiff: 'court', heel: 'runner', fade: 'water', shards: 'home', lure: 'first', snare: 'court', kite: 'beat', overdrive: 'pulse', prism: 'water' };

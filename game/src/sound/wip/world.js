@@ -7,7 +7,7 @@ export function createWorld(W, M, K) {
   // ---- rain, in four places: over there, right here, on the roof above, on the shell of the helmet
   const farF = M.filt('lowpass', 7000, .5), farK = M.knob(farF.frequency), rain = { far: layer('rainFar', farF), near: layer('rainNear'), roof: layer('rainRoof'), shell: layer('rainShell') };
   // ---- wind: one body of moving air, a thin whistle on top of it, and the fins singing in the key of the music
-  const wf = M.filt('bandpass', 300, .55), wk = M.knob(wf.frequency), wind = layer('air', wf), hf = M.filt('bandpass', 1400, 9), hk = M.knob(hf.frequency), whistle = layer('air', hf), low = layer('air', M.filt('lowpass', 150, .7));
+  const wf = M.filt('bandpass', 300, .55), wk = M.knob(wf.frequency), wind = layer('air', wf), hf = M.filt('bandpass', 1400, 9), hk = M.knob(hf.frequency), whistle = layer('air', hf), low = layer('air', M.filt('lowpass', 150, .7)), howl = layer('air', M.filt('bandpass', 196, 26)), howl2 = layer('air', M.filt('bandpass', 311, 30));
   const finBus = M.gain(0), finK = M.knob(finBus.gain, 0), trem = M.gain(1), tremO = M.keep(ctx.createOscillator()), tremD = M.gain(.4), tremK = M.knob(tremO.frequency, 9), finPan = M.keep(ctx.createStereoPanner()), finPK = M.knob(finPan.pan, 0); tremO.type = 'triangle'; tremO.connect(tremD); tremD.connect(trem.gain); tremO.start(); M.chain(trem, finBus, finPan, bus.world);
   const finAir = M.loop('air', null, 1.07), fins = [0, 1, 2].map(i => { const a = M.filt('bandpass', 300, 38), g = M.gain(0); finAir.connect(a); a.connect(g); g.connect(trem); return { f: M.knob(a.frequency), g: M.knob(g.gain, 0) }; }), finWet = M.gain(.3); finPan.connect(finWet); finWet.connect(bus.wet);
   // ---- the city itself
@@ -37,7 +37,7 @@ export function createWorld(W, M, K) {
     const w = clamp(hi*.30*Z.gust*(1-cov*.7)+Math.pow(sp/42, 1.55), 0, 1.3); wind.to(on*w*2.0, .09); wk.to(230+hi*160+sp*24+Z.gust*90, .1); low.to(on*(.10+hi*.35*Z.gust+Math.pow(sp/48, 2)*.8), .12); whistle.to(on*smooth(26, 62, sp)*.42*(.6+.4*Z.gust), .1); hk.to(850+sp*24+Z.gust*140, .14);
     // six fins, one chord: root, fifth and ninth of the moment, the upper ones waking as he dives
     const gl = H?.gliding || H?.state === 'glide' ? 1 : 0, dive = clamp(-(H?.v?.[1] ?? 0)/26), k = gl*smooth(9, 30, sp); finK.to(on*k*(.78+.14*dive)*13, gl ? .16 : .05); tremK.to(6+sp*.42, .1); finPK.to(clamp((W.cam.roll ?? 0)*1.2, -.6, .6), .15); if (gl || was) [K.near(50), K.near(57), K.near(65)].forEach((m, i) => { fins[i].f.to(K.hz(m), .25); fins[i].g.to([.9-.35*dive, .5+.25*dive, .12+.55*dive][i], .2); }); was = gl;
-    traffic.to(on*(.30+.34*Z.roof+.1*hi)*(1-.45*cov)*(1-.35*Z.dark), .3); trafK.to(700+700*Z.roof-350*cov, .3); { const q = waterD < 40 ? M.spot(waterAt, 4) : null; water.to(q ? on*.95*q[1]*(1-smooth(22, 38, waterD)) : 0, .25); if (q) waterPK.to(q[0]*.7, .2); }
+    { const top = smooth(55, 150, E.p[1]); howl.to(on*top*(1.6+2.6*Z.gust)*(1-cov), .5); howl2.to(on*top*(.5+2.4*Z.gust*Z.gust)*(1-cov), .7); traffic.to(on*(.30+.34*Z.roof+.1*hi)*(1-.45*cov)*(1-.35*Z.dark)*(1-.72*top), .3); } trafK.to(700+700*Z.roof-350*cov, .3); { const q = waterD < 40 ? M.spot(waterAt, 4) : null; water.to(q ? on*.95*q[1]*(1-smooth(22, 38, waterD)) : 0, .25); if (q) waterPK.to(q[0]*.7, .2); }
     // now and then: a tram two streets over, a cracked bell, a barge
     if (on > .5 && G.fight < .1 && W.state === 'play' && (nextFar -= step) < 0) { nextFar = 24+r()*38; far(r()); }
   };

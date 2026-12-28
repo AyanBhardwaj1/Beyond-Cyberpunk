@@ -8,9 +8,10 @@ import { createSkin } from './skin.js';
 import { createGlow } from './glow.js';
 import { createWarden } from './warden.js';
 import { createMule } from './mule.js';
+import { createNeedle } from './needle.js';
 import { createRoam } from './roam.js';
 import { MOVES } from './tune.js';
-const MAKE = { warden: createWarden, mule: createMule };
+const MAKE = { warden: createWarden, mule: createMule, needle: createNeedle };
 export async function createFoes(W, load) {
   const skin = await createSkin(W, load), glow = createGlow(W), list = [], X = { W, skin, glow, list, rand: rng(9071), quiet: 0, turn: { who: null, until: 0 }, usedAt: -9, used: () => W.time-X.usedAt < .28 && !!(X.usedAt = -9) }; for (const k in MAKE) if (skin.info[k]) await skin.get(k);
   // boxes that move with a machine and can be stood on. The world never forgets a box, so they are lent out and taken back

@@ -2,8 +2,8 @@
 import { Solid } from '../engine/solid.js';
 import { createDraw } from './draw.js';
 const T = { f4: Float32Array, u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i2: Int16Array, u4: Uint32Array };
-export async function createCity(W, load) {
-  const H = await load.json('./assets/city/ward.json'), bin = await load.bytes('./assets/city/ward.bin', H.bytes), A = {};
+export async function createCity(W, load, dir = './assets/city/') {
+  const H = await load.json(dir+'ward.json'), bin = await load.bytes(dir+'ward.bin', H.bytes), A = {};
   for (const k in H.arrays) { const [o, n, t, w] = H.arrays[k]; A[k] = new T[t](bin, o, n); A[k].width = w; }
   const solid = new Solid(), S = A.solid, K = A.solidKind, block = b => b === 255 ? -1 : b;
   for (let i = 0, n = S.length/7; i < n; i++) { const o = i*7; solid.add({ c: [S[o], S[o+1], S[o+2]], h: [S[o+3], S[o+4], S[o+5]], yaw: S[o+6], kind: H.kinds[K[i*2]], block: block(K[i*2+1]) }); }
@@ -27,6 +27,6 @@ export async function createCity(W, load) {
       for (let i = 0; i < lamps.length; i++) { const l = lamps[i]; if (l.charge < 1) l.charge = Math.min(1, l.charge+dt*.016); if (l.power !== l.charge) { l.power = Math.abs(l.charge-l.power) < .004 ? l.charge : l.power+(l.charge-l.power)*Math.min(1, dt*7); const v = Math.round(l.power*255); if (v !== C.lampPower[i]) { C.lampPower[i] = v; ch = true; } } }
       if (ch || C.dirty) { C.dirty = true; for (const b of blocks) { let s = 0; for (const l of b.lamps) s += l.power*l.gain; b.power = b.lamps.length ? s/b.total : 1; } }
     } };
-  const D = await createDraw(W, load, C); C.draw = D.draw; C.prepare = D.prepare; C.after = D.after; C.drawDepth = D.drawDepth; C.stats = D.stats; C.crate = D.crates;
+  const D = await createDraw(W, load, C, dir); C.draw = D.draw; C.prepare = D.prepare; C.after = D.after; C.drawDepth = D.drawDepth; C.stats = D.stats; C.crate = D.crates;
   return C;
 }

@@ -3,6 +3,7 @@
 // Key poses are flat arrays of numbers mixed on the fly; hands and feet can be placed (IK) or swung (FK), and mixing goes smoothly between the two.
 import { clamp } from '../engine/math.js';
 import { CLIPS, READY } from './clips.js';
+import { FIGURES } from './moves.js';
 const D = Math.PI/180;
 // layout: hips xyz, hips spine chest head rotations, then hands (weight, xyz, swing out twist bend, wrist xyz), feet (weight, xyz, pitch yaw, swing out twist bend), fins, whole-body spin
 const HIP = 0, ROT = 3, HAND = 15, HN = 11, FOOT = HAND+2*HN, FN = 10, FIN = FOOT+2*FN, SPIN = FIN+1, N = SPIN+3;
@@ -34,7 +35,7 @@ const step = (J, i, h) => { S3[0] += J[i*3]-J[h*3]; S3[1] += J[i*3+1]-J[h*3+1]; 
 function shoulder(B, n, hx, hy, hz) { const J = B.J, I = B.index, c = I.chest, sp = I.spine, h = I.hips; S3[0] = S3[1] = S3[2] = 0; step(J, I['arm'+n], c); eul(V[ROT+6], V[ROT+7], V[ROT+8]); step(J, c, sp); eul(V[ROT+3], V[ROT+4], V[ROT+5]); step(J, sp, h); eul(V[ROT]+V[SPIN], V[ROT+1]+V[SPIN+1], V[ROT+2]+V[SPIN+2]); S3[0] += J[h*3]+hx; S3[1] += J[h*3+1]+hy; S3[2] += J[h*3+2]+hz; }
 // writes V on the body. In placed hands x is outwards from that shoulder (negative crosses the body), y up, z forward, in arm lengths; feet are in leg-scaled metres
 function apply(R, t, c) {
-  const d = R.dim, k = d.scale, cy = Math.cos(V[SPIN+1]), sy = Math.sin(V[SPIN+1]), hx = V[HIP]*k, hy = V[HIP+1]*k, hz = V[HIP+2]*k; R.hips(hx, hy, hz); const tr = c.tremble ?? 0, sx = tr ? Math.sin(t*61)*tr : 0;
+  const d = R.dim, k = d.scale, cy = Math.cos(V[SPIN+1]), sy = Math.sin(V[SPIN+1]), hx = V[HIP]*k, hy = V[HIP+1]*k+(c.lift ?? 0), hz = V[HIP+2]*k; R.hips(hx, hy, hz); const tr = c.tremble ?? 0, sx = tr ? Math.sin(t*61)*tr : 0;
   R.rot('hips', V[ROT]+V[SPIN], V[ROT+1]+V[SPIN+1], V[ROT+2]+V[SPIN+2]); R.rot('spine', V[ROT+3], V[ROT+4], V[ROT+5]); R.rot('chest', V[ROT+6]+sx, V[ROT+7]+sx*.6, V[ROT+8]); R.rot('neck', V[ROT+9]*.4, V[ROT+10]*.45, V[ROT+11]*.4); R.rot('head', V[ROT+9]*.6, V[ROT+10]*.55, V[ROT+11]*.6);
   for (let s = 0; s < 2; s++) { const n = s ? 'R' : 'L', m = s ? -1 : 1, i = HAND+s*HN; R.arm(n, V[i+4], V[i+5], V[i+6], V[i+7]); R.rot('hand'+n, V[i+8], V[i+9], V[i+10]);
     if (V[i] > .002) { shoulder(R.body, n, hx, hy, hz); P3[0] = m*V[i+1]*d.arm; P3[1] = V[i+2]*d.arm; P3[2] = V[i+3]*d.arm; turn(cy, sy); P3[0] += S3[0]; P3[1] += S3[1]; P3[2] += S3[2]; R.hand(n, P3); R.ik('hand'+n, V[i]); }
@@ -50,15 +51,15 @@ export function phaseOf(act) {
 }
 
 export function createPoser(W, C) {
-  const ctx = { tremble: 0 };
+  const ctx = { tremble: 0, lift: 0 }, onFloor = (n, ph) => /^(lying|out|asleep)/.test(n) ? 1 : n.startsWith('rise') ? clamp(1-ph/.35) : 0;
   return {
     // remember how the body stands now, so the act can blend out of it
     start(a, act, secs) { const b = a.body; act.blendT = 0; act.blend = secs; if (!b) return; if (!a.poseFrom) a.poseFrom = b.keep(); else a.poseFrom.copy(b.cur); },
     drive(a, dt) {
       const b = a.body, act = a.act; if (act.still && act.posed) return; act.blendT = (act.blendT ?? 9)+dt; if (!b) return; const c = clipOf(act.clip); let ph = phaseOf(act); if (c.loop && act.react) ph = (act.t/c.loop)%1;
-      sample(c, ph); if (act.mirror) flip(); ctx.tremble = act.move?.swing && act.left > act.move.swing ? .010*clamp(act.t/act.wind) : c.shake; const p = b.pose(apply, W.time, ctx); act.posed = true;
+      sample(c, ph); if (act.mirror) flip(); ctx.tremble = act.move?.swing && act.left > act.move.swing ? .010*clamp(act.t/act.wind) : c.shake; ctx.lift = act.react ? (FIGURES[a.figure]?.thick ?? 0)*onFloor(act.clip, ph) : 0; const p = b.pose(apply, W.time, ctx); act.posed = true;
       if (act.blend > 0 && act.blendT < act.blend && a.poseFrom) { const k = act.blendT/act.blend; b.blend(a.poseFrom, p, k*k*(3-2*k)); }
     },
-    preview(b, name, ph, mirror) { sample(clipOf(name), ph); if (mirror) flip(); ctx.tremble = 0; return b.pose(apply, 0, ctx); },
+    preview(b, name, ph, mirror, figure) { sample(clipOf(name), ph); if (mirror) flip(); ctx.tremble = 0; ctx.lift = (FIGURES[figure]?.thick ?? 0)*onFloor(name, ph); return b.pose(apply, 0, ctx); },
   };
 }

@@ -38,7 +38,7 @@ class M:
         for i, p in enumerate(pts):
             d = pts[min(i+1, len(pts)-1)]-pts[max(i-1, 0)]; d /= np.linalg.norm(d); u = np.cross(d, (0, 1, 0) if abs(d[1]) < .9 else (1, 0, 0)); u /= np.linalg.norm(u); w = np.cross(d, u); rings.append([(p+(u*math.cos(k/n*2*math.pi)+w*math.sin(k/n*2*math.pi))*r, u*math.cos(k/n*2*math.pi)+w*math.sin(k/n*2*math.pi)) for k in range(n)])
         for a, b in zip(rings, rings[1:]):
-            for k in range(n): q = (k+1) % n; s.quad(a[k][0], b[k][0], b[q][0], a[q][0], mat, col, tint, None, [a[k][1], b[k][1], b[q][1], a[q][1]])
+            for k in range(n): q = (k+1) % n; s.quad(a[q][0], b[q][0], b[k][0], a[k][0], mat, col, tint, None, [a[q][1], b[q][1], b[k][1], a[k][1]])
         return s
     def pane(s, x0, y0, x1, y1, z, kind=PANE, h=H): return s.rect(x0, y0, x1, y1, z, kind, uv=[((x)/W+.5, y/h) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
     def wall(s, holes, h=H, d=.26, mat=WALL, x0=-W/2, x1=W/2, reveal=None):
@@ -399,7 +399,7 @@ def m_dronepad(m):
 def m_drone(m):                                                                # asleep on its pad: a flat shell, four ducts and one eye
     I = T['metal']; m.cyl(0, .16, 0, .15, .24, .30, 8, I, STEEL, cap=''); m.cyl(0, .24, 0, .30, .33, .12, 8, I, BLACK)
     for a in (.785, 2.356, 3.927, 5.498): x, z = math.sin(a)*.44, math.cos(a)*.44; m.cyl(x, .20, z, .19, .28, .17, 8, I, BLACK, cap=''); m.cyl(x, .28, z, .13, .20, .15, 8, I, STEEL, cap=''); m.tube([(math.sin(a)*.2, .24, math.cos(a)*.2), (x, .24, z)], .025, 4, I, STEEL); m.tube([(x, .22, z), (math.sin(a)*.40, .085, math.cos(a)*.40)], .012, 3, I, STEEL)
-    m.rect(-.05, .20, .05, .25, .285, GLOW, (.9, .9, .9))
+    m.rect(-.06, .20, .06, .25, .315, GLOW, (.9, .9, .9))
 @prop
 def m_pump(m):                                                                 # keeps the old city from drowning a little more
     I = T['metal']; R = (.44, .20, .13); m.box(-.85, 0, -.5, .85, .22, .5, T['concrete'], (.7, .72, .72), 0, 'd'); m.cyl(-.38, .22, 0, .36, 1.25, .36, 10, I, (.24, .32, .33), cap=''); m.cyl(-.38, 1.25, 0, .36, 1.5, .14, 10, I, (.24, .32, .33)); m.cyl(-.38, .72, 0, .40, .80, .40, 10, I, STEEL, cap='td'); m.box(.10, .22, -.32, .78, 1.02, .32, I, BLACK, 0, 'd'); m.rect(.18, .66, .50, .92, .325, GLOW, (.45, .45, .45)); [m.rect(.56, .40+i*.12, .72, .46+i*.12, .325, I, STEEL) for i in range(4)]

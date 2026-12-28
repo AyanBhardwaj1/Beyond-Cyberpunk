@@ -13,7 +13,7 @@ const kneel = (M, grip = .15) => { const a = dole(M); M.voice('Dole', a); if (M.
 export const court = {
   id: 'court', name: 'Counting In', line: 'Thimble Court. One clerk. No lights.', place: 'Thimble Court', p: ROOF, r: 13, cells: 2, end: 'Dole is out of the count.', go: 'Thimble Court. Come in over the roofs.',
   call: ["Teo: A lamp clerk called Dole hasn't come home. His sister says he went to ask the Choir for a receipt.", 'Reid: He did what?', "Teo: He's very thorough. Thimble Court. It's gone dark, and it's humming."],
-  after: ["Teo: His sister's got him. She's shouting at him. It's the nicest thing I've heard all night."],
+  after: ["Teo: His sister's got him. She's shouting at him. It's the nicest thing I've heard all night.", "Bel: There's an ambulance skiff under a sheet behind your kitchen. Does it run?", 'Reid: Not since the programme.', 'Bel: Give me a minute.', 'Bel: It runs.'],
   stages: [
     { at: [-94, 22.3, 17, -.9], lumen: 60, set(M) { kneel(M); gang(M); M.dark(BLOCK); },
       *run(M) {

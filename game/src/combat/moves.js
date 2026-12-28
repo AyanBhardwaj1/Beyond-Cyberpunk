@@ -56,7 +56,7 @@ export const MOVES = {
   hush_hoist:  { by: ['halflight'], windup: .55, active: .90, recover: .35, free: .85, reach: 9,   arc: 3.2, damage: 999, kind: 'takedown', effect: 'hoist', safe: true, loud: 0, how: 'perch' },
   // crates, only if the city offers them
   crate_lift:  { by: ['halflight'], windup: .22, active: .10, recover: .12, free: .10, kind: 'throw' },
-  crate_hurl:  { by: ['halflight'], windup: .20, active: .08, recover: .30, free: .16, damage: 26, push: 9, lift: 3, stun: 1.3, kind: 'throw', effect: 'down' },
+  crate_hurl:  { by: ['halflight'], windup: .20, active: .08, recover: .30, free: .16, damage: 26, push: 9, lift: 3, stun: 1.45, kind: 'throw', effect: 'down' },
 
   // ---- The Choir. Contact always lands on the beat; the body tells you first, then the cords brighten
   blade_cut:   { by: ['choir_blade'],   windup: .62, swing: .17, active: .07, recover: .52, reach: 1.75, arc: .85, range: [0, 2.6],   step: 1.1, damage: 11, push: 3.0, stun: .32, kind: 'light', parry: 'yes' },
@@ -90,10 +90,11 @@ export const REACTIONS = {
 
 // Health and how hard each figure is to move. poise: stagger needed before light hits interrupt an attack
 export const FIGURES = {
-  halflight:     { hp: 100, poise: 0,   weight: 1 },
-  choir_blade:   { hp: 105, poise: 0,   weight: 1 },
-  choir_brute:   { hp: 250, poise: 1.5, weight: 1.75 },
-  choir_lantern: { hp: 80,  poise: 0,   weight: .95 },
+  // thick: how far the body rests above the pose when it lies on the ground, metres
+  halflight:     { hp: 100, poise: 0,   weight: 1, thick: .02 },
+  choir_blade:   { hp: 105, poise: 0,   weight: 1, thick: .03 },
+  choir_brute:   { hp: 250, poise: 1.5, weight: 1.75, thick: .11 },
+  choir_lantern: { hp: 80,  poise: 0,   weight: .95, thick: .04 },
 };
 
 // what the AI chooses from: [{ name, min, max, windup }] in metres and seconds. The move somebody used last is left out,

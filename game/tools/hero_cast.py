@@ -40,7 +40,7 @@ def rings(R):                                                  # closed bands st
         m = np.cross(b-a, np.roll(a, -1, 0)-np.roll(a, 1, 0)); m /= np.maximum(length(m), 1e-9)[:, None]; k = 2*n*len(v); v.append(np.concatenate([a, b])); N.append(np.concatenate([m, m])); t += [np.stack([i, j, j+n], 1)+k, np.stack([i, j+n, i+n], 1)+k]
     v, t, N = np.concatenate(v), np.concatenate(t), np.concatenate(N); return v, orient(v, t, N), N
 def neckring(n=44):                                            # a stand-up collar: an even ring that sinks into the shoulders at the sides
-    F_ = hs.Frame((0, 1.50, -.036), (0, 1.70, -.028), (0, 0, 1), 1.); a = np.arange(n)/n*2*np.pi; y = 1.6255-.0155*np.cos(a); P = F_.hit(np.stack([a, y-1.5], 1), hs.FORM, .16); r = np.hypot(P[:, 0], P[:, 2]+.031)
+    F_ = hs.Frame((0, 1.50, -.036), (0, 1.70, -.028), (0, 0, 1), 1.); a = np.arange(n)/n*2*np.pi; side = np.abs(np.sin(a))**2; y = 1.6255-.0155*np.cos(a)+.010*side; r = np.max([(lambda P: np.hypot(P[:, 0], P[:, 2]+.031))(F_.hit(np.stack([a, y-k-1.5], 1), hs.FORM, .16)) for k in (0, .006, .012, .018)], 0)
     for _ in range(3): r = np.maximum(r, (np.roll(r, 1)+np.roll(r, -1))/2)
     for _ in range(6): r = (np.roll(r, 1)+2*r+np.roll(r, -1))/4
     at = lambda r, y: np.stack([np.sin(a)*r, y, np.cos(a)*r-.031], 1); return rings([at(r-.004, y-.010), at(r+.0050, y), at(r+.0070, y-.0024), at(r+.0135, y-.0375), at(r+.0115, y-.0395), at(r-.004, y-.041)])

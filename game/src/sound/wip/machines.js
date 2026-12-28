@@ -1,0 +1,18 @@
+// Meridian's machines: servos, clamps and iron, never a breath. Events: machine { kind, what, k, p, actor }.
+import { clamp } from '../../engine/math.js';
+const SIZE = { warden: 1, needle: 1.15, mule: .72, cradle: .5, conductor: 1 };
+export function createMachines(W, M, mus, rig) {
+  const { ctx } = M, K = mus.K, vary = (a = .05) => 1+(Math.random()-.5)*2*a, now = () => ctx.currentTime, X = { heard: {} };
+  const A = {
+    // a hand on the rail, a hand let go
+    mount: (p, z) => { M.shot('clamp', { gain: .6, rate: 1.05*z, wet: .25 }); M.shot('servo', { gain: .30, rate: 1.1*z, at: now()+.05, wet: .3 }); }, loose: (p, z) => { M.shot('rail1', { p, gain: .55, rate: .8, wet: .4 }); M.shot('servo', { p, ref: 10, gain: .5, rate: 1.4*z, wet: .3 }); },
+    hold: (p, z) => { M.shot('clamp', { p, ref: 11, gain: .9, rate: .86*z, wet: .3 }); M.shot('servo', { p, ref: 10, gain: .45, rate: .7*z, at: now()+.06 }); rig.hum(K.near(52)+1, K.near(47), .5, .08, { up: .1, open: 3 }); }, given: (p, z) => { M.shot('servo', { p, ref: 10, gain: .45, rate: .8*z, wet: .3 }); M.shot('clamp', { p, ref: 10, gain: .4, rate: 1.2*z, at: now()+.1 }); },
+    thrown: (p, z) => { M.shot('swing2', { gain: .6, rate: .62, wet: .3 }); M.shot('servo', { p, ref: 12, gain: .5, rate: 1.7*z, wet: .4 }); }, land: (p, z, k) => { M.shot('clamp', { p, ref: 10, gain: .6*k, rate: .7*z, wet: .35 }); M.shot('servo', { p, ref: 9, gain: .3, rate: .6*z, at: now()+.08, wet: .3 }); },
+    crash: (p, z, k) => { M.shot('iron0', { p, ref: 14, gain: 1.0, rate: .7*z, wet: .6 }); M.shot('debris', { p, ref: 14, gain: .6, wet: .5 }); M.shot('powerdown', { p, ref: 16, gain: .5, rate: 1.5*z, wet: .5 }); M.duck('music', .6, .12, .3); },
+    step: (p, z, k) => { M.shot('slam'+(Math.random()*2 | 0), { p, ref: 14, gain: .5*k, rate: .9*vary()*z**.5, wet: .4 }); M.shot('servo', { p, ref: 8, gain: .20*k, rate: .8*z*vary(.1) }); }, stamp: (p, z, k) => { A.step(p, z, 1.5*k); M.shot('iron1', { p, ref: 14, gain: .6, rate: .7*z, wet: .5 }); },
+    charge: (p, z) => { M.shot('swell', { p, ref: 16, gain: .7, rate: 1.7, wet: .4 }); rig.hum(K.near(45), K.near(57)+1, .9, .10, { a: .3, up: .4, open: 5 }); }, beam: (p, z) => { M.shot('ignite2', { p, ref: 18, gain: .8, rate: .8, wet: .5 }); M.shot('wave', { p, ref: 16, gain: .5, rate: 1.7, hp: 300, wet: .5 }); },
+    plate: (p, z) => { M.shot('iron1', { p, ref: 13, gain: .9, rate: 1.1*z, wet: .5 }); M.shot('rail'+(Math.random()*3 | 0), { p, ref: 12, gain: .6, rate: .7, at: now()+.32, wet: .5 }); M.shot('land1', { p, ref: 10, gain: .4, at: now()+.32 }); }, open: (p, z) => { M.shot('finsOpen', { p, ref: 11, gain: .7, rate: .8*z, wet: .4 }); rig.chime(3, .20, p ? M.spot(p)[0]*.5 : 0, .06); rig.chime(5, .20, p ? M.spot(p)[0]*.5 : 0, .14); }, shut: (p, z) => M.shot('finsClose', { p, ref: 11, gain: .6, rate: .75*z, wet: .4 }),
+    phase: (p, z) => { M.shot('impact', { gain: .8, rate: .85, wet: .5 }); M.shot('powerdown', { gain: .4, rate: .8, wet: .7 }); M.duck('music', .2, .5, .6); }, look: (p, z) => M.shot('servo', { p, ref: 10, gain: .3, rate: 1.2*z, wet: .3 }) };
+  X.on = { machine(e = {}) { const z = (SIZE[e.kind] ?? 1), k = clamp(e.k ?? 1, .2, 2); X.heard[e.what] = (X.heard[e.what] ?? 0)+1; if (!M.gate('m-'+e.what, .06)) return; (A[e.what] ?? (p => { if (M.gate('m?', .15)) M.shot('servo', { p, ref: 10, gain: .35, rate: z*vary(.15), wet: .3 }); }))(e.p ?? e.actor?.p ?? null, z, k); } };
+  X.speak = a => { const p = a?.p, z = SIZE[a?.figure] ?? 1; M.shot('radioOn', { p, ref: 14, gain: .55, rate: .74*z, bus: 'voice', wet: .4 }); M.shot('servo', { p, ref: 10, gain: .16, rate: 1.5*z, at: now()+.12, bus: 'voice' }); }; X.known = Object.keys(A); return X;
+}
