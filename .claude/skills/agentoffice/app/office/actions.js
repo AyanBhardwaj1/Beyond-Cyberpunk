@@ -15,5 +15,6 @@ export const paceWords = { quick: 'Shortest good way, first results early', norm
 export const letter = (a, to) => ({ to, kind: a.kind, text: a.text, pace: a.pace });
 const turn = {};
 export const answerTo = a => { const all = a.says ?? ['All right.'], i = turn[a.name] = ((turn[a.name] ?? -1)+1)%all.length; return all[i]; };
-// Your own hands, and their answer to it. Nothing here may stop the message from going out.
-export function show(app, a, person) { const r = app.room; if (!person) return; try { r?.S?.you?.gesture?.(a.name, person); } catch (e) { console.warn('gesture', e); } try { person.react?.(a.name); } catch (e) { console.warn('react', e); } }
+// Your own hands, and their answer to it. The hand brings the answer with it when it arrives (you.js), so react is called here only when there is no hand.
+// Somebody you talk to from afar is not standing in front of you: then neither. Nothing here may stop the message from going out.
+export function show(app, a, person) { const r = app.room, you = r?.S?.you; if (!person || r?.byId?.[person.c?.id] !== person) return; try { if (you?.gesture) you.gesture(a.name, person); else person.react?.(a.name); } catch (e) { console.warn('gesture', e); } }

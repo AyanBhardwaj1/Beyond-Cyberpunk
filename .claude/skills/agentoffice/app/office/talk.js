@@ -1,5 +1,5 @@
 // Talking to somebody at their desk. What they say about the work comes from their live record; the rest is their character.
-import { deskOf, ago, pct, list } from './status.js';
+import { deskOf, ago, pct, known, list } from './status.js';
 import { CAST } from './cast.js';
 import { rundown, stuckBelow, bossName } from './org.js';
 import { liveOf } from './live.js';
@@ -17,7 +17,7 @@ export function createTalk({ app, onShow, onStart, onEnd }) {
   function menu(sub) { const p = talk.p, C = CAST[p.c.id], a = live(p), org = app.org, o = org.N[p.c.id], subs = o.subs, log = list(a?.log).slice(-4).reverse(), back = () => menu(), own = list(a?.say?.chats).filter(c => Array.isArray(c) && typeof c[0] === 'string' && lines(c[1]).length).map(c => [c[0], lines(c[1])]);
     const stuck = stuckBelow(o).map(r => `${r.first} is stuck, and that makes it mine to sort out. ${full(r.a.blocker || r.a.task)}`);
     const opts = sub === 'chat' ? [...(own.length ? own.slice(0, 4) : C.chats).map(([q, ans]) => [q, () => say(ans, () => menu('chat'))]), ['Back to work.', back]] : [
-      a ? ['What are you working on?', () => say([a.state === 'done' ? `Just finished this. ${full(a.task)}` : `${C.now} ${full(a.task || 'I am still getting set up')}`, (e => e?.on ? `This very moment: ${full(e.now)}` : '')(liveOf(app.status, p.c.id)), a.detail, `${a.project ? `It is for ${full(a.project)} ` : ''}I last checked in ${ago(a.updatedAt)}, at ${pct(a)} percent.`].filter(Boolean), back)] : null,
+      a ? ['What are you working on?', () => say([a.state === 'done' ? `Just finished this. ${full(a.task)}` : `${C.now} ${full(a.task || 'I am still getting set up')}`, (e => e?.on ? `This very moment: ${full(e.now)}` : '')(liveOf(app.status, p.c.id)), a.detail, `${a.project ? `It is for ${full(a.project)} ` : ''}I last checked in ${ago(a.updatedAt)}${known(a) ? `, at ${pct(a)} percent` : ''}.`].filter(Boolean), back)] : null,
       a ? ['Show me your screen.', () => onShow(p.c.id)] : null,
       o.reports.length ? ['Give me the rundown.', () => say(rundown(o), back)] : null,
       a ? ['Show me what you have done.', () => say(log.length ? ['Newest first.', ...log.map(l => full(l.text))] : ['Nothing to show yet. Give me a little while.'], back)] : null,

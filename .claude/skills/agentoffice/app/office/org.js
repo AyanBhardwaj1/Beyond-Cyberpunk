@@ -1,6 +1,6 @@
 // The chain of command: You, the chief, team leads, engineers, helpers. Real records decide it; defaults only fill gaps.
 import { CAST, ORDER } from './cast.js';
-import { deskOf, helpers, pct } from './status.js';
+import { deskOf, helpers, pct, known } from './status.js';
 import { ROLES, jobOf } from './roles.js';
 const DEFAULT = {
   chief: ['Chief of Staff', 'Leadership', 'chief', 'you'], iris: ['Head of Design', 'Design', 'lead', 'chief'], dex: ['Head of Engineering', 'Engineering', 'lead', 'chief'], pax: ['Head of Quality', 'Quality', 'lead', 'chief'],
@@ -30,8 +30,8 @@ export function rundown(n) {     // what everyone underneath is really doing, pr
   if (!on.length) return ['Nobody on my side has checked in yet, so there is nothing honest I can tell you.'];
   const done = on.filter(r => r.a.state === 'done').length, h = on.reduce((k, r) => k+r.subs.filter(s => s.state !== 'done').length, 0);
   if (on.length === done) out.push(done === 1 ? 'Nothing is moving right now.' : 'Everyone who checked in is finished.'); else out.push(`${plural(on.length-done, 'person is', 'people are')} working${h ? `, with ${plural(h, 'helper', 'helpers')}` : ''}${done ? `, and ${done} ${done === 1 ? 'is' : 'are'} finished` : ''}.`);
-  for (const r of stuck) out.push(`${r.first} is stuck at ${pct(r.a)} percent. ${dot(r.a.blocker || r.a.task)}`);
-  for (const r of on) if (!stuck.includes(r)) out.push(r.a.state === 'done' ? `${r.first} is finished: ${dot(r.a.task)}` : `${r.first} is at ${pct(r.a)} percent${r.a.state === 'waiting' ? ' and waiting' : r.a.state === 'reviewing' ? ' and checking the result' : ''}: ${dot(r.a.task || 'still getting set up')}`);
+  for (const r of stuck) out.push(`${r.first} is stuck${known(r.a) ? ` at ${pct(r.a)} percent` : ''}. ${dot(r.a.blocker || r.a.task)}`);
+  for (const r of on) if (!stuck.includes(r)) out.push(r.a.state === 'done' ? `${r.first} is finished: ${dot(r.a.task)}` : `${r.first} is ${known(r.a) ? `at ${pct(r.a)} percent${r.a.state === 'waiting' ? ' and waiting' : r.a.state === 'reviewing' ? ' and checking the result' : ''}` : r.a.state === 'waiting' ? 'waiting' : r.a.state === 'reviewing' ? 'checking the result' : 'on this'}: ${dot(r.a.task || 'still getting set up')}`);
   if (free.length) out.push(`${free.map(r => r.first).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${free.length === 1 ? 'has' : 'have'} a free desk.`);
   return out;
 }

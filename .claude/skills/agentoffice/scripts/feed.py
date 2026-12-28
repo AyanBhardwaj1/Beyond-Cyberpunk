@@ -102,7 +102,7 @@ def step(name, i):
     """(kind, sentence, code) for one tool use, or None when it says nothing about the work."""
     i = i if isinstance(i, dict) else {}; f = i.get('file_path') or i.get('notebook_path') or i.get('path') or ''
     if name == 'Bash':
-        k, t, code = shell(str(i.get('command') or '')); d = short(i.get('description'))
+        k, t, code = shell(str(i.get('command') or '')); t = re.sub(r' \S*\$\S*', ' a file', t); d = short(i.get('description'))
         return k, d or t, code
     if name in ('Edit', 'MultiEdit', 'NotebookEdit'):
         e = i.get('edits') or [i]; new = e[-1].get('new_string') or i.get('new_source') or ''

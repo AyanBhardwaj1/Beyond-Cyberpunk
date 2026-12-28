@@ -6,11 +6,13 @@ const line = (v, n = 200) => { const s = typeof v === 'string' || typeof v === '
 const ms = v => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; }, kind = k => KINDS[k] ? k : 'run', list = v => Array.isArray(v) ? v : [];
 
 const seen = new WeakMap(), NONE = { people: {} };
+// "Waiting for a run to finish" alone says nothing: what they did just before comes first.
+const before = (now, recent) => { const s = now === 'Waiting for a run to finish' && recent.find(s => s.kind !== 'wait' && s.kind !== 'think' && recent[0].at-s.at < 9e5); return s ? `${s.text.replace(/[.\s]+$/, '')}, now waiting for the run` : now; };
 function clean(e) {
-  const recent = list(e.recent).filter(s => s && typeof s === 'object').slice(0, 12).map(s => ({ at: ms(s.at), kind: kind(s.kind), text: line(s.text), result: line(s.result, 120) })).filter(s => s.text && s.at).sort((a, b) => b.at-a.at).filter((s, i, all) => all.findIndex(q => q.at === s.at && q.text === s.text) === i);
+  const recent = list(e.recent).filter(s => s && typeof s === 'object').slice(0, 12).map(s => ({ at: ms(s.at), kind: kind(s.kind), text: line(s.text), result: line(s.result, 120) })).filter(s => s.text && s.at).sort((a, b) => b.at-a.at).filter((s, i, all) => all.findIndex(q => q.at === s.at && q.text === s.text) === i && !(/^(wait|think)$/.test(s.kind) && all[i+1]?.text === s.text));       // waiting three times in a row is one step, from when it began
   const rows = list(e.code?.lines).slice(0, 24).map(l => hush(String(l ?? '').slice(0, 800).replace(/\t/g, '  ').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, '')).trimEnd().slice(0, 200)); while (rows.length && !rows.at(-1).trim()) rows.pop();
   const file = line(e.code?.file, 90), at = ms(e.at) || recent[0]?.at || 0; if (!at) return null;
-  return { at, kind: kind(e.kind), now: line(e.now) || recent[0]?.text || 'Getting started', since: ms(e.since), result: line(e.result, 120), recent, hour: Math.max(0, Math.floor(+e.hour || 0)), beat: list(e.beat).slice(-30).map(n => Math.max(0, Math.min(999, Math.floor(+n || 0)))), files: list(e.files).map(f => line(f, 90)).filter(Boolean).slice(0, 12),
+  return { at, kind: kind(e.kind), now: before(line(e.now) || recent[0]?.text || 'Getting started', recent), since: ms(e.since), result: line(e.result, 120), recent, hour: Math.max(0, Math.floor(+e.hour || 0)), beat: list(e.beat).slice(-30).map(n => Math.max(0, Math.min(999, Math.floor(+n || 0)))), files: list(e.files).map(f => line(f, 90)).filter(Boolean).slice(0, 12),
     code: file && rows.some(l => l.trim()) ? { file, lines: rows, from: 1, changed: rows.map((_, i) => i+1), at: ms(e.code.at) } : null, age: 0, quiet: false, still: false, on: false };
 }
 // The person's live entry, or null when the feed says nothing about them. age: seconds since the last step. quiet: nothing for 3 minutes.
@@ -24,6 +26,8 @@ const shows = new WeakMap(), whole = (v, max) => Math.max(0, Math.min(max, Math.
 function cleanScreen(v) {
   const files = list(v.files).filter(f => f && typeof f === 'object').slice(0, 4).map(f => { const lines = list(f.lines).slice(0, 60).map(l => row(l, 200)), from = whole(f.from, 1e6) || 1, on = new Set(list(f.on).map(Number)); return { file: line(f.file, 90).replace(/\.edit\.py$/, ''), kind: line(f.file, 90), dir: line(f.dir, 120), how: line(f.how, 120), fresh: f.new === true, from, lines, changed: lines.map((_, i) => i).filter(i => on.has(i)).map(i => from+i), added: whole(f.plus, 99999), removed: whole(f.minus, 99999), at: ms(f.at) }; }).filter(f => f.file && f.lines.some(l => l.trim()));
   const term = list(v.term).filter(q => q && typeof q === 'object').slice(0, 6).map(q => ({ at: ms(q.at), what: line(q.what, 160), cmd: list(q.cmd).slice(0, 3).map(r => row(r, 180)).filter(Boolean), out: list(q.out).slice(0, 6).map(r => row(r, 170)).filter(Boolean), bad: q.bad === true, over: q.over === true })).filter(q => q.cmd.length && q.at);
+  // a throwaway script of a few lines never hides the real work: the newest change with something to read comes first
+  const long = f => f.lines.filter(l => l.trim()).length > 5, i = files.findIndex(long); if (i > 0) files.unshift(...files.splice(i, 1));
   return { files, term };
 }
 export function screenOf(st, id) {

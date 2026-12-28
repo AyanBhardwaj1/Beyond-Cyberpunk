@@ -13,5 +13,5 @@ export function createFinder(app) {
   input.oninput = () => { at = 0; draw(); };
   input.onkeydown = e => { const n = hits.length; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (n) mark((at+(e.key === 'ArrowDown' ? 1 : -1)+n)%n); } else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); take(at); } };
   $('findclose').onclick = close; root.addEventListener('click', e => { if (e.target === root) close(); });
-  return { close, get open() { return !root.hidden; }, show() { if (!root.hidden) { input.select(); return; } all = entries(app.status, app.org, app.ids, app.actions()); input.value = ''; at = 0; root.hidden = false; app.panels.open(root, { close, focus: input }); draw(); }, fresh() { if (!root.hidden) { all = entries(app.status, app.org, app.ids, app.actions()); draw(); } } };
+  return { close, get open() { return !root.hidden; }, show() { if (!root.hidden) { input.select(); return; } all = entries(app.status, app.org, app.ids, app.actions(), id => app.floors().length > 1 ? app.where(id) : null); input.value = ''; at = 0; root.hidden = false; app.panels.open(root, { close, focus: input }); draw(); }, fresh() { if (!root.hidden) { all = entries(app.status, app.org, app.ids, app.actions(), id => app.floors().length > 1 ? app.where(id) : null); draw(); } } };
 }

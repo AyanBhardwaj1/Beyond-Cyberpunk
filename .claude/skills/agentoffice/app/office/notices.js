@@ -22,7 +22,7 @@ export function createNotices(app) {
 
   // ---------------- one notice at a time
   function gone() { clearTimeout(timer); now = null; toast.classList.remove('on'); toast.hidden = true; if (queue.length) setTimeout(next, 500); }
-  function next() { if (now || !queue.length || document.hidden || !app.awake()) return; if (queue.length > 3) { const k = queue.length; queue = []; put({ head: `${k} desks have news`, action: ['Show the list', () => app.list()] }); return; } const c = queue.shift(); put({ head: c.head, text: c.text, kind: c.kind, action: ['Go there', () => app.open(c)] }); }
+  function next() { if (now || !queue.length || document.hidden || !app.awake() || (app.touch && !card.hidden)) return; if (queue.length > 3) { const k = queue.length; queue = []; put({ head: `${k} desks have news`, action: ['Show the list', () => app.list()] }); return; } const c = queue.shift(); put({ head: c.head, text: c.text, kind: c.kind, action: ['Go there', () => app.open(c)] }); }
   function put(m) { now = m; toast.hidden = false; toast.className = `on ${m.kind ?? ''}`; $('toasttext').replaceChildren(el('b', '', m.head), m.text ? el('span', '', m.text) : ''); const a = $('toastdo'); a.hidden = !m.action; if (m.action) { a.textContent = m.action[0]; a.onclick = () => { const f = m.action[1]; gone(); f(); }; } run(m.ms ?? SHOW); }
   const run = ms => { clearTimeout(timer); left = ms; from = performance.now(); timer = setTimeout(gone, ms); }, hold = () => { if (!now) return; clearTimeout(timer); left = Math.max(2500, left-(performance.now()-from)); }, go = () => { if (now) run(left); };
   for (const [n, f] of [['pointerenter', hold], ['pointerleave', go], ['focusin', hold], ['focusout', go]]) toast.addEventListener(n, f);

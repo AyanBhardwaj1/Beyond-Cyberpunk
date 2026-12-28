@@ -13,7 +13,7 @@ export function createBots(G, meta, ids) {
     const fit = (t, w) => { t = String(t || ''); if (c.measureText(t).width <= w) return t; while (t && c.measureText(t+'…').width > w) t = t.slice(0, -1); return t.trimEnd()+'…'; };
     c.fillStyle = '#fff'; c.font = '700 40px Figtree,system-ui,sans-serif'; c.fillText(fit(s.sub.name || 'Helper', 590), 28, 54); c.fillStyle = '#d3c6b4'; c.font = '500 30px Figtree,system-ui,sans-serif'; c.fillText(fit(s.sub.state === 'done' ? 'Finished' : s.sub.task, 590), 28, 100);
     G.free(s.tex); s.tex = G.imageTex(cv, { mips: true }); }
-  return { slots,
+  return { slots, free() { for (const s of slots) G.free(s.tex); slots.length = 0; },
     update(dt, t, eye, st, talkId) { for (const s of slots) { const sub = helpers(deskOf(st, s.id))[s.i] ?? null; if (sub) s.sub = sub; s.size = damp(s.size, sub ? 1 : 0, 4, dt); if (s.size < .01) continue;
       const done = s.sub.state === 'done'; s.sleep = damp(s.sleep, done ? 1 : 0, 2.5, dt); const k = 1-s.sleep, low = s.sleep*(s.home[1]-.86); s.p = [s.home[0]+.045*k*Math.sin(t*.7+s.ph), s.home[1]-low+(.035*k+.006)*Math.sin(t*1.5+s.ph*2), s.home[2]+.045*k*Math.cos(t*.6+s.ph)];
       const d = v3.len(v3.sub(eye, s.p)), look = !done && (d < 2.4 || talkId === s.id); const want = v3.norm(look ? v3.sub(eye, s.p) : v3.add(v3.sub(s.screen, s.p), [Math.sin(t*.4+s.ph)*.3, done ? -.5 : Math.sin(t*.9+s.ph)*.12, Math.cos(t*.5+s.ph)*.3])); s.F = v3.norm(v3.mix(s.F, want, 1-Math.exp(-(look ? 5 : 2)*dt)));

@@ -14,5 +14,6 @@ export function createAudio() {
   A.step = soft => { if (!ac) return; const t = ac.currentTime; tick(t, soft ? 260 : 420+Math.random()*120, .8, soft ? .10 : .13, soft ? .07 : .06, master); if (!soft) tick(t+.045, 900, 1.2, .03, .03, master); };
   A.voice = (pitch, ch) => { if (!ac) return; const t = ac.currentTime, v = 'aeiouy'.indexOf(ch.toLowerCase()), o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(); o.type = 'sawtooth'; const p = pitch*(1+(Math.random()-.5)*.14); o.frequency.setValueAtTime(p*1.04, t); o.frequency.linearRampToValueAtTime(p*.96, t+.07); f.type = 'bandpass'; f.frequency.value = [820, 560, 420, 640, 480, 440][v] ?? 600; f.Q.value = 2.2; env(g, t, .008, .075, .16); o.connect(f).connect(g).connect(master); o.start(t); o.stop(t+.11); };
   A.ui = () => { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 660; env(g, t, .004, .09, .05); o.connect(g).connect(master); o.start(t); o.stop(t+.12); };
+  A.node = f => { if (ac?.state === 'running') f(ac, master, noiseBuf); };       // for sounds that are made elsewhere, such as the lift
   A.mute = m => { A.muted = m; level(); }; A.volume = v => { A.vol = v; level(); }; A.pause = () => ac?.suspend(); A.resume = () => ac?.resume(); return A;
 }
