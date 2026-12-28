@@ -58,7 +58,7 @@ function build(W) {
   const floorOf = p => sky.floor(p[0], p[1]+.2, p[2]);
 
   let rainSet = null, soaked = 1, X = null;
-  const F = { S, R, weather, soft, craft, screen, glider, sky, lamps, lowHealth: true, get rain() { return weather.own.rain; }, set rain(v) { rainSet = v; }, get wet() { return wet; }, get sense() { return sense; }, get gliderOpen() { return glider.open; }, splash,
+  const F = { S, R, weather, soft, craft, screen, show: screen.show, glider, sky, lamps, lowHealth: true, get rain() { return weather.own.rain; }, set rain(v) { rainSet = v; }, get wet() { return wet; }, get sense() { return sense; }, get gliderOpen() { return glider.open; }, splash,
     bend: (p, r, life = .4, amt = .03) => screen.bend(p[0], p[1], p[2], r, life, amt), wave: (p, reach, speed, c, opt) => screen.wave(p, reach, speed, c[0], c[1], c[2], opt),
     line(a, b, c = AMBER, w = .012) { const l = lines.find(q => !q.on); if (!l) return; l.on = true; for (let i = 0; i < 3; i++) { l.a[i] = a[i]; l.b[i] = b[i]; } l.c = c; l.w = w; },
     spark(kind, p, d = [0, 1, 0], team = 'hero') {
@@ -182,7 +182,7 @@ function build(W) {
     if (mates.size > n && W.frame%60 === 0) for (const a of mates.keys()) if (!A.includes(a)) mates.delete(a);
     for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.channel?.p && !a.dead && !a.hidden) { anchor(a, 'handR', a0); F.line(a0, a.channel.p, CYAN, .008); } } };
   const torches = () => { soft.clearBeams(); const D = soft.list, T = W.ai?.torches, c = W.cam.p; for (let i = 0; i < floods.length; i++) { const b = floods[i]; if (!b.on) continue; b.on = false; const o = soft.beam(), k = b.k*4.2; if (o < 0) continue; for (let j = 0; j < 3; j++) { D[o+j] = b.p[j]; D[o+4+j] = b.d[j]; D[o+8+j] = b.c[j]*k; } D[o+3] = b.reach; D[o+7] = b.half; D[o+11] = -1; }
-    if (T) for (let i = 0; i < T.length; i++) { const t = T[i], a = t.actor, P = t.p, on = t.on; if (!(on > .02) || a?.hidden || a?.dead) continue; const q = far2(P, c); if (q > 8100) continue; const u = Math.min(1, (90-Math.sqrt(q))/30), k = on*(on < .8 ? .55+.45*Math.sin(now*61+P[0])*Math.sin(now*37) : 1)*(t.kind === 'lamp' ? 4.4 : 2.8)*u*u*(3-2*u), o = soft.beam(); if (o < 0) break; for (let j = 0; j < 3; j++) { D[o+j] = P[j]; D[o+4+j] = t.d[j]; } D[o+3] = t.range; D[o+7] = t.angle; D[o+8] = .62*k; D[o+9] = .92*k; D[o+10] = k; D[o+11] = P[0]; } };
+    if (T) for (let i = 0; i < T.length; i++) { const t = T[i], a = t.actor, P = t.p, on = t.on; if (!(on > .02) || a?.hidden || a?.dead) continue; const q = far2(P, c); if (q > 8100) continue; const u = Math.min(1, (90-Math.sqrt(q))/30), k = on*(1-.85*(W.light.day?.k ?? 0))*(on < .8 ? .55+.45*Math.sin(now*61+P[0])*Math.sin(now*37) : 1)*(t.kind === 'lamp' ? 4.4 : 2.8)*u*u*(3-2*u), o = soft.beam(); if (o < 0) break; for (let j = 0; j < 3; j++) { D[o+j] = P[j]; D[o+4+j] = t.d[j]; } D[o+3] = t.range; D[o+7] = t.angle; D[o+8] = .62*k; D[o+9] = .92*k; D[o+10] = k; D[o+11] = P[0]; } };
   // where the wing sits: on the fins and the line of the back when there is a body, else along the direction of flight
   const FINS = ['1', '2', '3'].map(n => ['finL'+n, 'finR'+n]), fl = [0, 0, 0], fr = [0, 0, 0], ax = [0, 0, 0], ay = [0, 0, 0], az = [0, 0, 0];
   const unit = v => { const l = len3(v) || 1; v[0] /= l; v[1] /= l; v[2] /= l; }, cross = (a, b, o) => { const x = a[1]*b[2]-a[2]*b[1], y = a[2]*b[0]-a[0]*b[2], z = a[0]*b[1]-a[1]*b[0]; o[0] = x; o[1] = y; o[2] = z; };
@@ -212,7 +212,8 @@ function build(W) {
     X.update(dt, now); lark(dt); cords(); torches(); weather.torches(soft.list, soft.beams); };
 
   const blend = () => { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE); gl.depthMask(false); };
-  F.draw = (vp, right, up) => { const c = W.cam, L = W.light, C = common; C.vp = vp; for (let i = 0; i < 3; i++) { C.eye[i] = c.p[i]; C.camR[i] = right[i]; C.camU[i] = up[i]; C.amb[i] = (L.skyCol?.[i] ?? .05)*1.3+(L.moonCol?.[i] ?? .2)*.10; } const l = len3(c.dir) || 1; for (let i = 0; i < 3; i++) C.camF[i] = c.dir[i]/l; C.fogDen = L.fogDen ?? .004; C.pix = 2*Math.tan(c.fov/2)/G.canvas.height;
+  // by day drops and steam take their light from the sky, and torches hardly show against it
+  F.draw = (vp, right, up) => { const c = W.cam, L = W.light, C = common, dayK = L.day?.k ?? 0; C.vp = vp; for (let i = 0; i < 3; i++) { C.eye[i] = c.p[i]; C.camR[i] = right[i]; C.camU[i] = up[i]; C.amb[i] = ((L.skyCol?.[i] ?? .05)*1.3+(L.moonCol?.[i] ?? .2)*.10)*(1-dayK)+(dayK > 0 ? (L.day.zen[i]+L.day.hor[i])*.55+L.moonCol[i]*.05 : 0)*dayK; } const l = len3(c.dir) || 1; for (let i = 0; i < 3; i++) C.camF[i] = c.dir[i]/l; C.fogDen = L.fogDen ?? .004; C.pix = 2*Math.tan(c.fov/2)/G.canvas.height;
     blend(); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); R.draw(); glider.draw(); craft.draw(); weather.draw(); S.draw(); gl.disable(gl.BLEND); gl.depthMask(true); };
   // The soft things in their small picture. render/haze.js calls soften() and lays the result over the city together with its own light: add rgb, multiply what is behind by a. t: a target of the same size
   // with the distance in its alpha. Gives back null when nothing soft is in view. Whoever calls it is in charge of laying it over in this frame; without a caller, after() does it

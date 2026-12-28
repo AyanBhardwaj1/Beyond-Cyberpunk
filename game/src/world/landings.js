@@ -6,8 +6,8 @@
 const FLOOR = [-3.9, 0, 7], EDGE = 13, OUT = 2.95, WIDE = 1.7;
 // side (-1 west, 1 east), level, z
 export const LANDINGS = [[-1, 0, -191], [-1, 0, -179], [-1, 0, -149], [-1, 0, -125], [-1, 0, -84.83], [-1, 0, -53.17], [-1, 0, -29], [-1, 0, 1], [-1, 0, 25], [-1, 0, 55], [-1, 0, 67], [-1, 0, 97.69], [-1, 0, 116.15], [-1, 0, 134.62],
-  [1, 0, -191], [1, 0, -167], [1, 0, -125], [1, 0, -53.17], [1, 0, -29], [1, 0, 1], [1, 0, 31], [1, 0, 73.08], [1, 0, 122.31], [1, 0, 134.62],
-  [-1, 1, -41], [-1, 1, -5], [-1, 1, 19], [-1, 1, 31], [-1, 1, 61], [-1, 1, 110], [-1, 1, 140.77], [1, 1, -11], [1, 1, 19], [1, 1, 49], [1, 1, 79.23], [1, 1, 140.77],
+  [1, 0, -191], [1, 0, -167], [1, 0, -125], [1, 0, -53.17], [1, 0, -29], [1, 0, -17], [1, 0, 1], [1, 0, 31], [1, 0, 73.08], [1, 0, 122.31], [1, 0, 134.62],
+  [-1, 1, -41], [-1, 1, -5], [-1, 1, 19], [-1, 1, 31], [-1, 1, 43], [-1, 1, 61], [-1, 1, 110], [-1, 1, 140.77], [1, 1, -11], [1, 1, 19], [1, 1, 49], [1, 1, 79.23], [1, 1, 140.77],
   [-1, 2, 146.92], [1, 2, 91.54], [1, 2, 146.92]];
 const COLD = [.30, 1.9, 2.3], STRETCH = 58;
 export function createLandings(X) {
@@ -34,4 +34,35 @@ export function createLandings(X) {
   L.draw = vp => { for (let i = 0; i < items.length; i++) K.solid(vp, items[i]); };
   L.glow = () => { const e = W.cam.p; let left = 8; for (let i = 0; i < signs.length && left; i += 3) { const x = signs[i]-e[0], y = signs[i+1]-e[1], z = signs[i+2]-e[2], q = x*x+y*y+z*z; if (q > 3600) continue; const a = .20*(1-q/3600), o = K.dot(); left--; D[o] = signs[i]; D[o+1] = signs[i+1]; D[o+2] = signs[i+2]; D[o+3] = 1.5; D[o+4] = COLD[0]*a; D[o+5] = COLD[1]*a; D[o+6] = COLD[2]*a; D[o+7] = 0; } };
   return L;
+}
+
+// ---- the way up to the high lookouts
+// Small iron ledges on three towers, so that every lookout can be reached with a leap and the line, without wings. Each carries the sign of the landings above: three strokes,
+// each higher than the last. A ledge belongs to the mesh of the lamp it leads to (finds.js): no draw call of its own. Only its edges and its strokes are light, four to nine lines in the one call for all lines.
+//   HOLDS { lookout: [{ p: [x, floor, z], h: [half along x, half along z], n: [x, z] away from the wall, signs: the sides that carry the sign, [n] if left out }] }
+//   createHolds(X, looks) -> { build(S, look), glow() }      looks: the lamps of finds.js, { id, p, yaw }
+export const HOLDS = {
+  seven: [{ p: [-131.15, 90, -37.55], h: [1.1, 1.1], n: [-1, 0] }, { p: [-131, 106, -31.6], h: [1, .85], n: [-1, 0] }],
+  nine: [{ p: [-47.2, 111, -126.55], h: [1, .6], n: [0, -1] }, { p: [-45.4, 123, -123.6], h: [.65, 1], n: [1, 0] }],      // the first inside the garden, the second round the corner
+  five: [{ p: [112, 112.6, -154.5], h: [2.6, .9], n: [0, -1], signs: [[-1, 0], [1, 0]] }],                                  // round the tip, from one side of the ring to the other: he sees its ends, so they carry the sign
+};
+const SIGN = 1.5, SEEN = 130, EACH = 8;
+export function createHolds(X, looks) {
+  const { W, K } = X, D = K.D, own = [], lines = [], dots = [];      // lines, dots: for each ledge its numbers, in the world
+  const sides = q => q.signs ?? [q.n], frame = (q, [nx, nz]) => ({ out: nx ? q.h[0] : q.h[1], half: nx ? q.h[1] : q.h[0], at: (u, y, v) => [q.p[0]+nx*u-nz*v, q.p[1]+y, q.p[2]+nz*u+nx*v] });
+  for (const o of looks) for (const q of HOLDS[o.id] ?? []) { own.push(q); W.city.solid.add({ c: [q.p[0], q.p[1]-.12, q.p[2]], h: [q.h[0], .12, q.h[1]], yaw: 0, kind: 'ledge', block: -1 });
+    // the outer edge on every side but the wall's, and on each plate the three strokes
+    const seg = [], dot = [], add = (a, b, w, k) => seg.push(...a, ...b, w, k); for (const n of q.signs ? [q.n, ...q.signs] : [q.n]) { const { out, half, at } = frame(q, n); add(at(out+.01, -.05, -half), at(out+.01, -.05, half), .035, .6); }
+    for (const n of sides(q)) { const { out, at } = frame(q, n); for (let i = 0; i < 3; i++) { const v = (i-1)*.25*SIGN, y = -.62+(-.16+i*.085)*SIGN, l = (.075+i*.085)*SIGN; add(at(out+.05, y-l, v), at(out+.05, y+l, v), .12*SIGN, 1); } dot.push(...at(out+.25, -.62, 0)); }
+    lines.push(Float64Array.from(seg)); dots.push(Float64Array.from(dot)); }
+  return {
+    list: own,
+    // in the space of the lamp: turned back by its yaw
+    build(S, o) { const c = Math.cos(o.yaw), s = Math.sin(o.yaw), L = (x, y, z) => { const a = x-o.p[0], b = z-o.p[2]; return [a*c-b*s, y-o.p[1], a*s+b*c]; }, box = (x, y, z, a, b, e, cut = 0) => { const p = L(x, y, z); S.box(p[0], p[1], p[2], a, b, e, { yaw: -o.yaw, cut }); };
+      for (const q of HOLDS[o.id] ?? []) { const [nx, nz] = q.n, [x, y, z] = q.p, out = nx ? q.h[0] : q.h[1], half = nx ? q.h[1] : q.h[0], at = (u, h, v) => [x+nx*u-nz*v, y+h, z+nz*u+nx*v], put = (u, h, v, a, b, e, cut) => { const p = at(u, h, v); box(p[0], p[1], p[2], nx ? a : e, b, nx ? e : a, cut); }, bar = (a, b, k) => S.bar(L(...at(...a)), L(...at(...b)), k);
+        S.mat('iron'); put(0, -.13, 0, out, .10, half); S.mat('steel'); const n = Math.max(3, Math.round(out*2/.45)); for (let i = 0; i < n; i++) put(-out+(i+.5)*2*out/n, -.012, 0, out/n-.05, .014, half-.08); S.mat('dark'); put(out-.03, -.10, 0, .05, .12, half); for (const v of [-1, 1]) bar([out-.15, -.2, v*(half-.15)], [-out, -.2-out*1.5, v*(half-.15)], .10);
+        for (const m of sides(q)) { const f = frame(q, m), p = f.at(f.out, -.62, 0); box(p[0], p[1], p[2], m[0] ? .03 : .48*SIGN, .36*SIGN, m[0] ? .48*SIGN : .03, .3); } } },
+    glow() { const e = W.cam.p, LN = K.L; for (let i = 0; i < own.length; i++) { const p = own[i].p, x = p[0]-e[0], y = p[1]-e[1], z = p[2]-e[2], q = x*x+y*y+z*z; if (q > SEEN*SEEN) continue; const a = .22*(1-q/(SEEN*SEEN)), r = 1.6+Math.sqrt(q)*.012, d = dots[i], s = lines[i];
+      for (let j = 0; j < d.length; j += 3) { const o = K.dot(); D[o] = d[j]; D[o+1] = d[j+1]; D[o+2] = d[j+2]; D[o+3] = r; D[o+4] = COLD[0]*a; D[o+5] = COLD[1]*a; D[o+6] = COLD[2]*a; D[o+7] = 0; }
+      for (let j = 0; j < s.length; j += EACH) { const l = K.room(); for (let m = 0; m < 3; m++) { LN[l+m] = s[j+m]; LN[l+4+m] = s[j+3+m]; LN[l+8+m] = COLD[m]; } LN[l+3] = s[j+6]; LN[l+7] = LN[l+11] = s[j+7]; } } } };
 }

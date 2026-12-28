@@ -1,5 +1,6 @@
 // What happens to someone who is hit: stagger, trip, flight, walls, other people, the ground, getting up, being caught.
 // While actor.act is set combat owns that actor. Choir actors are moved here with moveActor; the hero module integrates H.v itself.
+import { Act } from './acts.js';
 import { moveActor } from '../engine/solid.js';
 import { clamp, wrap } from '../engine/math.js';
 import { MOVES, REACTIONS, FIGURES } from './moves.js';
@@ -10,7 +11,7 @@ export const lying = a => a.act?.name === 'lying', pinned = a => a.act?.pinned =
 const floored = a => a.act?.name === 'lying' || a.act?.name === 'splat';
 
 // where the limb that strikes is, sideways of the middle of whoever it meets, and how high. Asked at contact, only for a blow he makes himself with one hand or foot
-const LIMB = { handR: ['handR', 'handL'], handL: ['handL', 'handR'], footR: ['footR', 'footL'], elbowR: ['foreR', 'foreL'], kneeR: ['shinR', 'shinL'] }, met = { side: 0, up: 0, on: false };
+const LIMB = { handR: ['handR', 'handL'], handL: ['handL', 'handR'], footR: ['footR', 'footL'], elbowR: ['foreR', 'foreL'], kneeR: ['shinR', 'shinL'], footL: ['footL', 'footR'], elbowL: ['foreL', 'foreR'], kneeL: ['shinL', 'shinR'] }, met = { side: 0, up: 0, on: false };
 const limbAt = (from, to, o, dx, dz) => { met.on = false; const act = from?.act, b = from?.body, n = LIMB[act?.move?.limb]; if (!n || !b || act.name !== o.move) return met; const j = b.index[n[act.mirror ? 1 : 0]]; if (j === undefined) return met; b.evaluate();
   const c = Math.cos(from.yaw), s = Math.sin(from.yaw), k = from.scale ?? 1, lx = b.wp[j*3]*k, lz = b.wp[j*3+2]*k, x = from.p[0]+lx*c+lz*s-to.p[0], z = from.p[2]+lz*c-lx*s-to.p[2]; if (x*x+z*z > .55*.55) return met;      // still on its way (a leap): the middle will do
   met.side = clamp(z*dx-x*dz, -.24, .24); met.up = from.p[1]+b.wp[j*3+1]*k-to.p[1]; met.on = true; return met; };
@@ -23,7 +24,7 @@ export function createReact(W, C) {
   // machines (actor.foe, src/foes) are never posed, thrown or laid down like people: their controller hears about it and decides
   const machine = {}, tellFoe = (a, name, secs, dx, dz, speed) => { a.foe.react?.(name, secs, dx, dz, speed); return machine; };
   C.react = (a, name, secs, dx = 0, dz = 0, face) => { if (a.foe) return tellFoe(a, name, secs, dx, dz);
-    const old = a.act, front = FALLS[name] && (face ?? old?.face ?? 1) < 0; a.act = { react: true, name, clip: name === 'hurt_right' ? 'hurt_left' : front ? name+'_front' : name, mirror: name === 'hurt_right', face: face ?? old?.face ?? 1, aim: undefined, t: 0, secs: secs ?? REACTIONS[name].secs, dx, dz, y0: old?.react && old.y0 !== undefined && !a.grounded ? old.y0 : a.p[1], free: false, gravity: undefined, bowl: null, line: null, still: false };
+    const old = a.act, front = FALLS[name] && (face ?? old?.face ?? 1) < 0; const q = a.act = new Act(); q.react = true; q.name = name; q.clip = name === 'hurt_right' ? 'hurt_left' : front ? name+'_front' : name; q.mirror = name === 'hurt_right'; q.face = face ?? old?.face ?? 1; q.secs = secs ?? REACTIONS[name].secs; q.dx = dx; q.dz = dz; q.y0 = old?.react && old.y0 !== undefined && !a.grounded ? old.y0 : a.p[1];
     a.seams = a.seams0 ?? 1; a.state = isHero(a) ? 'down' : name; C.pose.start(a, a.act, (name === 'lying' || name === 'out' ? .12 : name === 'rise' || name === 'swung' ? .1 : .05)*(a.figure === 'choir_lantern' ? 2 : 1)); return a.act;   // the tall lamp swings after them instead of snapping over
   };
   const side = (a, dx, dz) => { const r = wrap(Math.atan2(-dx, -dz)-a.yaw); return Math.abs(r) < .9 ? 'hurt_front' : Math.abs(r) > 2.25 ? 'hurt_back' : r > 0 ? 'hurt_left' : 'hurt_right'; };
@@ -75,7 +76,7 @@ export function createReact(W, C) {
   C.lay = (a, out, dx = 0, dz = 0, face, clip) => { if (a.foe) return tellFoe(a, out ? 'out' : 'lying', undefined, dx, dz); const r = C.react(a, out || a.dead ? 'out' : 'lying', undefined, dx, dz, face); if (clip) r.clip = clip; if (!out && !a.dead) a.stun = r.secs+.4; return r; };
 
   const slow = (a, k, dt) => { const f = Math.exp(-k*dt); a.v[0] *= f; a.v[2] *= f; };
-  const how = { gravity: 0 }, carry = (a, dt, g) => { if (isHero(a)) a.act.gravity = g; else { how.gravity = g; moveActor(W.city.solid, a, dt, how); } };
+  const how = { gravity: .5 }, carry = (a, dt, g) => { if (isHero(a)) a.act.gravity = g; else { how.gravity = g; moveActor(W.city.solid, a, dt, how); } };
   const end = a => { const r = a.act; a.act = null; if (isHero(a)) a.state = a.grounded ? 'ground' : 'air'; else a.state = ''; if (r.name === 'dazzled') a.blind = 0; a.stun = 0; };
 
   C.advanceReact = (a, dt) => {

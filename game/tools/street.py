@@ -1,13 +1,13 @@
 """People of the ward on the real body: new parts for the crowd kit (kit.json / kit.bin), under the old names, for the old 20 bones and joints. Clothes are cut and hung on the man of flesh.py with the wardrobe of
 the crews (crews_wear.py, only read here), then carried over to the average adult of the kit.
-   python street.py hang [part ...]     cloth, slow (through scratchpad/bk); each part is kept in STREET_CACHE/<part>.npz
+   python street.py hang [part ...]     cloth, slow; each part is kept in STREET_CACHE/<part>.npz
    python street.py pack                heads, hands and everything hung so far -> STREET_OUT/kit.bin + kit.json; parts that are missing are taken from the old kit"""
 import sys, os, json, time
 if os.environ.get('STREET_DEV'): sys.path.insert(0, os.environ['STREET_DEV'])      # newer faces and shapes, before they are installed
 from crews_body import *
 import crews_wear as w
 from crews_wear import soft, tube_y, skirt_for, wrist
-CDIR = os.environ.get('STREET_CACHE') or '/tmp/claude-0/s/314705874411/scratchpad/street'
+CDIR = os.environ.get('STREET_CACHE') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', 'street')
 SLOTS = 'skin hair top trim bottom shoes accent eyewhite iris lips metal umbrella strip leather hat bag'.split()
 PAL = [mat(n, (.3, .3, .3), .8) for n in SLOTS]; PART = {}
 def part(slot, tris, far, **meta):

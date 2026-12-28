@@ -1,4 +1,5 @@
 // The Choir's attacks. The AI asks through W.combat.attack; the beat decides when it lands.
+import { Act } from './acts.js';
 import { moveActor } from '../engine/solid.js';
 import { clamp, wrap } from '../engine/math.js';
 import { MOVES, FIGURES, bigOf } from './moves.js';
@@ -6,7 +7,7 @@ import { TUNE } from './player.js';
 const len = (x, y, z = 0) => Math.sqrt(x*x+y*y+z*z);      // Math.hypot makes garbage on every call
 const CUE = { yes: [.25, .85, 1], perfect: [1, .86, .55], no: [1, .30, .22] };      // the light on the attacker: cyan can be parried, pale gold needs perfect timing, coral must be evaded
 
-const FALLS = { gravity: 21 };      // one object for everybody, not a new one per body and frame
+const FALLS = { gravity: .5 }; FALLS.gravity = 21;      // one object for everybody, not a new one per body and frame
 export function createChoir(W, C) {
   const pend = { from: null, move: null, t: 0, on: false, dx: 0, dz: 0 }; let mercy = -9;
   const flat = (a, b) => len(a[0]-b[0], a[2]-b[2]);
@@ -23,7 +24,7 @@ export function createChoir(W, C) {
     let n = 1+(m.off ?? 0); while (C.beatIn(n) < m.windup && n < 12) n++;                       // the first beat far enough away
     for (let tries = 0; ; tries++) { const at = C.beatIn(n); let same = 0; for (let i = 0, k = W.actors.length, e = k+C.flying.length; i < e; i++) { const b = i < k ? W.actors[i] : C.flying[i-k], r = b.act; if (r?.move && r.target === t && !r.feint && r.left > 0 && Math.abs(r.left-at) < .22) same++; } if (same < 2) break; if (tries) return false; n++; }      // never more than two on one beat
     const left = C.beatIn(n), dx = (t.p[0]-a.p[0])/(d || 1), dz = (t.p[2]-a.p[2])/(d || 1);
-    a.lastMove = name; a.seams0 ??= a.seams ?? 1; a.act = { move: m, name, clip: m.clip, mirror: m.either ? handOf(a, name, t) : m.mirror ?? false, t: 0, wind: left, left, on: C.beat().count+n, target: t, dx, dz, free: false, feint: !!o?.feint, met: false, hit: false, blow: 0, swung: false, gravity: undefined, missed: false }; a.state = 'attack';
+    a.lastMove = name; a.seams0 ??= a.seams ?? 1; { const q = a.act = new Act(); q.move = m; q.name = name; q.clip = m.clip; q.mirror = m.either ? handOf(a, name, t) : m.mirror ?? false; q.wind = q.left = left; q.on = C.beat().count+n; q.target = t; q.dx = dx; q.dz = dz; q.feint = !!o?.feint; } a.state = 'attack';
     C.pose.start(a, a.act, .16); W.emit('tell', { from: a, to: t, t: left, parry: m.parry, move: name, feint: !!o?.feint }); return true;
   };
   const eye = [0, 0, 0], aim = [0, 0, 0], thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post';
@@ -71,7 +72,7 @@ export function createChoir(W, C) {
     if (untouchable(H)) return;
     if (W.suits?.turns?.(a, H, r, m)) return;
     if (g?.name === 'shield' && g.stop === undefined && m.parry !== 'no') { const bad = m.parry === 'perfect'; H.spend?.(Math.min(H.lumen ?? 0, m.damage*.5)); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.7, H.p[1]+1.2, H.p[2]-dz*.7], broken: bad }); W.freeze = Math.max(W.freeze, .05); H.shake?.(bad ? .4 : .18, [dx, 0, dz]); H.v[0] = dx*m.push*.6; H.v[2] = dz*m.push*.6; if (bad) { g.broken = true; hurt(a, m, dx, dz, .2, true); } else if (!m.toss) { a.v[0] = -dx*4; a.v[2] = -dz*4; a.stun = .7; C.react(a, 'hurt_front', .7*(bigOf(a) ? .5 : 1), -dx, -dz); } return; }
-    if (g?.name === 'guard' && g.t <= g.window && m.parry !== 'no') { const perfect = g.t <= TUNE.perfect; if (perfect || m.parry === 'yes') return C.parry(H, a, m, perfect); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.6, H.p[1]+1.4, H.p[2]-dz*.6], broken: true }); return hurt(a, m, dx, dz, .4, false); }
+    if (g?.role === 'guard' && g.t <= g.window && m.parry !== 'no') { const perfect = g.t <= TUNE.perfect; if (perfect || m.parry === 'yes') return C.parry(H, a, m, perfect); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.6, H.p[1]+1.4, H.p[2]-dz*.6], broken: true }); return hurt(a, m, dx, dz, .4, false); }
     if (pend.on) return; pend.on = true; pend.from = a; pend.move = m; pend.dx = dx; pend.dz = dz; pend.t = m.parry === 'yes' ? TUNE.late : .001;
   }
   C.contact = meet;      // (attacker, H, act, move): evaded, shielded, parried or hurt, by the same rules for everyone

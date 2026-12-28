@@ -114,7 +114,7 @@ export const T = {
   },
 
   // a short tap on the line button, or any press while perched: the line takes hold of an edge in view and pulls him there in a straight line
-  zip: { tap: .20, range: 52, near: 5.5, cone: .62, up: 26, down: 26,      // seconds that still count as a tap, reach, least distance, how far off the view it may lie (radians), most height difference
+  zip: { tap: .20, range: 52, near: 5.5, cone: .62, up: 26, down: 26, tries: 120,      // tries: how many edges he looks at before he gives up, most are hidden behind houses; seconds that still count as a tap, reach, least distance, how far off the view it may lie (radians), most height difference
     v: 34, from: 17, accel: 95, dry: 17, cost: 5,        // top speed, first speed, and the slow pull with an empty rig
     brake: 190,        // slowing into the perch
     exit: .82, hop: 5.2, jump: 9.6 },                    // stick held on arrival: this share of the speed is kept and he clears the edge; with jump he goes up as well
@@ -130,10 +130,24 @@ export const T = {
     safe: .22,         // seconds of being untouchable (H.safe, read by combat)
   },
 
+  past: { size: .8,        // things up to this half width (m) are small enough to walk round
+    edge: .18,             // the corner of something big: this far (m) into it he still goes round
+    foot: 1.1,             // the low foot of a post, up to this half width (m): something stands on it, so he goes round
+    gap: .05, ahead: .13,  // room he leaves beside them (m); how far ahead he looks, in seconds of running
+    most: 1.1,             // running, he bends his way this much at most (rad); more than that and he runs up against it
+    after: .1, free: .4,   // wedged for this long he looks for the way that is open, and keeps to it for so long (s)
+    along: 1.25,           // up to this angle (rad) he goes along what stands in his way; further round only if his own way goes on behind it
+    keep: .3 },            // the side he has chosen stays chosen this long (s)
+  people: { r: .54,        // how far from the middle of a seated person he passes (m)
+    knees: .12,            // that middle lies this far in front of the hips
+    ahead: .2,             // seconds before he reaches one that he begins to bend his way
+    patience: .3 },        // closed in by them for so long (s), he simply goes through
+
   slide: { under: .34,      // seconds ahead that he looks for something to slide under by himself
     from: 5.5, v: 11.6, brake: 6.4, end: 3.6, steer: 1.9, time: 1.25, wait: .7, jump: 1.06 },
 
   wall: {
+    stand: .5, slant: .035, still: 5.7, roof: 1.2, slow: 1.8, slowV: 20,      // pushing against it from standing: after how long he slides along it or goes up, least slant for sliding, how high from standing, how deep the roof must be, and how fast he slides: slow with a small slant
     reach: .42,        // distance to a wall that still counts as touching
     from: 4.6,         // least speed along the wall
     v: 10.2, accel: 14,
@@ -153,7 +167,7 @@ export const T = {
 
   ledge: { small: 4, smallK: 2.2, smallV: 3.4,      // a moving floor shorter than this (m) with nothing behind it: speed he comes up with per metre of floor, and at least
     reach: 2.62, low: .42, mantle: 1.5, grabV: 14, climb: .36, swift: .30, quick: .24, out: 5.2, keep: 14, shimmy: 3.0, jumpUp: 10.2, auto: .08, toward: .5, leave: .22, off: 8, offUp: 5 },       // toward: how squarely the stick must point at a wall before he takes hold of its edge. leave: held this long sideways at the end of a ledge or away from the wall, he springs off (off and up, m/s). out: speed after a climb with the stick held, keep: most speed a quick step up hands back
-  vault: { low: .5, high: 1.42, look: .13, time: .27, from: 3.2, drop: 2.4 },   // drop: he only hops over by himself when the floor behind is at most this much lower
+  vault: { deep2: 12, more: .37, side: .33, wide: 3.2, tall: 2.25, deep: .9, pull: .30, keep: .85, fast: 6, over: 5, press: .3, low: .5, high: 1.42, look: .13, time: .27, from: 3.2, drop: 2.4 },   // deep2: so high above water (m) he goes over a parapet by pushing, lower he stops. drop: a floor behind that is more than this much lower is a real drop. over: from this speed he goes over it all the same. press: slower than that, he goes once he has pressed against it this long
 
   perch: { snap: 1.7, drop: 2.6, jump: 1.18, out: 11 },
 
@@ -171,7 +185,7 @@ export const T = {
 
   wing: { level: .06, steep: .52, from: .12, to: .80, ease: 5 },   // how far the ribs turn leading edge up (radians) in a level and in a steep glide, and the descent angles between
   air: { fade: .12 },                               // how fast he forgets the speed of the tram he jumped from, per second
-  edge: { walk: 7, fly: 20, v: 13, turn: 12 },     // the end of the district: metres he can stray out on foot and in the air, most outward speed at the line, how early a glide starts to turn back
+  edge: { walk: 7, fly: 16, v: 13, vAir: 42, turn: 12, wind: 12 },     // the end of the district: metres he can stray out on foot and in the air, most outward speed at the line on foot and in the air (it sinks to nothing over those metres), how early a glide starts to turn back, over how many metres that turn grows to its full strength
   recover: { every: .35, below: -26, time: .62, cost: 8,   // safe places are remembered this often
     room: .5,          // ... and only where there is floor this far out on every side: not on a wall top, not on the rim
     again: 10,         // a second fall within this many seconds: he goes to the nearest wide floor instead, and pays no Lumen
@@ -180,6 +194,9 @@ export const T = {
   cam: {
     easeUp: 90, easeUpV: 5, settle: 70,                       // how fast the camera's own speed may change up and down (m/s2, and more for every m/s it lacks); how softly it comes down on a floor
     easeSide: 110, easeSideV: 7, catch: 10,                   // the same sideways, and how firmly it closes what it has fallen behind
+    softShove: .3, softFar: 3,         // a wall sets the lens aside: more than this in one picture gives no speed (m), and it never strays further from its place than this (m)
+    aimSide: .95, aimNear: .28, aimRate: 9,      // aiming a blaster, laser or launcher: how far to the side the lens stands (m), how much nearer (share), how fast it gets there
+    soft: 650, softBack: 13, softHide: 24, softBlind: .07,   // the lens itself: most change of its speed (m/s2), how fast it goes back to its place; when he goes behind a corner: how fast it gives way (m/s) and how long he may be hidden for that (seconds)
     slack: .15,        // the point it hangs from may move this much in a frame (metres) before the boom gives way
     dist: 4.3, distAir: 5.0, distFly: 5.7, distFast: 8.4,     // how far back: running, jumping, gliding, very fast
     height: 1.56, heightFly: 1.0, shoulder: .42,

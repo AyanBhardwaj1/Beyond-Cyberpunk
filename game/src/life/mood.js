@@ -8,6 +8,7 @@ export function createMood(W, { trams, boats, air, crowd }) {
     const R = W.roam, free = !!R?.on && !id; if (free) { fill = R.fill ?? 1; const n = R.lanes ?? 8; if (n !== S.lanes) { S.lanes = n; let i = 0; for (const l of all) if (l !== 'low') air.open(l, i++ < n); } } else if (S.lanes !== undefined) { S.lanes = undefined; was = null; }      // free roam: as many as its settings say
     if (key !== was) { if (free) S.lanes = undefined; was = key; S.id = id; sky(all, true); air.open('low', false); trams.run = 1; boats.dark = false; boats.run = 1; fill = 1; if (crowd) crowd.mood = '';
       if (id === 'first') sky(mid, false); if (id === 'water') { boats.dark = true; boats.run = 0; air.open('low', true); } if (id === 'home') { if (stage < 2) { fill = .03; if (crowd) crowd.fill = .03; } else { fill = .8; if (crowd) crowd.mood = 'lamps'; } } if (id === 'nine') { trams.run = 0; sky(all, false); fill = .6; if (crowd) crowd.mood = 'lamps'; } }
+    if (crowd) crowd.dry = free && W.light.day?.k > .6 && !(W.fx?.rain > .03);
     if (crowd && crowd.fill !== fill) { const d = fill-crowd.fill, s = dt*(free ? .3 : .04); crowd.fill = Math.abs(d) < s ? fill : crowd.fill+Math.sign(d)*s; } };
   return S;
 }

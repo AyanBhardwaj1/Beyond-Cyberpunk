@@ -1,0 +1,9 @@
+// the interface's room in place of the city, and P.cut()
+const { kit } = await import('/test/lib/kit.js'), T = kit(game, W, shot); T.step(2); game.render(); let n = 0, city = 0; const d = W.city.draw, was = W.ui.room, f0 = W.post.frames; W.city.draw = (...a) => { city++; return d(...a); };
+W.ui.room = { on: true, draw() { n++; } }; game.render(); game.render(); T.ok('the room is drawn in place of the city', n === 2 && city === 0 && W.post.frames === f0, `${n} times, city ${city}`);
+W.ui.room.on = false; W.post.cut(); game.render(); T.ok('and the city is back afterwards', n === 2 && city === 1 && W.post.frames === f0+1, `city ${city}`);
+{ const gl = W.G.gl, was1 = gl.uniform1fv, seen = [], locs = ['calm', 'steady'].map(n => W.post.prog[n].u.keep?.loc); gl.uniform1fv = function (l, v) { if (l && locs.includes(l)) seen.push(+v[0].toFixed(2)); return was1.apply(gl, arguments); }; game.render(); W.post.cut(); game.render(); game.render(); gl.uniform1fv = was1;
+T.ok('after a cut one picture without the past, then as before', seen.join() === '0.93,0,0.93', seen.join(', ')); }
+{ const err = console.error, say = []; console.error = (...a) => say.push(a.map(x => x?.message ?? x).join(' ')); globalThis.__manual = false; W.ui.room = { on: true, draw() { throw new Error('the room is broken'); } }; const c0 = city; game.render(); game.render(); globalThis.__manual = true; console.error = err; T.ok('a broken room gives the city back', !W.ui.room.on && city === c0+1 && say.length === 1, say.join(' | ')); }
+let ok = true; const a = W.cam.vp, b = W.cam.inv; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k*4+r]*b[c*4+k]; if (Math.abs(s-(r === c ? 1 : 0)) > .02) ok = false; } T.ok('the inverse fits the camera, but for the shift of less than a pixel', ok);
+W.city.draw = d; W.ui.room = was; return T.done();

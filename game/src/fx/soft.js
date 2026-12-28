@@ -1,5 +1,5 @@
 // Things without hard edges: steam, canal mist, torch beams. All of them go into the small picture of low.js.
-import { COMMON, DEPTH, CLEAR } from './glsl.js';
+import { COMMON, CLEAR } from './glsl.js';
 import { LOW } from './low.js';
 import { rng } from '../engine/math.js';
 export const SOFT = 24, BEAMS = 12;
@@ -23,17 +23,18 @@ a*=smoothstep(0.,k.x<.5?.5:1.1,behind);o=vec4(col*a,a*.30*k.z);}`;
 const BEAM_VS = `layout(location=0) in vec4 A;layout(location=1) in vec4 B;layout(location=2) in vec4 C;${COMMON}flat out vec4 a,b,c;flat out float air;out vec3 wp;
 void main(){a=A;b=B;c=C;{vec3 q=eye-A.xyz;float z=dot(q,B.xyz),g=length(q-B.xyz*z)/max(z*tan(B.w),.25);air=(1.-.85*smoothstep(1.9,.7,g)*step(0.,z)*smoothstep(A.w*1.5,A.w*.8,z))*(1.-.6*smoothstep(.55,.95,dot(normalize(q),B.xyz)));}int s=gl_VertexID/6,v=gl_VertexID%6;float h=tan(B.w)*A.w*1.12;vec3 d=B.xyz,x=normalize(cross(d,abs(d.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))),y=cross(d,x);
 float g0=float(s)*.5236,g1=float(s+1)*.5236;vec3 e=A.xyz+d*A.w,p0=e+(x*cos(g0)+y*sin(g0))*h,p1=e+(x*cos(g1)+y*sin(g1))*h,p=v==0?A.xyz-d*.05:v==1?p1:v==2?p0:v==3?e:v==4?p0:p1;wp=p;gl_Position=vp*vec4(p,1.);}`;
-const BEAM_FS = `${DEPTH}${LOW}uniform sampler2D cloud;uniform vec3 eye,camF,him;uniform float T,fogDen;const float AIR=.045;flat in vec4 a,b,c;flat in float air;in vec3 wp;out vec4 o;
+const BEAM_FS = `${LOW}uniform sampler2D cloud;uniform vec3 eye,him;uniform float T,fogDen;const float AIR=.045;flat in vec4 a,b,c;flat in float air;in vec3 wp;out vec4 o;
 ${CLEAR}// which way the surface at a pixel faces. On each axis the neighbour nearer in depth counts, so an edge keeps the direction of its own side
-vec3 facingAt(vec2 u){vec2 e=res*3.;vec3 P=worldAt(u),a=worldAt(u+vec2(e.x,0.))-P,b=P-worldAt(u-vec2(e.x,0.)),c=worldAt(u+vec2(0.,e.y))-P,d=P-worldAt(u-vec2(0.,e.y));if(dot(b,b)<dot(a,a))a=b;if(dot(d,d)<dot(c,c))c=d;return normalize(cross(a,c));}
-void main(){vec2 uv=uvHere();vec3 rd=normalize(wp-eye);float far=farHere(),ct=cos(b.w),tn=tan(b.w);vec3 co=eye-a.xyz;
+// The small picture of distances is enough for that: a line of sight one texel on is this one plus its slope
+vec3 facingAt(vec3 rd,vec3 X,vec3 Y,float s){ivec2 i=ivec2(gl_FragCoord.xy),m=textureSize(lowDepth,0)-1;vec3 P=rd*s,a=(rd+X)*texelFetch(lowDepth,min(i+ivec2(1,0),m),0).a-P,b=P-(rd-X)*texelFetch(lowDepth,max(i-ivec2(1,0),ivec2(0)),0).a,c=(rd+Y)*texelFetch(lowDepth,min(i+ivec2(0,1),m),0).a-P,d=P-(rd-Y)*texelFetch(lowDepth,max(i-ivec2(0,1),ivec2(0)),0).a;if(dot(b,b)<dot(a,a))a=b;if(dot(d,d)<dot(c,c))c=d;return normalize(cross(a,c));}
+void main(){vec3 rd=normalize(wp-eye),X=dFdx(rd),Y=dFdy(rd);float far=farHere(),ct=cos(b.w),tn=tan(b.w);vec3 co=eye-a.xyz;
 // stretch of the view ray that lies inside the cone
 float dv=dot(rd,b.xyz),cv=dot(co,b.xyz),A=dv*dv-ct*ct,B=2.*(dv*cv-dot(rd,co)*ct*ct),D=cv*cv-dot(co,co)*ct*ct,q=B*B-4.*A*D;if(q<0.||abs(A)<1e-6)discard;q=sqrt(q);float r0=(-B-q)/(2.*A),r1=(-B+q)/(2.*A),lo=min(r0,r1),hi=max(r0,r1),t0,t1;
 if(A>0.){if(dv>0.){t0=hi;t1=1e4;}else{t0=-1e4;t1=lo;}}else{t0=lo;t1=hi;if(cv+dv*(lo+hi)*.5<0.)discard;}
 t0=max(t0,0.);if(abs(dv)>1e-3){float e=(a.w-cv)/dv;if(dv>0.)t1=min(t1,e);else t0=max(t0,e);}float t2=min(t1,far),sum=0.;
-if(t2>t0){float st=(t2-t0)/6.,wide=min(1.,256./(a.w*a.w));for(int i=0;i<6;i++){vec3 p=eye+rd*(t0+st*(float(i)+.5));vec3 r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);float n=texture(cloud,p.xz*.11+vec2(p.y*.09+T*.02,-T*.015)).x;sum+=pow(max(0.,1.-g),2.4)*(.15+1.7*n)/(1.+z*z*.055*wide)*smoothstep(a.w,a.w*.55,z);}sum*=min(st,.8);}
+if(t2>t0){float st=(t2-t0)/6.,n=0.,wide=min(1.,256./(a.w*a.w));for(int i=0;i<6;i++){vec3 p=eye+rd*(t0+st*(float(i)+.5));vec3 r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if((i&1)==0)n=textureLod(cloud,p.xz*.11+vec2(p.y*.09+T*.02,-T*.015),0.).x;float x=max(0.,1.-g);sum+=x*x*(.55+.45*x)*(.15+1.7*n)/(1.+z*z*.055*wide)*smoothstep(a.w,a.w*.55,z);}sum*=min(st,.8);}
 vec3 col=c.rgb*sum*.024*air;float pool=0.;
-if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=facingAt(uv);if(dot(n,rd)>0.)n=-n;pool=c.g*smoothstep(1.,.62,g)*(.6+.4*smoothstep(.6,.2,g))*(.12+max(0.,-dot(n,normalize(r))))*2.6/(1.+z*z*.10*min(1.,256./(a.w*a.w)))*smoothstep(a.w,a.w*.6,z);pool/=1.+pool*.5;}}
+if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=facingAt(rd,X,Y,far);if(dot(n,rd)>0.)n=-n;pool=c.g*smoothstep(1.,.62,g)*(.6+.4*smoothstep(.6,.2,g))*(.12+max(0.,-dot(n,normalize(r))))*2.6/(1.+z*z*.10*min(1.,256./(a.w*a.w)))*smoothstep(a.w,a.w*.6,z);pool/=1.+pool*.5;}}
 // on the hero himself both count for less, so he stays a dark figure in a bright pool
 {vec3 m=eye+rd*far-him;float h=smoothstep(.72,.5,length(m.xz))*smoothstep(.04,.16,m.y)*step(m.y,2.3);pool*=1.-.6*h;col*=1.-.75*h;}
 // a floodlight (seed below 0) also has to show on black, wet ground, where multiplying alone does nothing
@@ -46,8 +47,9 @@ export function createSoft(W, sky, common) {
   for (const b of solid.boxes) if (b.kind === 'water' && !b.off) { const L = Math.max(...[b.h[0], b.h[2]]), u = b.h[0] > b.h[2] ? 0 : 1, k = Math.max(1, Math.min(14, Math.round(L/6))); for (let i = 0; i < k; i++) { const s = ((i+.3+r()*.4)/k*2-1)*L, e = (r()-.5)*.8*(u ? b.h[0] : b.h[2]), lx = u ? e : s, lz = u ? s : e; src.push([b.c[0]+lx*b.cos+lz*b.sin, b.c[1]+b.h[1]+.1, b.c[2]-lx*b.sin+lz*b.cos, 1, 5+r()*4, 1.5+r()*1.3, r(), .8]); } }
   const order = new Int32Array(SOFT), dist = new Float32Array(SOFT), own = { wind: null, cloud, res: null, depthMap: null, nearFar: null, inv: null, lowDepth: null, him: new Float32Array(3) };
   const A = { own, sources: src.length, get count() { return n; }, get beams() { return m; }, list: beams,
-    update() { if (tick++%12) return; const c = W.cam.p; n = 0; for (let i = 0; i < src.length; i++) { const s = src[i], q = (s[0]-c[0])**2+(s[1]-c[1])**2+(s[2]-c[2])**2; if (q > 5200) continue; let j = n < SOFT ? n++ : q < dist[SOFT-1] ? SOFT-1 : -1; if (j < 0) continue; while (j > 0 && dist[j-1] > q) { dist[j] = dist[j-1]; order[j] = order[j-1]; j--; } dist[j] = q; order[j] = i; }
-      for (let i = 0; i < n; i++) { const s = src[order[i]], fade = i > SOFT-6 ? (SOFT-i)/6 : 1; for (let k = 0; k < 8; k++) data[i*8+k] = s[k]; data[i*8+7] = s[7]*fade*Math.min(1, (5200-dist[i])/1600); } gl.bindBuffer(gl.ARRAY_BUFFER, SV.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); },
+    // the mist over the canals is a thing of the night: the sun burns it off
+    update() { if (tick++%12) return; const c = W.cam.p, veil = Math.max(0, 1-1.04*(W.light.day?.k ?? 0)); n = 0; for (let i = 0; i < src.length; i++) { const s = src[i], q = (s[0]-c[0])**2+(s[1]-c[1])**2+(s[2]-c[2])**2; if (q > 5200 || veil < .02 && s[3] > .5) continue; let j = n < SOFT ? n++ : q < dist[SOFT-1] ? SOFT-1 : -1; if (j < 0) continue; while (j > 0 && dist[j-1] > q) { dist[j] = dist[j-1]; order[j] = order[j-1]; j--; } dist[j] = q; order[j] = i; }
+      for (let i = 0; i < n; i++) { const s = src[order[i]], fade = i > SOFT-6 ? (SOFT-i)/6 : 1; for (let k = 0; k < 8; k++) data[i*8+k] = s[k]; data[i*8+7] = s[7]*fade*Math.min(1, (5200-dist[i])/1600)*(s[3] > .5 ? veil : 1); } gl.bindBuffer(gl.ARRAY_BUFFER, SV.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); },
     clearBeams() { m = 0; },
     // where the next beam goes in `list`: place, reach, direction, half angle, colour, seed. -1 when there are enough
     beam() { return m < BEAMS ? m++*12 : -1; },

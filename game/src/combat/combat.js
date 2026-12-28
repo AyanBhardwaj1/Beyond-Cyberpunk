@@ -28,13 +28,14 @@ import { createPlayer } from './player.js';
 import { createChoir } from './choir.js';
 import { createPoser } from './pose.js';
 import { CLIPS } from './clips.js';
+import { createStyles } from './styles.js';
 const len = (x, y, z = 0) => Math.sqrt(x*x+y*y+z*z);      // Math.hypot makes garbage on every call
 
 export function createCombat(W) {
   const C = { foeHooks: true, clock: 0, target: null, prompt: null, hurtAt: -99, engaged: 0, moves: MOVES, clips: CLIPS, figures: FIGURES }, own = { bpm: 100, phase: 0, count: 0 }, live = [], out = [], hint = { kind: '', actor: null }; let slowT = 0, slowK = 1, foes = 0, tick = 0;
   C.beat = () => W.beat ?? own; C.beatIn = n => W.beat?.in ? W.beat.in(n) : (n-C.beat().phase)*60/C.beat().bpm;
   C.slowmo = (k, secs) => { if (slowT > 0 && slowK < k) return; slowK = k; slowT = secs; W.slow = k; };
-  C.pose = createPoser(W, C); createReact(W, C); createPlayer(W, C); createChoir(W, C);
+  createStyles(W, C); C.pose = createPoser(W, C); createReact(W, C); createPlayer(W, C); createChoir(W, C);
   C.options = a => a.crew?.options?.(a) ?? optionsOf(a.figure, a.lastMove);
   C.threats = actor => { out.length = 0; let n = 0; for (let i = 0, k = W.actors.length, l = k+C.flying.length; i < l; i++) { const a = i < k ? W.actors[i] : C.flying[i-k], r = a.act; if (!r?.move || r.target !== actor || r.feint || r.met || !r.move.swing || r.left < -r.move.active) continue; const e = live[n] ??= { from: null, t: 0, name: '', parry: 'yes' }; n++; e.from = a; e.t = Math.max(0, r.left); e.name = r.name; e.parry = r.move.parry; out.push(e); } return out; };
   C.hit = (from, to, o = {}) => { const d = o.dir ?? [to.p[0]-from.p[0], 0, to.p[2]-from.p[2]], l = len(d[0], d[2]) || 1; return to === W.hero ? false : C.strike(from, to, { effect: o.kind === 'light' || !o.kind ? 'stagger' : 'down', ...o }, d[0]/l, d[2]/l); };
@@ -42,21 +43,26 @@ export function createCombat(W) {
   // keep bodies apart while combat owns one of the two. Only enemies give way: the hero belongs to the hero module
   const apart = (H, dt) => { if (H.act?.hush) return; for (const a of W.actors) { if (a === H || a.team !== 'choir' || a.dead || (!a.act && !H.act) || (a.act?.react && !a.grounded) || lying(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = len(dx, dz), need = a.r+H.r+.06; if (d >= need || Math.abs(a.p[1]-H.p[1]) > 1.4) continue; const k = (need-d)*Math.min(1, dt*14), ux = d > .02 ? dx/d : Math.sin(H.yaw), uz = d > .02 ? dz/d : Math.cos(H.yaw); a.p[0] += ux*k; a.p[2] += uz*k; if (!a.foe?.machine) W.city.solid.push(a.p, a.r, a.h); } };      // machines keep out of walls themselves, and their own back is solid: pushed out of it they leapt 1.5 m in one frame
 
+  const NEAR = new Float64Array(1);      // how near the nearest one who knows of him is
+  // Small functions on purpose: the browser compiles them early, and throws away only one of them when something new comes along. As one large loop they left 2.4 kB behind every frame
+  const STEP = new Float64Array(2);      // the length of this step, and the same without slow motion
+  const age = a => { const f = a.flash, p = a.poise; if (f > 0) a.flash = Math.max(0, f-STEP[1]*1.5); if (p > 0) a.poise = Math.max(0, p-STEP[0]*.35); if (a.blind > 0) a.blind -= STEP[0]; if (a.stun > 0) a.stun -= STEP[0]; };
+  const onward = (a, H, dt) => { if (a.act.react) C.advanceReact(a, dt); else if (a !== H && a.act.move) C.advanceAttack(a, dt); };
+  const nearby = (a, H) => { if (a.dead || (a.alert ?? 0) < .6) return 0; const x = a.p[0]-H.p[0], z = a.p[2]-H.p[2], q = x*x+z*z; if (q >= 900) return 0; const d = Math.sqrt(q); if (d < NEAR[0]) NEAR[0] = d; return 1; };
   C.update = dt => {
     const H = W.hero, real = Math.min(.05, dt/(W.slow*(W.freeze > 0 ? .02 : 1))); if (!H) return; tick++;
     if (!W.beat) { own.phase += dt*own.bpm/60; while (own.phase >= 1) { own.phase--; own.count++; } }
     if (slowT > 0) { slowT -= real; W.slow = slowT <= 0 ? 1 : slowT < .12 ? slowK+(1-slowK)*(1-slowT/.12) : slowK; }
-    C.updatePlayer(H, dt); let engaged = 0, close = 99;
-    for (const a of W.actors) { if (a.flash > 0) a.flash = Math.max(0, a.flash-real*1.5); if (a.poise > 0) a.poise = Math.max(0, a.poise-dt*.35); if (a.blind > 0) a.blind -= dt; if (a.stun > 0) a.stun -= dt;
-      if (a.act?.react) C.advanceReact(a, dt); else if (a !== H && a.act?.move) C.advanceAttack(a, dt);
-      if (a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .6) { const d = len(a.p[0]-H.p[0], a.p[2]-H.p[2]); if (d < 30) { engaged++; close = Math.min(close, d); } } }
+    C.updatePlayer(H, dt); let engaged = 0; NEAR[0] = 99;
+    STEP[0] = dt; STEP[1] = real; for (let i = 0; i < W.actors.length; i++) { const a = W.actors[i]; age(a); if (a.act !== null && a.act !== undefined) onward(a, H, dt); if (a.team === 'choir') engaged += nearby(a, H); }
     if (C.numb > 0) C.numb = Math.max(0, C.numb-dt*.10); C.updatePending(dt); C.updateThrown(dt); apart(H, dt); C.engaged = engaged; if (engaged > foes) foes = engaged; if (!engaged) foes = 0;
-    if (H.hp > 0 && H.hp < H.maxHp && C.clock-C.hurtAt > 5 && close > 14) H.hp = Math.min(H.maxHp, H.hp+7*dt);
-    if (tick%5 === 0) { look(H, close); C.ready = H.hp > 0 && !C.prompt?.kind?.startsWith('hush') ? C.finisher(H) : null; C.crateNear = H.hp > 0 && !C.prompt && !C.ready ? C.canGrab(H) : null; } if (C.ready) { spot[0] = H.p[0]; spot[1] = H.p[1]+2.25; spot[2] = H.p[2]; W.ui?.prompt?.('use', C.ready === 'undertow' ? 'Haul them in' : 'Whirl one round', spot); } if (C.crateNear) { const q = C.crateNear.box.c; spot[0] = q[0]; spot[1] = q[1]+C.crateNear.box.h[1]+.35; spot[2] = q[2]; W.ui?.prompt?.('use', 'Throw', spot); } for (const a of W.actors) if (a.act) C.pose.drive(a, dt); if (C.crate) C.carry(H); C.pose.limits.warm(MOVES, engaged > 0);
+    if (H.hp > 0 && H.hp < H.maxHp && C.clock-C.hurtAt > 5 && NEAR[0] > 14) H.hp = Math.min(H.maxHp, H.hp+7*dt);
+    C.pose.stand(H, dt, engaged > 0 && H.hp > 0 && H.grounded && !H.crouch && (H.state === 'ground' || H.state === 'idle' || !H.state));
+    if (tick%5 === 0) { look(H); C.ready = H.hp > 0 && !C.prompt?.kind?.startsWith('hush') ? C.finisher(H) : null; C.crateNear = H.hp > 0 && !C.prompt && !C.ready ? C.canGrab(H) : null; } if (C.ready) { spot[0] = H.p[0]; spot[1] = H.p[1]+2.25; spot[2] = H.p[2]; W.ui?.prompt?.('use', C.style.of[C.ready]?.say ?? (C.ready === 'undertow' ? 'Haul them in' : 'Whirl one round'), spot); } if (C.crateNear) { const q = C.crateNear.box.c; spot[0] = q[0]; spot[1] = q[1]+C.crateNear.box.h[1]+.35; spot[2] = q[2]; W.ui?.prompt?.('use', 'Throw', spot); } for (const a of W.actors) if (a.act) C.pose.drive(a, dt); if (C.crate) C.carry(H); C.pose.limits.warm(MOVES, engaged > 0);
   };
   const spot = [0, 0, 0];
-  const look = (H, close) => {                                                     // what the next press would do, for the interface
-    C.target = close < 9 && H.hp > 0 ? C.pick(H, H.grounded ? undefined : 9) : null; const q = H.hp > 0 ? C.quiet(H) : null;
+  const look = H => {                                                     // what the next press would do, for the interface
+    C.target = NEAR[0] < 9 && H.hp > 0 ? C.pick(H, H.grounded ? undefined : 9) : null; const q = H.hp > 0 ? C.quiet(H) : null;
     if (q) { hint.kind = C.quietHow; hint.actor = q; } else if (C.counter.until > C.clock && !C.counter.from.dead) { hint.kind = 'counter'; hint.actor = C.counter.from; } else if (C.target && lying(C.target)) { hint.kind = 'pin'; hint.actor = C.target; } else { C.prompt = null; return; } C.prompt = hint; };
 
   W.on('down', e => { if (foes >= 2 && !W.actors.some(a => a !== e.actor && a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .6 && len(a.p[0]-W.hero.p[0], a.p[2]-W.hero.p[2]) < 30)) { foes = 0; C.slowmo(.3, .6); } });      // the last one standing falls slowly

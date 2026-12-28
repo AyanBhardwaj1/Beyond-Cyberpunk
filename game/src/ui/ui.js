@@ -39,9 +39,10 @@ export function createUI(W) {
   // the city panel wants the pointer free and the game going on. Closing it takes the pointer back
   const dials = createDials(W, root, { opened() { tries = 0; words.hush?.(); hud.box.classList.add('away'); hints.stop(); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} }, closed(quiet) { hud.box.classList.remove('away'); if (!quiet && W.state === 'play') take(); } });
   // L opens the loadout from play. It is also the parry of somebody who plays on keys alone (J, K), so for them, and in a fight, it stays that
-  let onKeys = false, asked = false, since = 9; addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'KeyJ' || e.code === 'KeyK') onKeys = onKeys || W.state === 'play'; else if (e.code === 'KeyL' && W.state === 'play' && !onKeys) asked = true; });
+  let onKeys = false, asked = false, since = 9; addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'KeyJ' || e.code === 'KeyK') onKeys = onKeys || W.state === 'play'; else if (e.code === 'KeyL' && W.state === 'play' && !onKeys && !over && !dials.on && since > 4) { asked = true; e.preventDefault(); e.stopImmediatePropagation(); } }, true);      // decided when the key arrives, before the game hears it: otherwise a parry would begin under the page, and nobody may change his style in the middle of one
   const unnote = () => { if (note) hud.hint(''); note = 0; }; W.on('click', () => { if (W.state === 'play') { if (dials.on) return dials.shut(); unnote(); W.input.lock(); } });
-  let had = false; W.on('lock', on => { if (on) { had = true; tries = 0; unnote(); if (W.state !== 'play' && W.state !== 'dead') try { document.exitPointerLock(); } catch {} return; } if (!had) return; had = false; if (dials.on) return; if (W.state === 'play') pause(); else if (W.state === 'dead') leaveSoon = true; });
+  // the browser may grant the pointer late, when a page or the city settings are open already: give it back at once, or no click reaches them
+  let had = false; W.on('lock', on => { if (on) { had = true; tries = 0; unnote(); if (dials.on || (W.state !== 'play' && W.state !== 'dead')) try { document.exitPointerLock(); } catch {} return; } if (!had) return; had = false; if (dials.on) return; if (W.state === 'play') pause(); else if (W.state === 'dead') leaveSoon = true; });
   const away = () => { if (!test && W.state === 'play') pause(); }; addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 
   // ---- title, play, pause
@@ -85,14 +86,14 @@ export function createUI(W) {
       for (const l of shown) { const dx = l.p[0]-p[0], dy = l.p[1]-p[1], dz = l.p[2]-p[2], d = Math.hypot(dx, dy, dz); if (d < 12 || d > 120) continue; if ((dx*Math.sin(yaw)+dz*Math.cos(yaw))/d > .8 && C.solid.clear(p, [l.p[0]-dx/d*.8, l.p[1]-dy/d*.8, l.p[2]-dz/d*.8])) s += 900/(d+20); } if (s > top) { top = s; best = { p, yaw: yaw+.12 }; } } }
     return best ?? { p: [C.spawn.p[0], C.spawn.p[1]+16, C.spawn.p[2]], yaw: C.spawn.yaw }; }
 
-  return { camera, front, hud, speed, radar, dials, hints, keys, store, words, progress: p => front.progress(p), loading: () => front.loading(), fail: e => front.fail(e),
+  return { camera, front, room: front.room, hud, speed, radar, dials, hints, keys, store, words, progress: p => front.progress(p), loading: () => front.loading(), fail: e => front.fail(e),
     boss: d => hud.boss(d),
     prompt(action, text, p) { hud.ask(words2(action, text), p); },
     update(dt) { run(dt); speed.done(); } };
   function run(dt) {
-      follow(); front.pad(dt); reach(dt); if (dials.on) { if (W.input.any('pause') || W.input.any('city')) dials.shut(); } else if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }
+      follow(); front.pad(dt); front.loadout_.update(); reach(dt); if (dials.on) { if (W.input.any('pause') || W.input.any('city')) dials.shut(); } else if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }
       else if (W.input.any('map') && (W.state === 'play' || W.state === 'pause') && !over) { pause(); front.night(); }
-      if (hud.fighting) since = 0; else since += dt; if (asked) { asked = false; if (W.state === 'play' && !over && !dials.on && since > 4) { pause(); front.loadout(true); } }
+      if (hud.fighting) since = 0; else since += dt; if (asked) { asked = false; if (W.state === 'play') { pause(); front.loadout(true); } }
       waking(dt); dying(dt); const playing = W.state === 'play' && !(over && !back); if (front.mode === 'off') words.update(dt); showSample(dt);
       pick.update(dt, playing && !over); if (picking !== pick.on) { picking = pick.on; subs.classList.toggle('mute', muted || picking); hud.box.classList.toggle('picking', picking); } if (playing && !over && !dials.on) { if (W.roam?.on && W.input.hit('city')) { if (dials.open()) W.emit('dials'); } else if (W.input.hit('range')) { radar.range(); W.emit('range'); } } hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; if (dials.on) dials.update(dt, hud.fighting || !W.hero.grounded || !!W.skiff?.on); radar.update(dt, !over && !dials.on && !cards.reading && !hud.titled, hud.fighting); deal.update(dt, !!over || hud.titled); ask();
       cards.update(dt, hud.fighting); hud.titled = cards.titled; radio.update(dt, hud.fighting); if (cards.titled || cards.reading) { if (hints.now) hints.stop(); unnote(); } else if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked && !hud.fighting ? 'Click to steer with the pointer' : ''); } else if (!dials.on) hints.update(dt, pick.on || words.busy || !!W.story?.X?.radio?.busy);

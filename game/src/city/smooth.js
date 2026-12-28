@@ -44,8 +44,8 @@ void main(){vec3 G=normalize(n),V=eye-wp,lamp,L;float d=length(V),sky,moon,open,
 if(row>0){lamp=max(vec3(0.),lit.rgb);sky=max(0.,air.x);moon=clamp(lit.a,0.,1.);open=min(1.,sky*10.47);L=vec3(0.,0.,1.);}
 else{vec4 s=textureLod(sheetA,lm,0.),e=textureLod(sheetB,lm,0.);lamp=s.rgb*s.rgb*4.;moon=s.a;sky=e.r*e.r*.06;open=e.g*e.g;open*=open;L=vec3(e.ba*2.-1.,0.);L.z=sqrt(max(.02,1.-dot(L.xy,L.xy)));}
 ${far ? `vec2 q=abs(G.y)>.6?vec2(wp.x,-sign(G.y)*wp.z):vec2(dot(wp.xz,vec2(G.z,-G.x)),wp.y);if(mat==5)q=uv;vec3 a=texture(surfA,vec3(q*tile,float(mat))).rgb;a*=a;
-vec3 alb=a*max(vec3(0.),tint.rgb),K=SKYGAIN*${SKY}*sky,E=lamp*dayK.y;float nv=max(dot(G,V),0.),x=1.-nv;x*=x;if(G.y>.7){float up=wet*smoothstep(.10,.42,open);alb*=1.-.45*up;mir=.30*up;}else if(wp.y<-3.6&&mat!=5)alb*=vec3(.40,.50,.42);
-vec3 c=alb*(K+E)+(K*1.4+E*.35)*(.03+.30*x*x);float ml=dot(G,moonDir);if(ml>0.)c+=alb*moonCol*(ml*.3183*(dayK.x>0.?sunOne(wp,G):moon));if(dayK.x>0.)c+=alb*dayB*(sqrt(sqrt(open))*(.62-.30*G.y));` : `vec3 T,B;vec2 q,z0;
+vec3 alb=a*max(vec3(0.),tint.rgb),K=SKYGAIN*${SKY}*sky,E=lamp*dayK.y;float nv=max(dot(G,V),0.),x=1.-nv;x*=x;if(G.y>.7){float up=wet*smoothstep(.10,.42,open);alb*=1.-.45*up;mir=.30*up;}else if(wp.y<-3.6&&mat!=5)alb*=vec3(.40,.50,.42);alb=dayTint(alb);
+vec3 c=alb*(K+E)+(K*1.4+E*.35)*(.03+.30*x*x);float ml=dot(G,moonDir);if(ml>0.)c+=alb*moonCol*(ml*.3183*(dayK.x>0.?sunOne(wp,G):moon));if(dayK.x>0.)c+=alb*dayFill(G,open);` : `vec3 T,B;vec2 q,z0;
 if(abs(G.y)>.6){float s=-sign(G.y);T=vec3(1.,0.,0.);B=vec3(0.,0.,s);q=vec2(wp.x,s*wp.z);z0=wp.xz*.043;}else{T=vec3(G.z,0.,-G.x)*inversesqrt(G.x*G.x+G.z*G.z);B=vec3(0.,1.,0.);q=vec2(dot(wp.xz,T.xz),wp.y);z0=vec2(q.x*.23,wp.y*.017);}
 if(mat==5)q=uv;vec3 st=vec3(q*tile,float(mat)),a=texture(surfA,st).rgb,m=texture(surfN,st).rgb;vec4 z=texture(noiseTex,z0);a*=a;
 vec3 b=vec3((m.xy*2.-1.)*1.25,0.);b.z=1.-.4*dot(b.xy,b.xy);b*=inversesqrt(dot(b,b));vec3 N=T*b.x+B*b.y+G*b.z,alb=a*max(vec3(0.),tint.rgb)*(.72+.56*z.r);float rough=m.z,metal=mat==7?.55:0.,see=1.;
@@ -55,12 +55,12 @@ if(G.y>.7){ // wet stone, puddles, and the dark under the people who stand here
  if(moon>.02&&shadowOn>.5&&dayK.x<=0.){vec2 w=abs(wp.xz-moonAt.xz);float f0=smoothstep(.75,.97,max(w.x,w.y)/moonAt.w);if(f0<1.)moon*=mix(moonlit(wp,G),1.,f0);}}
 else if(abs(G.y)<.5){float k=smoothstep(.52,.85,z.b);alb*=1.-.42*k;rough*=.86-.2*k;}
 if(wp.y<-3.2&&(mat==1||mat==14||mat==11)){float up=wp.y+4.48+.22*(z.g-.5)+.12*(z.a-.5),w=1.-smoothstep(.0,.9,up),g=smoothstep(.55,.0,up)*step(-.6,up);alb=mix(alb,alb*vec3(.34,.42,.38),w);alb=mix(alb,vec3(.030,.052,.028)*(.6+.9*z.r),g*.8);rough=mix(rough,.24,w);alb+=vec3(.07,.068,.058)*smoothstep(.07,.0,abs(up-1.0))*(.3+z.g);}
-vec3 E=lamp*dayK.y,K=SKYGAIN*${SKY}*(sky*see),D=alb*(1.-metal*.7);if(dynN>0)E+=moving(wp,N);E*=.45+.55*see;
+alb=dayTint(alb);vec3 E=lamp*dayK.y,K=SKYGAIN*${SKY}*(sky*see),D=alb*(1.-metal*.7);if(dynN>0)E+=moving(wp,N);E*=.45+.55*see;
 float ng=max(L.z,.18),nl=max(dot(b,L),0.),nv=max(dot(N,V),.03),x=1.-nv,fr=x*x;fr*=fr*x;vec3 f0=mix(vec3(.04),alb,metal),c=D*(K*(.82+.18*b.z)+E*clamp(nl/ng,.25,1.9));
 if(row==0){float al=max(rough*rough,.03),nh=max(dot(b,normalize(vec3(dot(V,T),dot(V,B),dot(V,G))+L)),0.);c+=(f0+fr*.4)*E*(D_(nh,al)*V_(nl,nv,al)*nl/ng*2.513);}
 c+=(K*1.4+E*.35)*((f0+fr*(1.-rough)*.7)*(1.-.6*rough));
 float ml=dot(N,moonDir);if(ml>0.&&dot(G,moonDir)>0.)c+=D*moonCol*(ml*.3183*(dayK.x>0.?sunOne(wp,G):moon));
-if(dayK.x>0.)c+=D*dayB*(sqrt(sqrt(open))*(.62-.30*N.y));`}
+if(dayK.x>0.)c+=D*dayFill(N,open);`}
 o=vec4(max(vec3(0.),haze(c*(tint.a*(.75+.5*a.g)),V,d)),clamp(1.-mir,0.,1.));}`;
 
 export const glass = LIGHT => `${LIGHT}
@@ -71,10 +71,10 @@ vec3 dayOn(vec3 p,vec3 N,vec3 sky){return dayK.x>0.?dayK.x*(sky+dayB*.8+moonCol*
 vec3 openSky(){return SKYGAIN*vec3(.034,.060,.092)*.55;}
 void main(){vec3 N=normalize(n),V=eye-wp;float d=length(V);V/=d;vec3 sky=SKYGAIN*${SKY}*max(air.x,0.),lamp=max(vec3(0.),lit.rgb)*dayK.y,c;float nv=max(dot(N,V),0.);
 if(mat==20||mat==24){vec3 T,B;if(abs(N.y)>.9){T=vec3(1.,0.,0.);B=vec3(0.,0.,-1.);}else{T=normalize(vec3(N.z,0.,-N.x));B=cross(N,T);}
- vec2 g=max(abs(dFdx(uv)),abs(dFdy(uv)));float lod=clamp(log2(max(g.x,g.y)*115.),0.,7.),e=min(.5,exp2(lod)*${(.5/128).toFixed(6)});vec2 t=.5+(uv-.5)*.90-clamp(vec2(dot(V,T),dot(V,B))/max(nv,.2),-1.2,1.2)*.05;c=textureLod(roomTex,(cell.xy+clamp(t,e,1.-e))*.125,lod).rgb;c*=c*2.5*on.rgb;
+ vec2 g=max(abs(dFdx(uv)),abs(dFdy(uv)));float lod=clamp(log2(max(g.x,g.y)*115.),abs(N.y)>.9?4.5 /* a pane in a roof: only a glow, no shelves lying on their backs */:0.,7.),e=min(.5,exp2(lod)*${(.5/128).toFixed(6)});vec2 t=.5+(uv-.5)*.90-clamp(vec2(dot(V,T),dot(V,B))/max(nv,.2),-1.2,1.2)*.05;c=textureLod(roomTex,(cell.xy+clamp(t,e,1.-e))*.125,lod).rgb;c*=c*2.5*on.rgb;
  if(cell.w>0.){float bars=off.w<.5?2.:off.w<1.5?3.:off.w<2.5?4.:2.,x=abs(fract(uv.x*bars)-.5),w=bars*g.x*1.3;c*=1.-.8*smoothstep(.44-w,.47+w*.2,x)*(1.-smoothstep(.5,1.2,w));c*=1.-.65*smoothstep(.70,.80,uv.y)*step(off.w,1.5);}
- vec4 z=texture(noiseTex,vec2(dot(wp.xz,T.xz),wp.y)*.4);float x=1.-nv,F=x*x;F=.045+.955*F*F*x;vec3 R=reflect(-V,N),M=mix(vec3(.014,.026,.034)+vec3(.05,.028,.012)*exp(-abs(R.y)*6.),vec3(.012,.030,.048),smoothstep(-.1,.8,R.y));if(dayK.x>0.)M=mix(M,dayAround(R)*(.86+.14*z.r),dayK.x);
- c+=off.rgb*(sky*1.1+lamp*.22);c=c*((1.-F)*(.80+.25*z.g))+M*(F*1.5+.16)+lamp*(F*.5+.022);c+=smoothstep(.70,.80,z.a)*(lamp+sky)*.06;if(dayK.x>0.&&dot(N,moonDir)>0.)c+=moonCol*(D_(max(dot(N,normalize(V+moonDir)),0.),.05)*.02*sunOne(wp,N));o=vec4(max(vec3(0.),haze(c,V,d)),1.);return;}
+ vec4 z=texture(noiseTex,vec2(dot(wp.xz,T.xz),wp.y)*.4);float x=1.-nv,F=x*x;F=.045+.955*F*F*x;vec3 R=reflect(-V,N),M=mix(vec3(.014,.026,.034)+vec3(.05,.028,.012)*exp(-abs(R.y)*6.),vec3(.012,.030,.048),smoothstep(-.1,.8,R.y));float wide=F*1.5+.16,drop=.06;if(dayK.x>0.){float own=fract(cell.x*.371+cell.y*.713+off.r*97.3+off.g*31.7);R.y+=(own-.5)*.35;M=mix(M,dayPane(R)*((.86+.28*z.r)*(.55+.9*own*own)),dayK.x);wide=mix(wide,F+.03,dayK.x);drop*=1.-.9*dayK.x;}
+ c+=off.rgb*(sky*1.1+lamp*.22);c=c*((1.-F)*(.80+.25*z.g))+M*wide+lamp*(F*.5+.022);c+=smoothstep(.70,.80,z.a)*(lamp+sky)*drop;if(dayK.x>0.&&dot(N,moonDir)>0.)c+=moonCol*(D_(max(dot(N,normalize(V+moonDir)),0.),.05)*.02*sunOne(wp,N));o=vec4(max(vec3(0.),haze(c,V,d)),1.);return;}
 vec3 K=max(vec3(.0001),tint.rgb)*(160./255.);
 if(mat==21||mat==22){vec3 t=texture(signTex,uv).rgb;vec2 at=mat==22?vec2(uv.x*4.,(uv.y*2048.-1360.)/114.):uv*vec2(2048./170.,2048./680.),q=fract(at);
  if(mat==22&&at.x>3.&&at.y<1.&&q.x>.584&&q.x<.678){float h=fract(sin(floor(clock*.9)*78.233)*43758.5);t.r*=h<.55?1.:.16+.84*step(.45,fract(sin(floor(clock*13.)*12.9898)*43758.5));}

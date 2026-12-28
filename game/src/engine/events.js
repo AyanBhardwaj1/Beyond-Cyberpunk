@@ -1,2 +1,2 @@
-// W.on('name', fn), W.emit('name', data). Listeners run immediately, in the order they were added.
-export function events(W) { const m = new Map(); W.on = (n, f) => { if (!m.has(n)) m.set(n, []); m.get(n).push(f); return () => m.set(n, m.get(n).filter(x => x !== f)); }; W.emit = (n, d) => { for (const f of m.get(n) ?? []) f(d); }; }
+// W.on('name', fn), W.emit('name', data). Listeners run immediately, in the order they were added. One that breaks does not take the others or the sender with it, see W.fault in main.js.
+export function events(W) { const m = new Map(); W.on = (n, f) => { if (!m.has(n)) m.set(n, []); m.get(n).push(f); return () => m.set(n, m.get(n).filter(x => x !== f)); }; W.emit = (n, d) => { for (const f of m.get(n) ?? []) try { f(d); } catch (e) { if (!W.fault) throw e; W.fault(`a listener to '${n}'`, e); } }; }

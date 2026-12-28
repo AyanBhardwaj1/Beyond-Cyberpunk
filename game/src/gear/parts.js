@@ -18,4 +18,6 @@ export function createParts() {
 // how the pieces look: 0 graphite, 1 satin metal, 2 warm light, 3 ivory light, 4 cool lens, 5 rubber
 export const LOOK = { pal: new Float32Array([.030, .032, .038, .42, .30, .29, .27, .32, .10, .05, .02, .5, .12, .10, .08, .5, .01, .03, .035, .12, .014, .014, .016, .8, 0, 0, 0, 1, 0, 0, 0, 1]), glow: new Float32Array([0, 0, 0, .55, 0, 0, 0, .95, 3.4, 1.5, .36, 0, 4.2, 3.2, 1.9, 0, .02, .30, .38, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) };
 // a matrix from a place and two directions (f = the model's z, u = its y), written into o
+// the same with the two directions as arrays
+export const seat = (o, p, f, u, s) => stand(o, p, f[0], f[1], f[2], u[0], u[1], u[2], s);
 export const stand = (o, p, fx, fy, fz, ux, uy, uz, s = 1) => { let rx = uy*fz-uz*fy, ry = uz*fx-ux*fz, rz = ux*fy-uy*fx, l = Math.hypot(rx, ry, rz); if (l < 1e-4) { rx = 1; ry = 0; rz = 0; l = 1; } rx /= l; ry /= l; rz /= l; const zx = ry*uz-rz*uy, zy = rz*ux-rx*uz, zz = rx*uy-ry*ux; o[0] = rx*s; o[1] = ry*s; o[2] = rz*s; o[3] = 0; o[4] = ux*s; o[5] = uy*s; o[6] = uz*s; o[7] = 0; o[8] = zx*s; o[9] = zy*s; o[10] = zz*s; o[11] = 0; o[12] = p[0]; o[13] = p[1]; o[14] = p[2]; o[15] = 1; return o; };

@@ -1,0 +1,93 @@
+// Boxing: feet under him, chin down, hands high. Straight, round, low, and the head is never where the blow goes.
+// Left foot and left hand in front. Every punch comes off a turn of the hips and goes back to the chin.
+const hi = { L: { to: [-.16, .10, .50], w: [0, 0, 0] }, R: { to: [-.20, .06, .34], w: [0, 0, 0] } };
+const stance = { hip: [0, -.12, -.01], hr: [8, -30, 0], sp: [8, 4, 0], ch: [8, 4, 0], hd: [-6, 20, 0], fin: .03, ...hi, l: { at: [.13, .22], yaw: 4 }, r: { at: [.17, -.24], pitch: 24, yaw: 30 } };
+const guardL = { to: [-.22, .10, .32], w: [0, 0, 0] }, guardR = { to: [-.24, .08, .30], w: [0, 0, 0] }, back = { at: [.17, -.24], pitch: 24, yaw: 30 }, push = { at: [.17, -.20], pitch: 44, yaw: 6 };
+
+const clips = {
+  // lead hand, straight from the chin, the whole side behind it
+  bx_jab: { keys: [[0, {}], [.4, { hip: [.01, -.14, -.03], hr: [8, -36, 0], ch: [8, 0, 0], hd: [-6, 30, 0], L: { to: [-.18, .06, .42] }, R: guardR }, 'out'],
+    [1, { hip: [-.01, -.14, .12], hr: [10, -46, 0], sp: [6, -8, 0], ch: [6, -12, 0], hd: [-8, 54, 4], L: { to: [.03, .14, 1.0], w: [0, 0, 0] }, R: guardR, l: { at: [.12, .38], yaw: 4 }, r: push }, 'whip'],
+    [1.7, { hip: [-.01, -.14, .12], hr: [10, -46, 0], sp: [6, -8, 0], ch: [6, -12, 0], hd: [-8, 54, 4], L: { to: [.01, .13, .97] }, R: guardR, l: { at: [.12, .38], yaw: 4 }, r: push }, 'out'], [2.5, { L: { to: [-.20, .10, .52] }, l: { at: [.12, .30], yaw: 4 } }, 'io'], [3, {}]] },
+  // rear hand: the back heel turns out, hip and shoulder follow, the lead hand comes home
+  bx_cross: { keys: [[0, {}], [.4, { hip: [.03, -.15, -.05], hr: [8, -42, 3], ch: [8, -4, 0], hd: [-6, 40, 0], L: { to: [-.20, .10, .56] }, R: { to: [-.12, .02, .24] } }, 'out'],
+    [1, { hip: [-.03, -.11, .13], hr: [14, 22, 0], sp: [8, 14, 0], ch: [6, 20, 0], hd: [-14, -50, -4], L: guardL, R: { to: [-.11, .14, 1.02], w: [0, 0, 0] }, l: { at: [.13, .34], yaw: 6 }, r: { at: [.13, -.28], pitch: 44, yaw: -4 } }, 'whip'],
+    [1.7, { hip: [-.03, -.11, .14], hr: [15, 25, 0], sp: [8, 15, 0], ch: [6, 22, 0], hd: [-14, -55, -4], L: guardL, R: { to: [-.16, .12, .99], w: [0, 0, 0] }, l: { at: [.13, .34], yaw: 6 }, r: { at: [.13, -.28], pitch: 46, yaw: -6 } }, 'out'], [3, {}]] },
+  // lead hook: elbow up at shoulder height, round and flat, he turns on the front foot
+  bx_hook: { keys: [[0, {}], [.42, { hip: [-.05, -.17, .02], hr: [12, 8, -4], sp: [8, 8, 0], ch: [6, 10, 0], hd: [-10, -26, 0], L: { to: [.26, -.06, .42] }, R: guardR, l: { at: [.13, .26], yaw: 0 } }, 'out'],
+    [1, { hip: [.03, -.14, .06], hr: [8, -48, 4], sp: [4, -14, 0], ch: [2, -18, 0], hd: [-4, 62, 0], fin: .08, L: { to: [-.05, .14, .74], w: [0, 0, 0] }, R: guardR, l: { at: [.13, .28], pitch: 30, yaw: -40 }, r: { at: [.17, -.22], pitch: 10, yaw: 34 } }, 'whip'],
+    [2, { hip: [.04, -.14, .05], hr: [8, -62, 5], sp: [4, -18, 0], ch: [2, -22, 0], hd: [-4, 78, 0], L: { to: [-.58, .10, .46] }, R: guardR, l: { at: [.13, .28], pitch: 34, yaw: -50 }, r: { at: [.17, -.22], pitch: 8, yaw: 36 } }, 'out'], [3, {}]] },
+  // under the elbow: he drops his weight to the left and digs up into the ribs
+  bx_body: { keys: [[0, {}], [.45, { hip: [-.08, -.30, .04], hr: [22, 10, -10], sp: [10, 8, -4], ch: [6, 8, 0], hd: [-22, -20, 6], L: { to: [.14, -.44, .30] }, R: guardR, l: { at: [.17, .28], yaw: 14 }, r: { at: [.19, -.26], pitch: 40, yaw: 22 } }, 'out'],
+    [1, { hip: [-.02, -.25, .12], hr: [20, -34, 2], sp: [6, -12, 2], ch: [4, -14, 0], hd: [-18, 50, 0], L: { to: [.06, -.40, .80], w: [-20, 0, 0] }, R: guardR, l: { at: [.17, .28], pitch: 20, yaw: -24 }, r: { at: [.19, -.26], pitch: 20, yaw: 34 } }, 'whip'],
+    [2, { hip: [-.01, -.24, .12], hr: [19, -44, 4], sp: [6, -14, 2], ch: [4, -16, 0], hd: [-18, 60, 0], L: { to: [-.38, -.34, .70], w: [-20, 0, 0] }, R: guardR, l: { at: [.17, .28], pitch: 24, yaw: -32 }, r: { at: [.19, -.26], pitch: 18, yaw: 34 } }, 'out'], [3, {}]] },
+  // rear hand low, into the belt
+  bx_dig: { keys: [[0, {}], [.42, { hip: [.06, -.28, -.02], hr: [22, -42, 8], sp: [10, -4, 2], ch: [6, -6, 0], hd: [-22, 44, 0], L: { to: [-.20, .10, .46] }, R: { to: [.06, -.36, .26] }, l: { at: [.16, .30], yaw: 6 }, r: { at: [.18, -.28], pitch: 30, yaw: 30 } }, 'out'],
+    [1, { hip: [-.01, -.28, .16], hr: [28, 14, 0], sp: [8, 12, 0], ch: [4, 16, 0], hd: [-28, -38, 0], L: guardL, R: { to: [-.16, -.36, .80], w: [-10, 0, 0] }, l: { at: [.16, .36], yaw: 8 }, r: { at: [.15, -.28], pitch: 56, yaw: 0 } }, 'whip'],
+    [2, { hip: [-.01, -.27, .16], hr: [28, 20, 0], sp: [8, 14, 0], ch: [4, 18, 0], hd: [-28, -46, 0], L: guardL, R: { to: [-.26, -.36, .78], w: [-10, 0, 0] }, l: { at: [.16, .36], yaw: 8 }, r: { at: [.15, -.28], pitch: 58, yaw: -4 } }, 'out'], [3, {}]] },
+  // the heavy one: over the top with the rear hand, everything he weighs behind it
+  bx_over: { keys: [[0, {}], [.5, { hip: [.08, -.24, -.10], hr: [14, -56, 10], sp: [6, -12, 6], ch: [4, -14, 4], hd: [-14, 66, -6], L: { to: [-.10, .14, .70] }, R: { to: [.34, -.02, -.06] }, l: { at: [.14, .28], y: .06, pitch: -8, yaw: 4 }, r: { at: [.18, -.30], pitch: 14, yaw: 36 } }, 'out'],
+    [.78, { hip: [.02, -.20, .04], hr: [16, -10, 4], sp: [8, 2, 2], ch: [8, 4, 2], hd: [-16, 6, -4], L: { to: [-.18, .08, .44] }, R: { to: [.40, .34, .40] }, l: { at: [.14, .40], yaw: 6 }, r: { at: [.17, -.28], pitch: 40, yaw: 16 } }, 'lin'],
+    [1, { hip: [-.06, -.24, .22], hr: [28, 32, -6], sp: [12, 16, -4], ch: [10, 22, -2], hd: [-28, -56, 0], fin: .16, L: guardL, R: { to: [.10, .16, .88], w: [20, 0, 0] }, l: { at: [.14, .44], yaw: 8 }, r: { at: [.13, -.26], pitch: 58, yaw: -8 } }, 'lin'],
+    [1.9, { hip: [-.07, -.27, .24], hr: [34, 42, -6], sp: [12, 18, -4], ch: [10, 24, -2], hd: [-32, -64, 0], fin: .10, L: guardL, R: { to: [-.30, -.20, .80], w: [20, 0, 0] }, l: { at: [.14, .44], yaw: 8 }, r: { at: [.13, -.24], pitch: 60, yaw: -12 } }, 'out'], [3, {}]] },
+  // on the beat: down, and up under the chin with both legs. Somebody leaves the ground
+  bx_upper: { keys: [[0, {}], [.5, { hip: [.05, -.38, .02], hr: [24, -36, 6], sp: [10, -6, 2], ch: [6, -8, 0], hd: [-26, 42, 0], L: { to: [-.18, .08, .48] }, R: { to: [.08, -.62, .16], w: [-40, 0, 0] }, l: { at: [.17, .30], yaw: 8 }, r: { at: [.19, -.28], pitch: 36, yaw: 24 } }, 'out'],
+    [1, { hip: [-.02, -.04, .16], hr: [-4, 24, -2], sp: [-4, 12, 0], ch: [-6, 16, 0], hd: [2, -44, 0], fin: .18, L: guardL, R: { to: [-.32, .28, .70], w: [-50, 0, 0] }, l: { at: [.14, .34], pitch: 14, yaw: 6 }, r: { at: [.13, -.20], pitch: 58, yaw: -4 } }, 'whip'],
+    [1.9, { hip: [-.02, -.02, .15], hr: [-9, 32, -2], sp: [-6, 14, 0], ch: [-10, 18, 0], hd: [6, -52, 0], fin: .12, L: guardL, R: { to: [-.36, .66, .52], w: [-50, 0, 0] }, l: { at: [.14, .34], pitch: 18, yaw: 6 }, r: { at: [.13, -.18], pitch: 60, yaw: -6 } }, 'out'], [3, {}]] },
+  // closing in: a long lead step, the jab goes with it
+  bx_step: { keys: [[0, {}], [.4, { hip: [0, -.18, -.02], hr: [14, -34, 0], hd: [-14, 28, 0], L: { to: [-.18, .06, .40] }, R: guardR, l: { at: [.12, .36], y: .06, pitch: -10, yaw: 4 }, r: { at: [.17, -.36], pitch: 50, yaw: 22 } }, 'out'],
+    [1, { hip: [-.02, -.24, .22], hr: [16, -46, 0], sp: [8, -8, 0], ch: [6, -12, 0], hd: [-16, 56, 4], L: { to: [.10, .18, .98], w: [0, 0, 0] }, R: guardR, l: { at: [.12, .52], yaw: 4 }, r: { at: [.17, -.42], pitch: 54, yaw: 14 } }, 'whip'],
+    [2, { hip: [-.02, -.22, .20], hr: [14, -44, 0], sp: [8, -8, 0], ch: [6, -10, 0], hd: [-14, 52, 2], L: { to: [.06, .14, .88] }, R: guardR, l: { at: [.12, .48], yaw: 4 }, r: { at: [.17, -.34], pitch: 50, yaw: 18 } }, 'out'], [3, {}]] },
+  // from far off: he springs in and the rear hand comes down over the top
+  bx_leap: { keys: [[0, {}], [.4, { hip: [.04, -.20, -.02], hr: [22, -46, 6], sp: [8, -8, 0], ch: [4, -10, 0], hd: [-24, 54, 0], L: { to: [-.12, .10, .70] }, R: { to: [.30, .02, .02] }, l: [58, 6, 0, 74], r: [-14, 4, 0, 22] }, 'out'],
+    [1, { hip: [-.03, -.14, .20], hr: [28, 26, -4], sp: [10, 14, -2], ch: [8, 20, 0], hd: [-28, -50, 0], fin: .3, L: guardL, R: { to: [.06, .16, .92], w: [16, 0, 0] }, l: [44, 6, 0, 40], r: [-36, 6, 0, 30] }, 'whip'],
+    [2, { hip: [-.04, -.26, .22], hr: [30, 34, -4], sp: [10, 16, -2], ch: [8, 22, 0], hd: [-30, -56, 0], fin: .14, L: guardL, R: { to: [-.56, -.18, .84] }, l: { at: [.14, .42], yaw: 8 }, r: { at: [.14, -.30], pitch: 58, yaw: -4 } }, 'out'], [3, {}]] },
+  // somebody behind him: he pivots on the front foot and the rear hand comes round with him
+  bx_pivot: { keys: [[0, {}], [.4, { hip: [0, -.18, 0], hr: [10, 30, 0], sp: [6, 14, 0], ch: [6, 16, 0], hd: [-8, 50, 0], L: guardL, R: { to: [.30, -.02, .30] }, l: { at: [.15, .16], yaw: 20 }, r: { at: [.17, -.20], pitch: 40, yaw: 10 } }, 'out'],
+    [1, { hip: [.02, -.16, -.12], hr: [-4, 30, 4], sp: [0, 20, 2], ch: [-2, 26, 0], hd: [2, 46, 0], fin: .08, L: { to: [.26, -.24, -.12], w: [0, 0, 0] }, R: guardR, l: { at: [.15, .18], pitch: 26, yaw: 40 }, r: { at: [.18, -.34], pitch: 6, yaw: 46 } }, 'whip'],
+    [2, { hip: [.02, -.16, -.14], hr: [-6, 40, 5], sp: [-2, 22, 2], ch: [-4, 28, 0], hd: [2, 50, 0], L: { to: [.36, -.24, -.24] }, R: guardR, l: { at: [.15, .18], pitch: 28, yaw: 46 }, r: { at: [.18, -.34], pitch: 4, yaw: 50 } }, 'out'], [3, {}]] },
+  // the answer to a blow he has slipped: rear hand under it, lead hook over it
+  bx_answer: { keys: [[0, { hip: [.12, -.28, .02], hr: [16, -30, 14], sp: [8, -4, 6], ch: [4, -4, 2], hd: [-16, 30, -12] }], [.45, { hip: [-.10, -.30, .06], hr: [18, 14, -14], sp: [8, 12, -6], ch: [4, 12, -2], hd: [-18, -30, 12], L: { to: [.30, -.10, .34] }, R: guardR, l: { at: [.16, .30], yaw: 4 } }, 'out'],
+    [1, { hip: [.05, -.13, .10], hr: [6, -56, 6], sp: [2, -18, 2], ch: [0, -22, 0], hd: [-2, 74, 0], fin: .2, L: { to: [-.03, .14, .76], w: [0, 0, 0] }, R: guardR, l: { at: [.13, .32], pitch: 38, yaw: -50 }, r: { at: [.18, -.22], pitch: 8, yaw: 38 } }, 'whip'],
+    [2, { hip: [.06, -.13, .08], hr: [6, -76, 8], sp: [2, -22, 2], ch: [0, -26, 0], hd: [-2, 92, 0], L: { to: [-.66, .10, .36] }, R: guardR, l: { at: [.13, .32], pitch: 40, yaw: -62 }, r: { at: [.18, -.22], pitch: 6, yaw: 40 } }, 'out'], [3, {}]] },
+  // guard: both forearms in front of his face
+  bx_guard: { keys: [[1, { hip: [0, -.17, -.05], hr: [14, -16, 0], sp: [10, 4, 0], ch: [10, 4, 0], hd: [2, 6, 0], L: { to: [-.20, .16, .30], w: [0, 0, 0] }, R: { to: [-.20, .16, .30], w: [0, 0, 0] } }], [2, { hip: [0, -.18, -.06], hr: [15, -16, 0], sp: [10, 4, 0], ch: [10, 4, 0], hd: [2, 6, 0], L: { to: [-.20, .16, .30] }, R: { to: [-.20, .16, .30] } }], [3, {}]] },
+  // slips: the head goes outside the blow, knees bend, the hands stay up
+  bx_slip: { keys: [[1, { hip: [.10, -.24, .02], hr: [14, -34, 14], sp: [8, -2, 8], ch: [6, -2, 4], hd: [-12, 30, -14], L: { to: [-.18, .10, .40] }, R: guardR }], [1.9, { hip: [.16, -.31, .05], hr: [18, -38, 20], sp: [9, -4, 10], ch: [6, -4, 4], hd: [-14, 36, -20], L: { to: [-.18, .08, .38] }, R: guardR, l: { at: [.16, .26], yaw: 8 }, r: { at: [.20, -.26], pitch: 28, yaw: 26 } }, 'out'], [3, {}]] },
+  // under a round one: down, across and up on the other side
+  bx_roll: { keys: [[1, { hip: [.12, -.34, .02], hr: [26, -28, 14], sp: [10, 0, 6], ch: [6, 0, 2], hd: [-22, 22, -10], L: guardL, R: guardR, l: { at: [.19, .26], yaw: 12 }, r: { at: [.22, -.26], pitch: 36, yaw: 24 } }], [1.6, { hip: [0, -.46, .06], hr: [34, -20, 0], sp: [12, 0, 0], ch: [6, 0, 0], hd: [-30, 16, 0], L: guardL, R: guardR, l: { at: [.21, .26], yaw: 14 }, r: { at: [.23, -.26], pitch: 44, yaw: 22 } }, 'io'],
+    [2, { hip: [-.12, -.30, .06], hr: [22, -10, -14], sp: [8, 4, -6], ch: [6, 4, -2], hd: [-18, 4, 10], L: guardL, R: guardR, l: { at: [.18, .28], yaw: 10 }, r: { at: [.20, -.26], pitch: 34, yaw: 24 } }, 'io'], [3, {}]] },
+};
+
+// the finisher at 8: seven on one, left and right in turn, the last one sends them off
+const one = (l, r, up, k = 0) => ({ hip: [r ? -.02 : 0, -.15-(up < 0 ? .10 : 0), .13], hr: [12+(up < 0 ? 10 : 0), r ? 20 : -46, 0], sp: [7, r ? 13 : -8, 0], ch: [6, r ? 19 : -12, 0], hd: [-12-(up < 0 ? 10 : 0), r ? -48 : 54, 0], L: r ? guardL : { to: [.05, up, l] }, R: r ? { to: [-.10, up, l] } : guardR, l: { at: [.13, .36], pitch: k, yaw: 4 }, r: r ? { at: [.13, -.26], pitch: 52, yaw: -4 } : push });
+const FL = 1.02, T = [0, .13, .26, .39, .52, .65, .92], at = s => 1+s/FL;
+clips.bx_flurry = { keys: [[0, {}], [.45, { hip: [.02, -.17, -.05], hr: [10, -30, 0], hd: [-8, 24, 0], L: { to: [-.16, .06, .36] }, R: guardR }, 'out'], [1, one(.98, false, .10), 'whip'], [at(T[1]), one(.98, true, .10), 'io'], [at(T[2]), one(.86, false, -.36), 'io'], [at(T[3]), one(.86, true, -.36), 'io'], [at(T[4]), one(.98, false, .12), 'io'], [at(T[5]), one(.98, true, .12), 'io'],
+  [at(.78), { hip: [-.06, -.30, .06], hr: [18, 16, -6], sp: [8, 12, -2], ch: [6, 12, 0], hd: [-18, -34, 0], L: { to: [.28, -.14, .36] }, R: guardR, l: { at: [.15, .32], yaw: 2 } }, 'io'],
+  [at(T[6]), { hip: [.04, -.13, .12], hr: [6, -54, 5], sp: [3, -18, 0], ch: [1, -22, 0], hd: [-3, 72, 0], fin: .22, L: { to: [-.04, .14, .76] }, R: guardR, l: { at: [.13, .34], pitch: 36, yaw: -48 }, r: { at: [.18, -.22], pitch: 8, yaw: 38 } }, 'whip'], [2, { hip: [.05, -.13, .10], hr: [6, -72, 7], sp: [3, -22, 0], ch: [1, -26, 0], hd: [-3, 90, 0], fin: .12, L: { to: [-.62, .10, .40] }, R: guardR, l: { at: [.13, .34], pitch: 38, yaw: -60 }, r: { at: [.18, -.22], pitch: 6, yaw: 40 } }, 'out'], [3, {}]] };
+// the finisher at 16: through the whole ring, one clean blow for each of them
+const RL = 1.75, N = 6, RT = i => i*.29, ra = s => 1+s/RL, go = r => ({ hip: [0, -.22, .08], hr: [20, r ? -34 : -16, 0], sp: [8, 0, 0], ch: [6, 0, 0], hd: [-20, r ? 28 : 12, 0], L: r ? { to: [-.18, .10, .46] } : { to: [.14, .0, .34] }, R: r ? { to: [.10, .02, .16] } : guardR, l: { at: [.12, .40], y: .07, pitch: -6, yaw: 4 }, r: { at: [.15, -.44], y: .05, pitch: 60, yaw: 8 } });
+const hook = clips.bx_hook.keys[2][1], cross = clips.bx_cross.keys[2][1], ring = [[0, {}], [.5, go(true), 'out'], [1, cross, 'whip']]; for (let i = 1; i < N; i++) ring.push([ra(RT(i)-.13), go(i%2 === 0), 'io'], [ra(RT(i)), i === N-1 ? clips.bx_upper.keys[2][1] : i%2 ? hook : cross, 'whip']); ring.push([2, clips.bx_upper.keys[3][1], 'out'], [3, {}]); clips.bx_round = { keys: ring };
+
+const light = { kind: 'light', effect: 'stagger', active: .05, recover: .20, free: .045 };
+export default {
+  id: 'boxing', name: 'Boxing', line: 'Hands high, feet light. Short, clean punches that come faster than they can answer.', good: 'The quickest strings on one man, and his head is hard to hit.', bad: 'No kicks and no throws: a crowd has to be worked one by one.',
+  moves: [['Jab, cross, hook, body', 'four clean punches, then the heavy one', ['bx_jab', 'bx_cross', 'bx_hook', 'bx_body']], ['Overhand', 'the end of a string, over their guard', ['bx_over']], ['Uppercut', 'on the beat, or held back: up into the air', ['bx_upper']], ['Slip and hook', 'after a parry, from outside their arm', ['bx_slip', 'bx_answer']], ['Seven', 'finisher: left and right on one, the last sends them off', ['bx_flurry']], ['Round the ring', 'finisher: one clean blow for each of six', ['bx_round']]],
+  stance, bob: [.022, .52], fist: 1, rhythm: { soon: .06, keep: .95, stride: 16 },
+  chain: ['bx_jab', 'bx_cross', ['bx_hook', 'bx_dig'], 'bx_body'], chain2: ['bx_jab', 'bx_jab2', ['bx_cross', 'bx_dig'], 'bx_hook'],
+  set: { elbow_back: 'bx_pivot', heel_back: 'bx_pivot', step_palm: 'bx_step', leap_knee: 'bx_leap', both_palms: 'bx_over', over: 'bx_upper', lift_palm: 'bx_rise', counter: 'bx_answer', guard: 'bx_guard', parry_side: 'bx_slip', parry_over: 'bx_roll', carousel: 'bx_flurry', undertow: 'bx_round' },
+  table: {
+    bx_jab: { ...light, limb: 'handL', place: 'high', windup: .075, reach: 1.42, damage: 6.5, push: 1.4, stun: .42 }, bx_jab2: { ...light, clip: 'bx_jab', limb: 'handL', place: 'high', windup: .075, reach: 1.42, damage: 6.5, push: 1.6, stun: .42 },
+    bx_cross: { ...light, limb: 'handR', place: 'high', windup: .095, reach: 1.48, damage: 9, push: 2.4, stun: .50 }, bx_hook: { ...light, limb: 'handL', place: 'high', windup: .115, active: .06, reach: 1.15, damage: 9.5, push: 2.6, stun: .58 },
+    bx_body: { ...light, limb: 'handL', place: 'mid', windup: .12, active: .06, reach: 1.38, damage: 9.5, push: 1.6, stun: .70 }, bx_dig: { ...light, limb: 'handR', place: 'mid', windup: .115, active: .06, reach: 1.44, damage: 11, push: 2.0, stun: .75 },
+    bx_step: { ...light, limb: 'handL', place: 'high', windup: .13, reach: 1.52, damage: 9, push: 3.0, stun: .52 }, bx_leap: { ...light, limb: 'handR', place: 'high', windup: .20, active: .08, recover: .26, free: .07, reach: 1.56, damage: 12, push: 5.0, lift: .8, stun: .75, leap: 1 },
+    bx_pivot: { ...light, limb: 'elbowL', place: 'mid', windup: .11, active: .06, reach: 1.02, damage: 9.5, push: 3.0, stun: .58, back: true },
+    bx_over: { kind: 'heavy', effect: 'down', limb: 'handR', place: 'high', windup: .20, active: .08, recover: .32, free: .11, reach: 1.52, damage: 23, push: 7.5, lift: 2.6, stun: 1.3 },
+    bx_upper: { kind: 'heavy', effect: 'down', limb: 'handR', place: 'high', windup: .19, active: .08, recover: .32, free: .11, reach: 1.08, damage: 24, push: 4.2, lift: 5.2, stun: 1.4 },
+    bx_rise: { like: 'lift_palm', clip: 'bx_upper', kind: 'heavy', effect: 'launch', limb: 'handR', place: 'high', windup: .18, active: .08, recover: .30, free: .09, reach: 1.08, damage: 13, push: 1.0, lift: 8.2, stun: 1.3, rise: 6.8 },
+    bx_answer: { kind: 'heavy', effect: 'down', limb: 'handL', place: 'high', windup: .17, active: .09, recover: .30, free: .10, reach: 1.20, damage: 26, push: 8.5, lift: 3.0, stun: 1.5, safe: true },
+    bx_guard: { kind: 'guard', windup: 0, active: .24, recover: .18, free: .24 }, bx_slip: { kind: 'guard', windup: 0, active: .10, recover: .26, free: .05, safe: true }, bx_roll: { kind: 'guard', windup: 0, active: .14, recover: .26, free: .07, safe: true },
+    bx_flurry: { say: 'Seven on one', kind: 'heavy', effect: 'stagger', limb: 'handL', place: 'high', windup: .16, active: FL, recover: .32, free: FL+.06, reach: 1.42, damage: 8, push: .5, stun: .8, safe: true, group: 1, steps: [...T.slice(0, 6).map((t, i) => ({ t, who: 'same', place: i === 2 || i === 3 ? 'mid' : 'high' })), { t: T[6], who: 'same', damage: 30, push: 13, lift: 3.4, stun: 1.7, kind: 'heavy', effect: 'fling' }] },
+    bx_round: { say: 'Round the ring', kind: 'heavy', effect: 'down', limb: 'handR', place: 'high', windup: .20, active: RL, recover: .32, free: RT(N-1)+.14, reach: 1.46, damage: 34, push: 7, lift: 2.8, stun: 1.7, safe: true, group: 2, steps: Array.from({ length: N }, (_, i) => ({ t: RT(i), who: i ? 'next' : 'same', kind: 'heavy', effect: 'down', far: 8 })) },
+  }, clips,
+};

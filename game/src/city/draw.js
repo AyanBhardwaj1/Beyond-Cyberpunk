@@ -72,7 +72,7 @@ export async function createDraw(W, load, C, dir = './assets/city/') {
   const many = gl.getExtension('WEBGL_multi_draw'), counts = new Int32Array(1024), offs = new Int32Array(1024); let pieces = 0; const piece = (n, at) => { if (pieces === 1024) flush(true); counts[pieces] = n; offs[pieces++] = at; }, flush = count => { if (!pieces) return; if (many) many.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, gl.UNSIGNED_INT, offs, 0, pieces); else for (let i = 0; i < pieces; i++) gl.drawElements(gl.TRIANGLES, counts[i], gl.UNSIGNED_INT, offs[i]); if (count) { stats.draws += pieces; stats.calls += many ? 1 : pieces; for (let i = 0; i < pieces; i++) stats.tris += counts[i]/3; } pieces = 0; };
   const RINGS = many ? [45, 85, 150, 260, 1e9] : [85, 1e9], gap = GAP[many ? 1 : 0], sweep = q => { for (let g = 0; g < RINGS.length; g++) { let a = 0, n = 0, skip = 0; for (let i = 0; i <= runs.length; i++) { const r = runs[i], k = r ? r.n[q] : 0; if (r && !k) continue; if (r && r.on && r.ring === g) { if (!n) { a = r.at[q]; n = k; } else n += skip+k; skip = 0; } else if (n) { skip += k; if (!r || skip > gap || r.on || r.c.close) { piece(n, farMesh.start[q]+a*4); n = skip = 0; } } } } flush(true); };
   range(C.spawn.p); work(1e9, NEAR, Infinity); C.sky = Sky ? Sky.createSky(W, C) : null; C.sees = (x, z) => { const c = cellAt(x, z)*LAYERS; return !!(shown[c] || shown[c+1] || shown[c+2] || shown[c+3]); };
-  const D = { stats, cells, runs, farMesh, pool, crates, sheets, surf: [surfA, surfN, noiseTex], work, range, shown,
+  const depthU = { vp: null }, D = { stats, cells, runs, farMesh, pool, crates, sheets, surf: [surfA, surfN, noiseTex], work, range, shown,
     // after a cut or a jump the cells around the camera are built at once, so nobody sees the light version from close by
     prepare(cam) { const p = cam.p, x = p[0]-last[0], y = p[1]-last[1], z = p[2]-last[2], cut = x*x+y*y+z*z > 625; last[0] = p[0]; last[1] = p[1]; last[2] = p[2]; if (!W.light.sharp) sheets.update(); range(p); pace += ((cut ? 0 : Math.sqrt(x*x+y*y+z*z))-pace)*.1; if (cut) work(1e9, 24, Infinity); work(close() ? 3 : 1.5, NEAR-Math.min(14, Math.max(0, (pace*60-16)*.6))); C.sky?.prepare?.(cam); },
     draw(vp, cam) {
@@ -91,8 +91,10 @@ export async function createDraw(W, load, C, dir = './assets/city/') {
       gl.disable(gl.CULL_FACE); C.sky?.draw?.(vp, cam);
     },
     after(cam) { C.sky?.after?.(cam); },
-    // casters for the moon shadow: the light mesh is enough
-    drawDepth(vp, panes = false) { G.use(depthProg, { vp }); gl.bindVertexArray(farMesh.vao); let a = 0, n = 0; for (let i = 0; i <= runs.length; i++) { const r = runs[i], k = r ? r.n[0] : 0; if (r && !k) continue; if (r && inView(vp, r.lo, r.hi)) { if (!n) a = r.at[0]; n += k; } else if (n) { piece(n, a*4); n = 0; } } flush(false); if (panes) gl.drawElements(gl.TRIANGLES, farMesh.count[1], gl.UNSIGNED_INT, farMesh.start[1]); crates.draw(); } };
+    // casters for the moon shadow: the light mesh is enough. The map of the sun (render/sun.js) comes for them in parts: from, the place where the last part ended, and most, triangles at a time. Gives back where to go on, or -1 when everything has been drawn
+    drawDepth(vp, panes = false, from = 0, most = Infinity) { depthU.vp = vp; G.use(depthProg, depthU); gl.bindVertexArray(farMesh.vao); const R = runs.length; let a = 0, n = 0, i = from, left = most*3;
+      for (; i <= R; i++) { const r = runs[i], k = r ? r.n[0] : 0; if (r && !k) continue; if (r && left > 0 && inView(vp, r.lo, r.hi)) { if (!n) a = r.at[0]; n += k; left -= k; } else { if (n) { piece(n, a*4); n = 0; } if (r && left <= 0) break; } } flush(false); if (i <= R) return i;
+      if (panes) { const z = farMesh.count[1], o = Math.max(0, i-R-1)*3, k = Math.min(z-o, Math.max(0, left < 1e9 ? left : z)); if (k > 0) gl.drawElements(gl.TRIANGLES, k, gl.UNSIGNED_INT, farMesh.start[1]+o*4); if (o+k < z) return R+1+(o+k)/3; } crates.draw(); return -1; } };
   console.log(`ward: far mesh ${fs.n} vertices, ${(fs.k[0]+fs.k[1])/3|0} triangles, ${built.length} near cells, ${table ? 'table of what is hidden' : 'no table'}`);
   return D;
 }

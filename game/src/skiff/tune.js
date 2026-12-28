@@ -10,7 +10,7 @@ export const T = {
   wall: { bounce: .22, rub: .8, head: .80, climb: 9, turn: 6.5 },  // rub: share of speed lost each second while scraping
   dodge: { secs: .85, k: 1.15 },                 // how far ahead, in seconds, it leans away from a wall by itself, and how hard
   near: { reach: 3.6, speed: 17, wait: .30, lumen: 2 },      // passing something this close pays a little light
-  edge: { soft: 4, hard: 17, top: 250 },          // metres outside the district, and the highest it goes
+  edge: { soft: 4, hard: 17, top: 250, turn: 2.4, home: .95, low: 4 },          // metres outside the district, and the highest it goes. turn (rad/s) brings the nose round until it is within home (rad) of the way back. low: over nothing it does not sink below this
   call: { air: 1.15, ground: 1.75, near: .60, far: 85, over: 34, catch: 1.5, cool: .35, keep: 45, leave: 75 },    // seconds until it is with him, falling and standing; how far off it first shows; how long it waits unused, and how far he may walk before it goes home
   seat: { drop: .55, blend: .20, hips: [0, .315, -.36] },   // his feet, if he stood, would be this far under the keel; where his hips lie
   leap: { up: 8.2, on: 3.5, open: .16, from: 13 },   // speed given by jumping off, and seconds until the wings open

@@ -2,7 +2,7 @@
 // They are for the far view. Whoever builds the people near him takes them over one by one and gives them back:
 //   C.take(p, r, fn)     offers everybody within r of p: fn({ id, p, yaw, v, look, coat, code, shade }) returns true to take that one; it is not drawn any more
 //   C.give(id, p, yaw)   puts it back into the street nearest to p. Do this where he cannot see it, or where your figure stands at that moment
-// They answer events: a landing, a fight, a blackout, him flying over. C.fill 0..1 how many are out; C.mood 'lamps': all stand with a lamp in the hand.
+// They answer events: a landing, a fight, a blackout, him flying over. C.fill 0..1 how many are out; C.dry: no umbrellas, by day without rain; C.mood 'lamps': all stand with a lamp in the hand.
 // While W.folk.people holds anybody, the street within 90 m of him belongs to src/folk: this crowd thins out from 100 to 90 m and is gone inside.
 // C.n: how many people are within 30 m of the camera (for sound). C.shown: drawn in the last picture.
 import { lane, hash } from './path.js';
@@ -10,7 +10,7 @@ import { COATS, COATS_SHUT, SHADES, code, look } from './people.js';
 import { GLOW } from './draw.js';
 const WALK = 0, STAND = 1, WATCH = 2, FILM = 3, FLEE = 4, COWER = 5, NOFLOOR = { water: 1, sign: 1, post: 1, rail: 1, canopy: 1, crate: 1 };
 export function createCrowd(W, R, people) {
-  const { solid } = W.city, C = { list: [], loops: [], fill: 1, mood: '', ready: 0, shown: 0, n: 0, edge: 0 }, rand = i => hash(i*2.71+4.4); let seed = 7; const rnd = () => hash(seed = seed%9973+1.37), H = () => W.hero;
+  const { solid } = W.city, C = { list: [], loops: [], fill: 1, dry: false, mood: '', ready: 0, shown: 0, n: 0, edge: 0 }, rand = i => hash(i*2.71+4.4); let seed = 7; const rnd = () => hash(seed = seed%9973+1.37), H = () => W.hero;
   // ---- the streets: one loop round every block. For every metre: height, the free lane between lamp posts and stalls, and whether there is a roof
   for (const pts of W.city.points.patrols) { let q = pts.map(p => [p[0], p[1], p[2], 2.4]); if (q.length === 2) { const [a, b] = q, x = b[0]-a[0], z = b[2]-a[2], l = Math.hypot(x, z) || 1, u = z/l*.7, w = -x/l*.7; q = [[a[0]+u, a[1], a[2]+w, .6], [b[0]+u, b[1], b[2]+w, .6], [b[0]-u, b[1], b[2]-w, .6], [a[0]-u, a[1], a[2]-w, .6]]; }
     const line = lane(q, { even: 2.4 }), n = Math.max(8, Math.round(line.len)), l = { line, n, y: new Float32Array(n), mid: new Float32Array(n), half: new Float32Array(n), roof: new Uint8Array(n), done: 0, d: 0, folk: [], c: [0, 0, 0], r: 0, stall: undefined, gap: undefined }; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); l.c[1] += p[1]/q.length; } l.c[0] = (x0+x1)/2; l.c[2] = (z0+z1)/2; l.r = Math.hypot(x1-x0, z1-z0)/2+2; C.loops.push(l); }
@@ -51,7 +51,7 @@ export function createCrowd(W, R, people) {
   const S = { x: .5, y: .5, z: .5 }, ball = l => { S.x = l.c[0]; S.y = l.c[1]; S.z = l.c[2]; return R.seesAt(S, 1, l.r); };
   const inside = (a, him) => { const x = a.x-him[0], y = a.y-him[1], z = a.z-him[2], m = C.edge+10*a.rank; return x*x+y*y+z*z < m*m; };       // so near to him that src/folk has the street
   const show = (l, a) => { const cam = W.cam.p, dx = a.x-cam[0], dy = a.y-cam[1], dz = a.z-cam[2], d = a.d = Math.sqrt(dx*dx+dy*dy+dz*dz); if (d > 230 || d > 150 && a.id&1 || C.edge && inside(a, W.hero.p) || !R.seesAt(a, 1, 1.2)) return; if (--a.lit < 0) { a.lit = d < 30 ? 10+a.id%7 : 50+a.id%23; R.litAt(a, 1.3); }
-    C.shown++; const k = R.pen(people, d < 12 ? 0 : d < 38 ? 1 : d < 90 ? 2 : 3); if (k < 0) return; const f = R.f, u = R.u, open = a.state < FLEE && !l.roof[index(l, a)], t = d < 18 ? 1 : (d-30)/-12;
+    C.shown++; const k = R.pen(people, d < 12 ? 0 : d < 38 ? 1 : d < 90 ? 2 : 3); if (k < 0) return; const f = R.f, u = R.u, open = a.state < FLEE && !C.dry && !l.roof[index(l, a)], t = d < 18 ? 1 : (d-30)/-12;
     f[k] = a.x; f[k+1] = a.y; f[k+2] = a.z; f[k+3] = a.code; f[k+4] = 0; f[k+5] = Math.sin(a.yaw/2); f[k+6] = 0; f[k+7] = Math.cos(a.yaw/2); f[k+8] = f[k+9] = f[k+10] = a.size; f[k+11] = .5; u[k+12] = (open ? COATS : COATS_SHUT)[a.coat]; u[k+13] = a.shade;
     f[k+14] = a.step; f[k+15] = Math.min(1, a.v*3)*(.18+.17*Math.min(3.4, a.v)); f[k+16] = a.state === FILM ? 3 : a.state === COWER ? 2 : 0; f[k+17] = d < 30 ? t*t*(3-2*t) : 0; R.skin(k, a.L); };
   C.draw = () => { C.edge = W.folk?.people?.length > 0 ? 90 : 0; C.shown = 0; for (let j = 0; j < C.loops.length; j++) { const l = C.loops[j]; if (l.done < l.n || l.d > 250 || !ball(l)) continue; const o = l.folk; for (let k = 0; k < o.length; k++) { const a = o[k]; if (!a.taken && a.rank <= C.fill) show(l, a); } } };

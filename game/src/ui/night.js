@@ -1,6 +1,6 @@
 // Tonight: the ward from above with what is calling on it, the rig and what can be fitted to it, and the pages found so far.
 // Everything comes from W.story (see src/story). Without it the map still works.
-import { plan } from './plan.js';
+import { plan, extent } from './plan.js';
 import { cap } from './keys.js';
 import { SIGN, signOf, sign, grave, tint } from './signs.js';
 // a tool's sign from W.gear.signs: strokes x0 y0 x1 y1 with y up
@@ -28,7 +28,7 @@ export const NIGHT = `<div class="top"><h2>Tonight</h2><span class="pick tabs" r
 export function createNight(W, el, { play, recall, refocus }) {
   const $ = s => el.querySelector(s), S = () => W.story, map = $('canvas'), WORD = { open: 'Show me', on: 'Playing', done: 'Play again' }; let tab = 'night', base = null, picked = null, page = null, sure = false;
   // ---- the ward from above. North is up; the drawing of the buildings is made once for each size
-  const B = () => W.city.bounds, ground = n => base?.width === n ? base : base = plan(W, n);
+  const B = () => extent(W), ground = n => base?.width === n ? base : base = plan(W, n);
   function draw() {
     if (tab !== 'night' || !W.city?.bounds || !map.offsetParent) return; const css = map.clientWidth, d = Math.min(devicePixelRatio || 1, 2), n = Math.round(css*d); if (!n) return; if (map.width !== n) map.width = map.height = n; const g = map.getContext('2d'), [x0, z0, x1] = B(), k = n/(x1-x0), X = p => (p[0]-x0)*k, Y = p => (p[2]-z0)*k, u = n/600; g.globalAlpha = 1; g.drawImage(ground(n), 0, 0);
     for (const b of W.city.blocks) if (b.rect && b.power < .97) { g.fillStyle = `rgba(1,8,11,${((1-b.power)*.72).toFixed(2)})`; g.fillRect((b.rect[0]-x0)*k, (b.rect[1]-z0)*k, (b.rect[2]-b.rect[0])*k, (b.rect[3]-b.rect[1])*k); }

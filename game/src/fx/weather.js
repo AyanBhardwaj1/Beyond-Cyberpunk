@@ -1,6 +1,6 @@
 // Rain, splashes, drips and the small bright motes that hang around signs. Positions are pure functions of time, worked out
 // in the vertex shader, so the processor does nothing per drop.
-import { COMMON, SKY, TORCH } from './glsl.js';
+import { MAXF, COMMON, SKY, TORCH } from './glsl.js';
 export const RAIN = 3800, NEAR = 1100, SPLASH = 480, DRIPS = 64, MOTES = 72;
 const RAIN_VS = `${COMMON}${SKY}${TORCH}uniform vec3 wind,camV;uniform float rain;out vec2 q;out vec3 col;
 void main(){int i=gl_InstanceID;vec3 a=h3(i,1,0),b=h3(i,2,0);bool close=i<${NEAR};vec3 box=close?vec3(13.,10.,13.):vec3(44.,30.,44.);gl_Position=vec4(2.,2.,2.,1.);if(b.z>rain)return;
@@ -32,7 +32,7 @@ else return;col*=clear(p);gl_Position=vp*vec4(p,1.);gl_Position.z-=.0003*gl_Posi
 const DRIP_FS = `in vec2 q;flat in float ring;in vec3 col;out vec4 o;void main(){float r=length(q),a=ring>.5?smoothstep(max(fwidth(r)*1.2,.14),0.,abs(r-.82)):max(0.,1.-q.x*q.x)*max(0.,1.-q.y*q.y);o=vec4(col*a,0.);}`;
 // motes: warm specks shaken loose by the hum of a sign. They rise, wander and wink out.
 const MOTE_VS = `${COMMON}out vec2 q;out vec3 col;
-void main(){int i=gl_InstanceID,L=i%24;vec4 l=lp[L];gl_Position=vec4(2.,2.,2.,1.);if(l.w<=0.)return;vec3 a=h3(i,3,9);float per=mix(2.6,5.2,a.x),t=T/per+a.y*7.,c=floor(t),f=t-c;vec3 r=h3(i,int(c),4);
+void main(){int i=gl_InstanceID,L=i%${MAXF-4};vec4 l=lp[L];gl_Position=vec4(2.,2.,2.,1.);if(l.w<=0.)return;vec3 a=h3(i,3,9);float per=mix(2.6,5.2,a.x),t=T/per+a.y*7.,c=floor(t),f=t-c;vec3 r=h3(i,int(c),4);
 vec3 p=l.xyz+(r-.5)*vec3(2.6,2.4,2.6)+vec3(0.,f*per*.22,0.)+vec3(sin(T*1.3+r.x*40.),sin(T*.9+r.y*40.)*.5,cos(T*1.1+r.z*40.))*.16;float d=distance(p,eye),s=mix(.0035,.0085,r.z*r.z),w=max(s,pix*d*.75),b=pow(.5+.5*sin(T*mix(3.,9.,r.y)+r.x*30.),3.);
 q=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);vec3 h=lc[L]/30.;col=h*5.5*b*sin(f*3.1416)*(s/w)*clear(p)*smoothstep(.6,1.6,d);gl_Position=vp*vec4(p+(camR*q.x+camU*q.y)*w,1.);}`;
 const MOTE_FS = `in vec2 q;in vec3 col;out vec4 o;void main(){float r=dot(q,q);o=vec4(col*max(0.,1.-r)*(1.+2.*exp(-r*6.)),0.);}`;
@@ -58,5 +58,6 @@ export function createWeather(W, sky, common) {
     draw() {
       if (own.rain > .01) { const less = W.settings?.quality === 'fast'; G.use(rain, common); G.set(rain, own); gl.bindVertexArray(G.empty); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, less ? NEAR+(RAIN-NEAR >> 1) : RAIN); G.use(splash, common); G.set(splash, own); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, less ? SPLASH : SPLASH*2); }
       if (drips && own.dripping !== false) { G.use(drip, common); G.set(drip, own); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, drips); }
+      if ((W.light.day?.glow ?? 1) < .1) return;                     // no warm specks at signs that are out
       G.use(mote, common); gl.bindVertexArray(G.empty); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, MOTES); } };
 }

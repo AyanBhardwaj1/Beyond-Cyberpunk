@@ -5,8 +5,8 @@
 import { known, signOf, sign } from './signs.js';
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 // the hours worth a word: hour, name, how far left of its hour the word stands, %. A row that only covers the night gets words of its own
-const DAY = [[6.4, 'Dawn', -50], [13, 'Noon', -50], [18.35, 'Golden', -86], [19.75, 'Dusk', -8], [24, 'Night', -38]], DARK = [[21, 'Nightfall', 0], [24, 'Midnight', -50], [28.5, 'Before dawn', -94]];
-const SKY = [[0, '#0c1b29'], [4, '#13283e'], [5.4, '#2a4560'], [6.4, '#c98166'], [8, '#9fc3cf'], [13, '#b9dbe4'], [16.5, '#d3c39a'], [18.35, '#ffab4e'], [19.75, '#8d5470'], [21.2, '#243357'], [24, '#0c1b29'], [28, '#13283e'], [29.4, '#2a4560'], [30.4, '#c98166'], [32, '#9fc3cf']];
+const DAY = [[6.4, 'Dawn', -50], [13, 'Noon', -50], [17.95, 'Golden', -86], [19.75, 'Dusk', -8], [24, 'Night', -38]], DARK = [[21, 'Nightfall', 0], [24, 'Midnight', -50], [28.5, 'Before dawn', -94]];
+const SKY = [[0, '#0c1b29'], [4, '#13283e'], [5.4, '#2a4560'], [6.4, '#c98166'], [8, '#9fc3cf'], [13, '#b9dbe4'], [16.5, '#d3c39a'], [17.95, '#ffab4e'], [19.75, '#8d5470'], [21.2, '#243357'], [24, '#0c1b29'], [28, '#13283e'], [29.4, '#2a4560'], [30.4, '#c98166'], [32, '#9fc3cf']];
 // a row may run past midnight: 30.4 is dawn as well as 6.4
 const within = (o, L) => [...L, ...L.map(([h, ...r]) => [h+24, ...r])].filter(q => q[0] >= (o.min ?? 5)-.01 && q[0] <= (o.max ?? 29)+.01), place = (o, h) => +(((h-(o.min ?? 5))/((o.max ?? 29)-(o.min ?? 5)))*100).toFixed(1), marks = o => within(o, (o.max ?? 29)-(o.min ?? 5) < 12 ? DARK : DAY), sky = o => `linear-gradient(90deg,${SKY.map(([h, c]) => `${c} ${place(o, h)}%`).join()})`;
 const LOW = { traffic: ['Empty', 'Packed'], crowd: ['Empty', 'Packed'], crime: ['Quiet', 'Lawless'], pace: ['Slow', 'Fast'] };

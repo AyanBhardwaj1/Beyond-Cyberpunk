@@ -23,7 +23,7 @@ export function createRig(W, H) {
   const gather = l => { if (l.charge <= .02) return; const d = Math.hypot(l.p[0]-H.p[0], (l.p[1]-H.p[1])*.6, l.p[2]-H.p[2]); pick.push({ l, d }); };
   const list = () => { pick.length = 0; for (const l of block.lamps) gather(l); pick.sort(sorted); }, away = r => r ? Math.hypot(Math.max(r[0]-H.p[0], 0, H.p[0]-r[2]), Math.max(r[1]-H.p[2], 0, H.p[2]-r[3])) : 0;
   // The whole block he stands in goes, nearest lamps first, however far away they hang. Stepping over its border does not lose it; walking well into the next one, or finishing it, moves on.
-  R.drain = (dt, on) => { H.draining = false; if (!on) { active.clear(); block = null; return; } if (!block) { block = W.city.blockAt(H.p); if (!block) return; R.gatherT = 0; }
+  R.drain = (dt, on) => { H.draining = false; if (!on) { if (active.size) active.clear(); block = null; return; } if (!block) { block = W.city.blockAt(H.p); if (!block) return; R.gatherT = 0; }
     if ((R.gatherT -= dt) <= 0) { R.gatherT = .1; list(); const here = W.city.blockAt(H.p); if (here && here !== block && (!pick.length || away(block.rect) > 8)) { block = here; list(); } }
     const D = T.drain, all = block.lamps.length, many = Math.max(D.many, Math.ceil(all/(D.secs*D.rate))), each = D.gain/Math.max(6, all); let n = 0; for (const { l } of pick) { if (n >= many) break; if (l.charge <= .02) continue; n++; const t = Math.min(l.charge, D.rate*dt); l.charge -= t; H.gain(t*each); if (!active.has(l.id)) { active.add(l.id); W.emit('drain', { lamp: l }); } } H.draining = n > 0; };
   // ---- one place decides when a block has gone dark or come back, whoever caused it

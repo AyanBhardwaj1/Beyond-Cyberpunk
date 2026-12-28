@@ -17,7 +17,7 @@ export function createLimits(W, pose, phaseOf) {
   const known = new Map(), queue = []; let B = null, wait = 0;
   // one blow at its own speed: the way of every limb without the turn of the whole body, then the limit, from contact outwards
   function look(m) {
-    const t = { w: m.windup, a: m.active, ph: null, limb: [null, null, null, null] }, def = W.figures?.defs?.halflight; if (!def) return t; known.set(m, t); if (!(m.windup > 0) || !(m.active > 0) || m.kind === 'guard' || m.name === 'shield') return t; B ??= new Body(def);
+    const t = { w: m.windup, a: m.active, ph: null, limb: [null, null, null, null] }, def = W.figures?.defs?.halflight; if (!def) return t; known.set(m.style ? m.clip : m, t); if (!(m.windup > 0) || !(m.active > 0) || m.kind === 'guard' || m.name === 'shield') return t; B ??= new Body(def);
     const act = { move: m, wind: m.windup, left: 0, t: 0, near: undefined, hitAt: undefined }, hit = m.windup+(m.drop ? FALL : 0), at = Math.floor(hit*RATE), n = at+Math.ceil((m.active+(m.recover ?? 0))*RATE)+1, ph = new Float32Array(n), way = [0, 1, 2, 3].map(() => new Float32Array(n*8));
     for (let i = 0; i < n; i++) {
       const s = act.t = hit+(i-at)/RATE; act.left = i === at ? 0 : m.windup-s; if (m.drop) { act.left = .02; act.near = s >= m.windup ? max(0, hit-s) : undefined; if (i >= at) { act.hitAt = hit; act.left = hit-s; } }
@@ -30,8 +30,8 @@ export function createLimits(W, pose, phaseOf) {
     }
     if (!t.limb.some(Boolean)) t.ph = null; return t;
   }
-  const of = m => { const t = known.get(m); return t && t.w === m.windup && t.a === m.active ? t : look(m); };
-  const now = new Float64Array(2);      // the phase and the turn of the hips, for mend
+  const of = m => { const t = known.get(m.style ? m.clip : m); return t && t.w === m.windup && t.a === m.active ? t : look(m); };
+  const seen = m => m.style ? known.get(m.clip)?.w === m.windup : known.has(m), now = new Float64Array(2);      // the phase and the turn of the hips, for mend
   return { of, known, now,
     mend(b, p, act) {
       const t = of(act.move), P = t.ph; if (!P) return; const ph = now[0]; let i = 0, j = P.length-1; while (j-i > 1) { const c = (i+j) >> 1; if (P[c] <= ph) i = c; else j = c; } Y[0] = sin(now[1]/2); Y[1] = cos(now[1]/2); Y[2] = P[j] > P[i] ? max(0, min(1, (ph-P[i])/(P[j]-P[i]))) : 0;
@@ -42,6 +42,6 @@ export function createLimits(W, pose, phaseOf) {
       }
     },
     // the blows nobody has struck yet, one now and then, so that none has to be looked at in the middle of a fight
-    warm(moves, busy) { if (busy || --wait > 0 || !W.figures?.defs) return; wait = 6; if (!queue.length) { for (const k in moves) if (!known.has(moves[k])) queue.push(moves[k]); if (!queue.length) { wait = 120; return; } } const m = queue.pop(); if (!known.has(m)) look(m); },
+    warm(moves, busy) { if (busy || --wait > 0 || !W.figures?.defs) return; wait = 6; if (!queue.length) { for (const k in moves) if (!seen(moves[k])) queue.push(moves[k]); if (!queue.length) { wait = 120; return; } } const m = queue.pop(); if (!seen(m)) look(m); },
   };
 }

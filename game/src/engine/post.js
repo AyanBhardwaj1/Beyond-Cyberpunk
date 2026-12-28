@@ -155,6 +155,7 @@ export function createPost(G) {
   const P = { black, on: { taa: true, occlusion: true, lens: true, rush: true, adapt: true, sharpen: true }, lens: null, rush: 0, prog, get frames() { return count; }, get history() { return set?.hist[1]; }, get meter() { return meters[0]; },
     crowd: null,                                                                 // set by render/figures.js: { n, data } world points and sizes of the people near the camera
     link(w) { world = w; },
+    cut() { fresh = true; before = null; },                                     // another place: the next picture is not mixed with the last one, and the eye is used to it at once
     get tier() { return tier; }, get sizes() { return sets.size; },
     use(w, h, t = tier, samples = 1) { const s = fit(w, h, t, samples); tier = t; ms = samples > 1 ? s.ms : null; P.ms = ms ?? s.scene; if (s === set) return; if (set && !fresh) before ??= set.hist[1].tex; set = s; W = w; H = h; size[0] = w; size[1] = h; scene = P.scene = s.scene; },
     resize(w, h) { if (w !== W || h !== H) { P.prepare([{ w, h, tier }]); P.use(w, h); } },      // this size and no other

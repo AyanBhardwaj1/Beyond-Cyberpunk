@@ -37,7 +37,7 @@ else if(mat==16||mat==21)rough=.40;else if(mat==17)rough=.66;else if(mat==19){ro
 float up=max(N.y,0.),soak=ms.y*(cloth?1.:.7);alb*=1.-.34*soak*(cloth?.45+.55*up:up);rough=mix(rough,.20,soak*smoothstep(.1,.9,up)*(cloth?.72:.9));
 float k=lm.w,j=length(ld),nv=max(dot(N,V),.02);vec3 R=reflect(-V,N),f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-nv,5.)*(1.-rough*.7),c;
 #define SOFT(m) (SKYGAIN*sk.rgb*((1.-k)*.25+k*(.5+.5*(m).y)*(.5+.5*(m).y)*.9)+lm.rgb*((1.-j)*.25+j*max(dot(m,ld)/max(j,1e-3)*.86+.14,0.)))
-vec3 s=SOFT(N);if(sss>0.)s=mix(s,SOFT(normalize(N+vec3(0.,.35,0.)))*vec3(1.12,.98,.92),.5);if(dayK.x>0.)s+=dayB*clamp(dot(sk.rgb,vec3(3.3)),0.,1.)*(.62-.38*N.y);c=(alb*(1.-metal*.8)*s+SOFT(R)*F*(1.-.5*rough)*1.3)*ao;
+vec3 s=SOFT(N);if(sss>0.)s=mix(s,SOFT(normalize(N+vec3(0.,.35,0.)))*vec3(1.12,.98,.92),.5);if(dayK.x>0.)s+=dayFill(N,clamp(dot(sk.rgb,vec3(3.3)),0.,1.));c=(alb*(1.-metal*.8)*s+SOFT(R)*F*(1.-.5*rough)*1.3)*ao;
 float ml=max(dot(N,moonDir),0.);if(ml>0.){float seen=dayK.x>0.?sunSeen(wp,N):moonAt.w>0.?mix(sk.a,moonlit(wp,N),moonNear(wp)):sk.a;c+=brdf(N,V,moonDir,alb,rough,metal)*moonCol*seen*(.4+.6*ao);}
 for(int i=0;i<2;i++){vec4 P=texelFetch(rows,ivec2(92+i*2,row),0);if(P.w<=0.)continue;vec3 C=texelFetch(rows,ivec2(93+i*2,row),0).rgb,d=P.xyz-wp;float q=dot(d,d),r=P.w,f=clamp(1.-q*q/(r*r*r*r),0.,1.);if(f<=0.)continue;float e=inversesqrt(q);vec3 l=d*e;f=f*f/(q+.6);
  vec3 b=brdfW(N,V,l,alb,rough,metal,min(.12*e,.4));if(sss>0.)b+=alb/3.1416*vec3(.48,.21,.14)*max(0.,.35-abs(dot(N,l)-.05))*1.1;b+=alb/3.1416*thin*max(-dot(N,l),0.);if(mat==12)b+=vec3(.9)*pow(max(dot(V,l),0.),6.);c+=b*C*dayK.y*f*(.45+.55*ao);}

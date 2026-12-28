@@ -1,20 +1,21 @@
 // Lamp runs: lines through the air that the old lamplighters flew. A pair of light brackets hangs at the start: fly between them and the line lights up ahead, two brackets at a time.
 // Three times to beat, shown as wicks over the start. The best try flies along as a pale kite of light.
+// They are flown on wings of light. While no suit that he can put on has such wings, they are not there: no gates, no marks, no wicks to count, no finish to win. A race that nobody can win is worse than none.
+//   R.shut   true while they are hidden
 //   R.list [{ id, name, gates, times, best, wicks }]      R.now null | { run, t, gate, of, split (seconds against the best try), wicks still to be had }   for the interface
 import { clamp, smooth } from '../engine/math.js';
-import { LINES } from './lines.js';
 import { AMBER, CYAN, PALE } from './kit.js';
-const RATE = .2, dist = (a, b) => { const x = a[0]-b[0], y = a[1]-b[1], z = a[2]-b[2]; return Math.sqrt(x*x+y*y+z*z); }, NOTE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24], WORDS = ['', 'One wick.', 'Two wicks.', 'Three wicks.'], ROSE = [2.6, .62, .40];
+const WINGS = { halflight: 1, daybreak: 1 }, RATE = .2, dist = (a, b) => { const x = a[0]-b[0], y = a[1]-b[1], z = a[2]-b[2]; return Math.sqrt(x*x+y*y+z*z); }, NOTE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24], WORDS = ['', 'One wick.', 'Two wicks.', 'Three wicks.'], ROSE = [2.6, .62, .40];
 // one bracket of a gate: two bent lines, as x, y and light for each point; and the kite of the best try: points (forward, aside, up) and lines (from, to, width, light at both ends)
 const BEND = 9, BRACKET = new Float32Array(2*(BEND+1)*3); [[1, 1.05, 1], [1.10, .72, .55]].forEach(([q, from, m], j) => { for (let i = 0; i <= BEND; i++) { const a = -from+2*from*i/BEND, o = (j*(BEND+1)+i)*3; BRACKET[o] = Math.cos(a)*q; BRACKET[o+1] = Math.sin(a)*q; BRACKET[o+2] = m*Math.min(1, .25+(1-Math.abs(i/BEND*2-1))*1.4); } });
 const KITE = [[.95, 0, 0], [-1.15, 0, -.05], [-.55, -2.15, .16], [.38, -1.05, .20], [-.75, -.75, .02], [-.55, 2.15, .16], [.38, 1.05, .20], [-.75, .75, .02]], RIBS = [[0, 1, .07, 1, .4]]; for (const k of [2, 5]) RIBS.push([0, k+1, .035, 1, 1], [k+1, k, .035, 1, .7], [k, k+2, .025, .6, .35], [k+2, 1, .02, .35, .2], [k+1, k+2, .015, .6, .3]);
 export function createRuns(X) {
-  const { W, H, K } = X, R = { list: [], now: null, near: null }, old = [0, 0, 0], g0 = [0, 0, 0], g1 = [0, 0, 0], g2 = [0, 0, 0], C = { rest: 0, slack: 0, off: 0 }, at = new Float64Array(3), bones = new Float64Array(KITE.length*3), LINE = K.L, DOT = K.D; let track = [], splits = [], next = 0, S = null;      // C: clocks. at: [a moment of the track, light] for the functions below, handed over here and not as an argument (see K.joint)
+  const { W, H, K } = X, R = { list: [], now: null, near: null, shut: false }, old = [0, 0, 0], g0 = [0, 0, 0], g1 = [0, 0, 0], g2 = [0, 0, 0], C = { rest: 0, slack: 0, off: 0 }, at = new Float64Array(3), bones = new Float64Array(KITE.length*3), LINE = K.L, DOT = K.D; let track = [], splits = [], next = 0, S = null;      // C: clocks. at: [a moment of the track, light] for the functions below, handed over here and not as an argument (see K.joint)
   for (const l of LINES) {
     const n = l.gates.length, G = l.gates.map((g, i) => { const a = l.gates[Math.max(0, i-1)], b = l.gates[Math.min(n-1, i+1)], q = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], h = Math.hypot(q[0], q[2]) || 1, m = Math.hypot(h, q[1]*.6), yaw = g[5] ?? Math.atan2(q[0], q[2]); return { p: [g[0], g[1], g[2]], r: g[3] ?? 4.5, kind: g[4] === 'l' || g[4] === 'r' ? 'skim' : g[4] ?? '', side: g[4] === 'l' ? -1 : 1, d: g[5] === undefined ? [q[0]/m, q[1]*.6/m, q[2]/m] : [Math.sin(yaw), 0, Math.cos(yaw)], u: [Math.cos(yaw), 0, -Math.sin(yaw)], lit: 0, a: 0, gone: 9 }; });
     const r = { id: l.id, name: l.name, hard: l.hard, gates: G, times: l.times, best: 0, wicks: 0, ghost: null, splits: null, tried: 0, d: 1e9, words: l.words, mark: null, len: G.reduce((s, g, i) => s+(i ? dist(g.p, G[i-1].p) : 0), 0) }; r.mark = X.mark({ id: 'run-'+l.id, kind: 'run', p: G[0].p, name: l.name }); R.list.push(r);
   }
-  R.restore = () => { for (const r of R.list) { const s = X.sv.runs[r.id]; r.best = s?.t ?? 0; r.wicks = r.mark.wicks = s?.w ?? 0; r.mark.best = r.best; r.ghost = s?.g ?? null; r.splits = s?.s ?? null; r.mark.known = !!s; r.tried = 0; } if (R.now) stop(''); };
+  R.restore = () => { for (const r of R.list) { const s = X.sv.runs[r.id]; r.best = s?.t ?? 0; r.wicks = r.mark.wicks = s?.w ?? 0; r.mark.best = r.best; r.ghost = s?.g ?? null; r.splits = s?.s ?? null; r.mark.known = !!s && !R.shut; r.tried = 0; } if (R.now) stop(''); };
   const wicksFor = (r, t) => t <= r.times[0] ? 3 : t <= r.times[1] ? 2 : 1;
 
   // did he go through between the last frame and this one?
@@ -35,7 +36,10 @@ export function createRuns(X) {
   }
   const far = r => { r.d = dist(r.gates[0].p, H.p); };
   function age(r) { const G = r.gates, dt = X.dt; for (let i = 0; i < G.length; i++) if (G[i].gone < 9) G[i].gone += dt; }
-  R.update = () => {
+  // looked at now and then only: a suit is earned or taken out of the list a few times in a whole game. The marks leave the map's list, so nobody who reads it has to know about this
+  function open() { const l = W.suits?.list; let yes = !l; if (l) for (let i = 0; i < l.length; i++) if (WINGS[l[i].id] && l[i].open) yes = true; if (yes !== R.shut) return; R.shut = !yes; if (S) stop(''); for (const r of R.list) { const i = X.marks.indexOf(r.mark); if (yes && i < 0) X.marks.push(r.mark); else if (!yes && i >= 0) X.marks.splice(i, 1); r.mark.known = yes && !!X.sv.runs[r.id]; } }
+  let look = 0; R.update = () => {
+    if (look-- <= 0) { look = 60; open(); } if (R.shut) return;
     const mission = X.mission(), L = R.list; for (let i = 0; i < L.length; i++) age(L[i]); if (C.rest > 0) C.rest -= X.dt;
     if (S) fly(mission);
     else { let near = L[0]; for (let i = 0; i < L.length; i++) { far(L[i]); if (L[i].d < near.d) near = L[i]; } R.near = near; R.nd = near.d; if (C.rest <= 0 && X.idle('run')) { if (near.d < 14 && !H.grounded && through(near.gates[0])) start(near); if (near.d < 60) near.mark.known = true; } }
@@ -63,6 +67,7 @@ export function createRuns(X) {
   function line() { const r = S.run, G = r.gates, e = Math.min(G.length, next+3); for (let i = Math.max(0, next-1); i < e; i++) { const g = G[i], k = i < next ? 0 : i === next ? 1.05+.25*Math.sin(W.time*7) : i === next+1 ? .42 : .16; g.lit += (k-g.lit)*(1-Math.exp(-9*W.dt)); g.a = g.lit; gate(g, 0); } const g = G[next]; if (g) { { const i_ = K.dot(), c_ = g.kind === 'skim' ? CYAN : AMBER; DOT[i_] = g.p[0]; DOT[i_+1] = g.p[1]; DOT[i_+2] = g.p[2]; DOT[i_+3] = .55; DOT[i_+4] = c_[0]*.5; DOT[i_+5] = c_[1]*.5; DOT[i_+6] = c_[2]*.5; DOT[i_+7] = 0; } const q = G[next+1]; if (q) { at[1] = .20; thread(g.p, q.p); } } ghost(r); }
   function start_(r) { const G = r.gates, last = G[G.length-1]; if (last.gone < 1) { last.a = 0; gate(last, 0); } if (r.d > 260) return; const g = G[0], k = smooth(260, 170, r.d); g.a = k*(.62+.20*Math.sin(W.time*1.7+r.len)); gate(g, 1, r.hard > 2 ? ROSE : undefined); at[1] = k; wicks(r, g); if (r.d < 70) { const n = smooth(70, 30, r.d); G[1].a = .16*n; gate(G[1], 0); at[1] = .22*n; thread(g.p, G[1].p); } }
   R.glow = () => {
+    if (R.shut) return;
     if (S) return line(); const L = R.list; if (X.mission()) { for (const r of L) if (r.d < 200) for (const g of r.gates) if (g.gone < 1) { g.a = 0; gate(g, 0); } return; }
     for (let i = 0; i < L.length; i++) start_(L[i]);
   };
@@ -72,3 +77,26 @@ export function createRuns(X) {
   function wicks(r, g) { const k = at[1]; for (let i = 0; i < 3; i++) { const x = (i-1)*.95, y = g.r*1.32-Math.abs(i-1)*.16, on = i < r.wicks, px = g.p[0]+g.u[0]*x, py = g.p[1]+y, pz = g.p[2]+g.u[2]*x, a = k*(on ? 1 : .22); { const i_ = K.room(), c_ = on ? AMBER : PALE; LINE[i_] = px; LINE[i_+1] = py-.34; LINE[i_+2] = pz; LINE[i_+3] = .05; LINE[i_+4] = px; LINE[i_+5] = py-.08; LINE[i_+6] = pz; LINE[i_+7] = a; LINE[i_+8] = c_[0]; LINE[i_+9] = c_[1]; LINE[i_+10] = c_[2]; LINE[i_+11] = a; } if (on) { const i_ = K.dot(), a_ = k*.9; DOT[i_] = px; DOT[i_+1] = py+.10; DOT[i_+2] = pz; DOT[i_+3] = .62+.05*Math.sin(W.time*9+i*2); DOT[i_+4] = AMBER[0]*a_; DOT[i_+5] = AMBER[1]*a_; DOT[i_+6] = AMBER[2]*a_; DOT[i_+7] = 0; } } }
   return R;
 }
+
+// The lamp runs, gate by gate: x, y, z, radius, kind (none: a pair of brackets, 'l' or 'r': one bracket on that side and a sign or lamp to skim on the other, 'under': low and wide), and a heading in radians where the line of its neighbours will not do.
+// times: seconds for three wicks and for two. Any finish is worth one. hard 1 to 4. Checked by a scripted flyer in test/scenarios/openworld.js
+export const LINES = [
+  { id: 'drop', name: 'The Long Drop', hard: 1, times: [16.5, 23], gates: [[142, 64, 131, 5.5], [110.8, 59.8, 131, 5.5], [79.5, 55.6, 130.8, 5.5], [49.4, 50, 124.9, 5.5], [27.1, 43.1, 104.1, 4], [15.3, 36.8, 75.8, 4.5], [6, 33, 45.9, 5.5], [-4.5, 31.1, 16.3, 5.5], [-18.1, 28.3, -11.9, 3.7], [-19.5, 23.3, -42.9, 5.5], [-19.4, 19.5, -74.2, 5.5], [-19.5, 16.1, -105.5, 5.5], [-19.3, 12.9, -136.9, 5.5], [-7.9, 9.9, -165.7, 5.5], [0, 8, -196, 5.5]],
+    words: { first: "Teo: That's a lamplighter's line. They flew those to work. Uphill both ways, my mother says.", gold: 'Teo: Three wicks. There are old men on this channel being very quiet.' } },
+  { id: 'doors', name: 'Nine Doors', hard: 2, times: [14, 19.5], gates: [[71, 46, 114, 5], [71.7, 39.1, 87.4, 5], [77.9, 33, 61.3, 5], [84.4, 29.5, 34.9, 5], [85.1, 25.6, 7.6, 5], [85.1, 21.6, -19.6, 5], [84.8, 18.1, -47, 5], [78.8, 16.3, -73.7, 3.3], [60.2, 14.2, -93.2, 5], [33.8, 12.3, -99.3, 5], [6.3, 11.7, -99.6, 5], [-21.3, 11.3, -99.5, 5], [-48.9, 10.8, -99.5, 5], [-76.4, 10.6, -99.5, 5], [-104, 10.4, -99.5, 5]],
+    words: { gold: "Reid: There's a corner in the middle that wants to kill you. I've grown fond of it." } },
+  { id: 'stairs', name: 'Marrow Stairs', hard: 1, times: [14, 19.5], gates: [[-136, 68, 194, 5], [-136, 60.3, 165, 5], [-136, 52.5, 136, 5], [-136, 44.8, 106.9, 5], [-136.4, 36.2, 78.2, 5], [-141.2, 32.6, 48.8, 5], [-144.3, 29.6, 19.2, 5], [-144, 25.5, -10.6, 5], [-144, 20.7, -40.2, 4.6], [-144, 16.6, -70, 5], [-144, 14.7, -99.9, 5], [-144, 14, -130, 5], [-144, 12.9, -160, 5], [-144, 12, -190, 4.4]],
+    words: { first: "Teo: Marrow Stairs. Six hundred and twelve steps. I counted, once, for a bet." } },
+  { id: 'tram', name: 'The Eleven-Forty', hard: 2, times: [20.5, 28], gates: [[146, 40, -198, 5], [146, 33.1, -165.1, 5], [146, 30.6, -131.6, 5], [146, 30, -98, 4.3], [146, 29.5, -64.4, 3.9], [146, 29.3, -30.7, 3.6], [146, 29.1, 2.9, 3.4], [146.1, 29, 36.5, 3.3], [140, 29, 69, 3.4], [108.1, 29, 74.5, 2.7], [74.5, 29, 73.6, 3.4], [40.9, 29, 73.9, 3.4], [9, 29, 66.6, 2.5], [0.7, 29, 34.9, 3.4], [-0.2, 28.9, 1.2, 3.3], [0, 28.6, -32.4, 2.9], [0, 28.2, -66, 2.6]],
+    words: { first: "Teo: That's the tram line. Officially I'm telling you not to.", gold: "Teo: You beat the eleven-forty. The eleven-forty has never been beaten, because it has never been on time." } },
+  { id: 'uphill', name: 'Uphill Both Ways', hard: 3, times: [15, 21], gates: [[-20, 14, -196, 4.1], [-20.2, 20.1, -168.7, 5], [-21.6, 25.3, -141.3, 5], [-26.3, 30.5, -114.2, 5], [-25.3, 32.8, -86.3, 5], [-22.8, 35, -58.5, 5], [-23.8, 38.5, -31, 5], [-34.5, 43.6, -5.8, 5], [-36.9, 48.7, 19.9, 5], [-27.5, 52, 46, 5], [-28.9, 56.5, 73.2, 5], [-37.2, 61.7, 99.4, 5], [-49.6, 66.3, 124, 5], [-64.6, 70.5, 147.3, 5], [-74, 76, 173, 5]],
+    words: { first: "Reid: This one goes up.", gold: "Teo: My mother would like it known that she never once believed them either." } },
+  { id: 'tower', name: 'Round Tenfold', hard: 3, times: [14.5, 20], gates: [[-16.5, 86, 198.3, 3.1], [9.6, 78.8, 201.4, 5], [28, 71.3, 183.2, 5], [20.1, 63.5, 159, 5], [-5.2, 56.3, 152.2, 5], [-26.4, 48.9, 167.1, 5], [-23.2, 41.1, 192.3, 5], [0.6, 33.8, 202.9, 5], [24.1, 26.6, 191.4, 5], [26.5, 21.2, 165.3, 5], [12.1, 18.7, 141.9, 2.4], [0.4, 15.8, 117.5, 5], [0, 12.2, 89.8, 5], [0, 9, 62, 5]],
+    words: { first: "Reid: I know this one. I flew it the night it came down.", gold: "Teo: How was it?\nReid: Quieter." } },
+  { id: 'bridges', name: 'Low Bridge', hard: 3, times: [15, 21], gates: [[-27, 27, 192, 5], [-26, 16.7, 167.9, 5], [-9.2, 8.4, 150.1, 3.4], [0.1, 4.9, 127.2, 5, 'under'], [0, 5.2, 100.8, 4.9], [0, 6.6, 74.3, 5], [0, 5.6, 47.9, 5], [0, 2.6, 21.6, 5, 'under'], [0, 2.5, -4.9, 5, 'under'], [0, 5.6, -31.2, 5], [0, 6.3, -57.6, 5], [0, 5.5, -84.1, 5], [0, 6.5, -110.6, 5], [0, 6.8, -137.1, 5], [0, 5.6, -163.5, 4.2], [0, 6, -190, 5]],
+    words: { first: "Teo: Under. Under the bridge. There's a sign.", gold: "Teo: I've had a complaint from a heron." } },
+  { id: 'lacing', name: 'Tight Lacing', hard: 4, times: [13.5, 18.5], gates: [[124, 38, -27, 3.4], [100.1, 32.9, -26.2, 3.4], [76.1, 28.3, -23.7, 3.4], [52.1, 25.4, -20, 3.4], [27.7, 24.2, -19.8, 2.8], [3.2, 23.5, -19.1, 2.4, 'l'], [-21.3, 22.9, -19.1, 3.4], [-45.6, 22.4, -19.8, 3.4], [-70.1, 22.4, -20.7, 3.4], [-94.5, 22.4, -19.9, 2.4], [-118.9, 22.4, -17.7, 2.4], [-143.4, 22.4, -17, 3.4], [-167.8, 22.4, -16.1, 3.4], [-192, 22.4, -20, 3]],
+    words: { first: "Teo: The alleys between Sable and Marrow. People string washing across them. People also live there.", gold: "Teo: I'd like to say I watched that. I had my hand over the screen." } },
+  { id: 'draught', name: 'The Draught', hard: 4, times: [22, 29], gates: [[-37, 98, -112, 6], [-10.1, 90.8, -95.8, 6], [16.6, 82, -80.1, 6], [34.7, 72.3, -56.8, 6], [31.6, 66.9, -25.6, 6], [43.5, 69.5, 3.8, 6], [62.6, 76.3, 28.8, 6], [82.9, 87.6, 50.6, 6], [76.8, 102.4, 68.1, 6], [48.8, 100.6, 83.8, 6], [20.9, 96.1, 99.5, 6], [-6.7, 92, 115.5, 6], [-33.5, 88.7, 133, 6], [-58.3, 90.6, 152.9, 6], [-63, 105.9, 179.3, 6], [-88, 116, 170, 4.2]],
+    words: { first: "Teo: From Nine to the broken deck, and you never touched the street. The air does half of it. Don't tell anyone.", gold: "Teo: I've stopped watching the clock. I just watch the little light go across." } },
+];

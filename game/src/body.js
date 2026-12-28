@@ -22,7 +22,7 @@ CLASS Body
   body.keep(pose?)         A private copy. Poses from pose/blend/mask live in a ring of 16 and are overwritten later: keep() anything you hold across frames.
   body.use(pose)           Makes an earlier pose current.
   body.write(matrix, out)  matrix: 16 floats, model to world, column-major. out: skin matrices, column-major, ready for the vertex shader. Returns out.
-  body.socket(name, offset?) World position of a point fixed to a bone. offset is in body axes at rest, from the bone's joint. name may also be a key of def.sockets.
+  body.socket(name, offset?, out?) World position of a point fixed to a bone. offset is in body axes at rest, from the bone's joint. name may also be a key of def.sockets.
   body.bone(name)          { p:[x,y,z], q:[x,y,z,w] } of a bone in body space.
 
 R, passed to pose functions.
@@ -285,11 +285,11 @@ export class Body {
     }
     return out;
   }
-  socket(name, off) {
+  socket(name, off, out = [0, 0, 0]) {
     this.evaluate(); const s = this.def.sockets?.[name]; let x = 0, y = 0, z = 0; if (s) { name = s[0]; x = s[1][0]; y = s[1][1]; z = s[1][2]; } if (off) { x += off[0]; y += off[1]; z += off[2]; } const i = this.index[name]; if (i === undefined) throw new Error('body.js: no bone or socket called '+name);
     if (this.shape) { const S = this.shape, s = i*9, a = x, b = y, c = z; x = S[s]*a+S[s+3]*b+S[s+6]*c; y = S[s+1]*a+S[s+4]*b+S[s+7]*c; z = S[s+2]*a+S[s+5]*b+S[s+8]*c; }
     const dir = this.stretch[i]; if (dir) { const m = (x*dir[0]+y*dir[1]+z*dir[2])*(this.cur.k[i]-1); x += dir[0]*m; y += dir[1]*m; z += dir[2]*m; }
-    T3[0] = x; T3[1] = y; T3[2] = z; qrot(this.wq, i*4); x = T3[0]+this.wp[i*3]; y = T3[1]+this.wp[i*3+1]; z = T3[2]+this.wp[i*3+2]; const M = this.world; return [M[0]*x+M[4]*y+M[8]*z+M[12], M[1]*x+M[5]*y+M[9]*z+M[13], M[2]*x+M[6]*y+M[10]*z+M[14]];
+    T3[0] = x; T3[1] = y; T3[2] = z; qrot(this.wq, i*4); x = T3[0]+this.wp[i*3]; y = T3[1]+this.wp[i*3+1]; z = T3[2]+this.wp[i*3+2]; const M = this.world; out[0] = M[0]*x+M[4]*y+M[8]*z+M[12]; out[1] = M[1]*x+M[5]*y+M[9]*z+M[13]; out[2] = M[2]*x+M[6]*y+M[10]*z+M[14]; return out;
   }
   bone(name) { this.evaluate(); const i = this.index[name]; return { p: Array.from(this.wp.subarray(i*3, i*3+3)), q: Array.from(this.wq.subarray(i*4, i*4+4)) }; }
 }
@@ -314,14 +314,15 @@ function plant(R, F, side) { const s = side === 'L' ? 1 : -1, f = DIR[1]; AT[0] 
 function ready(R, g, bob) { if (!(g > 0)) return; const k = R.dim.arm/.518, y = R.dim.shoulderY; for (let i = 0; i < 2; i++) { const m = i ? -1 : 1; AT[0] = m*.14*k; AT[1] = y-(m > 0 ? .06 : .10)*k+bob; AT[2] = (m > 0 ? .36 : .27)*k; POLE[0] = m*.6; POLE[1] = -1; POLE[2] = -.1; R.hand(SIDES[i], AT, POLE); R.ik(HANDS[i], g); } }
 
 export function carry(R, bob = 0, tilt = 0) {
-  const s = R.body.def.carry; if (!s) return; const k = R.dim.scale, m = s === 'L' ? 1 : -1; const h = R.body.def.hold, y = R.dim.shoulderY; if (h) tilt *= .45; R.hand(s, h ? [m*h[0]*y, h[1]*y+bob*.6, h[2]*k] : [m*(y*.182), y*.64+bob, (.17+.10*tilt)*k], [m*.7, -1, -.5]); R.grip(s, [m*.02, 1, tilt]);
+  const s = R.body.def.carry; if (!s) return; const k = R.dim.scale, m = s === 'L' ? 1 : -1; const h = R.body.def.hold, y = R.dim.shoulderY; if (h) { tilt *= .45; AT[0] = m*h[0]*y; AT[1] = h[1]*y+bob*.6; AT[2] = h[2]*k; } else { AT[0] = m*(y*.182); AT[1] = y*.64+bob; AT[2] = (.17+.10*tilt)*k; }
+  POLE[0] = m*.7; POLE[1] = -1; POLE[2] = -.5; R.hand(s, AT, POLE); AT[0] = m*.02; AT[1] = 1; AT[2] = tilt; R.grip(s, AT);
 }
 const held = (R, c, bob, tilt) => { if (c.carry !== false) carry(R, bob, tilt); };
-export function idle(R, t, c = {}) {
-  const k = R.dim.scale, b = sin(t*1.55), b2 = sin(t*1.55-.6), w = sin(t*.37)*.5+sin(t*.23+1)*.3, x = R.dim.footX;
-  R.hips((.020+.014*w)*k, (-.014-.004*b)*k, -.004*k); R.rot('hips', .02, .05+.03*w, -.035-.02*w); R.rot('spine', .03+.008*b, -.03, .030+.015*w); R.rot('chest', -.035-.022*b2, -.05-.03*w, .022); R.rot('neck', .04, .02, -.01); R.rot('head', -.02+.012*b2, .06+.10*sin(t*.31), .015*w);
-  R.foot('L', [x*1.02, 0, -.015*k], 0, .14); R.foot('R', [-x*1.16, 0, .055*k], 0, -.30);
-  R.arm('L', .05+.012*b, .17+.012*b2, .10, .26); R.arm('R', .02+.012*b2, .20+.012*b2, .14, .34); R.rot('handL', 0, 0, -.06); R.rot('handR', 0, 0, .06); R.fins(.02+.012*b); held(R, c, 0, 0); ready(R, c.guard, .006*b*k);
+export function idle(R, t, c = {}) {      // numbers go through R.n here too, see below
+  const k = R.dim.scale, b = sin(t*1.55), b2 = sin(t*1.55-.6), w = sin(t*.37)*.5+sin(t*.23+1)*.3, x = R.dim.footX, h = R.body.cur.hips, o = R.body.cur.open;
+  h[0] = (.020+.014*w)*k; h[1] = (-.014-.004*b)*k; h[2] = -.004*k; N[0] = .02; N[1] = .05+.03*w; N[2] = -.035-.02*w; R.turn('hips'); N[0] = .03+.008*b; N[1] = -.03; N[2] = .030+.015*w; R.turn('spine'); N[0] = -.035-.022*b2; N[1] = -.05-.03*w; N[2] = .022; R.turn('chest'); N[0] = .04; N[1] = .02; N[2] = -.01; R.turn('neck'); N[0] = -.02+.012*b2; N[1] = .06+.10*sin(t*.31); N[2] = .015*w; R.turn('head');
+  AT[0] = x*1.02; AT[1] = 0; AT[2] = -.015*k; N[0] = 0; N[1] = .14; R.step('L', AT); AT[0] = -x*1.16; AT[1] = 0; AT[2] = .055*k; N[0] = 0; N[1] = -.30; R.step('R', AT);
+  N[0] = .05+.012*b; N[1] = .17+.012*b2; N[2] = .10; N[3] = .26; R.limb('L', true); N[0] = .02+.012*b2; N[1] = .20+.012*b2; N[2] = .14; N[3] = .34; R.limb('R', true); N[0] = N[1] = 0; N[2] = -.06; R.turn('handL'); N[0] = N[1] = 0; N[2] = .06; R.turn('handR'); o[0] = .02+.012*b; o[1] = 1; if (c.carry !== false && R.body.def.carry) carry(R, 0, 0); if (c.guard > 0) ready(R, c.guard, .006*b*k);
 }
 // walk and run are what a crowd does every frame, so their numbers go through R.n (see R.turn above) and the hips and fins are set directly
 export function walk(R, t, c = {}) {

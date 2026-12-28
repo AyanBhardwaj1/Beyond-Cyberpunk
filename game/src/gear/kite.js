@@ -40,7 +40,7 @@ export function createKite(X) {
     X.foes(a => { const r = a.act; if (r?.move && r.target === Q && r.met && !r.missed && flying) home('down'); }); if (!flying) return;
     if (I.hit('strike') || I.hit('burst')) fire(); if (I.hit('use')) return home('home'); }
   // the keys of the other tools while it flies
-  const keys = (KEY, I) => { if (I.hit(KEY[api.slot]) || I.hit('aim') || I.hit('gear')) return home('home'); if (I.hit(KEY[0]) && X.lure.have && !X.lure.on) { if (X.lure.wait > 0 || !X.pay(X.lure)) return; for (let i = 0; i < 3; i++) u[i] = K.v[i]*.6+W.cam.dir[i]*2; q[0] = K.p[0]; q[1] = K.p[1]-.18; q[2] = K.p[2]; X.lure.use({ p: q, v: u, yaw: K.yaw }); } };
+  const keys = (KEY, I) => { if (I.hit(KEY[api.slot]) || I.hit('aim') || I.hit('gear')) return home('home'); if (I.hit(KEY[X.lure.slot]) && X.lure.have && !X.lure.on) { if (X.lure.wait > 0 || !X.pay(X.lure)) return; for (let i = 0; i < 3; i++) u[i] = K.v[i]*.6+W.cam.dir[i]*2; q[0] = K.p[0]; q[1] = K.p[1]-.18; q[2] = K.p[2]; X.lure.use({ p: q, v: u, yaw: K.yaw }); } };
 
   // ---- his view: from close behind it, swinging out from the hero's own camera and back again
   const pos = [0, 0, 0], cd = [0, 0, 0];
@@ -64,7 +64,7 @@ export function createKite(X) {
     use() { if (!flying && !H.act) launch(); return K; }, stop() { if (flying) home('home'); jams.clear(); aim = 0; back = fallT = 9; },
     update(dt, real) { if (jams.size) jammed(); if (back < 1) back += real; if (fallT < 1.2) { fallT += dt; K.v[1] -= 12*dt; moveActor(solid, K, dt, step); bank += dt*9; tip += dt*6; } if (flying) { fly(dt, real); if ((tl -= dt) <= 0) { tl = .03; tail.copyWithin(3, 0, API_TAIL*3-3); } tail[0] = K.p[0]; tail[1] = K.p[1]; tail[2] = K.p[2]; } },
     draw(vp) { if (!flying && !(aim > 0 && X.E.aiming === api) && fallT > 1.1) return; mesh ??= D.mesh(model()); frame(); stand(mat, K.p, fl[0], fl[1], fl[2], ups[0], ups[1], ups[2], size()); D.solid(vp, mesh, mat, LOOK, fallT < 1.2 ? .15 : .9+.25*Math.sin(W.time*6)+(pulse < .3 ? 3 : 0), K.p); },
-    glow() { for (const [a, t] of jams) stat(a, t); const held = aim > 0 && X.E.aiming === api; if (flying || held) { frame(); sails(Math.min(1, grow)); } if (held) { X.body.hand('R', c0); X.gem?.(c0, .06*aim, 1.6); D.line(c0, K.p, -.010, GOLD, 0, 1.2*aim, .6*aim); } if (flying) { for (let i = 1; i < API_TAIL; i++) { const o = i*3, a = (1-i/API_TAIL)**2*.5; if (tail[o] || tail[o+2]) D.seg(tail[o-3], tail[o-2], tail[o-1], tail[o], tail[o+1], tail[o+2], -.006*(1-i/API_TAIL), 1.4, .75, .28, 0, a*1.2, a); } X.body.hand('R', c0); D.line(c0, K.p, -.004, GOLD, 0, .8, 0, .5, 7, .5); panel(); } } };
+    glow() { if (jams.size) for (const [a, t] of jams) stat(a, t); const held = aim > 0 && X.E.aiming === api; if (flying || held) { frame(); sails(Math.min(1, grow)); } if (held) { X.body.hand('R', c0); X.gem?.(c0, .06*aim, 1.6); D.line(c0, K.p, -.010, GOLD, 0, 1.2*aim, .6*aim); } if (flying) { for (let i = 1; i < API_TAIL; i++) { const o = i*3, a = (1-i/API_TAIL)**2*.5; if (tail[o] || tail[o+2]) (D.ink(1, IVORY), D.Q[3] = -.006*(1-i/API_TAIL), D.Q[8] = 1.4, D.Q[9] = .75, D.Q[10] = .28, D.Q[12] = a*1.2, D.Q[13] = a, D.Q[0] = tail[o-3], D.Q[4] = tail[o], D.Q[1] = tail[o-2], D.Q[5] = tail[o+1], D.Q[2] = tail[o-1], D.Q[6] = tail[o+2], D.put()); } X.body.hand('R', c0); D.line(c0, K.p, -.004, GOLD, 0, .8, 0, .5, 7, .5); panel(); } } };
   // on his hand it is opened wide to be seen, in the air it draws together
   const size = () => (.55+.55*Math.min(1, grow))*(flying || fallT < 1.2 ? 1 : 1.9);
   // which way it lies in the air: nose, up

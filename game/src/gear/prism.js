@@ -45,15 +45,16 @@ export function createPrism(X) {
     release() { if (!held) return; lower(); if (up > .5) send(); }, away() { lower(); keep = 0; }, stop() { lower(); restore(); up = fade = keep = 0; due.length = 0; lit.clear(); for (const b of beams) b.on = 0; X.E.prism = 0; },
     update(dt) { if (!held && !up && !fade && sent > 1 && !due.length) return; up = held ? Math.min(1, up+dt/.16) : Math.max(0, up-dt/.12); fade = Math.max(0, fade-dt*1.6); sent += dt; X.E.prism = up; if (up) place(); for (let i = 0; i < N; i++) glow[i] = Math.max(0, glow[i]-dt*5); light(dt); blows(dt); },
     glow() { if (!up && !fade && sent > .4) return; if (up || fade) panes(); for (const b of beams) if (b.on > .01) beam(b.p, b.d, b.l, b.on, .10); if (sent < .4) { const k = 1-sent/.4; beam(c, n, TUNE.reach, k*k*2.6, .5); } } };
-  const beam = (p, d, l, k, w) => { q[0] = p[0]+d[0]*l; q[1] = p[1]+d[1]*l; q[2] = p[2]+d[2]*l; D.line(p, q, -w*.3, IVORY, 0, 1.3*k, .25*k); D.line(p, q, -w, GOLD, 0, .55*k, .08*k); D.line(p, q, -w*2.6, [.5, .36, .20], 0, .22*k, 0); };
+  const beam = (p, d, l, k, w) => { q[0] = p[0]+d[0]*l; q[1] = p[1]+d[1]*l; q[2] = p[2]+d[2]*l; D.line(p, q, -w*.3, IVORY, 0, 1.3*k, .25*k); D.line(p, q, -w, GOLD, 0, .55*k, .08*k); D.line(p, q, -w*2.6, HAZE, 0, .22*k, 0); };
   // seven tall panes in a shallow fan, the middle ones highest, opening one after the other. Broken, they fly apart
-  const A = [0, 0, 0], B = [0, 0, 0], C = [0, 0, 0], E = [0, 0, 0], F = [0, 0, 0], col = [0, 0, 0], HI = [.40, .56, .68, .74, .70, .60, .44], LO = [.34, .46, .56, .62, .58, .48, .36];
+  const HAZE = [.5, .36, .20], A = [0, 0, 0], B = [0, 0, 0], C = [0, 0, 0], E = [0, 0, 0], F = [0, 0, 0], F1 = [0, 0, 0], PT = [A, B, C, E, F, F1], PX = new Float64Array(3), PZ = new Float64Array(3), PY = new Float64Array(6), col = [0, 0, 0], HI = [.40, .56, .68, .74, .70, .60, .44], LO = [.34, .46, .56, .62, .58, .48, .36];
   function panes() {
     const rx = -Math.cos(yaw), rz = Math.sin(yaw), tx = -n[1]*Math.sin(yaw), ty = Math.sqrt(1-n[1]*n[1]), tz = -n[1]*Math.cos(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw), burst = !up && fade ? 1-fade : 0;
     for (let i = 0; i < N; i++) {
       const g = burst ? 1 : smooth(0, 1, clamp(up*1.9-Math.abs(i-3)*.22)); if (g <= 0) continue; const s = 3-i, a0 = (s-.44)*.27*g, a1 = (s+.44)*.27*g, R = .80, h = HI[i]*g, l = LO[i]*g, w = Math.sin(W.time*1.7+i*1.3)*.012, bx = burst*(rx*-s*.5+n[0]*.6), by = burst*(.5-burst*1.6+(i%3)*.2), bz = burst*(rz*-s*.5+n[2]*.6);
-      const pt = (o, a, y) => { const x = -Math.sin(a)*R, z = (Math.cos(a)-1)*R; o[0] = c[0]+rx*x+tx*y+fx*z+bx; o[1] = c[1]+ty*y+by; o[2] = c[2]+rz*x+tz*y+fz*z+bz; };
-      pt(A, a0, -l*.62+w); pt(B, a0, h*.66+w); pt(C, a1, h*.66+w); pt(E, a1, -l*.62+w); const T = TINT[i], b = (.50+.45*keep+glow[i]*.9)*(burst ? fade : g); for (let j = 0; j < 3; j++) col[j] = T[j]*b; D.quad(A, B, C, E, col, .16, i*5+2, 5, 1); pt(F, (a0+a1)/2, h+w); D.tri(F[0], F[1], F[2], B[0], B[1], B[2], C[0], C[1], C[2], col[0], col[1], col[2], .16, 6, i*5+2, 1); pt(F, (a0+a1)/2, -l+w); D.tri(F[0], F[1], F[2], A[0], A[1], A[2], E[0], E[1], E[2], col[0], col[1], col[2], .16, 6, i*5+2, 1); }
+      for (let j = 0; j < 3; j++) { const t = j === 2 ? (a0+a1)/2 : j ? a1 : a0; PX[j] = -Math.sin(t)*R; PZ[j] = (Math.cos(t)-1)*R; } PY[0] = PY[3] = -l*.62+w; PY[1] = PY[2] = h*.66+w; PY[4] = h+w; PY[5] = -l+w;
+      for (let j = 0; j < 6; j++) { const o = PT[j], m = j>>1, x = PX[m], y = PY[j], z = PZ[m]; o[0] = c[0]+rx*x+tx*y+fx*z+bx; o[1] = c[1]+ty*y+by; o[2] = c[2]+rz*x+tz*y+fz*z+bz; }
+      const T = TINT[i], b = (.50+.45*keep+glow[i]*.9)*(burst ? fade : g); for (let j = 0; j < 3; j++) col[j] = T[j]*b; D.quad(A, B, C, E, col, .16, i*5+2, 5, 1); D.pane(F, B, C, col, .16, 6, i*5+2, 1); D.pane(F1, A, E, col, .16, 6, i*5+2, 1); }
     if (burst) return; X.body.hand('L', q); X.gem?.(q, .03+.03*keep, .8+keep); for (let i = 0; i < N; i += 2) { const s = (3-i)*.27*up; F[0] = c[0]-rx*Math.sin(s)*.8; F[1] = c[1]; F[2] = c[2]-rz*Math.sin(s)*.8; D.line(q, F, 1, TINT[i], 0, .6*up, .1*up); } }
   return api;
 }

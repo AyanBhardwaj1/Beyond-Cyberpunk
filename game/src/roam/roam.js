@@ -14,9 +14,9 @@ import { clamp } from '../engine/math.js';
 import { createSun } from '../render/light.js';
 import { createHours, WEATHER, NAMED } from './hours.js';
 import { createDirector } from './director.js';
-const PAGE = 'beyond-roam-city', OWN = 'beyond-roam', DAY = 24*60, OFFER = [21, 28.75], LATE = OFFER[0] >= 21, WHOLE = OFFER[1]-OFFER[0] >= 24;                                   // the world's page (posts, cells, rig), this mode's own; a whole day takes DAY seconds at pace 1. OFFER: the hours a player may choose, past midnight counted on: [21, 28.75] night only, [17.5, 31] evening to early morning, [5, 29] all of them. Time may pass unless it is night only
+const PAGE = 'beyond-roam-city', OWN = 'beyond-roam', DAY = 24*60, OFFER = [5, 28.75], LATE = OFFER[0] >= 21, WHOLE = OFFER[1]-OFFER[0] >= 23.75;                                   // the world's page (posts, cells, rig), this mode's own; a whole day takes DAY seconds at pace 1. OFFER: the hours a player may choose, past midnight counted on: [5, 28.75] all of them (28.75 and not 29, or the slider would jump from its end to its beginning), [21, 28.75] night only, [17.5, 31] evening to early morning. Time may pass unless it is night only
 // how busy the streets are at an hour, before the player's own setting
-const BUSY = [[0, .34], [3, .10], [5, .12], [7, .62], [8.5, .95], [11, .72], [13, .95], [15, .75], [18, 1], [20.5, .95], [22, .70], [24, .34]];
+const BUSY = [[0, .34], [3, .10], [5, .12], [7, .62], [8, 1], [9.5, .72], [12, 1], [14, .74], [16.5, .82], [18, 1], [20.5, .95], [22, .70], [24, .34]];
 export async function createRoam(W) {
   const H = W.hero, hours = createHours(W), base = { hour: LATE ? 22.5 : NAMED.golden, flow: false, pace: 1, weather: 'clear', traffic: .7, crowd: .7, crime: .6, off: [], foesOff: [], p: null, yaw: 0, stats: { won: 0, lost: 0, bosses: [] } };
   let anyHour = false, own = { ...base, stats: { ...base.stats } }, sun = null, shown = own.hour, dirty = 0, sunk = 0, showed = '', night = null;
@@ -44,7 +44,7 @@ export async function createRoam(W) {
   // ---- the light of the hour
   // ten times a second is enough for a light that changes slowly, twice when the hour stands still; every frame only while he turns it. real < 0: at once
   let skip = 0, last = -1, still = 0; const look = real => {
-    if (real >= 0) { skip += real; still = shown === last ? still+real : 0; if (skip < (still > 20 ? .5 : .1) && Math.abs(shown-last) < .01) return; real = Math.max(real, skip); } last = shown; skip = 0; const d = hours.apply(shown, R.weather, real); R.day = d.sun > 0; if (d.k > 0) { if (!sun) { try { sun = W.light.sun = createSun(W); } catch (e) { console.warn('no shadows of the sun:', e.message); sun = { update() {} }; } } sun.update(); }
+    if (real >= 0) { skip += real; still = shown === last ? still+real : 0; if (skip < (still > 20 ? .5 : .1) && Math.abs(shown-last) < .01) return; real = Math.max(real, skip); } last = shown; skip = 0; const d = hours.apply(shown, R.weather, real); R.day = d.sun > 0; if (d.k > 0) { if (!sun) { try { sun = W.light.sun = createSun(W); } catch (e) { console.warn('no shadows of the sun:', e.message); sun = { update() {}, refresh() {} }; } } if (real < 0) sun.refresh(); } if (real < 0 && W.city.sky) W.city.sky.hurry = true;
     const h = shown, w = hours.wx; let i = 0; while (i < BUSY.length-2 && BUSY[i+1][0] <= h) i++; const t = clamp((h-BUSY[i][0])/(BUSY[i+1][0]-BUSY[i][0])), b = BUSY[i][1]+(BUSY[i+1][1]-BUSY[i][1])*t; R.fill = Math.max(.01, Math.min(1, R.crowd*1.4*b*(1-.45*w.rain)));
     R.lanes = Math.round(R.traffic*8*(.45+.55*b)); const r = W.life?.roads; if (r) r.run = R.halt || R.traffic < .04 ? 0 : .55+.6*R.traffic; if (W.life?.trams) W.life.trams.run = R.traffic < .04 ? 0 : 1; };
   // stealth: by day no street is dark, only roofed places and lee sides are a little easier
@@ -63,7 +63,7 @@ export async function createRoam(W) {
   // ---- every frame. real: seconds of real time, because the panel lets the game nearly stand still while he turns the hour
   R.update = (dt, real = dt) => {
     if (!R.on) return; if (W.state === 'pause') return; if (R.flow && dt) { R.hour += dt*R.pace*24/DAY; if (R.hour >= 24) R.hour -= 24; if (!WHOLE && !anyHour && R.hour > OFFER[1]-24 && R.hour < OFFER[0]) shown = R.hour = OFFER[0]; }
-    let d = R.hour-shown; if (d > 12) d -= 24; else if (d < -12) d += 24; if (Math.abs(d) < .02 || R.flow && Math.abs(d) < .1) shown = R.hour; else { shown += d*Math.min(1, real*5)+Math.sign(d)*Math.min(Math.abs(d), real*.4); if (shown >= 24) shown -= 24; else if (shown < 0) shown += 24; } look(real);
+    let d = R.hour-shown; if (d > 12) d -= 24; else if (d < -12) d += 24; if (Math.abs(d) < .02 || R.flow && Math.abs(d) < .1) shown = R.hour; else { shown += d*Math.min(1, real*5)+Math.sign(d)*Math.min(Math.abs(d), real*.4); if (shown >= 24) shown -= 24; else if (shown < 0) shown += 24; } look(real); if (sun && W.light.day.k > 0) sun.update();
     const m = Math.floor(R.hour*60); if (m !== sunk || showed !== R.weather) { sunk = m; showed = R.weather; R.clock = hours.clock(R.hour); R.sky = `${hours.name(R.hour)}, ${WEATHER[R.weather].name}`; if (R.flow) rows.time.value = R.hour < OFFER[0] ? R.hour+24 : R.hour; }
     if (known !== D.foes.list.length) who(); if (dirty > 0 && (dirty -= real) <= 0) keep(); if (!dt) return;
     // the sun fills the suit slowly: enough to fly by day, when the lamps give little to see by

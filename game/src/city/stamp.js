@@ -2,6 +2,8 @@
 // position 3f | normal xyz + openness, 4 x i8 | uv, 2 x i16 | light map uv, 2 x u16 | colour rgb + material, 4 x u8 | owner, light: 2 x u16
 // owner: lamp id + 1 for glowing parts, block id for windows. light: chart id, or row id when the material has its top bit set.
 export const PANE = 20, BLADE = 21, BOARD = 22, GLOW = 23, SHOP = 24, GLOWP = 25, TICK = 26, WALL = 15, TILES = 5, BED = 12, WOOD = 8+128, ROWLIT = 128;
+// What the light version of a front keeps besides one pane: dark parts [x0, y0, x1, y1, material, r, g, b] lying on the wall, and panes that must not melt into one
+const FRONT = { shop_b: { dark: [-1.3, 0, -.25, 2.6, 8, 53, 38, 30], panes: [[-1.12, 1.15, -.43, 2.35], [.15, .8, 1.3, 2.6]] }, shop_shut: { dark: [-1.36, 0, 1.36, 3, 7, 63, 71, 71] }, louvre: { dark: [-1.65, .25, 1.65, 3.15, 7, 42, 46, 48] } };
 export class Stamp {
   constructor(verts = 60000, idx = 120000) { this.f = new Float32Array(verts*8); this.bind(); this.ix = [new Uint32Array(idx), new Uint32Array(idx >> 1)]; this.reset(); }
   bind() { const b = this.f.buffer; this.i8 = new Int8Array(b); this.u8 = new Uint8Array(b); this.i16 = new Int16Array(b); this.u16 = new Uint16Array(b); }
@@ -22,7 +24,7 @@ export class Stamp {
 const LO = new Float64Array(3), HI = new Float64Array(3), AT = new Float64Array(3), V = new Float64Array(12);
 const cl = x => x < 0 ? 0 : x > 255 ? 255 : x;
 export function createStamper(C, verts, idx) {
-  const H = C.header, A = C.arrays, [AW, AH] = H.atlas, S = new Stamp(verts, idx), kitF = new Float32Array(A.kitV.buffer, A.kitV.byteOffset, A.kitV.length/4), kitI = new Int8Array(A.kitV.buffer, A.kitV.byteOffset, A.kitV.length), kitB = A.kitV, kitT = A.kitT, kit = H.kit, LU = 65535/AW, LV = 65535/AH, MAX = A.panel.length/2;
+  const H = C.header, A = C.arrays, [AW, AH] = H.atlas, S = new Stamp(verts, idx), kitF = new Float32Array(A.kitV.buffer, A.kitV.byteOffset, A.kitV.length/4), kitI = new Int8Array(A.kitV.buffer, A.kitV.byteOffset, A.kitV.length), kitB = A.kitV, kitT = A.kitT, kit = H.kit, front = H.kitNames.map(n => FRONT[n] ?? null), LU = 65535/AW, LV = 65535/AH, MAX = A.panel.length/2;
   // stamp one model. f: origin, cos, sin and scale. light: chart (with its wall frame) or a run of rows along x
   function model(id, x, y, z, c, s, sx, sy, sz, tr, tg, tb, wallMat, owner, seed, chart, fu, fv, row, rows, art) {
     // whole numbers, said out loud: where a value of unknown kind meets a computed one, V8 makes an object of every result
@@ -53,7 +55,8 @@ export function createStamper(C, verts, idx) {
     for (let f = 0; f < fl; f++) { const y0 = f === 0 ? 0 : ground ? 4.4+(f-1)*3.4 : f*3.4, fh = f === 0 && ground ? 4.4 : 3.4;
       for (let k = 0; k < bays; k++) { const n = f*bays+k; if (n < from) continue; if (n >= to) return n; const p = (off+n)*2, id = A.panel[p]; if (id === 255) continue; const cx = -w/2+(k+.5)*bw, seed = A.panel[p+1];
         if (near) model(id, x+cx*c, y+y0, z-cx*s, c, s, bw/3.3, 1, 1, tr, tg, tb, wall, own, seed, chart, w/2+cx, y0, 0, 0, sty*16+(f === 0 && ground ? 8 : 0));
-        else { const g = kit[id][4]; if (!g) continue; S.room(4, 2); const b = S.n, m = kit[id][5]; for (let e = 0; e < 4; e++) { const lx = e === 1 || e === 2 ? g[2] : g[0], ly = e > 1 ? g[3] : g[1], X = cx+lx*bw/3.3; S.vert(x+X*c+.04*s, y+y0+ly, z-X*s+.04*c, s, 0, c, 1, lx/3.3+.5, ly/fh, 8191, 0, 0, seed, 255, sty*16+(f === 0 && ground ? 8 : 0), m, own.block, chart); } S.glass(b); } } }
+        else { const o = front[id], d = o?.dark; if (d) { S.room(4, 2); const b = S.n, q = chart*4, p = chart*14; for (let e = 0; e < 4; e++) { const lx = e === 1 || e === 2 ? d[2] : d[0], ly = e > 1 ? d[3] : d[1], X = cx+lx*bw/3.3; S.vert(x+X*c+.04*s, y+y0+ly, z-X*s+.04*c, s, 0, c, .8, lx, ly, 256, (A.chartAt[q]+Math.min(1, Math.max(0, (X+w/2)/A.chart[p+12]))*A.chartAt[q+2])*LU, (A.chartAt[q+1]+Math.min(1, (y0+ly)/A.chart[p+13])*A.chartAt[q+3])*LV, d[5]*1.26, d[6]*1.26, d[7]*1.26, d[4], 0, chart); } S.quad(b); }
+          const out = d ? .08 : .04, many = o?.panes, one = kit[id][4]; if (!many && !one) continue; for (let j = 0; j < (many ? many.length : 1); j++) { const g = many ? many[j] : one; S.room(4, 2); const b = S.n, m = kit[id][5]; for (let e = 0; e < 4; e++) { const lx = e === 1 || e === 2 ? g[2] : g[0], ly = e > 1 ? g[3] : g[1], X = cx+lx*bw/3.3; S.vert(x+X*c+out*s, y+y0+ly, z-X*s+out*c, s, 0, c, 1, lx/3.3+.5, ly/fh, 8191, 0, 0, seed, 255, sty*16+(f === 0 && ground ? 8 : 0), m, own.block, chart); } S.glass(b); } } } }
     return -1;
   }
   // a bar: a box lit by rows along its longest side. Roof courses get a slope, big stone trims get a cap

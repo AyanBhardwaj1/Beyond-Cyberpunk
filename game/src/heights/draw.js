@@ -24,7 +24,7 @@ export function createDraw(W, mesh) {
   // a small gap between two visible chunks is drawn too: cheaper than one more call
   const GAP = 6000, list = l => { let a = 0, n = 0, gap = 0; for (let i = 0; i < N; i++) { const s = run[i*6+l*2], k = run[i*6+l*2+1]; if (!k || lift[i]) continue; if (!seen[i] || dist[i] > NEAR[l]) { gap += k; if (gap > GAP) { if (n) go(a, n); n = gap = 0; } continue; } if (!n) { a = s; gap = 0; } n += k+gap; gap = 0; } if (n) go(a, n); };
   // shade for the map of the sun (render/sun.js), by day only
-  let depth = null; const lifted = lift.indexOf(1), still = lifted < 0 ? sizes[0] : run[lifted*6], drawDepth = vp => { depth ??= G.program('heights depth', 'layout(location=0) in vec3 P;uniform mat4 vp;void main(){gl_Position=vp*vec4(P,1.);}', 'void main(){}'); G.use(depth, { vp }); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, still, gl.UNSIGNED_INT, 0); gl.drawElements(gl.TRIANGLES, sizes[2], gl.UNSIGNED_INT, first[2]*4); gl.bindVertexArray(null); };
+  let depth = null; const lifted = lift.indexOf(1), still = lifted < 0 ? sizes[0] : run[lifted*6], makeDepth = () => { depth ??= G.program('heights depth', 'layout(location=0) in vec3 P;uniform mat4 vp;void main(){gl_Position=vp*vec4(P,1.);}', 'void main(){}'); }, drawDepth = vp => { makeDepth(); G.use(depth, { vp }); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, still, gl.UNSIGNED_INT, 0); gl.drawElements(gl.TRIANGLES, sizes[2], gl.UNSIGNED_INT, first[2]*4); gl.bindVertexArray(null); }; W.warm?.add(makeDepth);
   return { stats, U, chunks: C, drawDepth,
     draw(vp) {
       const e = W.cam.p; look(vp, e);

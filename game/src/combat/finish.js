@@ -10,7 +10,7 @@ const len = (x, y, z = 0) => Math.sqrt(x*x+y*y+z*z);      // Math.hypot makes ga
 const KEYS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'], WOVEN = { lure: 1, snare: 1, prism: 1, shards: 1 }, GOLD = [1, .66, .28];
 
 export function createFinish(W, C, P) {
-  const { begin, done, release, land, stick, dir, sees, flat, damp } = P, tool = { t: null, at: -9 }, a3 = [0, 0, 0], b3 = [0, 0, 0], caught = []; let prism = null;
+  const { begin, done, release, land, stick, dir, sees, flat, damp, take, held, whither } = P, tool = { t: null, at: -9 }, a3 = [0, 0, 0], b3 = [0, 0, 0], caught = []; let prism = null;
   const foes = (H, r, high = 2.2) => { let n = 0; for (const a of W.actors) if (a.team === 'choir' && !a.dead && !a.hidden && (a.alert ?? 1) >= .6 && flat(a.p, H.p) < r && Math.abs(a.p[1]-H.p[1]) < high) n++; return n; };
   C.finisher = H => C.tier && H.grounded && !(H.act && !H.act.free) ? foes(H, C.tier > 1 ? 8.5 : 4) > 0 ? C.tier > 1 ? 'undertow' : 'carousel' : null : null;
 
@@ -27,7 +27,7 @@ export function createFinish(W, C, P) {
   const giveCamera = H => { if (!shot) return; const I = W.input; if (H.act === shot && !I.hit('dash') && !I.hit('jump') && !I.hit('parry') && !I.hit('burst')) return; shot = null; H.shot?.(null); };
   const P2 = {};
   P2.finish = H => {
-    const kind = C.finisher(H); if (!kind) return false;
+    const kind = C.finisher(H); if (!kind) return false; C.style.fresh(); if (C.style.of[kind]) return styled(H, kind);
     if (kind === 'undertow') {
       caught.length = 0; for (const a of W.actors) if (caught.length < MOVES.undertow.most && a.team === 'choir' && !a.dead && !a.hidden && a.act?.name !== 'hanging' && flat(a.p, H.p) < MOVES.undertow.reach && Math.abs(a.p[1]-H.p[1]) < 2.4 && sees(H, a)) caught.push(a); if (!caught.length) return false;
       let n = 1; while (C.beatIn(n) < MOVES.undertow.windup) n++; const wind = Math.min(C.beatIn(n), MOVES.undertow.windup+.5), act = begin(H, MOVES.undertow, null, { wind, left: wind, list: [...caught], tied: 0 }); C.charge = C.tier = 0; lean(H, 6.4, .34, .92, wind+.95); W.emit('finisher', { p: H.p, kind, n: act.list.length }); return true; }
@@ -36,8 +36,24 @@ export function createFinish(W, C, P) {
 
   // ---- the two of them, every frame
   P2.group = (H, a, m, dt) => {
-    if (a.role === 'undertow') undertow(H, a, m, dt); else carousel(H, a, m, dt);
+    if (m.style) script(H, a, m, dt); else if (a.role === 'undertow') undertow(H, a, m, dt); else carousel(H, a, m, dt);
     if (-a.left > m.free) release(a); if (-a.left > m.active+m.recover) done(H); };
+  // ---- the finishers of a style: a list of blows, one after another, on the same or on the next one, or a hold with everybody near going down
+  const prey = (H, a, far, seen) => { let best = null, c = 1e9; for (const e of W.actors) { if (e.team !== 'choir' || e.dead || e.hidden || e.act?.pinned || e.act?.name === 'hanging' || e.act?.name === 'hoisted' || seen?.includes(e)) continue; const d = flat(e.p, H.p); if (d > far || Math.abs(e.p[1]-H.p[1]) > 1.6 || !sees(H, e)) continue; const k = d+(standing(e) ? 0 : 3)+(e === a?.goal ? -1 : 0); if (k < c) { c = k; best = e; } } return best; };
+  const styled = (H, kind) => {
+    const m = C.style.of[kind], t = prey(H, null, m.group > 1 ? 8.5 : 4.5); if (!t) return false; const q = m.big && (t.foe || bigOf(t)) ? MOVES[m.big] ?? m : m, wind = Math.max(q.windup, (flat(t.p, H.p)-q.reach*.8)/20), a = begin(H, q, t, { wind, left: wind }); a.seen = [t]; a.goal = t; C.charge = C.tier = 0; lean(H, 5.2, .46, .84, wind+q.active*.9); W.emit('finisher', { p: H.p, kind, n: 1, move: q.name }); return true; };
+  // towards somebody, to be at arm's length when the time has come
+  const chase = (H, a, t, reach, left, dt) => { const x = t.p[0]-H.p[0], z = t.p[2]-H.p[2], d = len(x, z) || 1; if (d > .25) { a.dx = x/d; a.dz = z/d; } const s = clamp((d-reach*.82)/Math.max(left, .014), -3, 21); H.v[0] = a.dx*s+t.v[0]*.15; H.v[2] = a.dz*s+t.v[2]*.15; H.yaw += clamp(wrap(Math.atan2(a.dx, a.dz)-H.yaw)*Math.min(1, dt*26), -dt*38, dt*38); H.lookAt?.(t.p); };
+  const script = (H, a, m, dt) => {
+    const L = m.steps, s = -a.left; if (a.left > 0) { chase(H, a, a.target, m.reach, a.left, dt); return; }
+    if (!a.struck) { a.struck = true; m.at?.(H, a, m); if (m.carry && !a.target.foe && !a.target.dead && flat(a.target.p, H.p) < m.reach+.9) { a.ux = a.dx; a.uz = a.dz; whither(a, a.target); take(H, a.target, a); m.carry(H, a, m, 0, 0); } }
+    if (a.grip) { held(H, a, m, dt); return; } if (!L || a.n >= L.length) { damp(H, 11, dt); return; }
+    const q = L[a.n]; if (q.who === 'ring') damp(H, 11, dt); else { if (!a.goal || a.goal.dead || a.goal.hidden) a.goal = prey(H, a, q.far ?? 7, null); if (a.goal) chase(H, a, a.goal, q.reach ?? m.reach, q.t-s, dt); else damp(H, 11, dt); }
+    if (s < q.t) return; a.n++; hits(H, a, m, q); const n = L[a.n]; if (n?.who === 'next') { a.goal = prey(H, a, n.far ?? 7, a.seen) ?? a.goal; if (a.goal && !a.seen.includes(a.goal)) a.seen.push(a.goal); } };
+  const hits = (H, a, m, q) => {
+    let n = 0; const o = () => ({ move: m.name, damage: (q.damage ?? m.damage)*C.style.weight.power, push: q.push ?? m.push, lift: q.lift ?? m.lift, stun: q.stun ?? m.stun, kind: q.kind ?? 'light', effect: q.effect ?? 'stagger', place: q.place ?? m.place, quiet: n++ > 1 });
+    if (q.who === 'ring') { for (const e of W.actors) { if (e.team !== 'choir' || e.dead || e.hidden) continue; const x = e.p[0]-H.p[0], z = e.p[2]-H.p[2], d = len(x, z) || 1; if (d > (q.r ?? 3) || Math.abs(e.p[1]-H.p[1]) > 1.8) continue; if (C.strike(H, e, o(), x/d, z/d)) { C.count(H); m.hit?.(H, e, a, m); } } H.shake?.(.4, [0, -1, 0]); W.freeze = Math.max(W.freeze, .08); return; }
+    const e = a.goal; if (!e || e.dead || flat(e.p, H.p) > (q.reach ?? m.reach)+.9 || Math.abs(e.p[1]-H.p[1]) > 1.8) return; if (C.strike(H, e, o(), a.dx, a.dz)) { C.count(H); m.hit?.(H, e, a, m); } if (q.kind === 'heavy') H.shake?.(.3, [a.dx, 0, a.dz]); };
   const wrists = (H, t, r) => { t.p[0] = H.p[0]+Math.sin(H.yaw)*r; t.p[2] = H.p[2]+Math.cos(H.yaw)*r; };
   // where they fly to: where the stick points, else at whoever stands furthest off. Writes a direction of length 1 to out
   const outward = (H, t, out) => { const k = stick(dir); if (k > .4) { out[0] = dir[0]/k; out[2] = dir[2]/k; return true; } let best = null, far = 0;
@@ -70,7 +86,7 @@ export function createFinish(W, C, P) {
   const hand = (H, right, o) => { const b = H.body; if (!b) { o[0] = H.p[0]; o[1] = H.p[1]+1.3; o[2] = H.p[2]; return o; } const i = b.index[right ? 'handR' : 'handL']*3, sn = Math.sin(H.yaw), cs = Math.cos(H.yaw), x = b.wp[i], z = b.wp[i+2]; o[0] = H.p[0]+x*cs+z*sn; o[1] = H.p[1]+b.wp[i+1]; o[2] = H.p[2]-x*sn+z*cs; return o; };
 
   // ---- tools in between. Outside a string the keys work as always: hold, aim, let go
-  P2.keys = H => { giveCamera(H); const I = W.input, G = W.gear; if (!G?.slots) return; if (prism) hold(H); if (!H.act?.move || H.act.hush || I.down('gear') || foes(H, 9) < 1) return; let t = null; for (let i = 0; i < 8; i++) if (I.hit(KEYS[i])) t = G.slots[i]; if (I.hit('aim')) t = G.current; if (!t?.have || !(t.weave || WOVEN[t.id])) return; if (G.aiming) G.X?.drop?.(); tool.t = t; tool.at = C.clock; };
+  P2.keys = H => { giveCamera(H); const I = W.input, G = W.gear; if (!G?.slots) return; if (prism) hold(H); if (!H.act?.move || H.act.hush || I.down('gear') || foes(H, 9) < 1) return; let t = null; for (let i = 0; i < 8; i++) if (I.hit(KEYS[i])) t = (G.places ?? G.slots)[i]; if (I.hit('aim')) t = G.current; if (!t?.have || !(t.weave || WOVEN[t.id])) return; if (G.aiming) G.X?.drop?.(); tool.t = t; tool.at = C.clock; };
   P2.weave = H => { const t = tool.t; if (!t || C.clock-tool.at > .4) { tool.t = null; return false; } tool.t = null; const G = W.gear, a = H.act; if (t.wait > 0) { G.X.tell(t.id, 'wait'); return false; } if (t.id !== 'prism' && !G.X.pay(t)) return false; begin(H, MOVES.weave, C.pick(H, 9), { tool: t, chain: a?.role }); P.chain.until = C.clock+1.2; return true; };
   P2.woven = (H, a) => {
     const t = a.tool, G = W.gear, e = a.target; if (!t) return; if (e) { const x = e.p[0]-H.p[0], z = e.p[2]-H.p[2], l = len(x, z) || 1; a.dx = x/l; a.dz = z/l; } P.chain.until = C.clock+1; W.emit('weave', { p: H.p, id: t.id }); if (t.weave?.(H, e)) return;

@@ -1,0 +1,16 @@
+// The same evening again and again: every mission started and left, free roam in and out, every suit put on. What is there more of after each round?
+const { kit, r1 } = await import('/test/lib/kit.js'), T = kit(game, W, shot), H = W.hero, S = W.story, X = S.X; T.play(); T.calm(.3); T.step(60);
+let net = 0; const by = {}, on = W.on; W.on = (n, f) => { const where = (new Error().stack.split('\n')[2] ?? '').replace(/.*\/src\//, '').replace(/\)$/, ''); const off = on(n, f), k = `${n} from ${where}`; net++; by[k] = (by[k] ?? 0)+1; let gone = false; return () => { if (!gone) { gone = true; net--; by[k]--; } off(); }; };
+const wait = ms => new Promise(q => setTimeout(q, ms)), so = W.city.solid, size = v => Array.isArray(v) ? v.length : v?.size ?? v?.length ?? null;
+const count = () => { const o = { listeners: net, actors: W.actors.length, boxes: size(so.boxes) ?? size(so.all) ?? size(so.list), lamps: size(W.city.lamps), flashes: size(W.light.flashes), folk: size(W.folk.people), moving: size(so.movers) ?? size(so.live) };
+  const deep = (name, q) => { for (const k in q) { let v; try { v = q[k]; } catch { continue; } const n = Array.isArray(v) || v instanceof Map || v instanceof Set ? size(v) : null; if (n !== null) o[`${name}.${k}`] = n; } }; for (const n of ['ai', 'combat', 'foes', 'gear', 'skiff', 'world', 'roam', 'suits', 'light', 'heights', 'life', 'folk']) deep(n, W[n]); deep('X', X); deep('X.cast', X.cast); deep('run', X.run); deep('solid', so); deep('brain', W.ai.brain); deep('hero', H); return o; };
+const heap = async () => { for (let i = 0; i < 3; i++) { window.gc?.(); await wait(40); } return r1((globalThis.process?.memoryUsage?.().heapUsed ?? performance.memory?.usedJSHeapSize ?? 0)/1048576); };
+const round = async () => {
+  for (const m of X.missions) { S.reset(); T.full(); S.start(m.id, 0); T.step(150); if (m.stages.length > 1) { S.start(m.id, m.stages.length-1); T.step(90); } S.leave(); T.step(30); await wait(0); }
+  S.reset(); if (W.roam.start) { W.roam.start(); T.step(900); await wait(0); W.roam.stop(); T.step(60); }
+  for (const q of W.suits.list ?? []) { W.suits.set(q.id); for (let i = 0; i < 200 && W.suits.now.id !== q.id; i++) { T.step(2); await wait(5); } T.full(); H.lumen = 100; T.step(20); game.press('burst'); T.step(20); game.release('burst'); T.step(120); }
+  T.release(); T.calm(.3); S.reset(); T.step(300); };
+const marks = [], N = +(globalThis.process?.env?.ROUNDS ?? 4); for (let i = 0; i < N; i++) { await round(); marks.push({ ...count(), heap: await heap() }); }
+const grow = []; for (const k in marks.at(-1)) { const v = marks.map(m => m[k] ?? 0); if (v.at(-1) > v[1] && v.at(-1) > v.at(-2)) grow.push(`${k}: ${v.join(' ')}`); }
+T.note('heap MB after each round', marks.map(m => m.heap).join(' ')); T.note('listeners made and not taken back', marks.map(m => m.listeners).join(' ')); T.note('actors, boxes, lamps', ['actors', 'boxes', 'lamps'].map(k => marks.map(m => m[k]).join(' ')).join('; '));
+const many = Object.entries(by).filter(([, n]) => n >= N-1).sort((a, b) => b[1]-a[1]); T.ok('no listener is left behind by each round', !many.length, many.slice(0, 20).map(([k, n]) => `${n} x ${k}`).join('; ')); T.ok('nothing keeps growing', !grow.length, grow.join('; ')); return T.done();

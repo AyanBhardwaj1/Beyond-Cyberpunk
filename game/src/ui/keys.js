@@ -36,3 +36,6 @@ export const face = b => { const at = [[13, 21], [21, 13], [5, 13], [13, 5]], sa
 export const click = (second, dev) => dev === 'mouse'
   ? `<svg class="point" viewBox="0 0 22 28" role="img" aria-label="${second ? 'right' : 'left'} mouse button"><rect x="2" y="2" width="18" height="24" rx="9"/><path class="on" d="${second ? 'M12.4 3.2C16 3.6 18.8 6.6 18.8 11V12.5H12.4Z' : 'M9.6 3.2C6 3.6 3.2 6.6 3.2 11V12.5H9.6Z'}"/></svg>`
   : `<svg class="point pad2" viewBox="0 0 34 26" role="img" aria-label="${second ? 'click with two fingers' : 'click the trackpad'}"><rect x="2" y="2" width="30" height="22" rx="3.5"/>${second ? '<circle class="on" cx="13" cy="13" r="3.4"/><circle class="on" cx="22" cy="13" r="3.4"/>' : '<circle class="on" cx="17" cy="13" r="3.8"/>'}</svg>`;
+// the number that holds a tool, or nothing: tools say it as a word
+const PLACE = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+export const place = (t, i) => t?.key === undefined ? i+1 : PLACE.indexOf(t.key)+1 || '';
