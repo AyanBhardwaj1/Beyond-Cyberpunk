@@ -18,7 +18,7 @@ export const ACTS = {
   dance: [act('dance', 14, 30)], play: [act('play', 60, 120, hold(null, null, 'squeezebox'))]
 };
 const away = (p, yaw, x, z) => [p[0]+x*cos(yaw)+z*sin(yaw), p[1], p[2]-x*sin(yaw)+z*cos(yaw)], facing = (p, q) => atan2(q[0]-p[0], q[2]-p[2]);
-const builder = (id, p, r) => { const P = { id, p, r, things: [], folk: [], spots: [], groups: [], queues: [], seen: false, on: false, known: false, arrive: false, seed: null, late: null, stand: null, moved: 0, dropped: 0 };      // every field a place will ever have
+const builder = (id, p, r) => { const P = { id, p, r, things: [], folk: [], spots: [], groups: [], queues: [], seen: false, on: false, known: false, arrive: false, seed: 0, late: null, stand: null, moved: 0, dropped: 0 };      // every field a place will ever have
   P.put = (thing, q, yaw = 0, more) => { P.things.push({ thing, p: q, yaw, ...more }); return P; };
   P.man = (role, q, yaw, acts, more) => { const f = { role, p: q, yaw, acts, ...more }; P.folk.push(f); return f; };
   P.spot = (q, yaw, acts, stay, more) => { const s = { p: q, yaw, acts, stay, place: P, user: null, ...more }; P.spots.push(s); return s; };

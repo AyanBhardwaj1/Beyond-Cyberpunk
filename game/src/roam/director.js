@@ -1,0 +1,105 @@
+// When and where things happen in free roam. createDirector(W, R) -> { list, foes, start(id, opt), clear(), begin(), end(), fell(), pace(), update(dt), draw, glow }
+// Up to eight cases are known at once. A far one is a dozen numbers: where, what, how long it will last without him. It becomes people and machines when he comes near, and one step of a small
+// generator (crimes.js) a frame from then on. At most two are alive together. Every so often one starts close by, ahead of the way he moves, and quiet stretches are part of the rhythm.
+import { createCast } from './foes.js';
+import { CRIMES } from './crimes.js';
+const CASES = 8, DOTS = 24, HERE = 78, GONE = 165, flat = (a, b) => { const x = a[0]-b[0], z = a[2]-b[2]; return Math.sqrt(x*x+z*z); }, dist = (a, b) => { const x = a[0]-b[0], y = a[1]-b[1], z = a[2]-b[2]; return Math.sqrt(x*x+y*y+z*z); };
+export function createDirector(W, R) {
+  const H = W.hero, solid = W.city.solid, foes = createCast(W), rand = () => W.ai.rand?.() ?? Math.random(), pick = l => l[Math.floor(rand()*l.length)], X = () => W.story?.X, nav = W.ai.nav, used = {};
+  const list = CRIMES.map(k => ({ on: true, ...k })), byId = new Map(list.map(k => [k.id, k])), D = { list, foes, W, cases: [], hot: null, wait: 12, count: 0, last: '', X: null }; let serial = 0, slow = 0, quietFor = 0, muteT = 0;
+  // ---- places. Roofs with room to stand are looked for a few a frame and then known for good
+  const stops = W.city.points.patrols.flat().filter(p => p[1] < 16), perches = W.city.points.perches ?? [], roofs = []; let probe = 0;
+  const room = (p, r) => { const g = solid.ground(p[0], p[1]+1, p[2], 3); if (!g || g.box?.kind === 'water') return false; for (let i = 0; i < 8; i++) { const a = i*.7854, q = solid.ground(p[0]+Math.sin(a)*r, g.p[1]+1.2, p[2]+Math.cos(a)*r, 2.4); if (!q || Math.abs(q.p[1]-g.p[1]) > .5 || q.box?.kind === 'water') return false; } return !solid.ray([p[0], g.p[1]+1.6, p[2]], [0, 1, 0], 6); };
+  const scout = n => { for (; n-- > 0 && probe < perches.length*3; probe++) { const p = perches[Math.floor(probe/3)], k = probe%3, a = rand()*6.283, d = 2+k*3.5, q = [p[0]+Math.sin(a)*d, p[1]+.3, p[2]+Math.cos(a)*d], g = solid.ground(q[0], q[1]+1, q[2], 5); if (!g || g.p[1] < 9 || g.p[1] > 78) continue; q[1] = g.p[1]; if (roofs.some(o => flat(o.p, q) < 9 && Math.abs(o.p[1]-q[1]) < 5)) continue; const r = room(q, 6) ? 6 : room(q, 4) ? 4 : room(q, 2.6) ? 2.6 : 0; if (r) roofs.push({ p: q, r }); } };
+  const ahead = p => { const sp = Math.sqrt(H.v[0]*H.v[0]+H.v[2]*H.v[2]), fx = sp > 3 ? H.v[0]/sp : W.cam.dir[0], fz = sp > 3 ? H.v[2]/sp : W.cam.dir[2], d = flat(p, H.p) || 1; return ((p[0]-H.p[0])*fx+(p[2]-H.p[2])*fz)/d; };
+  const free = (p, r = 34) => { for (const c of D.cases) if (c.busy && flat(c.p, p) < r && Math.abs(c.p[1]-p[1]) < 22) return false; for (const m of W.world?.marks ?? []) if (m.kind === 'post' && m.state === 'held' && m.p && flat(m.p, p) < 38) return false; return true; };
+  const best = (l, at, r0, r1, tries, ok) => { let b = null, bs = -9; for (let k = 0; k < tries && l.length; k++) { const o = pick(l), p = at(o), d = flat(p, H.p); if (d < r0 || d > r1 || !free(p) || ok && !ok(o, p)) continue; const s = ahead(p)*(r1 < 120 ? 1.2 : .3)+rand(); if (s > bs) { bs = s; b = o; } } return b; };
+  // a standing place on the ground near p, or null when the map of floors is not there yet
+  const floor = (p, rings = 4) => { nav.need(p); const n = nav.node(p, rings, 2.5); return n >= 0 ? nav.pos(n) : null; };
+  const place = (where, r0, r1, size = 2.6) => {
+    if (where === 'roof') { const o = best(roofs, q => q.p, r0, r1, 30, q => q.r >= size); return o && [...o.p]; }
+    if (where === 'high') { const l = W.heights?.decks ?? [], o = best(l, q => q.p, r0, r1*1.6, 20); return o && [o.p[0], o.y ?? o.p[1], o.p[2]]; }
+    if (where === 'air') { const p = best(stops, q => q, r0, r1, 30); if (!p) return null; const q = [p[0], p[1]+16+rand()*12, p[2]]; return solid.clear([p[0], p[1]+1.5, p[2]], q) ? q : null; }
+    if (where === 'route') return byId.get('vehicle')?.find?.(D, r0, r1) ?? null;
+    const p = best(stops, q => q, r0, r1, 36, (o, q) => r0 > 70 || flat(q, H.p) > 42 || W.ai.civs.hidden(q)); if (!p) return null; if (flat(p, H.p) > 95) return [...p]; return floor(p) ?? null; };
+  D.place = place; D.floor = floor; D.room = room; D.roofs = roofs;
+
+  // the story's director of people, for those who can be directed: machines have a will of their own
+  const C = () => W.story?.X?.cast, able = a => !!a?.n && !!a.m && !a.gone, cast = { doing(a, clip, talk) { if (able(a)) C()?.doing(a, clip, talk); }, face(a, p) { if (able(a) && p) C()?.face(a, p); }, walk(a, to, speed, near) { if (able(a) && !a.dead) C()?.walk(a, to, speed, near); }, stop(a) { if (able(a)) { C()?.live.delete(a); C()?.stop(a); } }, course(a, l, f) { if (able(a)) C()?.course(a, l, f); }, get live() { return C()?.live ?? new Map(); } };
+  // ---- a case, and what its generator may call. Everything it takes is given back in close()
+  const make = i => {
+    const c = { id: i, p: [0, 0, 0], kind: '', name: '', level: 1, state: 'free', r: 0, icon: '', dist: 1e9, seen: false, hp: 1, busy: false, live: false, def: null, t: 0, life: 0, left: 0, gen: null, people: [], given: [], off: [], undo: [], called: false, gap: 0, result: '' };
+    const f = c.focus = { spot: c, title: '', line: '', step: 0, steps: 0, t: 0, limit: 0, stakes: 0 };
+    c.W = W; c.H = H; c.D = D; c.R = R; c.cast = cast; c.X = X; c.rand = rand; c.pick = pick; c.flat = flat; c.gone = false;
+    c.line = (key, all) => { const u = used[key] ??= []; if (u.length >= all.length) u.length = 0; const l = all.map((_, i) => i).filter(i => !u.includes(i)), i = pick(l); u.push(i); return all[i]; };
+    c.say = (lines, after = 0) => { const r = X()?.radio; if (r && lines && (!r.busy || r.left < 5)) r.say(lines, { after }); }; c.voice = (name, a) => { if (!a) return; a.voice = name; X()?.radio.who.set(name, a); };
+    c.on = (n, fn) => c.off.push(W.on(n, fn)); c.keep = fn => { c.undo.push(fn); return fn; };
+    c.near = (p, r0, r1) => { const n = nav.around(p, r0, r1, rand, nav.node(p, 3, 2), false); return n >= 0 ? nav.pos(n) : null; };
+    c.spread = (p, r0, r1) => { for (let k = 0; k < 6; k++) { const q = c.near(p, r0, r1); if (q && Math.abs(q[1]-p[1]) < 2.5) return q; } const a = rand()*6.283, q = [p[0]+Math.sin(a)*r0, p[1], p[2]+Math.cos(a)*r0], g = solid.ground(q[0], p[1]+1.2, q[2], 2.6); return g ? [q[0], g.p[1], q[2]] : [...p]; };
+    c.foe = (kind, p, o = {}) => { const a = foes.bring(kind, p, { calm: true, hands: true, level: c.level, ...o }); if (a) { c.people.push(a); if (o.yaw === undefined && a.p) a.yaw = rand()*6.283; } return a; };
+    // n people of the kinds that suit this place and level. Choir hands wait for wake()
+    c.gang = (n, p, { r0 = 1.4, r1 = 4, where = 'street', hands = true, max = c.level+1, calm = true, group = null, look = null } = {}) => { const l = []; let machine = 0; for (let i = 0; i < n; i++) { if (!foes.room(1)) break; const k = foes.pick({ where: i && machine ? 'street' : where, level: 1+rand()*c.level*.75, max, test: q => q.mine || !machine && q.size < 4 && rand() < .5 }) ?? foes.byId.get('choir_blade'); if (!k.mine) machine++; const at = i ? c.spread(p, r0+k.size*.3, r1+k.size*.5) : p, a = c.foe(k, at, { hands, calm, group, yaw: look ? Math.atan2(look[0]-at[0], look[2]-at[2]) : undefined }); if (a) { l.push(a); if (k.lines && rand() < .6) c.say(pick(k.lines), 1.5); } } return l; };
+    c.civ = (p, o) => { const q = X()?.cast; if (!q) return null; const a = q.civ(p, { voice: 'Resident', ...o }); c.given.push(a); X().radio.who.set('Resident', a); return a; };
+    c.thing = (kind, p, o) => { const t = X()?.things.make(kind, p, o); if (t) c.undo.push(() => { if (!t.taken) t.remove(); }); return t; };
+    c.wake = l => { for (const a of l) if (!a.dead && !a.gone) { a.scripted = false; W.ai.brain.spot(a); if (a.foe) a.alert = Math.max(a.alert ?? 0, .8); } };
+    c.beaten = l => { for (let i = 0; i < l.length; i++) if (!l[i].dead && !l[i].gone) return false; return true; }; c.alive = l => { let n = 0; for (let i = 0; i < l.length; i++) if (!l[i].dead && !l[i].gone) n++; return n; };
+    c.known = l => { for (let i = 0; i < l.length; i++) if (!l[i].dead && (l[i].alert ?? 0) >= .6) return true; return false; };
+    c.d = p => dist(p ?? c.p, H.p); c.step = (title, line, step = 0, steps = 0) => { f.title = title; f.line = line; f.step = step; f.steps = steps; }; c.limit = s => { f.limit = s; f.t = 0; }; c.follow = p => { c.track = p; };
+    c.wait = function* (s) { const t = c.t+s; while (c.t < t) yield; }; c.until = function* (fn, s = 1e9) { const t = c.t+s; while (!fn()) { if (c.t > t) return false; yield; } return true; };
+    c.hold = function* (p, text, secs) { let k = 0; while (k < secs) { const q = typeof p === 'function' ? p() : p; if (!q) return false; if (dist(q, H.p) < 2.7 && H.hp > 0) { W.ui?.prompt?.('use', text, q); if (W.input.down('use')) { k += W.dt; f.stakes = k/secs; } else k = Math.max(0, k-W.dt*2); } else k = 0; yield; } return true; };
+    c.press = (p, text, r = 2.4) => { if (dist(p, H.p) > r || H.hp <= 0) return false; W.ui?.prompt?.('use', text, p); return W.input.hit('use'); };
+    c.win = (text, pay = 1, say) => { if (c.result) return; c.result = 'won'; c.state = 'won'; X()?.pay(pay, 'roam'); H.gain?.(15+pay*5); if (H.hp > 0) H.hp = Math.min(H.maxHp, H.hp+10+pay*5); R.stats.won++; note(text, `+${pay} ${pay === 1 ? 'cell' : 'cells'}`); if (say) c.say(say, .5); W.emit('roam', { kind: 'won', spot: c, pay }); };
+    c.lose = (text, say) => { if (c.result) return; c.result = 'lost'; c.state = 'lost'; R.stats.lost++; if (text) note(text, ''); if (say) c.say(say, .4); W.emit('roam', { kind: 'lost', spot: c }); }; c.end = () => { c.result ||= 'over'; };
+    return c; };
+  for (let i = 0; i < CASES; i++) D.cases.push(make(i)); const dots = Array.from({ length: DOTS-CASES }, (_, i) => ({ id: 100+i, p: [0, 0, 0], kind: 'foe', name: '', level: 1, state: 'open', r: 0, icon: '', dist: 0, seen: true, hp: 1, actor: null }));
+  const note = (text, pay) => { R.notes.push({ text, pay, at: W.time }); if (R.notes.length > 6) R.notes.shift(); };
+
+  // ---- opening and closing
+  const open = (def, p, { near = false, called = false, level } = {}) => {
+    const c = D.cases.find(q => !q.busy); if (!c) return null; c.id = ++serial+1000; c.busy = true; c.live = false; c.def = def; c.kind = def.radar ?? def.id; c.name = def.name; c.icon = def.icon ?? ''; c.p[0] = p[0]; c.p[1] = p[1]; c.p[2] = p[2]; c.track = null; c.boss = null; const k = R.stats.won, top = k < 3 ? 2 : k < 8 ? 3 : 4; c.level = Math.max(def.level[0], Math.min(def.level[1], level ?? 1+Math.floor(rand()*top)));
+    c.t = c.gap = 0; c.life = 70+rand()*110; c.state = near || called ? 'open' : 'rumour'; c.r = near || called ? 0 : 26; c.seen = near || called; c.called = called; c.result = ''; c.left = 0; c.hp = 1; c.gen = null; const f = c.focus; f.title = def.name; f.line = ''; f.step = f.steps = f.t = f.limit = f.stakes = 0; D.count++; W.emit('roam', { kind: 'spot', spot: c }); return c; };
+  const enter = c => { c.live = true; c.t = 0; c.state = 'open'; c.r = 0; c.seen = true; c.gen = c.def.run(c); nav.need(c.p); };
+  const close = c => {
+    for (const f of c.off.splice(0)) f?.(); for (const f of c.undo.splice(0).reverse()) try { f(); } catch (e) { console.warn('roam:', e.message); } const X_ = X();
+    for (const a of c.people.splice(0)) { if (a.gone) continue; const far = c.gone || dist(a.p, H.p) > 90 || W.ai.civs.hidden(a.p) && dist(a.p, H.p) > 30; if (a.foe && !a.dead) { left.push(a); continue; } if (far && !a.dead) foes.take(a); else { a.scripted = false; a.expire = a.dead ? 30 : 12; if (a.foe) left.push(a); } }
+    for (const a of c.given.splice(0)) { if (a.gone) continue; if (c.gone || dist(a.p, H.p) > 90) { X_?.cast.live.delete(a); W.ai.remove(a); } else { X_?.cast.live.delete(a); a.scripted = false; X_?.cast.free?.(a); a.expire = 25; } }
+    X_?.radio.who.clear(); c.gen = null; c.live = false; c.left = c.result === 'won' ? 5 : 3; if (!c.result || c.result === 'over') c.state = 'fading'; quietFor = 0; D.pace(); };
+  const drop = c => { c.busy = false; c.state = 'free'; c.def = null; c.track = null; }, left = [];
+  D.clear = () => { for (const c of D.cases) if (c.busy) { c.gone = true; if (c.live) close(c); drop(c); c.gone = false; } for (const a of left.splice(0)) foes.take(a); W.world?.trouble?.stop?.(); X()?.events.stop?.(); };
+  const can = (def, near) => def.on && (!def.when || def.when(D, near)) && !D.cases.some(q => q.busy && q.def === def && def.id !== 'patrol');
+  const choose = near => { let sum = 0, got = null; const day = W.light.day?.k ?? 0; for (const d of list) { if (!can(d, near) || d.near === false && near || d.far === false && !near || d.id === D.last) continue; const w = d.weight*(1-day+(d.day ?? .7)*day); sum += w; if (rand()*sum < w) got = d; } return got; };
+  // called by the player, or by the rhythm: near him
+  D.start = (id, o = {}) => { const def = byId.get(id); if (!def) return false; if (o.called) for (const c of D.cases) if (c.live && c.def === def) return false; const p = o.p ?? (def.at ? def.at(D) : place(def.where, def.r0 ?? 45, def.r1 ?? 110, def.size) ?? place(def.where, 30, 200, def.size)); if (!p) return false; const live = D.cases.filter(c => c.live); if (o.called && live.length > 1) return false; const c = open(def, p, { near: true, ...o }); if (!c) return false; D.last = def.id; if (dist(p, H.p) < HERE || def.wake === Infinity) enter(c); return c; };
+  D.pace = () => { const k = R.crime; D.wait = k < .02 ? 1e9 : (16+rand()*20)*(1.9-1.5*k)/(.35+.65*k); };
+  // ---- the story's encounters and troubles sleep, or are asked for by name
+  D.begin = () => { R.notes.length = 0; quietFor = 0; D.wait = 9; D.last = ''; scout(40); X()?.run?.mute?.(true); }; D.end = () => { D.clear(); if (W.world?.trouble) W.world.trouble.wait = 20; const E = X()?.events; if (E) E.wait = 30; if (X()?.run?.on !== undefined && !X().run.on) X().run.mute?.(false); };
+  D.fell = () => { for (const c of D.cases) if (c.live) { c.lose(c.name+': they got away'); c.gone = false; } };
+
+  const put = (S, o, n) => { let i = n; S[i] = o; while (i > 0 && S[i-1].dist > o.dist) { S[i] = S[i-1]; i--; } S[i] = o; return n+1; };
+  const know = () => {      // what the radar shows, nearest first
+    const S = R.spots, reach = Math.max(60, R.range*1.25); let n = 0;
+    for (const c of D.cases) if (c.busy) { const q = c.track; if (q) { c.p[0] = q[0]; c.p[1] = q[1]; c.p[2] = q[2]; } c.dist = dist(c.p, H.p); n = put(S, c, n); }
+    let k = 0; const all = W.actors; for (let i = 0; i < all.length && k < dots.length; i++) { const a = all[i]; if (a === H || a.dead || a.gone || a.hidden || a.asleep || a.team !== 'choir' && !a.foe) continue; const d = dist(a.p, H.p); if (d > reach) continue; const o = dots[k++]; o.actor = a; o.p = a.p; o.dist = d; const w = foes.of(a); o.name = w?.name ?? 'Choir'; o.level = w?.level ?? (a.figure === 'choir_blade' ? 1 : 2); o.kind = a.boss ? 'boss' : 'foe'; o.icon = w?.icon ?? ''; o.state = (a.alert ?? 0) >= .6 ? 'hot' : 'open'; o.hp = a.maxHp ? Math.max(0, a.hp/a.maxHp) : 1; n = put(S, o, n); }
+    S.length = n; };
+  // foes that a finished case left standing go when nobody looks
+  const sweep = () => { for (let i = left.length-1; i >= 0; i--) { const a = left[i], d = a.gone ? 0 : dist(a.p, H.p); if (a.gone || a.dead && W.time-(a.downAt ??= W.time) > 25 || d > 110 || !a.dead && d > 55 && W.ai.civs.hidden(a.p)) { if (!a.gone) foes.take(a); left.splice(i, 1); } } };
+
+  D.update = dt => {
+    scout(1); foes.look(); const w = W.world; if (w?.trouble && w.trouble.wait < 1e5) w.trouble.wait = 1e6; const E = X()?.events; if (E) E.wait = 1e9;
+    if ((muteT -= dt) < 0) { muteT = 2; X()?.run?.mute?.(true); }
+    const side = X()?.side, busy = !!(w?.busy === 'post' || w?.busy === 'run' || side?.on); let live = 0, hot = null;
+    for (const c of D.cases) { if (!c.busy) continue; c.t += dt;
+      if (c.left > 0) { c.left -= dt; if (c.left < 1.2) c.state = 'fading'; if (c.left <= 0) drop(c); continue; }
+      if (!c.live) { if (c.t > c.life) { c.left = 3; c.state = 'fading'; continue; } if (dist(c.p, H.p) < HERE && !busy) { let n = 0; for (const q of D.cases) if (q.live) n++; if (n < 1 || n < 2 && c.def.small) enter(c); } continue; }
+      if (!c.result) live++; const f = c.focus; f.t += dt; let end = false; try { end = c.gen.next().done; } catch (e) { console.warn(`roam: ${c.def.id} stopped: ${e.message}`); if (globalThis.__sim || globalThis.__manual) console.warn(e.stack); c.lose(''); end = true; }
+      if (!end) { c.gap = dist(c.track ?? c.p, H.p) > GONE ? c.gap+dt : 0; if (c.gap > 7) { c.lose(`${c.name}: over without you`); c.gone = true; end = true; } if (c.result && c.t > (c.over ??= c.t+(c.def.tail ?? 9))) end = true; } if (end) { close(c); c.gone = false; c.over = undefined; continue; }
+      if (!c.result) { c.state = c.known(c.people) ? 'hot' : 'open'; if (!hot || dist(c.p, H.p) < dist(hot.p, H.p)) hot = c; } }
+    D.hot = hot; R.focus = hot && !hot.def.silent && hot.focus.title ? hot.focus : null; if (hot?.focus.limit) hot.focus.stakes = Math.min(1, hot.focus.t/hot.focus.limit);
+    if (!live && side?.roam) side.update?.(dt, null);
+    if ((slow -= dt) < 0) { slow = .25; know(); sweep(); if (R.crime > .02) { let far = 0; for (const c of D.cases) if (c.busy && !c.live && !c.left) far++; if (far < 1+Math.round(R.crime*4) && rand() < .12) { const d = choose(false); if (d) { const p = d.at ? d.at(D, true) : place(d.where, 100, 260, d.size); if (p) open(d, p); } }
+      // the rhythm: after a stretch of quiet something starts close to him. Never while he is fighting, falling or in somebody else's story
+      if (!live && !busy && !(W.combat?.engaged > 0) && H.hp > 0) { quietFor += .25; if (quietFor > D.wait) { const d = choose(true); if (d && D.start(d.id)) quietFor = 0; else quietFor -= 2; } } } } };
+  D.draw = (vp, r, t) => { for (const c of D.cases) if (c.live && c.draw) c.draw(vp, r, t); }; D.glow = D.draw && ((vp, r, t) => { for (const c of D.cases) if (c.live && c.glow) c.glow(vp, r, t); });
+  foes.changed = k => { if (k.event && !byId.has(k.id)) { const d = { id: k.id, name: k.name, level: [k.level, k.level], where: k.where, size: k.size, weight: k.weight, on: true, run: k.event }; list.push(d); byId.set(d.id, d); } };
+  return D;
+}

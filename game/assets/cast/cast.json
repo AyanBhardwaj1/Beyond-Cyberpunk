@@ -14069,6 +14069,2607 @@
    },
    "title": "Quickstep",
    "links": []
+  },
+  "suit_plumbline": {
+   "mesh": "suit_plumbline.bin",
+   "size": 990552,
+   "vertices": 21943,
+   "triangles": 22727,
+   "near": [
+    0,
+    21943,
+    0,
+    68181
+   ],
+   "far": [
+    21943,
+    2500,
+    68181,
+    8352
+   ],
+   "height": 1.88,
+   "bones": [
+    "root",
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "armL",
+    "foreL",
+    "handL",
+    "armR",
+    "foreR",
+    "handR",
+    "legL",
+    "shinL",
+    "footL",
+    "toeL",
+    "legR",
+    "shinR",
+    "footR",
+    "toeR",
+    "hipL",
+    "hipR",
+    "kneeL",
+    "kneeR",
+    "shoulderL",
+    "shoulderR",
+    "elbowL",
+    "elbowR",
+    "hoop",
+    "bobL1",
+    "bobL2",
+    "bobR1",
+    "bobR2",
+    "bob1",
+    "bob2",
+    "bob3",
+    "bob4",
+    "bob5",
+    "bob6",
+    "bubble"
+   ],
+   "parents": [
+    -1,
+    0,
+    1,
+    2,
+    3,
+    4,
+    3,
+    6,
+    7,
+    3,
+    9,
+    10,
+    1,
+    12,
+    13,
+    14,
+    1,
+    16,
+    17,
+    18,
+    1,
+    1,
+    12,
+    16,
+    3,
+    3,
+    6,
+    9,
+    1,
+    7,
+    29,
+    10,
+    31,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    5
+   ],
+   "joints": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.005,
+     -0.008
+    ],
+    [
+     0.0,
+     1.12,
+     -0.018
+    ],
+    [
+     0.0,
+     1.27,
+     -0.028
+    ],
+    [
+     0.0,
+     1.585,
+     -0.04
+    ],
+    [
+     0.0,
+     1.672,
+     -0.014
+    ],
+    [
+     0.2,
+     1.52,
+     -0.022
+    ],
+    [
+     0.3796,
+     1.2805,
+     -0.028
+    ],
+    [
+     0.5462,
+     1.0314,
+     0.0362
+    ],
+    [
+     -0.2,
+     1.52,
+     -0.022
+    ],
+    [
+     -0.3796,
+     1.2805,
+     -0.028
+    ],
+    [
+     -0.5462,
+     1.0314,
+     0.0362
+    ],
+    [
+     0.098,
+     0.962,
+     -0.004
+    ],
+    [
+     0.12,
+     0.512,
+     0.014
+    ],
+    [
+     0.13,
+     0.092,
+     -0.026
+    ],
+    [
+     0.146,
+     0.03,
+     0.14
+    ],
+    [
+     -0.098,
+     0.962,
+     -0.004
+    ],
+    [
+     -0.12,
+     0.512,
+     0.014
+    ],
+    [
+     -0.13,
+     0.092,
+     -0.026
+    ],
+    [
+     -0.146,
+     0.03,
+     0.14
+    ],
+    [
+     0.098,
+     0.962,
+     -0.004
+    ],
+    [
+     -0.098,
+     0.962,
+     -0.004
+    ],
+    [
+     0.12,
+     0.512,
+     0.014
+    ],
+    [
+     -0.12,
+     0.512,
+     0.014
+    ],
+    [
+     0.2,
+     1.52,
+     -0.022
+    ],
+    [
+     -0.2,
+     1.52,
+     -0.022
+    ],
+    [
+     0.3796,
+     1.2805,
+     -0.028
+    ],
+    [
+     -0.3796,
+     1.2805,
+     -0.028
+    ],
+    [
+     0.0,
+     0.985,
+     -0.012
+    ],
+    [
+     0.533,
+     1.0512,
+     -0.0282
+    ],
+    [
+     0.533,
+     0.9762,
+     -0.0282
+    ],
+    [
+     -0.533,
+     1.0512,
+     -0.0282
+    ],
+    [
+     -0.533,
+     0.9762,
+     -0.0282
+    ],
+    [
+     0.122,
+     0.975,
+     0.1733
+    ],
+    [
+     0.244,
+     0.975,
+     -0.012
+    ],
+    [
+     0.122,
+     0.975,
+     -0.1973
+    ],
+    [
+     -0.122,
+     0.975,
+     -0.1973
+    ],
+    [
+     -0.244,
+     0.975,
+     -0.012
+    ],
+    [
+     -0.122,
+     0.975,
+     0.1733
+    ],
+    [
+     0.0,
+     1.741,
+     0.129
+    ]
+   ],
+   "props": [
+    "hoop",
+    "bobL1",
+    "bobL2",
+    "bobR1",
+    "bobR2",
+    "bob1",
+    "bob2",
+    "bob3",
+    "bob4",
+    "bob5",
+    "bob6",
+    "bubble"
+   ],
+   "helpers": {
+    "hipL": {
+     "of": "legL",
+     "mix": 0.5
+    },
+    "hipR": {
+     "of": "legR",
+     "mix": 0.5
+    },
+    "kneeL": {
+     "of": "shinL",
+     "mix": 0.5
+    },
+    "kneeR": {
+     "of": "shinR",
+     "mix": 0.5
+    },
+    "shoulderL": {
+     "of": "armL",
+     "mix": 0.5
+    },
+    "shoulderR": {
+     "of": "armR",
+     "mix": 0.5
+    },
+    "elbowL": {
+     "of": "foreL",
+     "mix": 0.5
+    },
+    "elbowR": {
+     "of": "foreR",
+     "mix": 0.5
+    }
+   },
+   "palette": [
+    {
+     "name": "navy suit",
+     "color": [
+      0.006,
+      0.0085,
+      0.02
+     ],
+     "rough": 0.8,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "suit"
+    },
+    {
+     "name": "navy canvas",
+     "color": [
+      0.0085,
+      0.0135,
+      0.035
+     ],
+     "rough": 0.88,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "cloth"
+    },
+    {
+     "name": "navy plate",
+     "color": [
+      0.009,
+      0.015,
+      0.04
+     ],
+     "rough": 0.48,
+     "metal": 0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "gloss"
+    },
+    {
+     "name": "verdigris",
+     "color": [
+      0.0225,
+      0.07,
+      0.057
+     ],
+     "rough": 0.68,
+     "metal": 0.2,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "plain"
+    },
+    {
+     "name": "raw copper metal",
+     "color": [
+      0.235,
+      0.098,
+      0.048
+     ],
+     "rough": 0.42,
+     "metal": 0.95,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "metal"
+    },
+    {
+     "name": "chain steel",
+     "color": [
+      0.17,
+      0.178,
+      0.185
+     ],
+     "rough": 0.36,
+     "metal": 0.92,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "metal"
+    },
+    {
+     "name": "lead metal",
+     "color": [
+      0.066,
+      0.07,
+      0.078
+     ],
+     "rough": 0.56,
+     "metal": 0.92,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "metal"
+    },
+    {
+     "name": "white tick",
+     "color": [
+      0.3,
+      0.31,
+      0.28
+     ],
+     "rough": 0.6,
+     "metal": 0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "gloss"
+    },
+    {
+     "name": "level light",
+     "color": [
+      0.6,
+      1,
+      0.8
+     ],
+     "rough": 0.35,
+     "metal": 0,
+     "emit": [
+      1.3,
+      4.1,
+      2.9
+     ],
+     "kind": "light"
+    },
+    {
+     "name": "level glass",
+     "color": [
+      0.01,
+      0.034,
+      0.028
+     ],
+     "rough": 0.05,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "glass"
+    },
+    {
+     "name": "dark blue",
+     "color": [
+      0.005,
+      0.0068,
+      0.015
+     ],
+     "rough": 0.6,
+     "metal": 0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "gloss"
+    },
+    {
+     "name": "sole",
+     "color": [
+      0.01,
+      0.01,
+      0.012
+     ],
+     "rough": 0.9,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "suit"
+    },
+    {
+     "name": "strap leather",
+     "color": [
+      0.024,
+      0.016,
+      0.012
+     ],
+     "rough": 0.62,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "gloss"
+    },
+    {
+     "name": "black mesh",
+     "color": [
+      0.006,
+      0.006,
+      0.008
+     ],
+     "rough": 0.9,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "plain"
+    }
+   ],
+   "finishes": [
+    {
+     "name": "Verdigris",
+     "palette": [
+      {
+       "name": "navy suit",
+       "color": [
+        0.006,
+        0.0085,
+        0.02
+       ],
+       "rough": 0.8,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "navy canvas",
+       "color": [
+        0.0085,
+        0.0135,
+        0.035
+       ],
+       "rough": 0.88,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "navy plate",
+       "color": [
+        0.009,
+        0.015,
+        0.04
+       ],
+       "rough": 0.48,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "verdigris",
+       "color": [
+        0.0225,
+        0.07,
+        0.057
+       ],
+       "rough": 0.68,
+       "metal": 0.2,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "plain"
+      },
+      {
+       "name": "raw copper metal",
+       "color": [
+        0.235,
+        0.098,
+        0.048
+       ],
+       "rough": 0.42,
+       "metal": 0.95,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "chain steel",
+       "color": [
+        0.17,
+        0.178,
+        0.185
+       ],
+       "rough": 0.36,
+       "metal": 0.92,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "lead metal",
+       "color": [
+        0.066,
+        0.07,
+        0.078
+       ],
+       "rough": 0.56,
+       "metal": 0.92,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "white tick",
+       "color": [
+        0.3,
+        0.31,
+        0.28
+       ],
+       "rough": 0.6,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "level light",
+       "color": [
+        0.6,
+        1,
+        0.8
+       ],
+       "rough": 0.35,
+       "metal": 0,
+       "emit": [
+        1.3,
+        4.1,
+        2.9
+       ],
+       "kind": "light"
+      },
+      {
+       "name": "level glass",
+       "color": [
+        0.01,
+        0.034,
+        0.028
+       ],
+       "rough": 0.05,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "glass"
+      },
+      {
+       "name": "dark blue",
+       "color": [
+        0.005,
+        0.0068,
+        0.015
+       ],
+       "rough": 0.6,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "sole",
+       "color": [
+        0.01,
+        0.01,
+        0.012
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "strap leather",
+       "color": [
+        0.024,
+        0.016,
+        0.012
+       ],
+       "rough": 0.62,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "black mesh",
+       "color": [
+        0.006,
+        0.006,
+        0.008
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "plain"
+      }
+     ]
+    },
+    {
+     "name": "Lead",
+     "palette": [
+      {
+       "name": "navy suit",
+       "color": [
+        0.016,
+        0.017,
+        0.019
+       ],
+       "rough": 0.8,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "navy canvas",
+       "color": [
+        0.03,
+        0.032,
+        0.036
+       ],
+       "rough": 0.88,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "navy plate",
+       "color": [
+        0.04,
+        0.043,
+        0.048
+       ],
+       "rough": 0.48,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "verdigris",
+       "color": [
+        0.21,
+        0.15,
+        0.055
+       ],
+       "rough": 0.45,
+       "metal": 0.75,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "plain"
+      },
+      {
+       "name": "raw copper metal",
+       "color": [
+        0.235,
+        0.098,
+        0.048
+       ],
+       "rough": 0.42,
+       "metal": 0.95,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "chain steel",
+       "color": [
+        0.17,
+        0.178,
+        0.185
+       ],
+       "rough": 0.36,
+       "metal": 0.92,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "lead metal",
+       "color": [
+        0.066,
+        0.07,
+        0.078
+       ],
+       "rough": 0.56,
+       "metal": 0.92,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "white tick",
+       "color": [
+        0.3,
+        0.31,
+        0.28
+       ],
+       "rough": 0.6,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "level light",
+       "color": [
+        0.6,
+        1,
+        0.8
+       ],
+       "rough": 0.35,
+       "metal": 0,
+       "emit": [
+        4.4,
+        3.2,
+        1.2
+       ],
+       "kind": "light"
+      },
+      {
+       "name": "level glass",
+       "color": [
+        0.01,
+        0.034,
+        0.028
+       ],
+       "rough": 0.05,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "glass"
+      },
+      {
+       "name": "dark blue",
+       "color": [
+        0.005,
+        0.0068,
+        0.015
+       ],
+       "rough": 0.6,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "sole",
+       "color": [
+        0.01,
+        0.01,
+        0.012
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "strap leather",
+       "color": [
+        0.024,
+        0.016,
+        0.012
+       ],
+       "rough": 0.62,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "black mesh",
+       "color": [
+        0.006,
+        0.006,
+        0.008
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "plain"
+      }
+     ]
+    },
+    {
+     "name": "Chalk",
+     "palette": [
+      {
+       "name": "navy suit",
+       "color": [
+        0.03,
+        0.034,
+        0.044
+       ],
+       "rough": 0.8,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "navy canvas",
+       "color": [
+        0.33,
+        0.315,
+        0.28
+       ],
+       "rough": 0.88,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "navy plate",
+       "color": [
+        0.3,
+        0.29,
+        0.26
+       ],
+       "rough": 0.48,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "verdigris",
+       "color": [
+        0.024,
+        0.04,
+        0.082
+       ],
+       "rough": 0.68,
+       "metal": 0.2,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "plain"
+      },
+      {
+       "name": "raw copper metal",
+       "color": [
+        0.16,
+        0.17,
+        0.2
+       ],
+       "rough": 0.42,
+       "metal": 0.95,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "chain steel",
+       "color": [
+        0.17,
+        0.178,
+        0.185
+       ],
+       "rough": 0.36,
+       "metal": 0.92,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "lead metal",
+       "color": [
+        0.066,
+        0.07,
+        0.078
+       ],
+       "rough": 0.56,
+       "metal": 0.92,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "white tick",
+       "color": [
+        0.3,
+        0.31,
+        0.28
+       ],
+       "rough": 0.6,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "level light",
+       "color": [
+        0.6,
+        1,
+        0.8
+       ],
+       "rough": 0.35,
+       "metal": 0,
+       "emit": [
+        1.7,
+        2.7,
+        4.6
+       ],
+       "kind": "light"
+      },
+      {
+       "name": "level glass",
+       "color": [
+        0.01,
+        0.034,
+        0.028
+       ],
+       "rough": 0.05,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "glass"
+      },
+      {
+       "name": "dark blue",
+       "color": [
+        0.005,
+        0.0068,
+        0.015
+       ],
+       "rough": 0.6,
+       "metal": 0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "sole",
+       "color": [
+        0.01,
+        0.01,
+        0.012
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "strap leather",
+       "color": [
+        0.024,
+        0.016,
+        0.012
+       ],
+       "rough": 0.62,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "black mesh",
+       "color": [
+        0.006,
+        0.006,
+        0.008
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "plain"
+      }
+     ]
+    }
+   ],
+   "sockets": {
+    "bobLTip": [
+     "bobL2",
+     [
+      -0.0,
+      -0.19,
+      -0.0
+     ]
+    ],
+    "bobRTip": [
+     "bobR2",
+     [
+      -0.0,
+      -0.19,
+      -0.0
+     ]
+    ],
+    "level": [
+     "head",
+     [
+      0.0,
+      0.069,
+      0.163
+     ]
+    ]
+   },
+   "moves": {
+    "hoop": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "open": 6.283
+    },
+    "bubble": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 0.085,
+     "slide": true
+    },
+    "bobL1": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bobL2": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bobR1": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bobR2": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bob1": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bob2": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bob3": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bob4": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bob5": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    },
+    "bob6": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "open": 1.2
+    }
+   },
+   "title": "Plumbline",
+   "links": []
+  },
+  "suit_rime": {
+   "mesh": "suit_rime.bin",
+   "size": 948928,
+   "vertices": 18899,
+   "triangles": 26960,
+   "near": [
+    0,
+    18899,
+    0,
+    80880
+   ],
+   "far": [
+    18899,
+    2284,
+    80880,
+    8067
+   ],
+   "height": 1.88,
+   "bones": [
+    "root",
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "armL",
+    "foreL",
+    "handL",
+    "armR",
+    "foreR",
+    "handR",
+    "legL",
+    "shinL",
+    "footL",
+    "toeL",
+    "legR",
+    "shinR",
+    "footR",
+    "toeR",
+    "hipL",
+    "hipR",
+    "kneeL",
+    "kneeR",
+    "shoulderL",
+    "shoulderR",
+    "elbowL",
+    "elbowR"
+   ],
+   "parents": [
+    -1,
+    0,
+    1,
+    2,
+    3,
+    4,
+    3,
+    6,
+    7,
+    3,
+    9,
+    10,
+    1,
+    12,
+    13,
+    14,
+    1,
+    16,
+    17,
+    18,
+    1,
+    1,
+    12,
+    16,
+    3,
+    3,
+    6,
+    9
+   ],
+   "joints": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.005,
+     -0.008
+    ],
+    [
+     0.0,
+     1.12,
+     -0.018
+    ],
+    [
+     0.0,
+     1.27,
+     -0.028
+    ],
+    [
+     0.0,
+     1.585,
+     -0.04
+    ],
+    [
+     0.0,
+     1.672,
+     -0.014
+    ],
+    [
+     0.2,
+     1.52,
+     -0.022
+    ],
+    [
+     0.3796,
+     1.2805,
+     -0.028
+    ],
+    [
+     0.5462,
+     1.0314,
+     0.0362
+    ],
+    [
+     -0.2,
+     1.52,
+     -0.022
+    ],
+    [
+     -0.3796,
+     1.2805,
+     -0.028
+    ],
+    [
+     -0.5462,
+     1.0314,
+     0.0362
+    ],
+    [
+     0.098,
+     0.962,
+     -0.004
+    ],
+    [
+     0.12,
+     0.512,
+     0.014
+    ],
+    [
+     0.13,
+     0.092,
+     -0.026
+    ],
+    [
+     0.146,
+     0.03,
+     0.14
+    ],
+    [
+     -0.098,
+     0.962,
+     -0.004
+    ],
+    [
+     -0.12,
+     0.512,
+     0.014
+    ],
+    [
+     -0.13,
+     0.092,
+     -0.026
+    ],
+    [
+     -0.146,
+     0.03,
+     0.14
+    ],
+    [
+     0.098,
+     0.962,
+     -0.004
+    ],
+    [
+     -0.098,
+     0.962,
+     -0.004
+    ],
+    [
+     0.12,
+     0.512,
+     0.014
+    ],
+    [
+     -0.12,
+     0.512,
+     0.014
+    ],
+    [
+     0.2,
+     1.52,
+     -0.022
+    ],
+    [
+     -0.2,
+     1.52,
+     -0.022
+    ],
+    [
+     0.3796,
+     1.2805,
+     -0.028
+    ],
+    [
+     -0.3796,
+     1.2805,
+     -0.028
+    ]
+   ],
+   "props": [],
+   "helpers": {
+    "hipL": {
+     "of": "legL",
+     "mix": 0.5
+    },
+    "hipR": {
+     "of": "legR",
+     "mix": 0.5
+    },
+    "kneeL": {
+     "of": "shinL",
+     "mix": 0.5
+    },
+    "kneeR": {
+     "of": "shinR",
+     "mix": 0.5
+    },
+    "shoulderL": {
+     "of": "armL",
+     "mix": 0.5
+    },
+    "shoulderR": {
+     "of": "armR",
+     "mix": 0.5
+    },
+    "elbowL": {
+     "of": "foreL",
+     "mix": 0.5
+    },
+    "elbowR": {
+     "of": "foreR",
+     "mix": 0.5
+    }
+   },
+   "palette": [
+    {
+     "name": "under suit",
+     "color": [
+      0.007,
+      0.008,
+      0.012
+     ],
+     "rough": 0.74,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "suit"
+    },
+    {
+     "name": "quilted cloth",
+     "color": [
+      0.0085,
+      0.0115,
+      0.0205
+     ],
+     "rough": 0.86,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "cloth"
+    },
+    {
+     "name": "navy plate",
+     "color": [
+      0.013,
+      0.018,
+      0.031
+     ],
+     "rough": 0.36,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "gloss"
+    },
+    {
+     "name": "ice",
+     "color": [
+      0.052,
+      0.092,
+      0.125
+     ],
+     "rough": 0.08,
+     "metal": 0,
+     "emit": [
+      0.33,
+      0.5,
+      0.6
+     ],
+     "kind": "facet"
+    },
+    {
+     "name": "frost on cloth",
+     "color": [
+      0.23,
+      0.285,
+      0.33
+     ],
+     "rough": 0.74,
+     "metal": 0,
+     "emit": [
+      0.0085,
+      0.0115,
+      0.0205
+     ],
+     "kind": "frost"
+    },
+    {
+     "name": "frost on plate",
+     "color": [
+      0.23,
+      0.285,
+      0.33
+     ],
+     "rough": 0.66,
+     "metal": 0,
+     "emit": [
+      0.013,
+      0.018,
+      0.031
+     ],
+     "kind": "frost"
+    },
+    {
+     "name": "webbing",
+     "color": [
+      0.019,
+      0.019,
+      0.02
+     ],
+     "rough": 0.7,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "cloth"
+    },
+    {
+     "name": "sole",
+     "color": [
+      0.008,
+      0.009,
+      0.011
+     ],
+     "rough": 0.9,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "dull steel",
+     "color": [
+      0.15,
+      0.165,
+      0.18
+     ],
+     "rough": 0.36,
+     "metal": 0.9,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "metal"
+    },
+    {
+     "name": "visor glass",
+     "color": [
+      0.004,
+      0.008,
+      0.012
+     ],
+     "rough": 0.05,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "glass"
+    },
+    {
+     "name": "rubber",
+     "color": [
+      0.01,
+      0.011,
+      0.013
+     ],
+     "rough": 0.5,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "gloss"
+    },
+    {
+     "name": "breath light",
+     "color": [
+      0.6,
+      0.85,
+      1
+     ],
+     "rough": 0.3,
+     "metal": 0,
+     "emit": [
+      1.3,
+      3.1,
+      4.6
+     ]
+    },
+    {
+     "name": "worn edge",
+     "color": [
+      0.05,
+      0.072,
+      0.1
+     ],
+     "rough": 0.4,
+     "metal": 0.0,
+     "emit": [
+      0,
+      0,
+      0
+     ],
+     "kind": "gloss"
+    }
+   ],
+   "finishes": [
+    {
+     "name": "Polar night",
+     "palette": [
+      {
+       "name": "under suit",
+       "color": [
+        0.007,
+        0.008,
+        0.012
+       ],
+       "rough": 0.74,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "quilted cloth",
+       "color": [
+        0.0085,
+        0.0115,
+        0.0205
+       ],
+       "rough": 0.86,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "navy plate",
+       "color": [
+        0.013,
+        0.018,
+        0.031
+       ],
+       "rough": 0.36,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "ice",
+       "color": [
+        0.052,
+        0.092,
+        0.125
+       ],
+       "rough": 0.08,
+       "metal": 0,
+       "emit": [
+        0.33,
+        0.5,
+        0.6
+       ],
+       "kind": "facet"
+      },
+      {
+       "name": "frost on cloth",
+       "color": [
+        0.23,
+        0.285,
+        0.33
+       ],
+       "rough": 0.74,
+       "metal": 0,
+       "emit": [
+        0.0085,
+        0.0115,
+        0.0205
+       ],
+       "kind": "frost"
+      },
+      {
+       "name": "frost on plate",
+       "color": [
+        0.23,
+        0.285,
+        0.33
+       ],
+       "rough": 0.66,
+       "metal": 0,
+       "emit": [
+        0.013,
+        0.018,
+        0.031
+       ],
+       "kind": "frost"
+      },
+      {
+       "name": "webbing",
+       "color": [
+        0.019,
+        0.019,
+        0.02
+       ],
+       "rough": 0.7,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "sole",
+       "color": [
+        0.008,
+        0.009,
+        0.011
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "dull steel",
+       "color": [
+        0.15,
+        0.165,
+        0.18
+       ],
+       "rough": 0.36,
+       "metal": 0.9,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "visor glass",
+       "color": [
+        0.004,
+        0.008,
+        0.012
+       ],
+       "rough": 0.05,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "glass"
+      },
+      {
+       "name": "rubber",
+       "color": [
+        0.01,
+        0.011,
+        0.013
+       ],
+       "rough": 0.5,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "breath light",
+       "color": [
+        0.6,
+        0.85,
+        1
+       ],
+       "rough": 0.3,
+       "metal": 0,
+       "emit": [
+        1.3,
+        3.1,
+        4.6
+       ]
+      },
+      {
+       "name": "worn edge",
+       "color": [
+        0.05,
+        0.072,
+        0.1
+       ],
+       "rough": 0.4,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      }
+     ]
+    },
+    {
+     "name": "Glacier",
+     "palette": [
+      {
+       "name": "under suit",
+       "color": [
+        0.007,
+        0.008,
+        0.012
+       ],
+       "rough": 0.74,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "quilted cloth",
+       "color": [
+        0.012,
+        0.023,
+        0.026
+       ],
+       "rough": 0.86,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "navy plate",
+       "color": [
+        0.017,
+        0.036,
+        0.04
+       ],
+       "rough": 0.36,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "ice",
+       "color": [
+        0.035,
+        0.1,
+        0.108
+       ],
+       "rough": 0.08,
+       "metal": 0,
+       "emit": [
+        0.29,
+        0.54,
+        0.54
+       ],
+       "kind": "facet"
+      },
+      {
+       "name": "frost on cloth",
+       "color": [
+        0.25,
+        0.32,
+        0.33
+       ],
+       "rough": 0.74,
+       "metal": 0,
+       "emit": [
+        0.012,
+        0.023,
+        0.026
+       ],
+       "kind": "frost"
+      },
+      {
+       "name": "frost on plate",
+       "color": [
+        0.25,
+        0.32,
+        0.33
+       ],
+       "rough": 0.66,
+       "metal": 0,
+       "emit": [
+        0.017,
+        0.036,
+        0.04
+       ],
+       "kind": "frost"
+      },
+      {
+       "name": "webbing",
+       "color": [
+        0.019,
+        0.019,
+        0.02
+       ],
+       "rough": 0.7,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "sole",
+       "color": [
+        0.008,
+        0.009,
+        0.011
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "dull steel",
+       "color": [
+        0.15,
+        0.165,
+        0.18
+       ],
+       "rough": 0.36,
+       "metal": 0.9,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "visor glass",
+       "color": [
+        0.004,
+        0.008,
+        0.012
+       ],
+       "rough": 0.05,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "glass"
+      },
+      {
+       "name": "rubber",
+       "color": [
+        0.01,
+        0.011,
+        0.013
+       ],
+       "rough": 0.5,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "breath light",
+       "color": [
+        0.6,
+        0.85,
+        1
+       ],
+       "rough": 0.3,
+       "metal": 0,
+       "emit": [
+        1.3,
+        3.1,
+        4.6
+       ]
+      },
+      {
+       "name": "worn edge",
+       "color": [
+        0.05,
+        0.1,
+        0.11
+       ],
+       "rough": 0.4,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      }
+     ]
+    },
+    {
+     "name": "Last light",
+     "palette": [
+      {
+       "name": "under suit",
+       "color": [
+        0.007,
+        0.008,
+        0.012
+       ],
+       "rough": 0.74,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "suit"
+      },
+      {
+       "name": "quilted cloth",
+       "color": [
+        0.0165,
+        0.0105,
+        0.019
+       ],
+       "rough": 0.86,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "navy plate",
+       "color": [
+        0.029,
+        0.0165,
+        0.031
+       ],
+       "rough": 0.36,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "ice",
+       "color": [
+        0.105,
+        0.068,
+        0.118
+       ],
+       "rough": 0.08,
+       "metal": 0,
+       "emit": [
+        0.54,
+        0.42,
+        0.57
+       ],
+       "kind": "facet"
+      },
+      {
+       "name": "frost on cloth",
+       "color": [
+        0.32,
+        0.27,
+        0.31
+       ],
+       "rough": 0.74,
+       "metal": 0,
+       "emit": [
+        0.0165,
+        0.0105,
+        0.019
+       ],
+       "kind": "frost"
+      },
+      {
+       "name": "frost on plate",
+       "color": [
+        0.32,
+        0.27,
+        0.31
+       ],
+       "rough": 0.66,
+       "metal": 0,
+       "emit": [
+        0.029,
+        0.0165,
+        0.031
+       ],
+       "kind": "frost"
+      },
+      {
+       "name": "webbing",
+       "color": [
+        0.019,
+        0.019,
+        0.02
+       ],
+       "rough": 0.7,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "cloth"
+      },
+      {
+       "name": "sole",
+       "color": [
+        0.008,
+        0.009,
+        0.011
+       ],
+       "rough": 0.9,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "name": "dull steel",
+       "color": [
+        0.15,
+        0.165,
+        0.18
+       ],
+       "rough": 0.36,
+       "metal": 0.9,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "metal"
+      },
+      {
+       "name": "visor glass",
+       "color": [
+        0.004,
+        0.008,
+        0.012
+       ],
+       "rough": 0.05,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "glass"
+      },
+      {
+       "name": "rubber",
+       "color": [
+        0.01,
+        0.011,
+        0.013
+       ],
+       "rough": 0.5,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      },
+      {
+       "name": "breath light",
+       "color": [
+        0.6,
+        0.85,
+        1
+       ],
+       "rough": 0.3,
+       "metal": 0,
+       "emit": [
+        1.3,
+        3.1,
+        4.6
+       ]
+      },
+      {
+       "name": "worn edge",
+       "color": [
+        0.105,
+        0.06,
+        0.1
+       ],
+       "rough": 0.4,
+       "metal": 0.0,
+       "emit": [
+        0,
+        0,
+        0
+       ],
+       "kind": "gloss"
+      }
+     ]
+    }
+   ],
+   "sockets": {
+    "palmL": [
+     "handL",
+     [
+      -0.0026,
+      -0.0609,
+      0.0094
+     ],
+     [
+      -0.831,
+      -0.556,
+      0.0
+     ]
+    ],
+    "tipL": [
+     "handL",
+     [
+      0.0628,
+      -0.1048,
+      0.0224
+     ],
+     [
+      0.55,
+      -0.822,
+      0.149
+     ]
+    ],
+    "palmR": [
+     "handR",
+     [
+      0.0026,
+      -0.0609,
+      0.0094
+     ],
+     [
+      0.831,
+      -0.556,
+      0.0
+     ]
+    ],
+    "tipR": [
+     "handR",
+     [
+      -0.0628,
+      -0.1048,
+      0.0224
+     ],
+     [
+      -0.55,
+      -0.822,
+      0.149
+     ]
+    ],
+    "mask": [
+     "head",
+     [
+      0.0,
+      0.001,
+      0.168
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "runnerL": [
+     "footL",
+     [
+      0.0603,
+      -0.088,
+      0.0793
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "runnerR": [
+     "footR",
+     [
+      -0.0603,
+      -0.088,
+      0.0793
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "crown": [
+     "shoulderL",
+     [
+      0.117,
+      0.02,
+      -0.008
+     ],
+     [
+      0.841,
+      0.34,
+      -0.421
+     ]
+    ]
+   },
+   "moves": {}
   }
  }
 }

@@ -6,10 +6,10 @@
 //   music, effects, voice  0 to 1
 //   quality      'auto' | 'sharp' | 'fast', and scale: 0 lets the engine decide, else a fixed share of the size Auto starts at on this screen
 //   subtitles    'small' | 'medium' | 'large'     pointer  'auto' | 'trackpad' | 'mouse' (only which picture prompts show)
-//   showFps, hints  true or false
+//   showFps, hints, radar  true or false
 const KEY = 'beyond-halflight', SCALE = { auto: 0, sharp: 1.25, fast: .75 };
 const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-export const DEFAULTS = { sensitivity: 1, invertY: false, fov: 1, cameraMotion: 1, reduceMotion: false, music: .7, effects: .8, voice: .9, quality: 'auto', subtitles: 'medium', pointer: 'auto', showFps: false, hints: true };
+export const DEFAULTS = { sensitivity: 1, invertY: false, fov: 1, cameraMotion: 1, reduceMotion: false, music: .7, effects: .8, voice: .9, quality: 'auto', subtitles: 'medium', pointer: 'auto', showFps: false, hints: true, radar: true };
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } }, write = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
 
 export function createSettings(W, changed) {

@@ -4,6 +4,7 @@
 //   logs.js the old rescue log, rig.js the six changes to the rig.
 // For the interface, all on W.story and safe to read every frame:
 //   list [{id,n,name,line,place,p,state}]  now {id,name,stage,stages,goal}|null  marks [{id,kind,p,name}]  cells  upgrades [{id,name,line,cost,have,can}]
+//   use(key) another page of saves, use() the night's own again (free roam)
 //   logs [{id,n,title,when,text,have,near}]  has(tool) true once earned  met(machine)  buy(id) retry() leave() start(id) reset() saved
 // Event 'story' {kind}: open {name,line}  done {name,line,cells}  fail {text}  cells {n,total}  log {entry}  upgrade {entry}  gear {id}  call {name,p}
 // With window.__manual (tests) nothing starts by itself: call W.story.begin() for the night from its start, or W.story.start(id, stage).
@@ -24,7 +25,7 @@ export function createStory(W) {
   const MISSIONS = NIGHT.filter(m => (!m.needs || m.needs(W)) && (!m.wip || window.__wip || globalThis.process?.env?.WIP));
   const H = W.hero, X = { W }, empty = () => ({ v: 1, done: [], at: null, stage: 0, cells: 0, rig: [], logs: [], met: [], seen: 0, side: {}, free: 0, last: '' }); let save = empty(), on = false, call = null, rest = 0, wrote = '';
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 1 && Array.isArray(s.done)) save = { ...empty(), ...s }; } catch {}
-  X.save = save; X.missions = MISSIONS; const write = () => { const t = JSON.stringify(save); if (t === wrote) return; wrote = t; try { localStorage.setItem(KEY, t); } catch {} };
+  X.save = save; X.missions = MISSIONS; let page = KEY; const write = () => { const t = JSON.stringify(save); if (t === wrote) return; wrote = t; try { localStorage.setItem(page, t); } catch {} };
   const S = { list: MISSIONS.map((m, i) => ({ id: m.id, n: i+1, name: m.name, line: m.line, place: m.place, p: m.p, state: 'locked' })), now: null, marks: [], logs: [], upgrades: [], cells: 0, saved: save.done.length > 0 || !!save.at, X };
   X.S = S; X.tell = (kind, d) => W.emit('story', { kind, ...d }); X.write = write;
   X.radio = createRadio(W); X.cast = createCast(W, X); X.things = createThings(W, X); const run = X.run = createRun(W, X), rig = X.rig = createRigWork(W, X), logs = X.logs = createLogs(W, X), events = X.events = createEvents(W, X), side = X.side = createSide(W, X), flood = X.flood = createFlood(W);
@@ -62,12 +63,19 @@ export function createStory(W) {
   S.start = (id, stage = 0) => { const m = MISSIONS.find(q => q.id === id) ?? NIGHT.find(q => q.id === id) ?? PIECES.find(q => q.id === id); if (!m) return false; on = true; call = null; X.radio.hush(); run.start(m, stage); return true; };
   S.retry = () => run.retry(); S.leave = () => { if (!run.on) return; save.at = null; save.stage = 0; run.stop(); write(); rest = 14; X.changed(); };
   S.reset = () => { if (run.on) run.stop(); events.stop(); side.stop(); rig.clear(); for (const k in save) delete save[k]; Object.assign(save, empty()); S.saved = false; call = hint = null; rest = 0; side.reset(); logs.look(); rig.look(); write(); X.changed(); };
+  // another page of saves in the same object, so that everything that reads X.save follows without knowing: free roam keeps its own. S.use() goes back to the night's.
+  // Everything is put away first and nothing is written on the way, so the page that is left stays as it was; what was found out there is only reset once the new page is in
+  S.use = (key = KEY) => {
+    if (key === page) return save; S.stop(); events.stop(); side.stop(); page = key; wrote = ''; for (const k in save) delete save[k]; Object.assign(save, empty());
+    try { const s = JSON.parse(localStorage.getItem(key)); if (s?.v === 1 && Array.isArray(s.done)) Object.assign(save, s); } catch {}
+    wrote = JSON.stringify(save); S.cells = save.cells; S.saved = page === KEY && (!!save.at || save.done.length > 0); rest = 0; rig.clear(); side.reset(); logs.look(); rig.look(); X.changed(); return save;
+  };
   // tools of the rig: earned during a night, all there when no night is being played (tests, a sandbox)
   S.has = id => !on || !TOOLS[id] || doneOf(TOOLS[id]) || !MISSIONS.some(m => m.id === TOOLS[id]);
   // which machines he has met tonight: the ward may send them by itself only after the story has
   S.met = kind => !on || save.met.includes(kind); X.meet = kind => { if (!save.met.includes(kind)) { save.met.push(kind); write(); } };
   S.buy = id => rig.buy(id); S.stop = () => { if (run.on) run.stop(); events.stop(); side.stop(); on = false; call = hint = null; X.radio.hush(); X.changed(); };
-  W.on('start', () => { if (!window.__manual) S.begin(); });
+  W.on('start', () => { if (!window.__manual && !W.roam?.on) S.begin(); });
   Object.defineProperty(S, 'on', { get: () => on });
   S.update = dt => { X.radio.update(dt); X.things.update(dt); rig.update(dt); if (on) { run.late(); if (run.on) run.update(dt); else roam(dt); logs.update(dt); } X.cast.update(dt); flood.update(dt); };
   // drawn with the lit things, when main.js asks for it

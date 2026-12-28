@@ -3,13 +3,14 @@
 // MODELS: assets/cast/cast.json, top-level "suits": { suit_<id>: { mesh: file, size: bytes, vertices, triangles, height, bones, parents, joints, helpers, palette, finishes: [{ name, palette }] x3 (first = palette), near, far: [first vertex, vertices, first index, indices],
 //   sockets { name: [bone, [x, y, z] from the joint of that bone, direction] }, moves { bone: { axis: [x, y, z], open, slide } }, links [{ cyl, rod, from: [bone, p], to: [bone, p] }] (p from the joint too), parts { name: { mesh, size } } } }
 //   Always `mesh` and `size`: the loader downloads whatever has `file` and `bytes` before the game starts. Fetched when a suit is first chosen, at most one in memory besides Halflight; its buffers are given back when another goes on.
-// MOVING PARTS are bones of the model that the hero does not have, at most twelve: the skin shader takes 40, he has 28, and the six of his fins are free in a suit without wings. So they are in the same draw as he is, with the same light and shadow.
+// MOVING PARTS are bones of the model that the hero does not have, as many as the skin shader has room for beyond the hero's own (W.figures.most minus his bones); the six of his fins are free as well in a suit without wings. So they are in the same draw as he is, with the same light and shadow.
 //   X.extra(name)       { turn (radians about its axis), slide (metres along it), show 0|1, m (null, or 16 numbers: rest pose to world, instead of turn and slide) }. Without help it follows its parent. A name the model lacks gives a dummy
 //   X.every(fn(dt, out))   runs once a picture before they are placed; out: his skin matrices, rest pose to world, 16 numbers a bone. For springs. X.bone(name) gives the offset of a bone in it, or -1
-//   X.socket(name, o)   world place of a socket, or of the joint of a bone with that name, or false      X.mesh(name, copies)   a small mesh from `parts`: { n, at (16 numbers per copy), draw(vp) }, all copies in one call, n <= 40. A mesh with bones of its own (`bones` in its entry) is drawn once, `at` holds its bones and `docks` their rest places
+//   X.socket(name, o)   world place of a socket, or of the joint of a bone with that name, or false      X.mesh(name, copies)   a small mesh from `parts`: { n, at (16 numbers per copy), draw(vp) }, all copies in one call, n <= W.figures.most. A mesh with bones of its own (`bones` in its entry) is drawn once, `at` holds its bones and `docks` their rest places
 import { hyp } from './parts/len.js';
-const URL = './assets/cast/', MOST = 40;
-const VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;uniform mat4 bones[40];out vec3 wp,n,rp;void main(){mat4 b=bones[B.x]*K.x+bones[B.y]*K.y+bones[B.z]*K.z+bones[B.w]*K.w;n=mat3(b)*N;rp=P;vec4 w=b*vec4(P,1.);w.xyz+=normalize(n+vec3(0.,1e-5,0.))*.005;wp=w.xyz;gl_Position=vp*w;}`;
+import { BONES, rows } from '../engine/bones.js';
+const URL = './assets/cast/';
+const VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;${BONES}out vec3 wp,n,rp;void main(){mat4 b=pose(B,K);n=mat3(b)*N;rp=P;vec4 w=b*vec4(P,1.);w.xyz+=normalize(n+vec3(0.,1e-5,0.))*.005;wp=w.xyz;gl_Position=vp*w;}`;
 // u: height on him. Below the first front he is covered in running seams, below the second he is bare again, in the new suit
 const FS = `uniform vec3 eye,from,to;uniform float t,peak,T,fogDen;in vec3 wp,n,rp;out vec4 o;float h(float x){return fract(sin(x*78.233)*43758.5453);}
 void main(){vec3 V=eye-wp;float d=length(V);V/=d;float f=1.-abs(dot(normalize(n),V)),u=clamp(rp.y/1.9+abs(rp.x)*.16,0.,1.12),a=t/peak*1.32-.10,b=(t-peak)/(1.-peak)*1.34-.12;
@@ -19,7 +20,7 @@ vec3 col=mix(from,to,smoothstep(peak*.7,peak*1.25,t));float k=on*(seam*(1.6+1.6*
 const lin = css => [1, 3, 5].map(i => { const v = parseInt(css.slice(i, i+2), 16)/255; return v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4; });
 
 export async function createLook(W, load, X) {
-  const { G } = W, { gl } = G, F = W.figures, H = X.H, own = H.body, base = F?.defs?.halflight, L = { fetched: 0, held: null }, stands = {}; let defs = {}, prog = null, loading = null, next = null;
+  const { G } = W, { gl } = G, F = W.figures, MOST = F?.most ?? 40, H = X.H, own = H.body, base = F?.defs?.halflight, L = { fetched: 0, held: null }, stands = {}; let defs = {}, prog = null, loading = null, next = null;
   try { defs = (await load.json(URL+'cast.json')).suits ?? {}; } catch {}
   const ATTR = [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [5, 1, gl.UNSIGNED_BYTE, true, 15], [2, 4, gl.UNSIGNED_BYTE, false, 16, true], [3, 4, gl.UNSIGNED_BYTE, false, 20, true], [4, 4, gl.UNSIGNED_BYTE, true, 24]];
   const upload = (v, ix, stride) => { const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), n = ix.length; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
@@ -75,13 +76,12 @@ export async function createLook(W, load, X) {
   const aim = (e, d, x, y, z, to, p, out) => { const o = e.from*16, m = e.m ??= new Float32Array(16), ux = out[o]*d[0]+out[o+4]*d[1]+out[o+8]*d[2], uy = out[o+1]*d[0]+out[o+5]*d[1]+out[o+9]*d[2], uz = out[o+2]*d[0]+out[o+6]*d[1]+out[o+10]*d[2], cx = uy*z-uz*y, cy = uz*x-ux*z, cz = ux*y-uy*x, k = 1/(1+Math.max(-.99, ux*x+uy*y+uz*z));
     for (let c = 0; c < 12; c += 4) { const a = out[o+c], b = out[o+c+1], q = out[o+c+2], ex = cy*q-cz*b, ey = cz*a-cx*q, ez = cx*b-cy*a; m[c] = a+ex+(cy*ez-cz*ey)*k; m[c+1] = b+ey+(cz*ex-cx*ez)*k; m[c+2] = q+ez+(cx*ey-cy*ex)*k; m[c+3] = 0; } for (let c = 0; c < 3; c++) m[12+c] = to[c]-(m[c]*p[0]+m[4+c]*p[1]+m[8+c]*p[2]); m[15] = 1; };
   const place3 = [0, 0, 0]; L.socket = (name, o) => { const s = L.held?.def.sockets?.[name] ?? base.sockets?.[name], bone = s ? s[0] : name, i = at(bone), J = L.joint(bone), d = s?.[1]; if (!J || !(i >= 0) || !H.body) return false; for (let c = 0; c < 3; c++) place3[c] = J[c]+(d ? d[c] : 0); via(F.matrices(H), i, place3, o); return true; };
-  const Q2 = { vp: null, bones: null, pal: null, glow: null, kinds: null, flash: 0, seams: 1, moving: 0, edge: .8 };
   L.mesh = (name, copies = 1) => { const s = L.held?.small[name]; if (!s) return null; const { nv, stride, v, ix } = s.data, own_ = s.bones > 1, n = own_ ? 1 : Math.min(MOST, copies), V = new Uint8Array(nv*stride*n), I = new Uint32Array(ix.length*n); for (let c = 0; c < n; c++) { V.set(v, c*nv*stride); for (let i = 0; i < nv; i++) { const o = (c*nv+i)*stride; if (!own_) V[o+20] = V[o+21] = V[o+22] = V[o+23] = c; } for (let i = 0; i < ix.length; i++) I[c*ix.length+i] = ix[i]+c*nv; }
-    const m = upload(V, I, stride), at_ = new Float32Array(MOST*16), P = [0, 0, 0]; s.made.push(m); return { n: own_ ? s.bones : n, docks: s.docks, at: at_, draw(vp, glow = 1) { if (!H.pal || L.held?.small[name] !== s) return; Q2.vp = vp; Q2.bones = at_; Q2.pal = H.pal; Q2.glow = H.glow; Q2.kinds = H.kinds; Q2.seams = glow; for (let c = 0; c < 3; c++) P[c] = at_[12+c]; gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); G.use(F.prog, W.light.uniforms(P)); G.set(F.prog, Q2); m.draw(); gl.bindVertexArray(null); } }; };
+    const m = upload(V, I, stride), at_ = new Float32Array(MOST*16); s.made.push(m); return { n: own_ ? s.bones : n, docks: s.docks, at: at_, draw(vp, glow = 1) { if (!H.pal || L.held?.small[name] !== s) return; F.part(vp, m, at_, H, glow); gl.bindVertexArray(null); } }; };
 
   // ---- the light that runs over him
-  const Q = { vp: null, bones: null, eye: null, from: null, to: null, t: 0, peak: 0, T: 0, fogDen: 0 };
-  L.sweep = (vp, t, peak, from, to) => { const m = H.body && F.meshOf(H); if (!m) return; prog ??= G.program('suit light', VS, FS); Q.vp = vp; Q.bones = F.matrices(H); Q.eye = W.cam.p; Q.from = from; Q.to = to; Q.t = t; Q.peak = peak; Q.T = W.time; Q.fogDen = W.light?.fogDen ?? .004;
+  const Q = { vp: null, rows: null, eye: null, from: null, to: null, t: 0, peak: 0, T: 0, fogDen: 0 };
+  L.sweep = (vp, t, peak, from, to) => { const m = H.body && F.meshOf(H); if (!m) return; prog ??= G.program('suit light', VS, FS); Q.vp = vp; Q.rows = rows(F.matrices(H)); Q.eye = W.cam.p; Q.from = from; Q.to = to; Q.t = t; Q.peak = peak; Q.T = W.time; Q.fogDen = W.light?.fogDen ?? .004;
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false); G.use(prog, Q); m.draw(); gl.bindVertexArray(null); gl.disable(gl.BLEND); gl.depthMask(true); };
   return L;
 }

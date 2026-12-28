@@ -4,6 +4,7 @@
 //         and folds whoever he parries into a cage. A cage is a coin: he may leave it and turn to the others, or crush it for the hardest blow he has.
 // Own ability: a bridge of light forty metres long. It holds whoever walks on it.
 import { clamp, wrap } from '../engine/math.js';
+import { hyp } from './parts/len.js';
 const CLEAR = [.62, .92, 1.35], HOT = [1.0, 1.35, 1.7], STEPS = 16, TAU = Math.PI*2;
 const kneel = { l: { at: [.20, .22], yaw: 14 }, r: { at: [.20, -.30], pitch: 58, yaw: 16 } };
 // how he stands: square and tall, one flat hand on a level nobody else sees, the other fist ready at the hip
@@ -78,21 +79,21 @@ const CLIPS = {
   lat_caged: { loop: 1.7, keys: [[0, { hip: [0, -.10, 0], hr: [2, 24, 0], hd: [6, 30, 0], L: { to: [.12, .20, .52], w: [-60, 0, 0] }, R: { to: [.16, .10, .50], w: [-60, 0, 0] }, l: { at: [.13, .10] }, r: { at: [.15, -.10], yaw: 20 } }], [.5, { hip: [0, -.14, .02], hr: [6, -26, 0], hd: [2, -34, 0], L: { to: [.20, .34, .46], w: [-60, 0, 0] }, R: { to: [.08, .24, .54], w: [-60, 0, 0] }, l: { at: [.13, .10] }, r: { at: [.15, -.10], yaw: 20 } }], [1, { hip: [0, -.10, 0], hr: [2, 24, 0], hd: [6, 30, 0], L: { to: [.12, .20, .52], w: [-60, 0, 0] }, R: { to: [.16, .10, .50], w: [-60, 0, 0] }, l: { at: [.13, .10] }, r: { at: [.15, -.10], yaw: 20 } }]] },
 };
 const by = ['halflight'], MOVES = {
-  lat_beam:   { by, limb: 'handR', windup: .13, active: .06, recover: .24, free: .11, reach: 1.75, arc: .8,  damage: 10, push: 3.0, lift: 0,   stun: .50, kind: 'light', effect: 'stagger' },
-  lat_plate:  { by, limb: 'handL', windup: .13, active: .06, recover: .24, free: .11, reach: 1.45, arc: 1.2, damage: 10, push: 2.6, lift: 0,   stun: .55, kind: 'light', effect: 'stagger' },
-  lat_boom:   { by, limb: 'handR', windup: .19, active: .07, recover: .26, free: .13, reach: 1.75, arc: 2.4, damage: 11, push: 4.0, lift: 0,   stun: .65, kind: 'light', effect: 'stagger' },
-  lat_bar:    { by, limb: 'handR', windup: .17, active: .08, recover: .28, free: .14, reach: 1.55, arc: 1.7, damage: 9,  push: 1.4, lift: 1.5, stun: .95, kind: 'light', effect: 'trip', low: true },
-  lat_behind: { by, limb: 'handR', windup: .11, active: .05, recover: .24, free: .10, reach: 1.45, arc: 1.2, damage: 10, push: 4.0, lift: 0,   stun: .60, kind: 'light', effect: 'stagger', back: true },
-  lat_mule:   { by, limb: 'footR', windup: .16, active: .07, recover: .28, free: .14, reach: 1.60, arc: 1.0, damage: 13, push: 7.5, lift: 0,   stun: .75, kind: 'light', effect: 'stagger', back: true },
-  lat_step:   { by, limb: 'handR', windup: .22, active: .06, recover: .25, free: .12, reach: 1.50, arc: 1.0, damage: 12, push: 3.0, lift: 0,   stun: .65, kind: 'light', effect: 'stagger' },
-  lat_vault:  { by, limb: 'hands', windup: .33, active: .08, recover: .30, free: .15, reach: 1.40, arc: 1.2, damage: 14, push: 6.5, lift: 1.0, stun: .80, kind: 'light', effect: 'stagger', leap: 1 },
-  lat_press:  { by, limb: 'hands', windup: .25, active: .09, recover: .36, free: .22, reach: 1.55, arc: 1.3, damage: 16, push: 11,  lift: 2.6, stun: 1.3, kind: 'heavy', effect: 'down' },
-  lat_ramp:   { by, limb: 'hands', windup: .28, active: .09, recover: .36, free: .21, reach: 1.60, arc: 1.4, damage: 20, push: 10,  lift: 6.0, stun: 1.5, kind: 'throw', effect: 'fling', safe: true },
-  lat_pillar: { by, limb: 'handR', windup: .24, active: .08, recover: .30, free: .15, reach: 1.70, arc: 1.2, damage: 13, push: .6,  lift: 8.4, stun: 1.3, kind: 'heavy', effect: 'launch', rise: 6.8 },
-  lat_air:    { by, limb: 'handR', windup: .13, active: .06, recover: .22, free: .10, reach: 1.75, arc: 1.4, damage: 10, push: 1.0, lift: 3.0, stun: .80, kind: 'light', effect: 'launch', air: true },
-  lat_airkick: { by, limb: 'footR', windup: .16, active: .07, recover: .24, free: .11, reach: 1.60, arc: 1.4, damage: 12, push: 1.8, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true },
-  lat_anvil:  { by, limb: 'hands', windup: .20, active: .08, recover: .30, free: .18, reach: 1.50, arc: 1.6, damage: 22, push: 2,   lift: -14, stun: 1.5, kind: 'heavy', effect: 'fling', air: true },
-  lat_fold:   { by, limb: 'hands', windup: .18, active: .09, recover: .28, free: .14, reach: 1.90, arc: 1.6, damage: 8,  push: 0,   lift: 0,   stun: 3.4, kind: 'light', effect: 'stagger', safe: true },
+  lat_beam:   { by, place: 'high', limb: 'handR', windup: .11, active: .06, recover: .26, free: .06, reach: 1.75, arc: .8,  damage: 10, push: 3.0, lift: 0,   stun: .50, kind: 'light', effect: 'stagger' },
+  lat_plate:  { by, place: 'high', limb: 'handL', windup: .11, active: .06, recover: .26, free: .06, reach: 1.45, arc: 1.2, damage: 10, push: 2.6, lift: 0,   stun: .55, kind: 'light', effect: 'stagger' },
+  lat_boom:   { by, place: 'high', limb: 'handR', windup: .15, active: .07, recover: .26, free: .07, reach: 1.75, arc: 2.4, damage: 11, push: 4.0, lift: 0,   stun: .65, kind: 'light', effect: 'stagger' },
+  lat_bar:    { by, place: 'low', limb: 'handR', windup: .16, active: .08, recover: .28, free: .08, reach: 1.55, arc: 1.7, damage: 9,  push: 1.4, lift: 1.5, stun: .95, kind: 'light', effect: 'trip', low: true },
+  lat_behind: { by, place: 'mid', limb: 'handR', windup: .11, active: .05, recover: .26, free: .06, reach: 1.45, arc: 1.2, damage: 10, push: 4.0, lift: 0,   stun: .60, kind: 'light', effect: 'stagger', back: true },
+  lat_mule:   { by, place: 'mid', limb: 'footR', windup: .14, active: .07, recover: .28, free: .07, reach: 1.60, arc: 1.0, damage: 13, push: 7.5, lift: 0,   stun: .75, kind: 'light', effect: 'stagger', back: true },
+  lat_step:   { by, place: 'mid', limb: 'handR', windup: .17, active: .06, recover: .26, free: .07, reach: 1.50, arc: 1.0, damage: 12, push: 3.0, lift: 0,   stun: .65, kind: 'light', effect: 'stagger' },
+  lat_vault:  { by, place: 'high', limb: 'hands', windup: .24, active: .08, recover: .31, free: .08, reach: 1.40, arc: 1.2, damage: 14, push: 6.5, lift: 1.0, stun: .80, kind: 'light', effect: 'stagger', leap: 1 },
+  lat_press:  { by, place: 'mid', limb: 'hands', windup: .22, active: .09, recover: .37, free: .12, reach: 1.55, arc: 1.3, damage: 16, push: 11,  lift: 2.6, stun: 1.3, kind: 'heavy', effect: 'down' },
+  lat_ramp:   { by, limb: 'hands', windup: .24, active: .09, recover: .37, free: .15, reach: 1.60, arc: 1.4, damage: 20, push: 10,  lift: 6.0, stun: 1.5, kind: 'throw', effect: 'fling', safe: true },
+  lat_pillar: { by, place: 'high', limb: 'handR', windup: .21, active: .08, recover: .33, free: .10, reach: 1.70, arc: 1.2, damage: 13, push: .6,  lift: 8.4, stun: 1.3, kind: 'heavy', effect: 'launch', rise: 6.8 },
+  lat_air:    { by, place: 'high', limb: 'handR', windup: .13, active: .06, recover: .24, free: .07, reach: 1.75, arc: 1.4, damage: 10, push: 1.0, lift: 3.0, stun: .80, kind: 'light', effect: 'launch', air: true },
+  lat_airkick: { by, place: 'high', limb: 'footR', windup: .15, active: .07, recover: .26, free: .08, reach: 1.60, arc: 1.4, damage: 12, push: 1.8, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true },
+  lat_anvil:  { by, limb: 'hands', windup: .18, active: .08, recover: .33, free: .12, reach: 1.50, arc: 1.6, damage: 22, push: 2,   lift: -14, stun: 1.5, kind: 'heavy', effect: 'fling', air: true },
+  lat_fold:   { by, limb: 'hands', windup: .18, active: .09, recover: .33, free: .11, reach: 1.90, arc: 1.6, damage: 8,  push: 0,   lift: 0,   stun: 3.4, kind: 'light', effect: 'stagger', safe: true },
   lat_crush:  { by, limb: 'hands', windup: .26, active: .10, recover: .34, free: .20, reach: 2.30, arc: 1.6, damage: 36, push: 5,   lift: 4.0, stun: 1.6, kind: 'heavy', effect: 'down', safe: true },
   lat_hush:   { by, limb: 'hold', windup: .55, active: .60, recover: .36, free: .55, reach: 1.0, arc: 3.2, damage: 999, kind: 'takedown', effect: 'out', hold: .62, safe: true, loud: 0, how: 'behind' },
 };
@@ -109,9 +110,9 @@ export default async X => {
   const wallBehind = (t, dx, dz, far, wide, secs) => { u[0] = dx; u[1] = 0; u[2] = dz; one[0] = t.p[0]; one[1] = t.p[1]+1; one[2] = t.p[2]; const h = S.ray(one, u, far+.5, thin); if (h && h.t < far+.4) return null; const g = S.ground(t.p[0]+dx*far, t.p[1]+.6, t.p[2]+dz*far, 2); if (!g) return null; one[0] = g.p[0]; one[1] = g.p[1]-.05; one[2] = g.p[2]; const s = P.wall(one, Math.atan2(dx, dz), wide, 2.4, secs, { owner: 'lattice', grow: .07, hp: 2 }); if (s) { X.sound?.('shell1', { p: one, gain: .45, rate: 1.25 }); W.emit('platform', { kind: 'wall', p: [one[0], one[1]+1.2, one[2]] }); } return s; };
   // somebody in a cage: he can do nothing, nobody can reach him, and it does not last
   const cage = (t, secs) => { if (t.dead || t.foe || P.caged(t)) return false; const k = t.figure === 'choir_brute' ? .6 : 1; secs *= k; P.cage(t.p, .82, 2.4, secs, { who: t, owner: 'lattice', yaw: t.yaw }); t.v[0] = t.v[2] = 0; C().react(t, 'parried', secs, H.p[0]-t.p[0], H.p[2]-t.p[2]).clip = 'lat_caged'; t.stun = secs; X.sound?.('clamp', { p: t.p, gain: .5, rate: 1.4 }); X.sound?.('shell1', { p: t.p, gain: .4, rate: 1.5 }); W.light.flash({ p: [t.p[0], t.p[1]+1.2, t.p[2]], color: CLEAR, r: 7, power: 18, life: .3 }); W.emit('platform', { kind: 'cage', p: [t.p[0], t.p[1]+1, t.p[2]], actor: t }); return true; };
-  const caught = r => { let best = null; for (const a of W.actors) { if (a.team !== 'choir' || a.dead || !P.caged(a)) continue; const d = Math.hypot(a.p[0]-H.p[0], a.p[2]-H.p[2]); if (d < r && Math.abs(a.p[1]-H.p[1]) < 1.6) { r = d; best = a; } } return best; };
+  const caught = r => { let best = null; for (const a of W.actors) { if (a.team !== 'choir' || a.dead || !P.caged(a)) continue; const d = hyp(a.p[0]-H.p[0], a.p[2]-H.p[2]); if (d < r && Math.abs(a.p[1]-H.p[1]) < 1.6) { r = d; best = a; } } return best; };
   // how many others are on their feet and near? Then the cage may wait
-  const others = (t, r) => { let n = 0; for (const a of W.actors) if (a !== t && a.team === 'choir' && !a.dead && (a.alert ?? 1) >= .6 && !(a.stun > .2) && Math.hypot(a.p[0]-H.p[0], a.p[2]-H.p[2]) < r) n++; return n; };
+  const others = (t, r) => { let n = 0; for (const a of W.actors) if (a !== t && a.team === 'choir' && !a.dead && (a.alert ?? 1) >= .6 && !(a.stun > .2) && hyp(a.p[0]-H.p[0], a.p[2]-H.p[2]) < r) n++; return n; };
 
   // ---- the blows
   const hit = {
@@ -123,15 +124,15 @@ export default async X => {
     lat_anvil(h, t) { mark(t.p[0], t.p[1]+1.9, t.p[2], 0, .85, .4, true); },
     lat_fold(h, t) { cage(t, 3.4); },
     lat_crush(h, t, a) { P.free(t); for (let i = 0; i < 3; i++) mark(t.p[0], t.p[1]+.5+i*.55, t.p[2], i, 1.0-.2*i, .4, true); X.sound?.('glass', { p: t.p, gain: .8, rate: .7 }); X.sound?.('boom', { p: t.p, gain: .4, rate: 1.4 }); W.fx?.wave?.([t.p[0], t.p[1]+1, t.p[2]], 3.2, 14, CLEAR); W.light.flash({ p: [t.p[0], t.p[1]+1.2, t.p[2]], color: HOT, r: 11, power: 44, life: .35 });
-      for (const b of W.actors) { if (b === t || b.team !== 'choir' || b.dead || P.caged(b)) continue; const x = b.p[0]-t.p[0], z = b.p[2]-t.p[2], d = Math.hypot(x, z) || 1; if (d < 3 && Math.abs(b.p[1]-t.p[1]) < 1.6 && C().strike(H, b, { move: 'lat_shards', kind: 'burst', effect: 'down', damage: 9, push: 5, lift: 2.4, stun: 1, quiet: true }, x/d, z/d)) C().flow++; } },
+      for (const b of W.actors) { if (b === t || b.team !== 'choir' || b.dead || P.caged(b)) continue; const x = b.p[0]-t.p[0], z = b.p[2]-t.p[2], d = hyp(x, z) || 1; if (d < 3 && Math.abs(b.p[1]-t.p[1]) < 1.6 && C().strike(H, b, { move: 'lat_shards', kind: 'burst', effect: 'down', damage: 9, push: 5, lift: 2.4, stun: 1, quiet: true }, x/d, z/d)) C().count(H); } },
     lat_hush(h, t) { P.cage(t.p, .7, 2.2, 1.0, { owner: 'lattice', yaw: t.yaw }); },
   };
 
   // ---- the floor he makes. A step costs nothing but there are only so many before he needs real ground again
   const lay = (x, y, z, yaw, half, secs = 2.6) => { one[0] = x; one[1] = y; one[2] = z; const s = P.put({ p: one, h: [.85, .06, half], yaw, secs, owner: 'lattice', grow: .07, tag: 'step' }); if (s) { steps--; prints++; ring(.16, one); W.emit('platform', { kind: 'step', p: [x, y, z] }); } return s; };
   const path = () => {
-    const I = W.input, own = H.grounded ? P.on(H.floor) : null, push = Math.hypot(I.move[0], I.move[1]); if (H.grounded || H.state === 'wall' || H.state === 'ledge') leapt = false; if (H.grounded && H.floor && !own) steps = Math.min(STEPS, steps+W.dt*30);
-    if (H.act && !H.act.free || H.hp <= 0 || I.down('crouch') || H.gliding || H.tether) return; const sp = Math.hypot(H.v[0], H.v[2]);
+    const I = W.input, own = H.grounded ? P.on(H.floor) : null, push = hyp(I.move[0], I.move[1]); if (H.grounded || H.state === 'wall' || H.state === 'ledge') leapt = false; if (H.grounded && H.floor && !own) steps = Math.min(STEPS, steps+W.dt*30);
+    if (H.act && !H.act.free || H.hp <= 0 || I.down('crouch') || H.gliding || H.tether) return; const sp = hyp(H.v[0], H.v[2]);
     if (H.grounded && H.state === 'ground' && sp > 4 && push > .5 && steps >= 1) {      // over the edge at a run
       const ux = H.v[0]/sp, uz = H.v[2]/sp, lead = .40+sp*.085, x = H.p[0]+ux*lead, z = H.p[2]+uz*lead, up = W.cam.dir[1], y = H.p[1]; if (S.ground(x, y+.55, z, own ? 1.0 : 2.9)) return;
       u[0] = ux; u[1] = 0; u[2] = uz; one[0] = H.p[0]; one[1] = y+1.1; one[2] = H.p[2]; if (S.ray(one, u, lead+.9, thin)) return; const rise = up > .34 ? .43 : up > .08 ? .30 : up < -.42 ? -.36 : 0, half = up > .34 ? .72 : 1.12; lay(x+ux*(half-.3), y+rise, z+uz*(half-.3), Math.atan2(ux, uz), half); return; }
@@ -156,13 +157,13 @@ export default async X => {
     hit: (h, t, a, m) => hit[m.name]?.(h, t, a, m),
     at(h, a, m) { if (m.name === 'lat_bar') sweepAt = { t: 0, a }; else if (!a.target && hit[m.name]) front(h, a, 1.0, 1.3); if (m.name === 'lat_vault' || m.name === 'lat_step') mark(h.p[0]-a.dx*.4, h.p[1]+.05, h.p[2]-a.dz*.4, 0, .5, .3, true); },
     // the one thing he does that combat does not know: a cage near him, and nobody else to worry about, or he looks straight at it
-    strike(h, c) { if (!h.grounded || h.state === 'slide') return false; const t = caught(3.0); if (!t || c.counter.until > c.clock && c.counter.from !== t) return false; const a = Math.abs(wrap(Math.atan2(t.p[0]-h.p[0], t.p[2]-h.p[2])-h.yaw)), I = W.input, push = Math.hypot(I.move[0], I.move[1]); if (others(t, 5) && (a > .9 || push > .3 && c.pick(h) !== t)) return false; c.chain.n = 0; return c.start('lat_crush', t); },
+    strike(h, c) { if (!h.grounded || h.state === 'slide') return false; const t = caught(3.0); if (!t || c.counter.until > c.clock && c.counter.from !== t) return false; const a = Math.abs(wrap(Math.atan2(t.p[0]-h.p[0], t.p[2]-h.p[2])-h.yaw)), I = W.input, push = hyp(I.move[0], I.move[1]); if (others(t, 5) && (a > .9 || push > .3 && c.pick(h) !== t)) return false; c.chain.n = 0; return c.start('lat_crush', t); },
     // a wall that stands between them takes the blow
     turns(a, h, r, m) { const s = P.between(a.p, h.p); if (!s || m.ray) return false; P.crack(s, a.figure === 'choir_brute' ? 2 : 1); a.stun = .5; X.sound?.('shell1', { p: a.p, gain: .6, rate: 1.1 }); W.emit('blocked', { from: a, to: h, p: [s.box.c[0], s.box.c[1], s.box.c[2]], broken: false }); C().react(a, 'hurt_front', .5, -r.dx, -r.dz); return true; },
     ability: { name: 'BRIDGE', cost: 30, wait: 11, use() {
-      if (H.act && !H.act.free || H.tether) return false; const d = W.cam.dir, l = Math.hypot(d[0], d[2]) || 1, ux = d[0]/l, uz = d[2]/l, tilt = clamp((d[1]/l+.14)*1.3, -.21, .21), y0 = H.grounded ? H.p[1] : H.p[1]-.04, g = tilt*2; one[0] = H.p[0]; one[1] = y0+1.2; one[2] = H.p[2]; const n0 = Math.hypot(1, tilt); u[0] = ux/n0; u[1] = tilt/n0; u[2] = uz/n0; const h = S.ray(one, u, 41, thin), n = Math.min(20, Math.floor(((h ? h.t : 41)-.4)/2)); if (n < 3) return false;
+      if (H.act && !H.act.free || H.tether) return false; const d = W.cam.dir, l = hyp(d[0], d[2]) || 1, ux = d[0]/l, uz = d[2]/l, tilt = clamp((d[1]/l+.14)*1.3, -.21, .21), y0 = H.grounded ? H.p[1] : H.p[1]-.04, g = tilt*2; one[0] = H.p[0]; one[1] = y0+1.2; one[2] = H.p[2]; const n0 = hyp(1, tilt); u[0] = ux/n0; u[1] = tilt/n0; u[2] = uz/n0; const h = S.ray(one, u, 41, thin), n = Math.min(20, Math.floor(((h ? h.t : 41)-.4)/2)); if (n < 3) return false;
       P.stair([H.p[0]-ux*.6, y0-(H.grounded ? .0 : 0), H.p[2]-uz*.6], Math.atan2(ux, uz), n, { rise: g || .0001, run: 2, wide: 2.3, secs: 14, wait: .032, owner: 'bridge' }); if (!H.grounded) { steps = Math.max(steps, 4); one[0] = H.p[0]; one[1] = y0; one[2] = H.p[2]; P.put({ p: one, h: [1.15, .06, 1.1], yaw: Math.atan2(ux, uz), secs: 14, owner: 'bridge' }); if (H.v[1] < 0) H.v[1] = 0; }
-      for (const a of W.actors) { if (a.team !== 'choir' || a.dead) continue; const x = a.p[0]-H.p[0], z = a.p[2]-H.p[2], f = x*ux+z*uz, s = x*uz-z*ux; if (f < .4 || f > n*2 || Math.abs(s) > 1.4 || Math.abs(a.p[1]-y0-tilt*f) > 1.7) continue; const k = s < 0 ? -1 : 1; if (C().strike(H, a, { move: 'lat_bridge', kind: 'heavy', effect: 'down', damage: 14, push: 7, lift: 4, stun: 1.2, quiet: true }, ux*.4+uz*.9*k, uz*.4-ux*.9*k)) C().flow++; }      // whoever stands where the road comes through is set aside
+      for (const a of W.actors) { if (a.team !== 'choir' || a.dead) continue; const x = a.p[0]-H.p[0], z = a.p[2]-H.p[2], f = x*ux+z*uz, s = x*uz-z*ux; if (f < .4 || f > n*2 || Math.abs(s) > 1.4 || Math.abs(a.p[1]-y0-tilt*f) > 1.7) continue; const k = s < 0 ? -1 : 1; if (C().strike(H, a, { move: 'lat_bridge', kind: 'heavy', effect: 'down', damage: 14, push: 7, lift: 4, stun: 1.2, quiet: true }, ux*.4+uz*.9*k, uz*.4-ux*.9*k)) C().count(H); }      // whoever stands where the road comes through is set aside
       for (let i = 0; i < 5; i++) X.sound?.('glass', { p: [H.p[0]+ux*i*3, y0, H.p[2]+uz*i*3], gain: .34, rate: .6*2**(SCALE[i]/12), wet: .5, at: i*.07 }); X.sound?.('wave', { p: H.p, gain: .4, rate: 1.3 }); W.light.flash({ p: [H.p[0]+ux*2, y0+.6, H.p[2]+uz*2], color: HOT, r: 14, power: 40, life: .6 }); H.shake?.(.14, [0, -1, 0]); W.emit('platform', { kind: 'bridge', p: [H.p[0], y0, H.p[2]], n }); return true; } },
     stand: { cloth: [.075, .085, .045], edge: [.55, .68, .80], light: CLEAR },
     on() { steps = STEPS; }, off() { marks.length = 0; sweepAt = null; },
@@ -177,7 +178,7 @@ export default async X => {
       if (sweepAt) { const a = sweepAt.a, q = sweepAt.t/.24, g = Math.atan2(a.dx, a.dz)+.9-1.8*q; one[0] = H.p[0]+Math.sin(g)*.35; one[1] = H.p[1]+.22; one[2] = H.p[2]+Math.cos(g)*.35; two[0] = H.p[0]+Math.sin(g)*1.9; two[1] = H.p[1]+.18; two[2] = H.p[2]+Math.cos(g)*1.9; strut(one, two, -.035, 2.6*(1-q)); }
       if (!b) return;      // the struts he wears: along both forearms, and in a blow the beam that makes the arm longer
       const a = H.act, m = a?.move, beam = m && (m.name === 'lat_beam' || m.name === 'lat_air' || m.name === 'lat_boom') ? clamp(1-Math.abs(a.left)/.12) : 0; at_('handR', one); at_('foreR', two); strut(two, one, 1.6, .7*lit);
-      if (beam > 0) { const x = one[0]-two[0], y = one[1]-two[1], z = one[2]-two[2], l = Math.hypot(x, y, z) || 1, e = .62*beam/l; v[0] = one[0]+x*e; v[1] = one[1]+y*e; v[2] = one[2]+z*e; strut(one, v, -.045, 2.4*beam); }
+      if (beam > 0) { const x = one[0]-two[0], y = one[1]-two[1], z = one[2]-two[2], l = hyp(x, y, z) || 1, e = .62*beam/l; v[0] = one[0]+x*e; v[1] = one[1]+y*e; v[2] = one[2]+z*e; strut(one, v, -.045, 2.4*beam); }
       at_('handL', one); at_('foreL', two); strut(two, one, 1.6, .7*lit); },
   };
   for (const n in MOVES) { MOVES[n].hit = suit.hit; if (suit.at) MOVES[n].at = suit.at; }      // the framework asks the move, not the suit

@@ -43,6 +43,7 @@ R, passed to pose functions.
   R.prop(name, on)         Shows or hides a prop bone (0..1). Props start visible.
   R.arm(side, swing, out, twist, bend)    Forward kinematics measured from an arm hanging straight down: swing > 0 forward, out > 0 away from the body, bend >= 0. Same signs on both sides.
   R.leg(side, swing, out, twist, bend)    As R.arm, for a leg.
+  R.fist(side, k)                           how closed the hand is: 1 a fist, 0 loose, -1 flat. Only seen on bodies with finger bones
   R.turn(bone), R.step(side, [x,y,z], [pole]), R.limb(side, arm)     The same as R.rot, R.foot, and R.arm / R.leg (arm true or false), but their numbers wait in R.n: n[0..2] = x, y, z | n[0], n[1] = pitch, yaw |
                            n[0..3] = swing, out, twist, bend. For clips that many bodies run every frame: decimal numbers given to a function make garbage, numbers in R.n do not.
                            A rig laid over this one that changes rot, foot, arm or leg gets these calls through its own versions, so nothing is skipped.
@@ -59,7 +60,12 @@ CLIPS, all (R, t, ctx)
   strideOf(name, speed, body)   Metres covered per cycle. Feet only stay planted if phase advances by distance/strideOf(..) with the same speed the clip gets.
 
 OPTIONAL DATA in a cast.json entry
-  helpers { kneeL: { of: 'shinL', mix: .5 } }   bones that follow a joint part of the way, for clean deep bends. Driven automatically.
+  helpers { kneeL: { of: 'shinL', mix: .5 } }   bones that follow a joint part of the way, for clean deep bends. Driven automatically, after every clip, for all who have them.
+          mix: share of the joint's whole rotation. With axis [x,y,z] (unit, the limb's length at rest) the turn about the limb is taken by itself: twist is the share of that turn, mix the share of the bend that is left.
+          The joint's rotation is bend * turn (the turn about the limb first), the helper's is bend^mix * turn^twist. twist may be negative: a bone that holds back what its parent turns.
+          push [x,y,z]: metres the helper moves when the joint is bent by 90 degrees, in its parent's axes, growing with the angle and held from 130 degrees on.
+          A helper on the joint of `of` goes with that joint; any other one turns about its own joint, under its own parent.
+          curl { axis, fist, flat } instead of `of`: a finger. R.fist(side, k) closes it by fist (radians) at 1 and opens it by flat at -1; 0, the rest pose, is a loose hand. A held rod closes the hand by itself.
   fins [{ bone, side: 1|-1, dir: [x,y,z] unit rest direction, fan: angle to swing out (radians), mid: angle of the middle rib, sweep, grow: length factor when open, late: 0..1 }]
        Left out, bones named finL1..3 and finR1..3 get sensible values.
   sockets { name: [bone, [x,y,z]] }
@@ -76,7 +82,7 @@ const RING = 16, LIMBS = ['handL', 'handR', 'footL', 'footR'], IKN = 12;      //
 const TAU = Math.PI*2, sin = Math.sin, cos = Math.cos, root = Math.sqrt, hyp = Math.hypot;      // hypot is never compiled in and makes garbage: only for building a Body
 
 // ---- small allocation-free helpers on flat arrays. Decimal numbers go in through these three and not as arguments: an argument becomes an object whenever the call is not inlined
-const N = new Float64Array(5), T3 = new Float64Array(3), F1 = new Float64Array(1);      // N: what rot, foot and arm are asked for. T3: the vector qrot turns. F1: the share for slerp and part
+const N = new Float64Array(5), T3 = new Float64Array(3), F1 = new Float64Array(1), HELD = 130*Math.PI/180;      // N: what rot, foot and arm are asked for. T3: the vector qrot turns. F1: the share for slerp and part
 function qmul(o, i, a, j, b, k) {
   const ax = a[j], ay = a[j+1], az = a[j+2], aw = a[j+3], bx = b[k], by = b[k+1], bz = b[k+2], bw = b[k+3];
   o[i] = aw*bx+ax*bw+ay*bz-az*by; o[i+1] = aw*by-ax*bz+ay*bw+az*bx; o[i+2] = aw*bz+ax*by-ay*bx+az*bw; o[i+3] = aw*bw-ax*bx-ay*by-az*bz;
@@ -112,8 +118,8 @@ const T4 = new Float64Array(4), U4 = new Float64Array(4), V4 = new Float64Array(
 const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], unit = a => { const l = hyp(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }, cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]], dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 
 class Pose {
-  constructor(n) { this.q = new Float32Array(n*4); this.k = new Float32Array(n); this.hips = new Float32Array(3); this.ik = new Float32Array(IKN*4); this.open = new Float32Array(3); this.grip = new Float32Array(8); }      // open: fins open, spread, posed by hand
-  copy(p) { this.q.set(p.q); this.k.set(p.k); this.hips.set(p.hips); this.ik.set(p.ik); this.open.set(p.open); this.grip.set(p.grip); return this; }
+  constructor(n) { this.q = new Float32Array(n*4); this.k = new Float32Array(n); this.hips = new Float32Array(3); this.ik = new Float32Array(IKN*4); this.open = new Float32Array(3); this.grip = new Float32Array(8); this.fist = new Float32Array(2); }      // open: fins open, spread, posed by hand. fist: left and right hand, -1 flat, 0 loose, 1 closed
+  copy(p) { this.q.set(p.q); this.k.set(p.k); this.hips.set(p.hips); this.ik.set(p.ik); this.open.set(p.open); this.grip.set(p.grip); this.fist.set(p.fist); return this; }
 }
 
 /** def.build turned into one symmetric 3x3 per bone, and the joints it moves. */
@@ -143,7 +149,9 @@ export class Body {
     for (const L of this.limb) if (L.arm) { const q = new Float64Array(4); basis(q, 0, [1, 0, 0], [0, 1, 0], L.hf.map(v => -v), L.f.map(v => -v)); this.frame[L.C] = this.frame[L.end] = q; }
     this.hang = this.limb.slice(0, 2).map(L => Math.atan2(Math.abs(L.u[0]), -L.u[1]));      // how far the rest arm stands off the body
     this.ankle = at('footL')[1]; this.ball = at('toeL')[2]-at('footL')[2]; this.heel = this.ball*.62; this.toe = [I.toeL, I.toeR]; this.footI = [I.footL, I.footR];
-    this.helpers = Object.entries(def.helpers || {}).filter(([k]) => k in I).map(([k, h]) => [I[k], I[h.of], h.mix]); this.isHelper = new Uint8Array(n); this.helpers.forEach(h => this.isHelper[h[0]] = 1);
+    this.helpers = Object.entries(def.helpers || {}).filter(([k, h]) => k in I && (h.curl || h.of in I)).sort((a, b) => I[a[0]]-I[b[0]]).map(([k, h]) => { const i = I[k], c = h.curl, of = c ? -1 : I[h.of], ax = c ? c.axis : h.axis, sc = B ? at('legL')[1]/def.joints[I.legL][1] : 1, u = unit(ax || [0, 1, 0]);
+      return { i, of, side: k.at(-1) === 'R' ? 1 : 0, curl: !!c, axis: !!ax, on: !c && hyp(...sub(at(k), at(h.of))) < 1e-4, push: !!h.push, n: Float64Array.of(h.mix ?? 0, h.twist ?? 0, ...u, ...(h.push || [0, 0, 0]).map(v => v*sc), c?.fist ?? 0, c?.flat ?? 0, 0) }; });      // n: mix, twist, axis, push, fist, flat, how far it is pushed now
+    this.isHelper = new Uint8Array(n); this.helpers.forEach(h => this.isHelper[h.i] = 1);
     const fins = def.fins || def.bones.filter(b => /^fin[LR][123]$/.test(b)).map(b => { const k = +b[4]-1, s = b[3] === 'L' ? 1 : -1; return { bone: b, side: s, dir: [0, -1, 0], fan: [2.0, 1.52, 1.0][k], mid: 1.52, sweep: -.05, grow: 1, late: k*.08 }; });
     this.fins = fins.filter(f => f.bone in I).map(f => ({ sweep: 0, grow: 1, late: 0, mid: f.fan, ...f, i: I[f.bone] })); this.stretch = []; for (const f of this.fins) this.stretch[f.i] = f.dir;
     this.isProp = new Uint8Array(n); for (const p of def.props || []) this.isProp[I[p]] = 1;
@@ -165,6 +173,7 @@ export class Body {
       quat(bone, v) { const i = id(bone), l = 1/(root(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]+v[3]*v[3]) || 1), q = B.cur.q, o = i*4; if (B.stretch[i]) B.cur.open[2] = 1; q[o] = v[0]*l; q[o+1] = v[1]*l; q[o+2] = v[2]*l; q[o+3] = v[3]*l; },
       hips(x = 0, y = 0, z = 0) { const h = B.cur.hips; h[0] = x; h[1] = y; h[2] = z; },
       hand(side, p, pole) { target(side === 'L' ? 0 : IKN, p, pole); },
+      fist(side, k) { B.cur.fist[side === 'L' ? 0 : 1] = k; },      // 1 closed, 0 loose, -1 flat
       foot(side, p, pitch = 0, yaw = 0, pole) { N[0] = pitch; N[1] = yaw; rig.step(side, p, pole); },
       step(side, p, pole) { if (this.foot !== rig.foot) { this.foot(side, p, N[0], N[1], pole); return; } const o = side === 'L' ? 2*IKN : 3*IKN; target(o, p, pole); B.cur.ik[o+8] = N[0]; B.cur.ik[o+9] = N[1]; },
       grip(side, d, w = 1) { const g = B.cur.grip, o = side === 'L' ? 0 : 4, l = 1/(root(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]) || 1); g[o] = clamp(w); g[o+1] = d[0]*l; g[o+2] = d[1]*l; g[o+3] = d[2]*l; },
@@ -183,20 +192,20 @@ export class Body {
   }
 
   pose(fn, t = 0, ctx = {}) {
-    const p = this.cur = this.next(), q = p.q; q.fill(0); for (let i = 3; i < q.length; i += 4) q[i] = 1; p.k.fill(1); p.hips.fill(0); p.ik.fill(0); p.grip.fill(0); p.open[0] = p.open[2] = 0; p.open[1] = 1;
+    const p = this.cur = this.next(), q = p.q; q.fill(0); for (let i = 3; i < q.length; i += 4) q[i] = 1; p.k.fill(1); p.hips.fill(0); p.ik.fill(0); p.grip.fill(0); p.fist[0] = p.fist[1] = 0; p.open[0] = p.open[2] = 0; p.open[1] = 1;
     fn(this.rig, t, ctx); this.solve(p); return p;
   }
   blend(a, b, w) { return this.combine(a, b, w, null); }
   mask(a, b, w, list) { let m = this.masks.get(list); if (!m) { m = new Uint8Array(this.count); for (const n of list) m[this.index[n]] = 1; this.masks.set(list, m); } return this.combine(a, b, w, m); }
   combine(a, b, w, m) {
     w = clamp(w); const p = this.next(a, b), n = this.count;
-    for (let i = 0; i < n; i++) { const v = !m || m[i] ? w : 0; F1[0] = v; slerp(p.q, i*4, a.q, i*4, b.q, i*4); p.k[i] = lerp(a.k[i], b.k[i], v); }
+    for (let i = 0; i < n; i++) { const v = !m || m[i] ? w : 0; p.k[i] = lerp(a.k[i], b.k[i], v); if (this.isHelper[i]) { const j = i*4; for (let c = 0; c < 4; c++) p.q[j+c] = a.q[j+c]; continue; } F1[0] = v; slerp(p.q, i*4, a.q, i*4, b.q, i*4); }
     const h = !m || m[this.hipsI] ? w : 0; for (let c = 0; c < 3; c++) p.hips[c] = lerp(a.hips[c], b.hips[c], h);
     for (let l = 0; l < 4; l++) {
       const o = l*IKN, v = !m || m[this.limb[l].A] ? w : 0, wa = a.ik[o]*(1-v), wb = b.ik[o]*v, s = wa+wb; p.ik[o] = s; if (s < 1e-4) { p.ik[o] = 0; continue; } const f = wb/s;
       for (let c = 1; c < IKN; c++) p.ik[o+c] = lerp(a.ik[o+c], b.ik[o+c], f); const pa = a.ik[o+7], pb = b.ik[o+7]; if (pa !== pb) { const src = pa ? a : b; p.ik[o+7] = (pa ? 1-f : f) > .5 ? 1 : 0; for (let c = 4; c < 7; c++) p.ik[o+c] = src.ik[o+c]; }
     }
-    for (let l = 0; l < 2; l++) { const o = l*4, v = !m || m[this.limb[l].end] ? w : 0, wa = a.grip[o]*(1-v), wb = b.grip[o]*v, s = wa+wb; p.grip[o] = s; if (s > 1e-4) { let r = 0; for (let c = 1; c < 4; c++) { const x = (a.grip[o+c]*wa+b.grip[o+c]*wb)/s; p.grip[o+c] = x; r += x*x; } r = 1/(Math.sqrt(r) || 1); for (let c = 1; c < 4; c++) p.grip[o+c] *= r; } }
+    for (let l = 0; l < 2; l++) { const o = l*4, v = !m || m[this.limb[l].end] ? w : 0; p.fist[l] = a.fist[l]*(1-v)+b.fist[l]*v; const wa = a.grip[o]*(1-v), wb = b.grip[o]*v, s = wa+wb; p.grip[o] = s; if (s > 1e-4) { let r = 0; for (let c = 1; c < 4; c++) { const x = (a.grip[o+c]*wa+b.grip[o+c]*wb)/s; p.grip[o+c] = x; r += x*x; } r = 1/(Math.sqrt(r) || 1); for (let c = 1; c < 4; c++) p.grip[o+c] *= r; } }
     const v = !m || (this.fins[0] && m[this.fins[0].i]) ? w : 0; p.open[0] = lerp(a.open[0], b.open[0], v); p.open[1] = lerp(a.open[1], b.open[1], v); p.open[2] = Math.max(v < 1 ? a.open[2] : 0, v > 0 ? b.open[2] : 0); this.cur = p; this.solve(p); return p;
   }
   keep(p = this.cur) { return new Pose(this.count).copy(p); }
@@ -250,7 +259,18 @@ export class Body {
   // ---- output
   evaluate() {
     if (!this.stale) return; const p = this.cur, n = this.count, q = p.q, wp = this.wp; this.collar(q, this.limb[0]); this.collar(q, this.limb[1]);
-    for (const h of this.helpers) { F1[0] = h[2]; part(q, h[0]*4, q, h[1]*4); } for (let i = 0; i < n; i++) this.fk(p, i); for (const h of this.helpers) for (let c = 0; c < 3; c++) wp[h[0]*3+c] = wp[h[1]*3+c]; this.stale = false;
+    const H = this.helpers; for (let k = 0; k < H.length; k++) this.help(p, H[k]); for (let i = 0; i < n; i++) this.fk(p, i);
+    for (let k = 0; k < H.length; k++) { const h = H[k], a = h.i*3; if (h.on) { const b = h.of*3; wp[a] = wp[b]; wp[a+1] = wp[b+1]; wp[a+2] = wp[b+2]; } if (h.push) { const m = h.n, v = m[10]; T3[0] = m[5]*v; T3[1] = m[6]*v; T3[2] = m[7]*v; qrot(this.wq, this.parent[h.i]*4); wp[a] += T3[0]; wp[a+1] += T3[1]; wp[a+2] += T3[2]; } } this.stale = false;
+  }
+  help(p, h) {      // one helper bone from the joint it follows, or one finger from how closed the hand is
+    const q = p.q, n = h.n, i = h.i*4;
+    if (h.curl) { const o = h.side*4, g = p.grip[o], k = Math.max(-1, Math.min(1, p.fist[h.side])), c = k+(1-k)*g, a = (c > 0 ? c*n[8] : -c*n[9])/2, s = sin(a); q[i] = n[2]*s; q[i+1] = n[3]*s; q[i+2] = n[4]*s; q[i+3] = cos(a); return; }
+    const j = h.of*4; let bend = q[j+3];
+    if (h.axis) {
+      let x = q[j], y = q[j+1], z = q[j+2], w = q[j+3]; if (w < 0) { x = -x; y = -y; z = -z; w = -w; } const d = x*n[2]+y*n[3]+z*n[4], l = root(d*d+w*w), a = l > 1e-6 ? d/l : 0, c = l > 1e-6 ? w/l : 1; T4[0] = n[2]*a; T4[1] = n[3]*a; T4[2] = n[4]*a; T4[3] = c;
+      V4[0] = -T4[0]; V4[1] = -T4[1]; V4[2] = -T4[2]; V4[3] = c; OA[0] = x; OA[1] = y; OA[2] = z; OA[3] = w; qmul(U4, 0, OA, 0, V4, 0); bend = U4[3]; F1[0] = n[1]; part(T4, 0, T4, 0); F1[0] = n[0]; part(U4, 0, U4, 0); qmul(q, i, U4, 0, T4, 0);
+    } else { F1[0] = n[0]; part(q, i, q, j); }
+    if (h.push) n[10] = Math.min(HELD, 2*Math.acos(Math.min(1, Math.abs(bend))))/(Math.PI/2);
   }
   write(M, out) {
     this.evaluate(); if (M) this.world.set(M); M = this.world; const p = this.cur, n = this.count, J = this.bind, S = this.shape, wq = this.wq, wp = this.wp;

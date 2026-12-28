@@ -45,7 +45,7 @@ export async function createDraw(W, load, C, dir = './assets/city/') {
   const range = p => { for (const c of cells) { const x = Math.max(c.lo[0]-p[0], 0, p[0]-c.hi[0]), y = Math.max(c.lo[1]-p[1], 0, p[1]-c.hi[1]), z = Math.max(c.lo[2]-p[2], 0, p[2]-c.hi[2]); c.dist = Math.sqrt(x*x+y*y*.64+z*z); } for (let i = built.length-1; i >= 0; i--) if (built[i].dist > FAR) { crates.dropped(built[i].mesh.marks); built[i].mesh.free(); built[i].mesh = null; built.splice(i, 1); } };
   const inView = (vp, a, b) => { for (let p = 0; p < 6; p++) { const i = p >> 1, s = p&1 ? -1 : 1, x = vp[3]+s*vp[i], y = vp[7]+s*vp[4+i], z = vp[11]+s*vp[8+i], w = vp[15]+s*vp[12+i]; if (x*(x > 0 ? b[0] : a[0])+y*(y > 0 ? b[1] : a[1])+z*(z > 0 ? b[2] : a[2])+w < 0) return false; } return true; };
   // ---- lights that differ from the bake
-  const blockP = new Float32Array(64).fill(1), dynP = new Float32Array(48), dynC = new Float32Array(36); let dynN = 0; const much = new Float64Array(1) /* strength, kept in an array so that no number object is made */, add = (p, l) => { if (dynN >= 12) return; const i = dynN*4, o = dynN*3, c = l.color, k = much[0]; dynP[i] = p[0]; dynP[i+1] = p[1]; dynP[i+2] = p[2]; dynP[i+3] = l.r; dynC[o] = c[0]*k; dynC[o+1] = c[1]*k; dynC[o+2] = c[2]*k; dynN++; }, differs = l => { if (l.extra) return; const b = C.blocks[l.block], d = l.power-(b ? b.power : 1); if (d > .05 || d < -.05) { much[0] = d*l.gain; add(l.p, l); } };
+  const blockP = new Float32Array(64).fill(1), dynP = new Float32Array(48), dynC = new Float32Array(36); let dynN = 0; const much = new Float64Array(1) /* strength, kept in an array so that no number object is made */, add = (p, l) => { if (dynN >= 12) return; const i = dynN*4, o = dynN*3, c = l.color, k = much[0]; dynP[i] = p[0]; dynP[i+1] = p[1]; dynP[i+2] = p[2]; dynP[i+3] = l.r; dynC[o] = c[0]*k; dynC[o+1] = c[1]*k; dynC[o+2] = c[2]*k; dynN++; }, differs = l => { if (l.extra) return; const b = C.blocks[l.block], d = l.power-(b ? b.power : 1); if (d > .05 || d < -.05) { much[0] = d*l.gain*W.light.day.glow; add(l.p, l); } };
   const last = [...C.spawn.p], close = () => { for (const c of cells) if (!c.mesh && c.items.length && c.dist < 24) return true; return false; };
   const U = { vp: null, surfA, surfN, lightTex, noiseTex, signTex, slotTex, rowTex, lampTex, blockP, dynP, dynC, dynN: 0, clock: 0, shadowOn: 0 }, order = [], byDist = (a, b) => a.dist-b.dist;
   range(C.spawn.p); work(1e9, NEAR, Infinity); C.sky = Sky ? Sky.createSky(W, C) : null;
@@ -66,7 +66,7 @@ export async function createDraw(W, load, C, dir = './assets/city/') {
     },
     after(cam) { C.sky?.after?.(cam); },
     // casters for the moon shadow: the light mesh is enough
-    drawDepth(vp) { G.use(depthProg, { vp }); gl.bindVertexArray(farMesh.vao); for (const c of cells) if (c.far[1] && inView(vp, c.lo, c.hi)) gl.drawElements(gl.TRIANGLES, c.far[1], gl.UNSIGNED_INT, c.far[0]*4); crates.draw(); } };
+    drawDepth(vp, panes = false) { G.use(depthProg, { vp }); gl.bindVertexArray(farMesh.vao); for (const c of cells) if (c.far[1] && inView(vp, c.lo, c.hi)) gl.drawElements(gl.TRIANGLES, c.far[1], gl.UNSIGNED_INT, c.far[0]*4); if (panes) gl.drawElements(gl.TRIANGLES, farMesh.count[1], gl.UNSIGNED_INT, farMesh.start[1]); crates.draw(); } };
   console.log(`ward: far mesh ${fs.n} vertices, ${(fs.k[0]+fs.k[1])/3|0} triangles, ${built.length} near cells`);
   return D;
 }

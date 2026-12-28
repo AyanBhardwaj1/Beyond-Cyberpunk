@@ -26,7 +26,7 @@ in vec3 wp,n,rp;in float ao;flat in int mat,row;flat in vec4 col;uniform highp s
 float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 float nz(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){vec3 N=normalize(n),V=normalize(eye-wp);if(!gl_FrontFacing)N=-N;
-vec4 sk=texelFetch(rows,ivec2(88,row),0),lm=texelFetch(rows,ivec2(89,row),0),ms=texelFetch(rows,ivec2(91,row),0);vec3 ld=texelFetch(rows,ivec2(90,row),0).xyz;
+vec4 sk=texelFetch(rows,ivec2(88,row),0),lm=texelFetch(rows,ivec2(89,row),0),ms=texelFetch(rows,ivec2(91,row),0);lm.rgb*=dayK.y;vec3 ld=texelFetch(rows,ivec2(90,row),0).xyz;
 vec3 alb=col.rgb;float rough=.82,metal=0.,sss=0.,thin=0.,dist=distance(eye,wp),nearby=1.-smoothstep(7.,18.,dist);
 bool cloth=mat==2||mat==3||mat==4||mat==6||mat==14||mat==15;
 if(cloth){int pat=mat==2||mat==4?int(col.a+.5):0;if(pat>0){vec3 q=rp;float w=fwidth(rp.y)*60.;if(pat==1)alb*=mix(1.-.62*step(.5,fract(q.y*13.)),.69,smoothstep(.4,1.4,w));else if(pat==2){float a=step(.5,fract(q.y*15.)),b=step(.5,fract((abs(q.z)>abs(q.x)*.9?q.x:q.z)*15.));alb*=mix(1.-.34*a-.34*b,.66,smoothstep(.4,1.4,w));}else if(pat==3)alb*=rp.y>1.235?1.9:.8;else if(pat==4)alb+=.10*step(.90,fract(q.x*34.))*(1.-smoothstep(.3,.9,w));}
@@ -38,10 +38,10 @@ else if(mat==16||mat==21)rough=.40;else if(mat==17){rough=.66;alb*=.62+.62*nz(rp
 float up=max(N.y,0.),soak=ms.y*(cloth?1.:.7);alb*=1.-.34*soak*(cloth?.45+.55*up:up);rough=mix(rough,.20,soak*smoothstep(.1,.9,up)*(cloth?.72:.9));
 float k=lm.w,j=length(ld),nv=max(dot(N,V),.02);vec3 R=reflect(-V,N),f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-nv,5.)*(1.-rough*.7),c;
 #define SOFT(m) (SKYGAIN*sk.rgb*((1.-k)*.25+k*(.5+.5*(m).y)*(.5+.5*(m).y)*.9)+lm.rgb*((1.-j)*.25+j*max(dot(m,ld)/max(j,1e-3)*.86+.14,0.)))
-vec3 s=SOFT(N);if(sss>0.)s=mix(s,SOFT(normalize(N+vec3(0.,.35,0.)))*vec3(1.12,.98,.92),.5);c=(alb*(1.-metal*.8)*s+SOFT(R)*F*(1.-.5*rough)*1.3)*ao;
-float ml=max(dot(N,moonDir),0.);if(ml>0.){float seen=moonAt.w>0.?mix(sk.a,moonlit(wp,N),moonNear(wp)):sk.a;c+=brdf(N,V,moonDir,alb,rough,metal)*moonCol*seen*(.4+.6*ao);}
+vec3 s=SOFT(N);if(sss>0.)s=mix(s,SOFT(normalize(N+vec3(0.,.35,0.)))*vec3(1.12,.98,.92),.5);if(dayK.x>0.)s+=dayB*clamp(dot(sk.rgb,vec3(3.3)),0.,1.)*(.62-.38*N.y);c=(alb*(1.-metal*.8)*s+SOFT(R)*F*(1.-.5*rough)*1.3)*ao;
+float ml=max(dot(N,moonDir),0.);if(ml>0.){float seen=dayK.x>0.?sunSeen(wp,N):moonAt.w>0.?mix(sk.a,moonlit(wp,N),moonNear(wp)):sk.a;c+=brdf(N,V,moonDir,alb,rough,metal)*moonCol*seen*(.4+.6*ao);}
 for(int i=0;i<2;i++){vec4 P=texelFetch(rows,ivec2(92+i*2,row),0);if(P.w<=0.)continue;vec3 C=texelFetch(rows,ivec2(93+i*2,row),0).rgb,d=P.xyz-wp;float q=dot(d,d),r=P.w,f=clamp(1.-q*q/(r*r*r*r),0.,1.);if(f<=0.)continue;float e=inversesqrt(q);vec3 l=d*e;f=f*f/(q+.6);
- vec3 b=brdfW(N,V,l,alb,rough,metal,min(.12*e,.4));if(sss>0.)b+=alb/3.1416*vec3(.48,.21,.14)*max(0.,.35-abs(dot(N,l)-.05))*1.1;b+=alb/3.1416*thin*max(-dot(N,l),0.);if(mat==12)b+=vec3(.9)*pow(max(dot(V,l),0.),6.);c+=b*C*f*(.45+.55*ao);}
+ vec3 b=brdfW(N,V,l,alb,rough,metal,min(.12*e,.4));if(sss>0.)b+=alb/3.1416*vec3(.48,.21,.14)*max(0.,.35-abs(dot(N,l)-.05))*1.1;b+=alb/3.1416*thin*max(-dot(N,l),0.);if(mat==12)b+=vec3(.9)*pow(max(dot(V,l),0.),6.);c+=b*C*dayK.y*f*(.45+.55*ao);}
 if(mat==22)c=col.rgb*ms.z*(.5+.5*nv);else if(mat==23)c=col.rgb*(2.2+.9*sin(time*9.+rp.x*31.+ms.x*40.)*sin(time*5.3+rp.z*27.));
 o=vec4(fogged(c,wp),1.);}`;
 const DEPTH = `${SKIN_VS}
@@ -59,7 +59,7 @@ wp=p;gl_Position=vp*vec4(p,1.);}`;
 const GFS = `${LIGHT}
 in vec2 q;in vec3 wp;flat in vec4 k;flat in int kind;out vec4 o;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
-void main(){float r=length(q),v=0.,a=0.;vec3 c=k.rgb;
+void main(){float r=length(q),v=0.,a=0.;vec3 c=k.rgb*(kind==3?1.+dayK.x*4.:mix(.05,1.,dayK.y));
 if(kind==0){if(r>1.)discard;v=pow(1.-r,3.)*.5+exp(-r*r*50.)*1.6;}else if(kind==1){float x=q.x*.5+.5;v=pow(1.-abs(q.y),1.6)*pow(1.-x,1.5);}else if(kind==2){if(r>1.)discard;v=pow(1.-r*r,2.);}
 else if(kind==3){if(r>1.)discard;float f=nz(q*1.7+vec2(k.a*9.,-k.a*3.))*.65+nz(q*4.1+k.a*17.)*.35;v=(1.-smoothstep(.15,1.,r))*smoothstep(.25,.75,f)*sin(clamp(k.a,0.,1.)*3.1416);a=v*.35;}
 else{float y=q.y*.5+.5,f=nz(vec2(q.x*2.2,y*2.4-time*3.4)+k.a*13.)*.7+nz(vec2(q.x*5.,y*5.-time*5.)+k.a*7.)*.3,e=1.-smoothstep(.0,.55-.42*y,abs(q.x)+(f-.5)*.5*y);v=e*(1.-smoothstep(.35,1.,y+(1.-f)*.45));c=mix(c*vec3(1.,.45,.2),c,smoothstep(.3,.95,v))*2.;}

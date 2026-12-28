@@ -1,8 +1,9 @@
 // 18 Loom. Wraps of ochre and dark plum, a spool on each forearm. He fights a crowd as if it were one thing, because after a few seconds it is.
-// Moves: no glide. The line is his way through the city: longer, cheaper, livelier. On the line, crouch turns him upside down and he hangs there, up and down with the stick, unseen from below.
+// Moves: no glide. On the line, crouch ties a loop: he sits in it as a rigger sits in his seat, goes up and down with the stick and makes no sound, and nobody looks up.
 // Fights: a low swaying stance, long arcs with the thread. Whoever he hits is tied to whoever he hit before, and what hits one hits all. The endings draw the knot tight.
-// Own ability: a web of threads across a street. Those in front of him are sewn together, whoever runs into it stays in it.
+// Own ability: the warp. A curtain of straight threads, side by side, from one side of a street to the other. Those in front of him are sewn together, whoever runs into it is held.
 import { clamp, wrap } from '../engine/math.js';
+import { hyp } from './parts/len.js';
 const OCHRE = [1.45, .84, .30], PLUM = [1.05, .36, .82], TAU = Math.PI*2, SHARE = .5, MEMORY = 6.5;
 const kneel = { l: { at: [.20, .22], yaw: 14 }, r: { at: [.20, -.30], pitch: 58, yaw: 16 } };
 // side on, low, a thread held taut between the two hands
@@ -60,33 +61,33 @@ const CLIPS = {
   // the quiet one: the thread goes over the head once, round once, and he lowers them on it
   loo_hush: { keys: [[0, ST], [.5, { hip: [0, -.16, .04], hr: [12, 0, 0], sp: [4, 0, 0], ch: [-4, 0, 0], hd: [-12, 0, 0], L: { to: [.20, .66, .50] }, R: { to: [.20, .66, .50] }, l: { at: [.14, .18] }, r: { at: [.18, -.22], pitch: 24, yaw: 24 } }, 'out'], [1, { hip: [0, -.14, -.02], hr: [2, 0, 0], sp: [2, 0, 0], ch: [4, 0, 0], hd: [-2, 10, 0], L: { to: [-.10, .04, .50] }, R: { to: [-.04, -.04, .44] }, l: { at: [.16, .18] }, r: { at: [.20, -.28], pitch: 12, yaw: 30 } }, 'in'],
     [1.95, { hip: [0, -.20, -.12], hr: [-4, 0, 0], sp: [4, 0, 0], ch: [6, 0, 0], hd: [4, 10, 0], L: { to: [.0, -.10, .56] }, R: { to: [.06, -.16, .50] }, l: { at: [.16, .20] }, r: { at: [.20, -.32], pitch: 10, yaw: 30 } }, 'io'], [2.55, { ...kneel, hip: [0, -.46, -.04], hr: [34, 0, 0], sp: [12, 0, 0], ch: [8, 0, 0], hd: [-8, 0, 0], L: { to: [0, -.56, .70] }, R: { to: [0, -.56, .66] } }, 'io'], [3, ST]] },
-  // upside down on the line: one leg wound into it, the other knee out, arms loose and ready
-  loo_hang: { loop: 0, keys: [[0, { hip: [0, .30, 0], spin: [178, 0, 0], hr: [0, 0, 0], sp: [6, 0, 0], ch: [6, 0, 0], hd: [-34, 0, 0], L: [-8, 34, 10, 70], R: [10, 30, 10, 60], l: [4, 4, 0, 6], r: [50, 40, 0, 110] }], [3, { hip: [0, .30, 0], spin: [178, 0, 0], hr: [0, 0, 0], sp: [6, 0, 0], ch: [6, 0, 0], hd: [-34, 0, 0], L: [-8, 34, 10, 70], R: [10, 30, 10, 60], l: [4, 4, 0, 6], r: [50, 40, 0, 110] }]] },
-  // somebody in the web: arms spread, pulled about by it
+  // in the loop: one hand on the thread, one on the knee, the feet crossed over nothing
+  loo_seat: { loop: 0, keys: [[0, { hip: [0, .02, 0], hr: [-10, 14, 0], sp: [4, 0, 0], ch: [6, -4, 0], hd: [10, -14, 0], L: { to: [.10, .84, .16], w: [0, 0, 0] }, R: { to: [.10, -.36, .40], w: [0, 0, 0] }, l: [84, 10, 0, 74], r: [70, 14, 0, 96] }], [3, { hip: [0, .02, 0], hr: [-10, 14, 0], sp: [4, 0, 0], ch: [6, -4, 0], hd: [10, -14, 0], L: { to: [.10, .84, .16], w: [0, 0, 0] }, R: { to: [.10, -.36, .40], w: [0, 0, 0] }, l: [84, 10, 0, 74], r: [70, 14, 0, 96] }]] },
+  // somebody in the threads: held where he is, pulled about by them
   loo_caught: { loop: 1.3, keys: [[0, { hip: [0, -.06, -.04], hr: [-6, 14, 4], sp: [-4, 6, 0], ch: [-8, 6, 0], hd: [10, 20, 0], L: { to: [.80, .34, .10] }, R: { to: [.76, .10, .24] }, l: { at: [.14, .12] }, r: { at: [.18, -.14], pitch: 20 } }], [.5, { hip: [.03, -.12, .02], hr: [6, -16, -4], sp: [4, -6, 0], ch: [4, -8, 0], hd: [16, -24, 0], L: { to: [.76, .20, .24] }, R: { to: [.80, .30, .06] }, l: { at: [.14, .12] }, r: { at: [.18, -.14], pitch: 20 } }], [1, { hip: [0, -.06, -.04], hr: [-6, 14, 4], sp: [-4, 6, 0], ch: [-8, 6, 0], hd: [10, 20, 0], L: { to: [.80, .34, .10] }, R: { to: [.76, .10, .24] }, l: { at: [.14, .12] }, r: { at: [.18, -.14], pitch: 20 } }]] },
 };
 const by = ['halflight'], MOVES = {      // each blow alone is lighter than the first suit's. Two people on one thread make up for it, three more than that
-  loo_flick:   { by, limb: 'handR', windup: .12, active: .05, recover: .22, free: .10, reach: 2.50, arc: .8,  damage: 7,  push: 1.6, lift: 0,   stun: .50, kind: 'light', effect: 'stagger', thread: 'handR' },
-  loo_lash:    { by, limb: 'handL', windup: .13, active: .05, recover: .22, free: .10, reach: 2.40, arc: 1.4, damage: 7,  push: 1.8, lift: 0,   stun: .55, kind: 'light', effect: 'stagger', thread: 'handL' },
-  loo_coil:    { by, limb: 'handR', windup: .18, active: .07, recover: .26, free: .13, reach: 2.30, arc: 1.8, damage: 9,  push: -2.6, lift: 0,  stun: .80, kind: 'light', effect: 'stagger', thread: 'handR' },
-  loo_heddle:  { by, limb: 'footR', windup: .16, active: .08, recover: .26, free: .13, reach: 1.40, arc: 1.5, damage: 8,  push: 1.2, lift: 1.5, stun: 1.0, kind: 'light', effect: 'trip', low: true },
-  loo_over:    { by, limb: 'handR', windup: .11, active: .05, recover: .24, free: .10, reach: 2.10, arc: 1.2, damage: 8,  push: 2.0, lift: 0,   stun: .60, kind: 'light', effect: 'stagger', back: true, thread: 'handR' },
-  loo_treadle: { by, limb: 'footR', windup: .16, active: .06, recover: .28, free: .13, reach: 1.50, arc: 1.0, damage: 11, push: 6.0, lift: 0,   stun: .70, kind: 'light', effect: 'stagger', back: true },
-  loo_reel:    { by, limb: 'handR', windup: .20, active: .06, recover: .24, free: .11, reach: 3.60, arc: 1.0, damage: 7,  push: -7.5, lift: 0,  stun: .75, kind: 'light', effect: 'stagger', thread: 'handR' },
-  loo_shuttle: { by, limb: 'feet', windup: .33, active: .08, recover: .28, free: .14, reach: 1.40, arc: 1.0, damage: 13, push: 5.5, lift: 1.0, stun: .75, kind: 'light', effect: 'stagger', leap: 1 },
-  loo_knot:    { by, limb: 'hands', windup: .25, active: .10, recover: .36, free: .22, reach: 2.60, arc: 1.6, damage: 15, push: -3,  lift: 2.6, stun: 1.4, kind: 'heavy', effect: 'down', thread: 'both' },
-  loo_flail:   { by, limb: 'hold', windup: .30, active: .10, recover: .34, free: .20, reach: 1.90, arc: 1.8, damage: 17, push: 13,  lift: 3.4, stun: 1.5, kind: 'throw', effect: 'fling', safe: true, thread: 'both' },
-  loo_hoist:   { by, limb: 'hands', windup: .24, active: .08, recover: .30, free: .15, reach: 2.20, arc: 1.2, damage: 12, push: .4,  lift: 8.6, stun: 1.3, kind: 'heavy', effect: 'launch', rise: 6.8 },
-  loo_air:     { by, limb: 'handR', windup: .12, active: .06, recover: .22, free: .10, reach: 2.20, arc: 1.4, damage: 8,  push: -.8, lift: 3.0, stun: .80, kind: 'light', effect: 'launch', air: true, thread: 'handR' },
-  loo_airlash: { by, limb: 'handL', windup: .16, active: .07, recover: .24, free: .11, reach: 2.20, arc: 1.6, damage: 10, push: -.8, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true, thread: 'handL' },
-  loo_plumb:   { by, limb: 'hands', windup: .20, active: .08, recover: .30, free: .18, reach: 1.70, arc: 1.6, damage: 18, push: 1,   lift: -13, stun: 1.5, kind: 'heavy', effect: 'fling', air: true, thread: 'both' },
-  loo_bind:    { by, limb: 'hands', windup: .20, active: .09, recover: .28, free: .14, reach: 2.00, arc: 1.8, damage: 14, push: 0,   lift: 0,   stun: 2.0, kind: 'light', effect: 'stagger', safe: true, thread: 'both' },
+  loo_flick:   { by, place: 'high', limb: 'handR', windup: .11, active: .05, recover: .25, free: .05, reach: 2.50, arc: .8,  damage: 7,  push: 1.6, lift: 0,   stun: .50, kind: 'light', effect: 'stagger', thread: 'handR' },
+  loo_lash:    { by, place: 'high', limb: 'handL', windup: .11, active: .05, recover: .25, free: .05, reach: 2.40, arc: 1.4, damage: 7,  push: 1.8, lift: 0,   stun: .55, kind: 'light', effect: 'stagger', thread: 'handL' },
+  loo_coil:    { by, place: 'high', limb: 'handR', windup: .14, active: .07, recover: .25, free: .07, reach: 2.30, arc: 1.8, damage: 9,  push: -2.6, lift: 0,  stun: .80, kind: 'light', effect: 'stagger', thread: 'handR' },
+  loo_heddle:  { by, place: 'low', limb: 'footR', windup: .15, active: .08, recover: .28, free: .08, reach: 1.40, arc: 1.5, damage: 8,  push: 1.2, lift: 1.5, stun: 1.0, kind: 'light', effect: 'trip', low: true },
+  loo_over:    { by, place: 'mid', limb: 'handR', windup: .11, active: .05, recover: .25, free: .05, reach: 2.10, arc: 1.2, damage: 8,  push: 2.0, lift: 0,   stun: .60, kind: 'light', effect: 'stagger', back: true, thread: 'handR' },
+  loo_treadle: { by, place: 'mid', limb: 'footR', windup: .13, active: .06, recover: .28, free: .06, reach: 1.50, arc: 1.0, damage: 11, push: 6.0, lift: 0,   stun: .70, kind: 'light', effect: 'stagger', back: true },
+  loo_reel:    { by, place: 'mid', limb: 'handR', windup: .17, active: .06, recover: .25, free: .06, reach: 3.60, arc: 1.0, damage: 7,  push: -7.5, lift: 0,  stun: .75, kind: 'light', effect: 'stagger', thread: 'handR' },
+  loo_shuttle: { by, place: 'high', limb: 'feet', windup: .23, active: .08, recover: .30, free: .08, reach: 1.40, arc: 1.0, damage: 13, push: 5.5, lift: 1.0, stun: .75, kind: 'light', effect: 'stagger', leap: 1 },
+  loo_knot:    { by, place: 'mid', limb: 'hands', windup: .21, active: .10, recover: .36, free: .12, reach: 2.60, arc: 1.6, damage: 15, push: -3,  lift: 2.6, stun: 1.4, kind: 'heavy', effect: 'down', thread: 'both' },
+  loo_flail:   { by, limb: 'hold', windup: .23, active: .10, recover: .36, free: .14, reach: 1.90, arc: 1.8, damage: 17, push: 13,  lift: 3.4, stun: 1.5, kind: 'throw', effect: 'fling', safe: true, thread: 'both' },
+  loo_hoist:   { by, place: 'high', limb: 'hands', windup: .20, active: .08, recover: .32, free: .10, reach: 2.20, arc: 1.2, damage: 12, push: .4,  lift: 8.6, stun: 1.3, kind: 'heavy', effect: 'launch', rise: 6.8 },
+  loo_air:     { by, place: 'high', limb: 'handR', windup: .12, active: .06, recover: .23, free: .06, reach: 2.20, arc: 1.4, damage: 8,  push: -.8, lift: 3.0, stun: .80, kind: 'light', effect: 'launch', air: true, thread: 'handR' },
+  loo_airlash: { by, place: 'high', limb: 'handL', windup: .14, active: .07, recover: .25, free: .08, reach: 2.20, arc: 1.6, damage: 10, push: -.8, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true, thread: 'handL' },
+  loo_plumb:   { by, limb: 'hands', windup: .18, active: .08, recover: .32, free: .12, reach: 1.70, arc: 1.6, damage: 18, push: 1,   lift: -13, stun: 1.5, kind: 'heavy', effect: 'fling', air: true, thread: 'both' },
+  loo_bind:    { by, limb: 'hands', windup: .18, active: .09, recover: .32, free: .11, reach: 2.00, arc: 1.8, damage: 14, push: 0,   lift: 0,   stun: 2.0, kind: 'light', effect: 'stagger', safe: true, thread: 'both' },
   loo_hush:    { by, limb: 'hold', windup: .50, active: .60, recover: .36, free: .55, reach: 1.0, arc: 3.2, damage: 999, kind: 'takedown', effect: 'out', hold: .62, safe: true, loud: 0, how: 'behind' },
 };
 
 export default async X => {
-  const { W, H } = X, C = () => W.combat, S = W.city.solid, Y = await X.part('threads'), D = await X.part('draw'), at_ = (await X.part('limbs')).at, one = [0, 0, 0], two = [0, 0, 0], u = [0, 0, 0], got = [], times = new Map(); let last = null, lastT = -9, clock = 0, hang = null, knot = null, webbed = null, ties = 0, note = 0;
-  const thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post' || q.kind === 'canopy', flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]), SCALE = [0, 3, 5, 7, 10, 12];
+  const { W, H } = X, C = () => W.combat, S = W.city.solid, Y = await X.part('threads'), D = await X.part('draw'), at_ = (await X.part('limbs')).at, one = [0, 0, 0], two = [0, 0, 0], u = [0, 0, 0], got = [], times = new Map(); let last = null, lastT = -9, clock = 0, hang = null, knot = null, sewn = null, ties = 0, note = 0;
+  const thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post' || q.kind === 'canopy', flat = (a, b) => hyp(a[0]-b[0], a[2]-b[2]), SCALE = [0, 3, 5, 7, 10, 12];
   const pluck = (p, gain = .3) => X.sound?.('ice', { p, gain, rate: 1.5*2**(SCALE[note++%6]/12), wet: .25 });
   const tie = (a, b, secs = MEMORY, share = SHARE) => { const n = Y.count, t = Y.tie(a, b, { secs, share, color: OCHRE }); if (t && Y.count > n) { ties++; pluck(b.p ?? b); W.emit('thread', { kind: 'tie', p: [...(b.p ?? b)] }); } return t; };
   // whoever he touches is sewn to whoever he touched before
@@ -95,31 +96,32 @@ export default async X => {
 
   const hit = {
     loo_coil(h, t) { sew(t); if (!t.dead) Y.shake(t); },
-    loo_knot(h, t) { if (!Y.of(t)) for (const a of [...near(t, 5.5, 2)]) tie(t, a); const all = Y.linked(t); if (!all.length) return; const p = [t.p[0], t.p[1], t.p[2]]; for (const q of Y.list) if (!q.fade && (all.includes(q.a) || all.includes(q.b) || q.a === t || q.b === t)) Y.reel(q, 9); knot = { t: .30, p, all: [t, ...all] }; for (const a of all) { const x = p[0]-a.p[0], z = p[2]-a.p[2], d = Math.hypot(x, z) || 1; if (d > 1.2 && !a.foe && !a.dead) { a.v[0] = x/d*Math.min(9, d/.3); a.v[2] = z/d*Math.min(9, d/.3); } } X.sound?.('pull', { p, gain: .6, rate: 1.2 }); },
-    loo_flail(h, t, a) { sew(t); for (const b of Y.linked(t)) if (!b.foe && !b.dead && b.figure !== 'choir_brute') { const x = b.p[0]-h.p[0], z = b.p[2]-h.p[2], d = Math.hypot(x, z) || 1; C().throwBody(b, 7, 2.6, (z/d+x/d)*.7, (-x/d+z/d)*.7, true); } },
+    loo_knot(h, t) { if (!Y.of(t)) for (const a of [...near(t, 5.5, 2)]) tie(t, a); const all = Y.linked(t); if (!all.length) return; const p = [t.p[0], t.p[1], t.p[2]]; for (const q of Y.list) if (!q.fade && (all.includes(q.a) || all.includes(q.b) || q.a === t || q.b === t)) Y.reel(q, 9); knot = { t: .30, p, all: [t, ...all] }; for (const a of all) { const x = p[0]-a.p[0], z = p[2]-a.p[2], d = hyp(x, z) || 1; if (d > 1.2 && !a.foe && !a.dead) { a.v[0] = x/d*Math.min(9, d/.3); a.v[2] = z/d*Math.min(9, d/.3); } } X.sound?.('pull', { p, gain: .6, rate: 1.2 }); },
+    loo_flail(h, t, a) { sew(t); for (const b of Y.linked(t)) if (!b.foe && !b.dead && b.figure !== 'choir_brute') { const x = b.p[0]-h.p[0], z = b.p[2]-h.p[2], d = hyp(x, z) || 1; C().throwBody(b, 7, 2.6, (z/d+x/d)*.7, (-x/d+z/d)*.7, true); } },
     loo_hoist(h, t) { sew(t); if (!t.dead) Y.tie(t, [t.p[0], t.p[1]+6.5, t.p[2]], { secs: 1.1, len: .6, share: 0, color: OCHRE, keep: true }); },
     loo_bind(h, t) { sew(t); if (t.dead) return; for (const a of [...near(t, 6.5, 3)]) tie(t, a, 8, .6); if (!t.foe) { const s = t.figure === 'choir_brute' ? 1.2 : 2; C().react(t, 'parried', s, h.p[0]-t.p[0], h.p[2]-t.p[2]).clip = 'loo_caught'; t.stun = s; } },
   };
 
-  // ---- upside down on the line
-  const HANG = () => ({ name: 'loo_hang', clip: 'loo_hang', phase: 0, t: 0, free: true, gravity: 0, react: false });
+  // ---- sitting in the loop
+  const HANG = () => ({ name: 'loo_seat', clip: 'loo_seat', phase: 0, t: 0, free: true, gravity: 0, react: false });
   const letGo = up => { if (!hang) return; const own = H.act === hang.act; hang = null; wear.seen = .9; if (own) { H.act = null; H.state = 'air'; if (up) X.M?.jump?.(.9); } };
   const hold = (x, top, z, y) => { hang = { x, z, top, len: Math.max(1.7, top-y), act: HANG(), t: 0 }; H.tether = null; H.act = hang.act; H.state = 'perch'; H.grounded = false; C().pose.start(H, hang.act, .28); wear.seen = .5; X.sound?.('scrape', { p: H.p, gain: .2, rate: 1.6 }); W.emit('thread', { kind: 'hang', p: [...H.p] }); };
+  let rope = null;
   const hanging = dt => {
-    const I = W.input; if (!hang) { const k = H.tether; if (k?.o && I.hit('crouch') && !H.act && (H.above ?? 0) > 1.6) hold(k.o[0], k.o[1], k.o[2], H.p[1]+1); return; }
+    const I = W.input; if (!hang) { const k = H.tether ?? rope, now = H.tether; rope = now && !now.mode ? now : null; if (k?.o && !k.mode && (!now || now === k) && I.hit('crouch') && !H.act && !H.grounded && (H.above ?? 0) > 1.6) { rope = null; hold(k.o[0], k.o[1], k.o[2], H.p[1]+1); } return; }      // crouch has already let go of the line when it comes to here: the line of the step before counts
     if (H.act !== hang.act) { if (H.act?.name === 'hush_hoist') { hang.wait = true; return; } if (H.act || !hang.wait || H.hp <= 0) return letGo(false); hang.wait = false; H.act = hang.act = HANG(); H.state = 'perch'; C().pose.start(H, hang.act, .3); }      // after a quiet lift from here he goes on hanging
     if (H.state !== 'perch' || H.tether || H.hp <= 0) return letGo(false); hang.t += dt; if (I.hit('jump')) return letGo(true); if (I.hit('crouch') && hang.t > .25) return letGo(false);
     const g = S.ground(hang.x, H.p[1]+.4, hang.z, 40), low = g ? hang.top-g.p[1]-.5 : hang.len+2, z = I.move[1]; hang.len = clamp(hang.len-z*(z > 0 ? 3.4 : 5.5)*dt, 1.7, Math.max(1.8, Math.min(30, low))); if (Math.abs(I.move[0]) > .3) H.yaw = wrap(H.yaw-I.move[0]*2.4*dt);
     const sway = Math.sin(hang.t*1.7)*.10*Math.exp(-hang.t*.25), k = Math.min(1, dt*9)/dt, m = 14; H.v[0] = clamp((hang.x+sway-H.p[0])*k, -m, m); H.v[1] = clamp((hang.top-hang.len-H.p[1])*k, -m, m); H.v[2] = clamp((hang.z-H.p[2])*k, -m, m); hang.act.t += dt; hang.act.posed = false; };
 
-  // ---- the web
-  const caught = (a, l) => { const n = times.get(a) ?? 0; if (n >= 2 || a.dead || a.act?.name === 'held') return; if (a.act?.react && a.act.name !== 'falter') return; times.set(a, n+1); const s = (a.figure === 'choir_brute' ? 1.6 : 2.8)*(n ? .6 : 1), x = l.b[0]-l.a[0], z = l.b[2]-l.a[2], d = Math.hypot(x, z) || 1;
-    if (!C().strike(H, a, { move: 'loo_web', kind: 'burst', effect: 'stagger', damage: 6, push: 0, stun: s, quiet: true }, z/d, -x/d)) return; C().flow++; pluck(a.p, .5); if (a.dead || a.foe) return; a.v[0] = a.v[2] = 0; C().react(a, 'parried', s, z/d, -x/d).clip = 'loo_caught'; a.stun = s; Y.tie(a, [a.p[0], a.p[1]+1.1, a.p[2]], { secs: s, len: .25, share: 0, color: PLUM }); if (webbed && webbed !== a && !webbed.dead && flat(webbed.p, a.p) < 12) tie(webbed, a, 9); webbed = a; };
-  const web = () => {
-    if (H.act && !H.act.free) return false; const d = W.cam.dir, l = Math.hypot(d[0], d[2]) || 1, fx = d[0]/l, fz = d[2]/l; one[0] = H.p[0]; one[1] = H.p[1]+1.2; one[2] = H.p[2]; u[0] = fx; u[1] = 0; u[2] = fz; const h = S.ray(one, u, 9, thin), far = h ? h.t-1 : 8; if (far < 2.5) return false; const cx = H.p[0]+fx*far, cz = H.p[2]+fz*far, g = S.ground(cx, H.p[1]+1.5, cz, 6); if (!g) return false; const y = g.p[1], side = s => { one[0] = cx; one[1] = y+1.4; one[2] = cz; u[0] = fz*s; u[2] = -fx*s; const q = S.ray(one, u, 14, thin); return q ? q.t : 7; }, a = side(1), b = side(-1);
-    const L = i => [cx+fz*a, y+i, cz-fx*a], R = i => [cx-fz*b, y+i, cz+fx*b]; for (const [p, q] of [[.35, .35], [.35, 1.5], [1.5, .35], [1.1, 1.1], [1.5, 2.6], [2.6, 1.5], [2.3, 2.3], [3.4, 3.0]]) Y.line(L(p), R(q), { secs: 14, color: p === q ? OCHRE : PLUM, touch: caught, wide: .42 }); for (const k of [-.6, -.2, .25, .65]) { const s = k < 0 ? -k*b : k*a, e = k < 0 ? -1 : 1; Y.line([cx+fz*e*s, y+.1, cz-fx*e*s], [cx+fz*e*s*.92, y+3.1, cz-fx*e*s*.92], { secs: 14, color: OCHRE, touch: null }); }
-    times.clear(); webbed = null; let before = null; for (const e of near(H, 13, 5)) { const x = e.p[0]-H.p[0], z = e.p[2]-H.p[2], q = Math.hypot(x, z) || 1; if ((x*fx+z*fz)/q < .5) continue; if (before) tie(before, e, 9); before = e; }      // those in front of him are sewn to each other on the way
-    for (let i = 0; i < 5; i++) X.sound?.('ice', { p: [cx, y+1, cz], gain: .32, rate: .75*2**(SCALE[i]/12), wet: .5, at: i*.06 }); X.sound?.('fold', { p: H.p, gain: .5, rate: 1.2 }); W.light.flash({ p: [cx, y+1.4, cz], color: OCHRE, r: 12, power: 26, life: .5 }); W.emit('thread', { kind: 'web', p: [cx, y+1, cz] }); return true; };
+  // ---- the warp
+  const caught = (a, l) => { const n = times.get(a) ?? 0; if (n >= 2 || a.dead || a.act?.name === 'held') return; if (a.act?.react && a.act.name !== 'falter') return; times.set(a, n+1); const s = (a.figure === 'choir_brute' ? 1.6 : 2.8)*(n ? .6 : 1), x = l.b[0]-l.a[0], z = l.b[2]-l.a[2], d = hyp(x, z) || 1;
+    if (!C().strike(H, a, { move: 'loo_warp', kind: 'burst', effect: 'stagger', damage: 6, push: 0, stun: s, quiet: true }, z/d, -x/d)) return; C().count(H); pluck(a.p, .5); if (a.dead || a.foe) return; a.v[0] = a.v[2] = 0; C().react(a, 'parried', s, z/d, -x/d).clip = 'loo_caught'; a.stun = s; Y.tie(a, [a.p[0], a.p[1]+1.1, a.p[2]], { secs: s, len: .25, share: 0, color: PLUM }); if (sewn && sewn !== a && !sewn.dead && flat(sewn.p, a.p) < 12) tie(sewn, a, 9); sewn = a; };
+  const warp = () => {
+    if (H.act && !H.act.free) return false; const d = W.cam.dir, l = hyp(d[0], d[2]) || 1, fx = d[0]/l, fz = d[2]/l; one[0] = H.p[0]; one[1] = H.p[1]+1.2; one[2] = H.p[2]; u[0] = fx; u[1] = 0; u[2] = fz; const h = S.ray(one, u, 9, thin), far = h ? h.t-1 : 8; if (far < 2.5) return false; const cx = H.p[0]+fx*far, cz = H.p[2]+fz*far, g = S.ground(cx, H.p[1]+1.5, cz, 6); if (!g) return false; const y = g.p[1], side = s => { one[0] = cx; one[1] = y+1.4; one[2] = cz; u[0] = fz*s; u[2] = -fx*s; const q = S.ray(one, u, 14, thin); return q ? q.t : 7; }, a = side(1), b = side(-1);
+    const wide = a+b, n = Math.max(6, Math.min(18, Math.round(wide/1.1))); for (const h of [.45, 1.25, 3.2]) Y.line([cx+fz*a, y+h, cz-fx*a], [cx-fz*b, y+h, cz+fx*b], { secs: 14, color: PLUM, touch: h < 3 ? caught : null, wide: .42 }); for (let i = 1; i < n; i++) { const e = a-wide*i/n, x = cx+fz*e, z = cz-fx*e; Y.line([x, y+3.2, z], [x, y+.03, z], { secs: 14, color: OCHRE, sag: 0 }); }      // two threads to run into, one beam, and the warp hanging from it, all of it parallel
+    times.clear(); sewn = null; let before = null; for (const e of near(H, 13, 5)) { const x = e.p[0]-H.p[0], z = e.p[2]-H.p[2], q = hyp(x, z) || 1; if ((x*fx+z*fz)/q < .5) continue; if (before) tie(before, e, 9); before = e; }      // those in front of him are sewn to each other on the way
+    for (let i = 0; i < 5; i++) X.sound?.('ice', { p: [cx, y+1, cz], gain: .32, rate: .75*2**(SCALE[i]/12), wet: .5, at: i*.06 }); X.sound?.('fold', { p: H.p, gain: .5, rate: 1.2 }); W.light.flash({ p: [cx, y+1.4, cz], color: OCHRE, r: 12, power: 26, life: .5 }); W.emit('thread', { kind: 'warp', p: [cx, y+1, cz] }); return true; };
 
   const gait = {
     idle(r, t, c, also) { const s = Math.sin(t*.9), k = .4+.6*c.guard; also('hips', .05, -.24*k, .025*s); also('chest', .02, .10*k, -.03*s); also('head', -.03, .16*k, 0); r.arm('L', -.78+.05*s, .16, .1, .74); r.arm('R', -.34-.05*s, .34, .3, 1.18); r.rot('handL', 0, 0, .3); r.rot('handR', 0, 0, -.3); r.fins(0); },
@@ -131,24 +133,26 @@ export default async X => {
 
   const seg = (p, q, w, c, k, xr = 0) => D.seg(p[0], p[1], p[2], q[0], q[1], q[2], w, c[0]*k, c[1]*k, c[2]*k, xr), cast = (hand, k, out) => { at_(hand, one); if (out) for (let i = 0; i < 3; i++) u[i] = one[i]+(two[i]-one[i])*k; seg(one, out ? u : two, 1.4+1.6*k, OCHRE, 1+2*k); };
 
+  // the great finisher of the fight, in his own way: the heap is one knot now
+  W.on('burst', e => { if (!(H.suit?.id === 'loom') || e.kind !== 'undertow') return; let b = null; const all = W.actors; for (let i = 0; i < all.length; i++) { const a = all[i]; if (a.team === 'choir' && !a.dead && !a.hidden && hyp(a.p[0]-H.p[0], a.p[2]-H.p[2]) < 5 && Math.abs(a.p[1]-H.p[1]) < 2.4) { if (b) tie(b, a); b = a; } } last = b; lastT = clock; });
   const suit = {
     wear, moves: MOVES, clips: CLIPS,
-    tune: { tether: { range: v => v*1.3, cost: 1, reel: v => v*1.35, winch: v => v*.5, thrust: v => v*1.35, burn: v => v*.4, loss: v => v*.6, minUp: v => v*.7 }, ground: { sprint: v => v*1.03 }, launch: { vMax: v => v*.72, vMin: v => v*.85 } },
+    tune: { tether: { range: v => v*1.15, cost: v => v*.6, minUp: v => v*.7 }, ground: { sprint: v => v*1.03 }, launch: { vMax: v => v*.72, vMin: v => v*.85 } },
     set: { palm: 'loo_flick', palm_off: 'loo_lash', turn: 'loo_coil', reap: 'loo_heddle', elbow_back: 'loo_over', heel_back: 'loo_treadle', step_palm: 'loo_reel', leap_knee: 'loo_shuttle', both_palms: 'loo_knot', over: 'loo_flail', wall_throw: 'loo_knot', ledge_throw: 'loo_flail', lift_palm: 'loo_hoist', air_palm: 'loo_air', air_turn: 'loo_airlash', air_drive: 'loo_plumb', counter: 'loo_bind', hush_back: 'loo_hush' },
     hit(h, t, a, m) { const f = hit[m.name]; if (f) f(h, t, a, m); else sew(t); },
-    ability: { name: 'WEB', cost: 28, wait: 13, use: web },
+    ability: { name: 'WARP', cost: 28, wait: 13, use: warp },
     stand: { cloth: [.105, .040, .070], edge: [.52, .30, .085], light: OCHRE },
-    on() { last = null; }, off() { letGo(false); last = knot = webbed = null; times.clear(); },
-    get ties() { return ties; }, get hanging() { return !!hang; }, hold, web, tie, sew, parts: { threads: Y },
+    on() { last = null; }, off() { letGo(false); rope = last = knot = sewn = null; times.clear(); },
+    get ties() { return ties; }, get hanging() { return !!hang; }, hold, warp, tie, sew, parts: { threads: Y },
     update(dt) {
       clock += dt; hanging(dt); { const a = H.act; if (a?.name === 'loo_plumb' && a.struck && !a.fell) { a.fell = true; H.v[1] = -7; } } if (last && (last.gone || last.dead)) last = null;
-      if (knot && (knot.t -= dt) <= 0) { const k = knot; knot = null; const c = [0, 0]; let n = 0; for (const a of k.all) if (!a.gone) { c[0] += a.p[0]; c[1] += a.p[2]; n++; } if (n > 1) { c[0] /= n; c[1] /= n; for (const a of k.all) { if (a.dead || a.gone || a.foe || Math.hypot(a.p[0]-c[0], a.p[2]-c[1]) > 3.4) continue; const x = a.p[0]-c[0], z = a.p[2]-c[1], d = Math.hypot(x, z) || 1; if (C().strike(H, a, { move: 'thread', kind: 'heavy', effect: 'down', damage: 11, push: 2.4, lift: 2.6, stun: 1.4, quiet: true }, x/d, z/d)) C().flow++; }
+      if (knot && (knot.t -= dt) <= 0) { const k = knot; knot = null; const c = [0, 0]; let n = 0; for (const a of k.all) if (!a.gone) { c[0] += a.p[0]; c[1] += a.p[2]; n++; } if (n > 1) { c[0] /= n; c[1] /= n; for (const a of k.all) { if (a.dead || a.gone || a.foe || hyp(a.p[0]-c[0], a.p[2]-c[1]) > 3.4) continue; const x = a.p[0]-c[0], z = a.p[2]-c[1], d = hyp(x, z) || 1; if (C().strike(H, a, { move: 'thread', kind: 'heavy', effect: 'down', damage: 11, push: 2.4, lift: 2.6, stun: 1.4, quiet: true }, x/d, z/d)) C().count(H); }
         const p = [c[0], k.p[1]+1, c[1]]; W.fx?.wave?.(p, 2.6, 12, OCHRE); W.light.flash({ p, color: OCHRE, r: 9, power: 34, life: .3 }); W.freeze = Math.max(W.freeze ?? 0, .06); H.shake?.(.24, [0, -1, 0]); X.sound?.('heavy1', { p, gain: .7 }); for (const a of k.all) Y.loose(a); } } },
     glow() {
       const b = H.body; if (!D || !b || H.hidden || W.state === 'title') return; const lit = H.seams ?? 1, a = H.act, m = a?.move;
-      if (hang) { at_('footL', one); two[0] = hang.x; two[1] = hang.top; two[2] = hang.z; seg(one, two, 1.7, OCHRE, 1.1, .1); return; }
+      if (hang) { at_('handL', one); two[0] = hang.x; two[1] = hang.top; two[2] = hang.z; seg(one, two, 1.7, OCHRE, 1.1, .1); at_('hips', u); const c = Math.cos(H.yaw)*.19, q = Math.sin(H.yaw)*.19; for (let i = -1; i < 2; i += 2) { two[0] = u[0]+c*i; two[1] = u[1]-.10; two[2] = u[2]-q*i; seg(one, two, 1.5, OCHRE, .9, .1); } return; }
       if (m?.thread && a.left < .07 && a.left > -.20) { const k = a.left > 0 ? 1-a.left/.07 : 1+a.left/.20, t = a.target; if (t) { two[0] = t.p[0]; two[1] = t.p[1]+(t.h ?? 1.72)*.62; two[2] = t.p[2]; } else { two[0] = H.p[0]+a.dx*m.reach; two[1] = H.p[1]+1.1; two[2] = H.p[2]+a.dz*m.reach; } if (m.thread === 'both') { cast('handL', k, a.left > 0); cast('handR', k, a.left > 0); } else cast(m.thread, k, a.left > 0); return; }
-      if (!a && H.grounded && (H.speed ?? 0) < 5) { at_('handL', one); at_('handR', two); const d = Math.hypot(one[0]-two[0], one[1]-two[1], one[2]-two[2]); if (d < 1.1) seg(one, two, 1.1, OCHRE, .55*lit); } },
+      if (!a && H.grounded && (H.speed ?? 0) < 5) { at_('handL', one); at_('handR', two); const d = hyp(one[0]-two[0], one[1]-two[1], one[2]-two[2]); if (d < 1.1) seg(one, two, 1.1, OCHRE, .55*lit); } },
   };
   for (const n in MOVES) { MOVES[n].hit = suit.hit; if (suit.at) MOVES[n].at = suit.at; }      // the framework asks the move, not the suit
   return suit;

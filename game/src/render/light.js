@@ -5,17 +5,19 @@ import { createProbes, SAMPLE } from './probes.js';
 import { MOON } from './moon.js';
 import { FOG } from './air.js';
 import { COVER, createCover } from './cover.js';
+import { SUN } from './sun.js';
+export { createSun } from './sun.js';
 export const MAXL = 16;
 export const LIGHT = `
 uniform vec3 eye,moonDir,moonCol,skyCol,groundCol,skyLean,lampSoft,lampLean,fogCol;uniform float fogDen,wet,time,moonSeen;uniform vec4 lampP[${MAXL}];uniform vec3 lampC[${MAXL}];uniform int lampN;uniform vec4 folk[8];uniform int folkN;
-uniform float skyGain,poolKnee;uniform vec3 rimCol;
+uniform vec3 skyGain,rimCol;uniform float poolKnee;
 // how much brighter the baked skylight is shown than it was baked, on walls and people alike. W.light.skyGain
 #define SKYGAIN skyGain
 // soft lamp light keeps its strength where it is strong and falls away faster where it is weak, so lamps make pools and not an even wash. W.light.pools sets the knee, 0 is off
 vec3 pools(vec3 e){float y=dot(e,vec3(.25,.6,.15));return e*(y*(1.+poolKnee)/(y+poolKnee+1e-5));}
 // a hard, cold edge from above, as if from searchlights and light strips over the roofs, for trims, rails and tanks. open: 0 to 1, how much sky this point sees
 vec3 coldRim(vec3 n,vec3 v,float open){float e=1.-max(dot(n,v),0.);return rimCol*open*smoothstep(-.2,.7,n.y)*e*e*e;}
-${MOON}${COVER}
+${MOON}${SUN}${COVER}
 ${FOG}
 float D_(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(3.1416*d*d+1e-5);}
 float V_(float nl,float nv,float a){float k=a*.5+.06;return .25/((nl*(1.-k)+k)*(nv*(1.-k)+k));}
@@ -23,7 +25,7 @@ float V_(float nl,float nv,float a){float k=a*.5+.06;return .25/((nl*(1.-k)+k)*(
 vec3 brdfW(vec3 n,vec3 v,vec3 l,vec3 alb,float rough,float metal,float wide){float nl=max(dot(n,l),0.);if(nl<=0.)return vec3(0.);vec3 h=normalize(v+l);float nv=max(dot(n,v),.02),nh=max(dot(n,h),0.),vh=max(dot(v,h),0.),b=max(rough*rough,.02),a=min(b+wide,1.);vec3 f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-vh,5.);return (alb*(1.-metal)*(1.-F)/3.1416+F*D_(nh,a)*(b/a)*V_(nl,nv,a))*nl;}
 vec3 brdf(vec3 n,vec3 v,vec3 l,vec3 alb,float rough,float metal){return brdfW(n,v,l,alb,rough,metal,0.);}
 // soft light on a surface that faces n: a colour and the way it leans (length 0: from everywhere, 1: from one side). The same curves as the props in draw.js
-vec3 ambient(vec3 n){float k=length(skyLean),j=length(lampLean),w=.5+.5*dot(n,skyLean)/max(k,1e-4);return SKYGAIN*mix(groundCol,skyCol,n.y*.5+.5)*((1.-k)*.25+k*w*w*.9)+pools(lampSoft*((1.-j)*.25+j*max(dot(n,lampLean)/max(j,1e-4)*.86+.14,0.)));}
+vec3 ambient(vec3 n){float k=length(skyLean),j=length(lampLean),w=.5+.5*dot(n,skyLean)/max(k,1e-4);return SKYGAIN*mix(groundCol,skyCol,n.y*.5+.5)*((1.-k)*.25+k*w*w*.9)+pools(lampSoft*((1.-j)*.25+j*max(dot(n,lampLean)/max(j,1e-4)*.86+.14,0.)))+dayB*clamp(dot(skyCol,vec3(3.3)),0.,1.)*(.62-.38*n.y);}
 // what a surface mirrors of its surroundings, already blurred by how rough it is
 vec3 glossy(vec3 n,vec3 v,vec3 alb,float rough,float metal){float nv=max(dot(n,v),0.);vec4 r=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;return ambient(reflect(-v,n))*(mix(vec3(.04),alb,metal)*(r.z-1.04*a)+r.w+1.04*a);}
 vec3 lamps(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal){vec3 c=vec3(0.);for(int i=0;i<lampN;i++){vec3 d=lampP[i].xyz-p;float r=lampP[i].w,q=dot(d,d),w=clamp(1.-q*q/(r*r*r*r),0.,1.);if(w<=0.)continue;float s=inversesqrt(q);c+=brdfW(n,v,d*s,alb,rough,metal,min(.12*s,.4))*lampC[i]*w*w/(q+.6);}return c;}
@@ -33,7 +35,7 @@ vec2 bodyShade(vec3 p,vec3 n,vec3 l){vec2 s=vec2(1.);for(int i=0;i<folkN;i++){fl
 s.y*=1.-.72*f*(.5+.5*dot(n,w)*inversesqrt(d+1e-4))*.10/(d+.10);
 float a=dot(o,l),t=max((l.y*o.y-a)/max(1.-l.y*l.y,.03),0.);y=clamp(o.y+l.y*t,.2,h-.25);t=max(y*l.y-a,0.);float r=length(o+l*t-vec3(0.,y,0.));s.x*=1.-.78*f*(1.-smoothstep(-.35,1.,(r-.24)/(.10+.42*t)))*smoothstep(0.,.12,t);}return s;}
 // moonlight at a point: the live shadow map near the hero, what this person was found to see farther out
-float moonHere(vec3 p,vec3 n){return moonAt.w>0.?mix(moonSeen,moonlit(p,n)*cover(p).y,moonNear(p)):moonSeen;}
+float moonHere(vec3 p,vec3 n){if(dayK.x>0.)return sunSeen(p,n);return moonAt.w>0.?mix(moonSeen,moonlit(p,n)*cover(p).y,moonNear(p)):moonSeen;}
 vec3 shade(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal,float ao){return (alb*(1.-metal)*ambient(n)+glossy(n,v,alb,rough,metal))*ao+brdf(n,v,moonDir,alb,rough,metal)*moonCol*moonHere(p,n)+lamps(p,n,v,alb,rough,metal);}
 `;
 // The cold edge on people: two lamps above and behind them as the camera sees it. In the open it is always there a little, like light from the towers; in the dark it is full, so a fight in a drained block can be read.
@@ -45,7 +47,7 @@ export function createLight(W) {
   // The same holds for reading decimals from objects of many different makes, such as the lamps and flashes that every module adds, so those are copied into tables.
   // F: the place being lit. K: a result of cover.js. B: x, y, z, time, moon, moon wanted, of each remembered person. T: x, y, z, reach, gain, colour of each lamp. Z: x, y, z, reach, colour times strength of the newest flashes
   const over = createCover(W.G), f32 = n => new Float32Array(n), F = new Float64Array(3), K = new Float64Array(1), P = f32(MAXL*4), C = f32(MAXL*3), S = f32(SAMPLE), near = new Int32Array(NEAR), raw = new Float64Array(NEAR), Z = new Float64Array(4*7), eff = f32(NEAR), order = new Int32Array(NEAR), near8 = f32(8);
-  const U = { eye: null, skyGain: 1, poolKnee: 0, rimCol: null, fogDen: 0, wet: 1, time: 0, moonDir: null, moonCol: f32(3), skyCol: f32(3), groundCol: f32(3), skyLean: f32(3), lampSoft: f32(3), lampLean: f32(3), fogCol: null, moonSeen: 1, moonMap: W.post.black, moonVP: new Float32Array(16), moonAt: f32(4), coverMap: over.tex, lampP: P, lampC: C, lampN: 0, folk: f32(32), folkN: 0 };
+  const U = { eye: null, skyGain: f32(3), dayK: f32(4), dayZen: f32(3), dayHor: f32(3), dayB: f32(3), sunMap: W.post.black, sunVP: new Float32Array(16), poolKnee: 0, rimCol: f32(3), fogDen: 0, wet: 1, time: 0, moonDir: null, moonCol: f32(3), skyCol: f32(3), groundCol: f32(3), skyLean: f32(3), lampSoft: f32(3), lampLean: f32(3), fogCol: null, moonSeen: 1, moonMap: W.post.black, moonVP: new Float32Array(16), moonAt: f32(4), coverMap: over.tex, lampP: P, lampC: C, lampN: 0, folk: f32(32), folkN: 0 };
   let views = null, probes = null, T = null, known = 0, wired = 0, checked = 0, n = 0, zf = -1, zn = 0;
   const setup = () => { probes = createProbes(W.city); known = W.city.solid.boxes.length; const c = wired = W.city.lamps.length; T = new Float64Array(c*8); for (const l of W.city.lamps) T.set([l.p[0], l.p[1], l.p[2], l.r, l.gain, l.color[0], l.color[1], l.color[2]], l.id*8); views = Array.from({ length: VIEW }, () => ({ B: new Float64Array([1e9, 0, 0, 0, 1, 1]), frame: -1e9, ask: 0, S: f32(SAMPLE), see: f32(c), to: f32(c), when: new Int32Array(c) })); };
   // the strongest lamps around the focus, best first
@@ -61,7 +63,8 @@ export function createLight(W) {
   const flares = () => { const all = L.flashes; zf = W.frame; zn = Math.min(4, all.length); for (let i = 0; i < zn; i++) { const f = all[all.length-1-i], p = f.p, c = f.color, k = (1-f.age/f.life)*f.power, o = i*7; Z[o] = p[0]; Z[o+1] = p[1]; Z[o+2] = p[2]; Z[o+3] = f.r; Z[o+4] = c[0]*k; Z[o+5] = c[1]*k; Z[o+6] = c[2]*k; } };
   // moonDir is the direction the bake uses (MOON in tools/city_scene.py): keep the two the same, or baked and live shadows disagree
   // moonGain: how much brighter moonlight is shown than it was baked. It reaches walls, water and people through uniforms(); clouds and effects read moonCol itself
-  const L = { skyGain: 1.1, pools: .05, rimCol: [.46, .80, 1], moonGain: 2.2, flashes: [], moonDir: [-.4607, .6801, .5704], moonCol: [.20, .30, .42], skyCol: [.030, .055, .085], groundCol: [.022, .020, .026], fogCol: [.020, .040, .058], fogDen: .0042, wet: 1,
+  const L = { skyTint: [1, 1, 1], day: { k: 0, glow: 1, win: 1, stars: 1, zen: [0, 0, 0], hor: [0, 0, 0], bounce: [0, 0, 0], size: 1 }, sun: null,      // daylight, only in free roam: see sun.js
+    skyGain: 1.1, pools: .05, rimCol: [.46, .80, 1], moonGain: 2.2, flashes: [], moonDir: [-.4607, .6801, .5704], moonCol: [.20, .30, .42], skyCol: [.030, .055, .085], groundCol: [.022, .020, .026], fogCol: [.020, .040, .058], fogDen: .0042, wet: 1,
     // short-lived lights (sparks, dashes, muzzle light): W.light.flash({p, color, r, power, life})
     flash: f => { L.flashes.push({ life: .2, age: 0, r: 8, power: 1, color: [1, .6, .25], ...f }); },
     update: dt => { let k = 0; for (let i = 0; i < L.flashes.length; i++) { const f = L.flashes[i]; f.age += dt; if (f.age < f.life) L.flashes[k++] = f; } L.flashes.length = k; crowd(); },
@@ -75,7 +78,7 @@ export function createLight(W) {
     // Fixed arrays, nothing is allocated here: this runs once per actor per frame
     uniforms(focus, world = focus === W.hero?.p || focus === W.cam.p) {
       if (!views || W.city.lamps.length !== wired) setup(); else if (W.frame-checked > 300) { checked = W.frame; if (W.city.solid.boxes.length !== known) { known = W.city.solid.boxes.length; probes = createProbes(W.city); } }      // towers and decks may arrive after the ward
-      F[0] = focus[0]; F[1] = focus[1]; F[2] = focus[2]; n = 0; W.city.eachLamp(focus, 34, consider); let v = null; const now = W.frame, R = probes.R;
+      const day = L.day, glow = day.glow, dark = 1-day.k; F[0] = focus[0]; F[1] = focus[1]; F[2] = focus[2]; n = 0; W.city.eachLamp(focus, 34, consider); let v = null; const now = W.frame, R = probes.R;
       if (!world) {
         v = viewAt(); const B = v.B, fresh = v.frame < now-30, x = B[0]-F[0], y = B[1]-F[1], z = B[2]-F[2], far = fresh || x*x+y*y+z*z > 2, first = v.frame !== now, e = fresh ? 1 : 1-Math.exp(-Math.min(.1, Math.max(0, W.time-B[3]))*9); B[0] = F[0]; B[1] = F[1]; B[2] = F[2];
         // test the sight lines that were tested longest ago, and at once any lamp that is new here
@@ -90,7 +93,7 @@ export function createLight(W) {
       let c = 0; for (let i = 0; i < n; i++) { const s = v ? raw[i]*v.see[near[i]] : raw[i]; if (s < 1e-5) continue; let j = c++; while (j > 0 && eff[j-1] < s) { eff[j] = eff[j-1]; order[j] = order[j-1]; j--; } eff[j] = s; order[j] = i; }
       if (zf !== W.frame || zn !== Math.min(4, L.flashes.length)) flares(); const fl = zn, room = MAXL-fl-(v ? 2 : 0), cut = c > room ? eff[room] : 0; let m = 0, on = 0;
       for (let j = 0; j < c && j < room; j++) {
-        const id = near[order[j]], o = id*8, x = T[o]-F[0], y = T[o+1]-F[1], z = T[o+2]-F[2], q = x*x+y*y+z*z, r = T[o+3], k = raw[order[j]]*(q+4)*(v ? v.see[id] : 1)*Math.min(1, (eff[j]-cut)/(eff[j]*.3)); if (k <= 0) continue;
+        const id = near[order[j]], o = id*8, x = T[o]-F[0], y = T[o+1]-F[1], z = T[o+2]-F[2], q = x*x+y*y+z*z, r = T[o+3], k = raw[order[j]]*(q+4)*(v ? v.see[id] : 1)*Math.min(1, (eff[j]-cut)/(eff[j]*.3))*glow; if (k <= 0) continue;
         if (v) { const w = Math.max(0, 1-q*q/(r*r*r*r)); on += (T[o+5]*.2+T[o+6]*.7+T[o+7]*.1)*k*w*w/(q+.6)/3.14; } P[m*4] = T[o]; P[m*4+1] = T[o+1]; P[m*4+2] = T[o+2]; P[m*4+3] = r; C[m*3] = T[o+5]*k; C[m*3+1] = T[o+6]*k; C[m*3+2] = T[o+7]*k; m++; }
       for (let i = 0; i < fl; i++, m++) { const o = i*7; P[m*4] = Z[o]; P[m*4+1] = Z[o+1]; P[m*4+2] = Z[o+2]; P[m*4+3] = Z[o+3]; C[m*3] = Z[o+4]; C[m*3+1] = Z[o+5]; C[m*3+2] = Z[o+6]; }
       const q = v && probes.ready ? v.S : null, a = L.skyCol, g = L.groundCol, b = L.moonCol; let more = 1;
@@ -98,10 +101,11 @@ export function createLight(W) {
         if (over.on) { over.skyAt(F, K); more = K[0]; }
         // how lit is this person, how far from the camera, and so how strong an edge?
         const c = W.cam.p, x = F[0]-c[0], y = F[1]-c[1], z = F[2]-c[2], d = Math.sqrt(x*x+z*z+y*y), sum = .25*(on+(q ? L.skyGain*more*(q[0]*.2+q[1]*.7+q[2]*.1)+q[6]*.2+q[7]*.7+q[8]*.1 : 4*(a[0]*.2+a[1]*.7+a[2]*.1)))+.12*(b[0]*.2+b[1]*.7+b[2]*.1)*L.moonGain*v.B[4];
-        const s = Math.min(1, Math.max(0, (sum-EDGE.dark)/(EDGE.lit-EDGE.dark))), t = Math.min(1, Math.max(0, (d-EDGE.near)/(EDGE.far-EDGE.near))), away = 1-t*t*(3-2*t), dim = 1-s*s*(3-2*s), rim = Math.max(dim, q ? EDGE.rest*Math.min(1, q[1]/.10) : EDGE.rest)*away; more *= 1+dim*away*EDGE.fill;
+        const s = Math.min(1, Math.max(0, (sum-EDGE.dark)/(EDGE.lit-EDGE.dark))), t = Math.min(1, Math.max(0, (d-EDGE.near)/(EDGE.far-EDGE.near))), away = 1-t*t*(3-2*t), dim = 1-s*s*(3-2*s), rim = Math.max(dim, q ? EDGE.rest*Math.min(1, q[1]/.10) : EDGE.rest)*away*dark; more *= 1+dim*away*EDGE.fill*dark;
         if (rim > .01) { const k = 1/Math.max(.2, Math.sqrt(x*x+z*z)), ax = x*k, az = z*k, h = L.rimCol; for (let i = -1; i < 2; i += 2, m++) { const e = EDGE.power*rim*(i < 0 ? 1 : .55); P[m*4] = F[0]+ax*1.7+az*1.5*i; P[m*4+1] = F[1]+2.9+i*.4; P[m*4+2] = F[2]+az*1.7-ax*1.5*i; P[m*4+3] = 7; C[m*3] = h[0]*e; C[m*3+1] = h[1]*e; C[m*3+2] = h[2]*e; } } }
-      for (let i = 0; i < 3; i++) { U.moonCol[i] = b[i]*L.moonGain; U.skyCol[i] = q ? q[i]*more : a[i]*2.4; U.groundCol[i] = q ? q[i]*more : g[i]*2.4; U.skyLean[i] = q ? q[3+i] : 0; U.lampSoft[i] = q ? q[6+i] : 0; U.lampLean[i] = q ? q[9+i] : 0; }
-      U.skyGain = L.skyGain; U.poolKnee = L.pools; U.rimCol = L.rimCol; U.eye = W.cam.p; U.fogDen = L.fogDen; U.wet = L.wet; U.time = W.time; U.moonDir = L.moonDir; U.fogCol = L.fogCol; U.lampN = m; U.moonSeen = v ? v.B[4] : 1; const mu = W.city.sky?.moon?.uniforms; if (mu) { U.moonMap = mu.moonMap; U.moonVP = mu.moonVP; U.moonAt = mu.moonAt; } return U;
+      for (let i = 0; i < 3; i++) { U.moonCol[i] = b[i]*L.moonGain; U.skyCol[i] = q ? q[i]*more : a[i]*2.4; U.groundCol[i] = q ? q[i]*more : g[i]*2.4; U.skyLean[i] = q ? q[3+i] : 0; U.lampSoft[i] = q ? q[6+i]*glow : 0; U.lampLean[i] = q ? q[9+i] : 0; U.skyGain[i] = L.skyGain*L.skyTint[i]; U.rimCol[i] = L.rimCol[i]*dark; U.dayZen[i] = day.zen[i]; U.dayHor[i] = day.hor[i]; U.dayB[i] = day.bounce[i]; }
+      U.dayK[0] = day.k; U.dayK[1] = glow; U.dayK[2] = day.win; U.dayK[3] = day.stars; if (L.sun) { U.sunMap = L.sun.map; U.sunVP = L.sun.vp; }
+      U.poolKnee = L.pools; U.eye = W.cam.p; U.fogDen = L.fogDen; U.wet = L.wet; U.time = W.time; U.moonDir = L.moonDir; U.fogCol = L.fogCol; U.lampN = m; U.moonSeen = v ? v.B[4] : 1; const mu = W.city.sky?.moon?.uniforms; if (mu) { U.moonMap = mu.moonMap; U.moonVP = mu.moonVP; U.moonAt = mu.moonAt; } return U;
     } };
   return L;
 }

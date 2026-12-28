@@ -13,11 +13,11 @@ let gx = 0, gz = 0, lo = 0, hi = 0, best = 0; const look = b => { const top = b.
 export function groundAt(solid, x, y, z) { gx = x; gz = z; lo = y-T.reachUp; hi = y+T.reachUp; best = lo; solid.near(x, z, .05, look); return best > lo ? best : y; }
 
 // one foot. x y z yaw tilt: where it is shown, in the world.  o..: how far that is from where the clip wants it, v..: how fast that changes.  l..: the place it is planted on
-const foot = () => ({ use: false, on: false, lock: false, x: 0, y: 0, z: 0, yaw: 0, tilt: 0, wx: 0, wy: 0, wz: 0, ox: 0, oy: 0, oz: 0, oa: 0, ot: 0, vx: 0, vy: 0, vz: 0, rate: 30, ra: 36, lx: 0, lz: 0, la: 0, sx: 0, sz: 0, mx: 0, mz: 0, rel: 0, g: 0, u: 0, fx: 0, fz: 0, fa: 0, far: 0, up: 0, tip: 0, in: 0, skid: 0, shown: false });
+const foot = () => ({ use: false, on: false, lock: false, x: 0, y: 0, z: 0, yaw: 0, tilt: 0, wx: 0, wy: 0, wz: 0, ox: 0, oy: 0, oz: 0, oa: 0, ot: 0, vx: 0, vy: 0, vz: 0, rate: 30, ra: 36, lx: 0, lz: 0, la: 0, sx: 0, sz: 0, mx: 0, mz: 0, rel: 0, g: 0, u: 0, fx: 0, fz: 0, fa: 0, far: 0, held: false, up: 0, tip: 0, in: 0, skid: 0, shown: false });
 const FQ = new Float64Array(4), hypot3v = (x, y, z) => sqrt(x*x+y*y+z*z), hypot3 = v => sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);
 export class Feet {
-  constructor(b) { this.b = b; this.f = [foot(), foot()]; this.drop = 0; this.dropV = 0; this.box = null; this.bx = this.by = this.bz = this.ba = 0; this.I = [['legL', 'shinL', 'footL'], ['legR', 'shinR', 'footR']].map(l => l.map(n => b.index[n])); }
-  reset() { for (const F of this.f) { F.on = F.lock = F.use = F.shown = false; F.u = F.up = F.tip = 0; } this.drop = this.dropV = 0; this.box = null; }
+  constructor(b) { this.b = b; this.f = [foot(), foot()]; this.drop = 0; this.dropV = 0; this.yaw = this.px = this.pz = 0; this.seen = false; this.spin = 0; this.box = null; this.bx = this.by = this.bz = this.ba = 0; this.I = [['legL', 'shinL', 'footL'], ['legR', 'shinR', 'footR']].map(l => l.map(n => b.index[n])); }
+  reset() { for (const F of this.f) { F.on = F.lock = F.use = F.shown = false; F.u = F.up = F.tip = 0; } this.seen = false; this.drop = this.dropV = 0; this.box = null; }
 
   // decides who is on the ground, before the joints are carried: a leg that is let go must be carried from where it was
   plan(st, a, src) {
@@ -41,38 +41,48 @@ export class Feet {
     // it may come back quickly, but drift further out by a few centimetres only
     let x = F.wx-v[0], y = F.wy-v[1], z = F.wz-v[2]; const l = sqrt(x*x+y*y+z*z), m = F.rate*d*.8+.3; if (l > m) { x *= m/l; y *= m/l; z *= m/l; } if (d > 1e-3) { const out = (x*F.ox+y*F.oy+z*F.oz)/d, most = F.rate*.08; if (out > most) { const q = (out-most)/d; x -= F.ox*q; y -= F.oy*q; z -= F.oz*q; } } F.vx = x; F.vy = min(y, .8); F.vz = z;
   }
+  // a foot in the air turns with the body, only one that carries stays behind
+  whirl(a, turned, dt) {
+    const all = this.seen ? wrap(a.yaw-this.yaw) : 0, d = turned ? 0 : all; this.spin = abs(all) > T.whirl*dt ? .10 : max(0, this.spin-dt); if (abs(d) > 1e-4) { const c = cos(d), s = sin(d), X = this.px, Z = this.pz; for (let i = 0; i < 2; i++) { const F = this.f[i]; if (!F.on || F.lock) continue; let x = F.x-X, z = F.z-Z; F.x = X+x*c+z*s; F.z = Z+z*c-x*s; F.yaw += d; x = F.sx-X; z = F.sz-Z; F.sx = X+x*c+z*s; F.sz = Z+z*c-x*s; x = F.ox; z = F.oz; F.ox = x*c+z*s; F.oz = z*c-x*s; x = F.vx; z = F.vz; F.vx = x*c+z*s; F.vz = z*c-x*s; } }
+    this.yaw = a.yaw; this.px = a.p[0]; this.pz = a.p[2]; this.seen = true;
+  }
   // writes the targets into out.ik and returns how far the hips go down
   place(a, src, out, solid, dt, real, cut, full, speed, turned) {
-    const { b, f } = this, k = b.dim.scale, sc = a.scale ?? 1, c = cos(a.yaw), s = sin(a.yaw), stand = !!a.act || speed < .25, leap = !!a.act && speed > T.skate, free = loose(a.act), v = a.v; let low = 0;
+    const { b, f } = this, k = b.dim.scale, sc = a.scale ?? 1, c = cos(a.yaw), s = sin(a.yaw), stand = !!a.act || speed < .25, leap = !!a.act && speed > T.skate, free = loose(a.act), v = a.v; let low = 0; this.whirl(a, turned, dt); const spins = this.spin > 0 && a.grounded;      // while he whips round, a foot that stands is the one he turns on
+
     for (let i = 0; i < 2; i++) {
       const F = f[i], O = f[1-i], o = (2+i)*IKN, I = src.ik, K = out.ik; if (!F.use) continue;
       const lx = I[o+1]*sc, lz = I[o+3]*sc, ty = I[o+2]*sc, wx = a.p[0]+lx*c+lz*s, wz = a.p[2]+lz*c-lx*s, wa = a.yaw+I[o+9], tilt = I[o+8], first = !F.on; if (first) { F.g = full ? groundAt(solid, wx, a.p[1], wz) : a.p[1]; F.sx = wx; F.sz = wz; F.mx = v[0]; F.mz = v[2]; }
       const mx = (wx-F.sx)/dt, mz = (wz-F.sz)/dt, odd = !first && sqrt((mx-F.mx)**2+(mz-F.mz)**2)*dt > .10+speed*dt*.6, own = first || odd ? 0 : sqrt(mx*mx+mz*mz); F.sx = wx; F.sz = wz; F.mx = odd || first ? v[0] : mx; F.mz = odd || first ? v[2] : mz; let wy = F.g+ty;
       if (first) { F.on = true; F.up = F.tip = F.skid = 0; F.rel = 0; this.fresh(F, wx, wz, wa); }
       else if ((cut || turned) && (abs(F.y-wy) > T.lift || (F.x-wx)**2+(F.z-wz)**2 > 1.2)) this.fresh(F, wx, wz, wa);
-      else if (cut || odd || turned) { this.part(F, wx, wy, wz, wa, tilt, v, dt, max(.12, cut)); if (F.lock && !turned && !F.u) F.lock = false; }      // the clip changed under it: go on from where the foot is
+      else if (cut || odd || turned) { this.part(F, wx, wy, wz, wa, tilt, v, dt, max(.12, cut)); if (F.lock && !turned && !F.u && !(spins && ty < .028*k)) F.lock = false; }      // the clip changed under it: go on from where the foot is
       { const y = F.rate, e = exp(-y*real); let j = F.vx+F.ox*y; F.ox = e*(F.ox+j*real); F.vx = e*(F.vx-j*y*real); j = F.vy+F.oy*y; F.oy = e*(F.oy+j*real); F.vy = e*(F.vy-j*y*real); j = F.vz+F.oz*y; F.oz = e*(F.oz+j*real); F.vz = e*(F.vz-j*y*real); const h = exp(-F.ra*real); F.oa *= h; F.ot *= h; }
       const down = ty < .028*k && F.oy < .03*k && !leap && !free; F.skid = down && !stand && own > T.still && speed < T.skate ? min(.2, F.skid+dt) : max(0, F.skid-dt*.5);
-      const steps = stand || F.skid > .05, planted = down && (steps || own < T.still);      // a clip that slides over the ground gets steps of our own
+      const steps = stand || F.skid > .05 && !(F.lock && F.held), planted = down && (steps || own < T.still || F.lock && F.held || spins);      // a clip that slides over the ground gets steps of our own
       if (planted) {
-        if (!F.lock) { F.lock = true; F.u = 0; F.lx = wx+F.ox; F.lz = wz+F.oz; F.la = wa+F.oa; }
+        if (!F.lock) { F.lock = true; F.held = !steps && F.ox*F.ox+F.oz*F.oz > .006*k*k; F.u = 0; F.lx = wx+F.ox; F.lz = wz+F.oz; F.la = wa+F.oa; }
+        if (spins) F.held = true;      // he turned on it, or it came down elsewhere than the clip meant: it stays where it is until the clip lifts it
+        // as far as the leg goes with the hips a little lower. Beyond that he has pushed off: the foot leaves the ground and swings to where the clip wants it
+        let over = false; if (F.held && !steps && !F.u) { const hx = out.hips[0]*sc, hz = out.hips[2]*sc, X = F.lx-(a.p[0]+hx*c+hz*s), Z = F.lz-(a.p[2]+hz*c-hx*s), h = (b.J[b.hipsI*3+1]+out.hips[1])*sc*.92-ty-T.pivotSink*sc, L = b.limb[2+i], m = (L.la+L.lb)*sc*1.04; over = X*X+Z*Z > m*m-h*h && X*v[0]+Z*v[2] < 0; }
         let dx = wx-F.lx, dz = wz-F.lz, d = sqrt(dx*dx+dz*dz); const off = abs(wrap(wa-F.la)); if (!F.u) { const q = exp(-30*dt); F.up *= q; F.tip *= q; }
-        if (steps) {
-          if (!F.u && !O.u && (d > T.shuffle*k || off > T.pivot)) { F.u = 1e-3; F.fx = F.lx; F.fz = F.lz; F.fa = F.la; F.far = min(1, d); }
+        if (steps || over || F.held && F.u) {
+          if (!F.u && (over || !O.u && (d > T.shuffle*k || off > T.pivot))) { F.u = 1e-3; F.fx = F.lx; F.fz = F.lz; F.fa = F.la; F.far = min(1, d); }
           if (F.u) { const len = T.stepFor+.10*F.far; F.u = min(1, F.u+dt/len); const u = F.u, e = u*u*(3-2*u), rest = (1-u)*len*.6; F.lx = F.fx+(wx+v[0]*rest-F.fx)*e; F.lz = F.fz+(wz+v[2]*rest-F.fz)*e; F.la = F.fa+wrap(wa-F.fa)*e; F.up += ((.035+.09*F.far)*sin(PI*u)*k-F.up)*(1-exp(-40*dt)); F.tip += (.45*sin(PI*u)*(1-u)-F.tip)*(1-exp(-40*dt)); if (u >= 1) F.u = 0; }
           else if (d > T.stretch*k) { const q = (1-T.stretch*k/d)*(1-exp(-30*dt)); F.lx += dx*q; F.lz += dz*q; }
-        } else { F.u = 0; if (d > T.drift*k) { const q = (1-T.drift*k/d)*(1-exp(-30*dt)); F.lx += dx*q; F.lz += dz*q; } if (off > .5) F.la += wrap(wa-F.la)*(1-exp(-14*dt)); }
+        } else { F.u = 0; if (!F.held && d > T.drift*k) { const q = (1-T.drift*k/d)*(1-exp(-30*dt)); F.lx += dx*q; F.lz += dz*q; } if (off > .5) { const was = F.la, r = b.ball*sc; F.la += wrap(wa-F.la)*(1-exp(-14*dt)); F.lx += r*(sin(was)-sin(F.la)); F.lz += r*(cos(was)-cos(F.la)); } }      // he turns on the ball, not on the ankle
         F.ox = F.lx-wx; F.oz = F.lz-wz; F.oa = wrap(F.la-wa); F.vx = F.vz = 0;
       } else {
         if (F.lock) { F.lock = false; F.u = 0; const d = sqrt(F.ox*F.ox+F.oz*F.oz); F.rate = rateFor(min(T.swingMost, max(T.swing, d*T.swingFar))); F.vx = -v[0]*.35; F.vz = -v[2]*.35; const m = F.rate*d*.8, l = sqrt(F.vx*F.vx+F.vz*F.vz); if (l > m) { F.vx *= m/l; F.vz *= m/l; } }
         const want = leap && ty < .06 ? .07*k : 0; F.up += (want-F.up)*(1-exp(-24*dt)); F.tip += ((leap && lz < 0 ? .7 : 0)-F.tip)*(1-exp(-20*dt));
       }
       // no further than the leg goes
-      { const hx = out.hips[0]*sc, hz = out.hips[2]*sc, X = a.p[0]+hx*c+hz*s, Z = a.p[2]+hz*c-hx*s, h = (b.J[b.hipsI*3+1]+out.hips[1])*sc*.92-ty, L = b.limb[2+i], m = (L.la+L.lb)*sc*1.04, most = sqrt(max(.04, m*m-h*h)), x = wx+F.ox-X, z = wz+F.oz-Z, d = sqrt(x*x+z*z), own = sqrt((wx-X)**2+(wz-Z)**2), far = max(most, own); if (d > far) { const q = far/d; F.ox = X+x*q-wx; F.oz = Z+z*q-wz; F.vx *= .5; F.vz *= .5; if (F.lock) { F.lx = wx+F.ox; F.lz = wz+F.oz; } } }
-      const x = wx+F.ox, z = wz+F.oz, g = full ? groundAt(solid, x, a.p[1], z) : a.p[1]; F.g += (g-F.g)*(1-exp(-(g > F.g ? 40 : 24)*dt)); if (planted) low = min(low, F.g-a.p[1]); wy = max(F.g, F.g+ty+F.oy+F.up);
+      { const hx = out.hips[0]*sc, hz = out.hips[2]*sc, X = a.p[0]+hx*c+hz*s, Z = a.p[2]+hz*c-hx*s, h = (b.J[b.hipsI*3+1]+out.hips[1])*sc*.92-ty, L = b.limb[2+i], m = (L.la+L.lb)*sc*1.04, pivot = planted && F.held && !steps, h1 = pivot ? h-T.pivotSink*sc : h, most = sqrt(max(.04, m*m-h1*h1)), x = wx+F.ox-X, z = wz+F.oz-Z, d = sqrt(x*x+z*z), own = sqrt((wx-X)**2+(wz-Z)**2), far = max(most, own); if (pivot) { const e = min(d, most); low = min(low, sqrt(max(.04, m*m-e*e))-h); }      // turning on it: the hips sink until the leg reaches
+        if (d > far) { const q = far/d; F.ox = X+x*q-wx; F.oz = Z+z*q-wz; F.vx *= .5; F.vz *= .5; if (F.lock) { F.lx = wx+F.ox; F.lz = wz+F.oz; } } }
+      const x = wx+F.ox, z = wz+F.oz, g = full ? groundAt(solid, x, a.p[1], z) : a.p[1]; F.g += (g-F.g)*(1-exp(-(g > F.g ? 40 : 24)*dt)); if (planted) low = min(low, F.g-a.p[1]); wy = max(F.g+(planted ? 0 : min(.05, max(0, own-2)*.012)*k), F.g+ty+F.oy+F.up);      // a foot that swings clears the edge of the next stair
       const px = x-a.p[0], pz = z-a.p[2]; K[o] = I[o]; K[o+1] = (px*c-pz*s)/sc; K[o+2] = (wy-a.p[1])/sc; K[o+3] = (px*s+pz*c)/sc; K[o+8] = tilt+F.ot+F.tip; K[o+9] = wrap(wa+F.oa-a.yaw);
     }
-    const y = rateFor(.17), e = exp(-y*dt), want = max(-T.sink, low), x = this.drop-want, j = this.dropV+x*y; this.drop = want+e*(x+j*dt); this.dropV = e*(this.dropV-j*y*dt); return this.drop/sc;
+    const y = rateFor(spins ? .11 : .17), e = exp(-y*dt), want = max(-T.sink, low), x = this.drop-want, j = this.dropV+x*y; this.drop = want+e*(x+j*dt); this.dropV = e*(this.dropV-j*y*dt); return this.drop/sc;
   }
   // where the feet are shown now, in the world: a foot that is taken into care begins there
   note(a, dt) {
@@ -89,7 +99,7 @@ export class Feet {
     const b = this.b, wq = b.wq, h4 = b.hipsI*4; b.fk(out, b.hipsI); const hx = wq[h4], hy = wq[h4+1], hz = wq[h4+2], hw = wq[h4+3], head = atan2(-(2*(hx*hz-hw*hy)), 1-2*(hy*hy+hz*hz));
     for (let i = 0; i < 2; i++) {
       const F = this.f[i], o = (2+i)*IKN, K = out.ik, L = b.limb[2+i]; if (!F.use) { F.in = 0; continue; }
-      const go = max(-T.ankle, min(T.ankle, wrap(K[o+9]-head))), most = F.in > .05 ? .28*dt*60 : 9, rel = F.rel += max(-most, min(most, go-F.rel)); const yaw = K[o+9] = head+rel, tilt = K[o+8];
+      const go = max(-T.ankle, min(T.ankle, wrap(K[o+9]-head))), most = F.in > .05 ? .28*dt*60 : 9, rel = F.rel += max(-most, min(most, go-F.rel)); const own = K[o+9], yaw = K[o+9] = head+rel, tilt = K[o+8]; if (F.lock && !F.u) { K[o+1] += b.ball*(sin(own)-sin(yaw)); K[o+3] += b.ball*(cos(own)-cos(yaw)); }
       const c = cos(tilt), s = sin(tilt), h = b.ankle, r = tilt > 0 ? b.ball : -b.heel, m = r+h*s-r*c; let x = K[o+1]+sin(yaw)*m, y = K[o+2]+h*c+r*s, z = K[o+3]+cos(yaw)*m; F.in = min(1, F.in+dt/T.takeOver); const w = F.in*F.in*(3-2*F.in);
       if (w < 1) { b.fk(out, L.A); b.fk(out, L.C); b.fk(out, L.end); const p = b.wp, e = L.end*3; x = p[e]+(x-p[e])*w; y = p[e+1]+(y-p[e+1])*w; z = p[e+2]+(z-p[e+2])*w; } bend(b, out, L, x, y, z);
       // the sole: yaw, then tilt

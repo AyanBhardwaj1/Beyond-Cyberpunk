@@ -25,7 +25,7 @@ float w=T0*(1.-exp(-e*st/a.w*4.2*k));T0-=w;sh+=w*(.34+.42*clamp(p.y,-.2,1.2)+2.1
 float al=1.-T0;if(al<2e-3)discard;sh=clamp(sh/al,.16,1.7);al*=mix(.80,.93,k);o=vec4(col*sh*al,al);}`;
 const LAY = `${DEPTH}uniform sampler2D sum;uniform vec2 res,hres;in vec2 uv;out vec4 o;
 void main(){vec2 q=uv/hres-.5,f=fract(q);ivec2 b=ivec2(floor(q)),top=textureSize(sum,0)-1;float z=metres(uv),w=0.;vec4 s=vec4(0.);
-for(int i=0;i<4;i++){ivec2 k=ivec2(i&1,i>>1),t=clamp(b+k,ivec2(0),top);vec2 m=mix(1.-f,f,vec2(k));float d=metres((vec2(t)*2.+.5)*res),g=(m.x*m.y+.02)/(.02+abs(d-z)/z);s+=texelFetch(sum,t,0)*g;w+=g;}s/=w;if(s.a<.002)discard;o=s;}`;
+for(int i=0;i<4;i++){ivec2 k=ivec2(i&1,i>>1),t=clamp(b+k,ivec2(0),top);vec2 m=mix(1.-f,f,vec2(k));float d=metres((vec2(t)*2.+.5)*res),g=(m.x*m.y+.02)/(.006+abs(d-z)/z);s+=texelFetch(sum,t,0)*g;w+=g;}s/=w;if(s.a<.002)discard;o=s;}`;
 export function createSmoke(W, common, soft) {
   const { G } = W, { gl } = G, own = soft.own, P = G.program('smoke', VS, FS), L = G.program('smokelay', FULL, LAY), data = new Float32Array(CAP*F), out = new Float32Array(CAP*F), far = new Float32Array(CAP), order = new Int32Array(CAP), vao = gl.createVertexArray(), buf = gl.createBuffer(); let n = 0, stamp = -1;
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, F*4, i*16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null);

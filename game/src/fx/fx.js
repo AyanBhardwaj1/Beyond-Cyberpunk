@@ -14,6 +14,7 @@
 //   W.fx.downwash(p, k)                                 spray and rings under something that hovers
 //   W.fx.disc(p, normal, r, spin, k, { color })         a thin disc of hard light
 //   W.fx.beam(p, dir, reach, half, k, { color })        a floodlight, half is its half angle
+//   W.fx.smoke(p, r, k, { color, seed })               a cloud that hides what is behind it, p on the ground; 16 at most
 //   W.fx.arrive(p, dir, r)                              once: something breaks through the haze
 //   actor hero.faded 0..1                              light bends round him; the figure itself is not drawn near 1
 //   W.fx.rain = 0..1 or null            null lets the weather drift by itself
@@ -205,6 +206,6 @@ function build(W) {
   const blend = () => { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE); gl.depthMask(false); };
   F.draw = (vp, right, up) => { const c = W.cam, L = W.light, C = common; C.vp = vp; for (let i = 0; i < 3; i++) { C.eye[i] = c.p[i]; C.camR[i] = right[i]; C.camU[i] = up[i]; C.amb[i] = (L.skyCol?.[i] ?? .05)*1.3+(L.moonCol?.[i] ?? .2)*.10; } const l = len3(c.dir) || 1; for (let i = 0; i < 3; i++) C.camF[i] = c.dir[i]/l; C.fogDen = L.fogDen ?? .004; C.pix = 2*Math.tan(c.fov/2)/G.canvas.height;
     blend(); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); R.draw(); glider.draw(); craft.draw(); weather.draw(); S.draw(); gl.disable(gl.BLEND); gl.depthMask(true); };
-  F.after = c => { screen.begin(c); soft.own.inv = U.inv; blend(); gl.disable(gl.DEPTH_TEST); smoke?.draw(screen.target, W.post.scene.w, W.post.scene.h); soft.draw(screen.target, W.post.scene.w, W.post.scene.h); U.veil = smooth(0, 1, H()?.faded ?? 0); U.rain = weather.own.rain; if (U.veil) screen.veiled(H()); screen.field(); screen.ghosts(); screen.bent(); screen.front(); gl.disable(gl.BLEND); gl.depthMask(true); };
+  F.after = c => { screen.begin(c); soft.own.inv = U.inv; blend(); gl.disable(gl.DEPTH_TEST); soft.plumes(); smoke?.draw(screen.target, W.post.scene.w, W.post.scene.h); soft.draw(screen.target, W.post.scene.w, W.post.scene.h); U.veil = smooth(0, 1, H()?.faded ?? 0); U.rain = weather.own.rain; if (U.veil) screen.veiled(H()); screen.field(); screen.ghosts(); screen.bent(); screen.front(); gl.disable(gl.BLEND); gl.depthMask(true); };
   return F;
 }

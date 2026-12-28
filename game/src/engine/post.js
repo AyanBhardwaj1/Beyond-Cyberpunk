@@ -9,7 +9,7 @@
 //   W.post.scene {tex, depth, w, h}     the resolved picture, between resolve() and finish()
 //   W.post.lens = {focus, blur} or null metres to what is sharp, and how soft the rest is (0..1). The title sets itself; use it for close shots
 //   W.post.on {taa, occlusion, lens, rush, adapt, sharpen}   switches, all true
-//   finish(opt): time, exposure, bloom, vignette, saturation, fade. W.grade overrides them
+//   finish(opt): time, exposure, bloom, vignette, saturation, fade, and for the hour of the day tint, meter and ao, see NIGHT. W.grade overrides them
 //   W.post.save() gives up the next thing on the ladder and says true, or false when it is time to lower the resolution. W.post.treat() is the way back up
 //
 // WHAT IT COSTS. Texture reads for each pixel of the picture; at the starting budget of 1.5 million pixels, 47 are 70 million reads a frame. Counted, not measured.
@@ -33,7 +33,7 @@ import { m4 } from './math.js';
 export const MOVING = 1.006, CROWD = 6, SPOTS = 8;                              // alpha of fast people; people that shade the ground, and points for each (the first is a ball around them all)
 const LIN = 'uniform vec2 nearFar;float lin(float z){return nearFar.x*nearFar.y/(nearFar.y-z*(nearFar.y-nearFar.x));}';
 // Half-size occlusion: eight looks around each point, and the people nearby worked out exactly, so feet stand on the ground instead of floating over it
-const SHADE = `uniform highp sampler2D depthMap;uniform sampler2D src;uniform vec2 full,proj;uniform float turn;uniform vec4 crowd[${CROWD*SPOTS}];uniform int people,looks;out vec4 o;${LIN}
+const SHADE = `uniform highp sampler2D depthMap;uniform sampler2D src;uniform vec2 full,proj;uniform float turn;uniform vec4 crowd[${CROWD*SPOTS}];uniform int people,looks;uniform vec2 bright;out vec4 o;${LIN}
 vec3 at(ivec2 p){p=clamp(p,ivec2(0),ivec2(full)-1);float z=lin(texelFetch(depthMap,p,0).r);return vec3(((vec2(p)+.5)/full*2.-1.)*proj*z,z);}
 void main(){ivec2 h=ivec2(gl_FragCoord.xy),p=h*2;vec3 P=at(p);o=vec4(1.,P.z,0.,1.);if(P.z>85.)return;
 vec3 r=at(p+ivec2(1,0))-P,l=P-at(p-ivec2(1,0)),u=at(p+ivec2(0,1))-P,d=P-at(p-ivec2(0,1)),N=normalize(cross(abs(u.z)<abs(d.z)?u:d,abs(r.z)<abs(l.z)?r:l));
@@ -42,7 +42,7 @@ if(px>2.5){int a=(h.x^h.y);float n=(float((a&1)<<3|(h.y&1)<<2|(a&2)|(h.y&2)>>1)+
 for(int i=0;i<looks;i++){float g=(float(i)+n)/float(looks),w=t+float(i)*2.39996;vec3 v=at(p+ivec2(vec2(cos(w),sin(w))*(1.5+g*g*px)))-P;float q=dot(v,v),f=max(1.-q/(R*R),0.);s+=f*max(dot(v,N)-b,0.)*inversesqrt(q+1e-4);}}
 float ao=max(1.-s*1.68/float(looks),.30);
 for(int i=0;i<people;i++){vec3 c=crowd[i*${SPOTS}].xyz-P;if(dot(c,c)>6.)continue;float k=1.;for(int j=1;j<${SPOTS};j++){vec4 b=crowd[i*${SPOTS}+j];vec3 e=b.xyz-P;float q=dot(e,e),c=dot(e,N)*inversesqrt(q);k*=1.-min(max(c*.85+.15,0.)*b.w*b.w/(q+b.w*b.w*.35),.62);}ao*=k;}
-vec3 c=texelFetch(src,p,0).rgb;ao=mix(ao,1.,smoothstep(.35,1.4,max(c.r,max(c.g,c.b))));o.r=mix(ao,1.,smoothstep(55.,85.,P.z));}`;
+vec3 c=texelFetch(src,p,0).rgb;ao=mix(ao,1.,smoothstep(bright.x,bright.y,max(c.r,max(c.g,c.b))));o.r=mix(ao,1.,smoothstep(55.,85.,P.z));}`;
 const SOFTEN = `uniform highp sampler2D src;out vec4 o;void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(src,0)-1;vec2 c=texelFetch(src,p,0).rg;float s=0.,n=0.;
 for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){vec2 t=texelFetch(src,clamp(p+ivec2(x,y),ivec2(0),m),0).rg;float w=max(1.-abs(t.g-c.g)/(.03*c.g+.06),.001);s+=t.r*w;n+=w;}o=vec4(s/n,c.g,0.,1.);}`;
 const GROUND = `uniform highp sampler2D src,depthMap;uniform vec2 px;in vec2 uv;out vec4 o;${LIN}
@@ -90,7 +90,7 @@ for(int i=0;i<4;i++){vec2 d=vec2(i<2?-1.:1.,i%2==0?-1.:1.);c+=texture(src,uv+d*p
 c+=2.*(texture(src,uv+vec2(px.x,0.)).rgb+texture(src,uv-vec2(px.x,0.)).rgb+texture(src,uv+vec2(0.,px.y)).rgb+texture(src,uv-vec2(0.,px.y)).rgb);o=vec4(c/16.,1.);}`;
 // One number for how bright the picture is, weighed towards the middle, that follows slowly
 const METER = `uniform highp sampler2D src,past;uniform float rate;out vec4 o;void main(){float s=0.,n=0.;for(int y=0;y<6;y++)for(int x=0;x<8;x++){vec2 u=(vec2(x,y)+.5)/vec2(8.,6.),e=u-vec2(.5,.45);float w=exp(-dot(e,e)*5.);s+=log(dot(textureLod(src,u,0.).rgb,vec3(.25,.6,.15))+.004)*w;n+=w;}float l=s/n;o=vec4(rate>=1.?l:mix(texelFetch(past,ivec2(0),0).r,l,rate),0.,0.,1.);}`;
-const GRADE = `uniform highp sampler2D src,bloom,meter,discs;uniform float time,exposure,bloomAmt,vig,fade,sat,sharp,adapt,lens;uniform vec2 px;in vec2 uv;out vec4 o;
+const GRADE = `uniform highp sampler2D src,bloom,meter,discs;uniform float time,exposure,bloomAmt,vig,fade,sat,sharp,adapt,lens;uniform vec3 dark,light,lift,aim;uniform vec2 px;in vec2 uv;out vec4 o;
 float dust(uvec2 p,uint t){uint v=p.x*1664525u+p.y*1013904223u+t*374761393u;v=((v>>((v>>28u)+4u))^v)*277803737u;v^=v>>22u;return float(v&65535u)/65535.-.5;}
 vec3 sq(vec3 c){c=max(vec3(0.),c);return c/(1.+max(c.r,max(c.g,c.b)));}vec3 un(vec3 c){return c/max(1.-max(c.r,max(c.g,c.b)),.012);}
 float T(float x){return x*(2.60*x+.03)/(x*(2.45*x+.60)+.17);}
@@ -101,23 +101,27 @@ if(sharp>0.){vec3 e=sq(c),a=sq(textureLod(src,uv+vec2(px.x,0.),0.).rgb),b=sq(tex
 float w=sharp*.22*sqrt(clamp(min(lo.g,1.-hi.g)/max(hi.g,1e-4),0.,1.));c=un(clamp((e-(a+b+d+f)*w)/(1.-4.*w),lo,hi));}
 if(lens>0.){vec4 d=textureLod(discs,uv,0.);c=mix(c,d.rgb,smoothstep(.06,.30,d.a));}
 c=mix(c,textureLod(bloom,uv,0.).rgb,bloomAmt);
-float ev=exposure;if(adapt>0.)ev*=clamp(exp((-2.82-texelFetch(meter,ivec2(0),0).r)*.30*adapt),.80,1.40);
+float ev=exposure;if(adapt>0.)ev*=clamp(exp((aim.x-texelFetch(meter,ivec2(0),0).r)*.30*adapt),aim.y,aim.z);
 c*=ev*(1.-vig*smoothstep(.10,.75,r*1.35));c=film(c);
 float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);
-c=c*mix(vec3(.82,1.02,1.07),vec3(1.05,1.,.93),smoothstep(.0,.5,l))+vec3(.0004,.0015,.0021)*(1.-l);   // teal in the shadows, amber in the lights, and black that is never quite black
+c=c*mix(dark,light,smoothstep(.0,.5,l))+lift*(1.-l);   // at night teal in the shadows, amber in the lights, and black that is never quite black, see NIGHT
 c=pow(max(c,0.),vec3(1./2.2));uint t=uint(fract(time*.13)*9973.);uvec2 g=uvec2(gl_FragCoord.xy);c+=(dust(g,t)+dust(g,t+7u))*(.013*(1.-l)+.004);o=vec4(c*fade,1.);}`;
 
+// What the hour of the day may change: finish({ tint: { dark, light, lift }, meter: { mid, lo, hi } }), which main.js fills from W.grade, and W.grade.ao = [lo, hi]. What is left out is as at night.
+//   tint    what the shadows and the lights are multiplied by, and what black is lifted to          meter   the log of brightness the exposure works towards, and how far it may go
+//   ao      scene brightness at which corners begin to lose their shade, and at which they have none: what shines has no dark corners
+const NIGHT = { dark: [.82, 1.02, 1.07], light: [1.05, 1, .93], lift: [.0004, .0015, .0021], mid: -2.82, lo: .80, hi: 1.40, ao: [.35, 1.4] };
 const TITLE = { focus: 62, blur: .24 };
 export function createPost(G) {
   const { gl } = G, prog = {}; for (const [n, s] of Object.entries({ shade: SHADE, soften: SOFTEN, ground: GROUND, steady: STEADY, rush: RUSH, apart: APART, discs: DISCS, fill: FILL, down: DOWN, up: UP, meter: METER, grade: GRADE })) prog[n] = G.program('post '+n, FULL, s);
   const black = G.tex(1, 1, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, data: new Uint8Array([0, 0, 0, 255]) }), one = () => G.target(G.tex(1, 1, { filter: gl.NEAREST })), f2 = () => new Float32Array(2), half = { internal: gl.RG16F, format: gl.RG, filter: gl.NEAREST };
   let world = null, W = 0, H = 0, ms, scene, plain0 = null, aoA, aoB, hist, extra = null, lensA = null, lensB = null, chain = [], meters = [one(), one()], fresh = true, first = 0, level = 0, mood = '', treated = -1e9, lost = -1e9, patience = 20, lastFrame = -9, count = 0; const eyeAt = new Float32Array(3), last = new Float64Array(2);      // last: the time of the last picture, and of the last look at how fast the camera goes
   // Uniforms, filled in place. Decimal numbers have an array of their own each, because taking one out of an object by name makes a new object every time, and some twenty passes a picture did that
-  const now = m4.id(), prev = m4.id(), back = m4.id(), jit = f2(), size = f2(), px = f2(), hpx = f2(), nearFar = f2(), proj = f2(), crowd = new Float32Array(CROWD*SPOTS*4), axes = new Float32Array(9), f1 = (x = 0) => new Float32Array([x]);
-  const U = { src: null, past: null, depthMap: null, mask: null, back, jit, size, full: size, px, nearFar, proj, crowd, people: 0, looks: 8, turn: f1(), keep: f1(), amount: f1(), focus: f1(30), blur: f1(), reach: f1(), first: f1(), rate: f1(1), bloom: null, meter: null, discs: null, time: f1(), exposure: f1(1), bloomAmt: f1(), vig: f1(), fade: f1(1), sat: f1(1), sharp: f1(), adapt: f1(), lens: f1() };
+  const now = m4.id(), prev = m4.id(), back = m4.id(), jit = f2(), size = f2(), px = f2(), hpx = f2(), nearFar = f2(), proj = f2(), crowd = new Float32Array(CROWD*SPOTS*4), axes = new Float32Array(9), f1 = (x = 0) => new Float32Array([x]), f3 = () => new Float32Array(3);
+  const U = { src: null, past: null, depthMap: null, mask: null, back, jit, size, full: size, px, nearFar, proj, crowd, people: 0, looks: 8, turn: f1(), keep: f1(), amount: f1(), focus: f1(30), blur: f1(), reach: f1(), first: f1(), rate: f1(1), bloom: null, meter: null, discs: null, time: f1(), exposure: f1(1), bloomAmt: f1(), vig: f1(), fade: f1(1), sat: f1(1), sharp: f1(), adapt: f1(), lens: f1(), bright: f2(), dark: f3(), light: f3(), lift: f3(), aim: f3() }, put = (o, v) => { for (let i = 0; i < o.length; i++) o[i] = v[i]; };
   // what each program asks for, so that a pass sends that and nothing else
-  const asks = {}; for (const p in prog) asks[p] = Object.entries(prog[p].u).filter(([k]) => k in U).map(([k, u]) => ({ k, loc: u.loc, unit: u.unit, how: u.unit !== undefined ? 0 : u.type === gl.INT ? 1 : u.type === gl.FLOAT_MAT4 ? 2 : u.type === gl.FLOAT ? 3 : u.type === gl.FLOAT_VEC2 ? 4 : 5 }));
-  const send = p => { G.use(prog[p]); const l = asks[p]; for (let i = 0; i < l.length; i++) { const q = l[i], v = U[q.k]; switch (q.how) { case 0: gl.activeTexture(gl.TEXTURE0+q.unit); gl.bindTexture(v.target, v.tex); gl.uniform1i(q.loc, q.unit); break; case 1: gl.uniform1i(q.loc, v); break; case 2: gl.uniformMatrix4fv(q.loc, false, v); break; case 3: gl.uniform1fv(q.loc, v); break; case 4: gl.uniform2fv(q.loc, v); break; default: gl.uniform4fv(q.loc, v); } } };
+  const asks = {}; for (const p in prog) asks[p] = Object.entries(prog[p].u).filter(([k]) => k in U).map(([k, u]) => ({ k, loc: u.loc, unit: u.unit, how: u.unit !== undefined ? 0 : u.type === gl.INT ? 1 : u.type === gl.FLOAT_MAT4 ? 2 : u.type === gl.FLOAT ? 3 : u.type === gl.FLOAT_VEC2 ? 4 : u.type === gl.FLOAT_VEC3 ? 5 : 6 }));
+  const send = p => { G.use(prog[p]); const l = asks[p]; for (let i = 0; i < l.length; i++) { const q = l[i], v = U[q.k]; switch (q.how) { case 0: gl.activeTexture(gl.TEXTURE0+q.unit); gl.bindTexture(v.target, v.tex); gl.uniform1i(q.loc, q.unit); break; case 1: gl.uniform1i(q.loc, v); break; case 2: gl.uniformMatrix4fv(q.loc, false, v); break; case 3: gl.uniform1fv(q.loc, v); break; case 4: gl.uniform2fv(q.loc, v); break; case 5: gl.uniform3fv(q.loc, v); break; default: gl.uniform4fv(q.loc, v); } } };
   const pass = (p, to, src) => { U.src = src; G.bind(to); send(p); G.full(); }, into = (p, src) => { U.src = src; gl.bindFramebuffer(gl.FRAMEBUFFER, plain0); gl.viewport(0, 0, W, H); send(p); G.full(); }, tall = () => G.target(G.tex(W, H));
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f*(i%b); i = Math.floor(i/b); } return r-.5; }, HX = Array.from({ length: 8 }, (_, i) => halton(i+1, 2)), HY = Array.from({ length: 8 }, (_, i) => halton(i+1, 3));
   // the camera borrowed for a finishing move is close and narrow: the street behind goes soft
@@ -146,7 +150,7 @@ export function createPost(G) {
       G.bind(ms); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); },
     resolve() {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fbo); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-      if (!world || !P.on.occlusion || !may(5) || !rich()) return; U.looks = may(3) ? 8 : 4; const e = world.cam.p, Q = P.crowd; U.people = Q?.n ?? 0;
+      if (!world || !P.on.occlusion || !may(5) || !rich()) return; U.looks = may(3) ? 8 : 4; put(U.bright, world.grade?.ao ?? NIGHT.ao); const e = world.cam.p, Q = P.crowd; U.people = Q?.n ?? 0;
       for (let i = 0, k = U.people*SPOTS*4; i < k; i += 4) { const d = Q.data, x = d[i]-e[0], y = d[i+1]-e[1], z = d[i+2]-e[2], a = axes; crowd[i] = a[0]*x+a[1]*y+a[2]*z; crowd[i+1] = a[3]*x+a[4]*y+a[5]*z; crowd[i+2] = a[6]*x+a[7]*y+a[8]*z; crowd[i+3] = d[i+3]; }
       U.depthMap = scene.depth; U.turn[0] = P.on.taa && may(7) ? (count%8)*.618 : 0; pass('shade', aoA, scene.tex); pass('soften', aoB, aoA.tex); hpx[0] = 2/W; hpx[1] = 2/H; U.px = hpx;
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE); into('ground', aoB.tex); gl.disable(gl.BLEND); U.px = px; },
@@ -160,7 +164,7 @@ export function createPost(G) {
       const dt = opt.time-last[0]; last[0] = opt.time; U.past = meters[0].tex; U.rate[0] = fresh || dt < 0 || dt > .5 ? 1 : 1-Math.exp(-dt*1.4); pass('meter', meters[1], chain[Math.min(may(4) ? 4 : 3, chain.length-1)].tex); meters.reverse();
       // every step up mixes with the one below it instead of adding, so bloom spreads light and never makes any
       gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); for (let i = chain.length-1; i > 0; i--) { const t = chain[i].tex; gl.blendColor(0, 0, 0, i > (may(4) ? 4 : 3) ? .62 : .56); px[0] = 1/t.w; px[1] = 1/t.h; pass('up', chain[i-1], t); } gl.disable(gl.BLEND);
-      px[0] = 1/W; px[1] = 1/H; U.bloom = chain[0].tex; U.meter = meters[0].tex; U.time[0] = opt.time; U.exposure[0] = opt.exposure ?? 1; U.bloomAmt[0] = (opt.bloom ?? .12)*1.25; U.vig[0] = opt.vignette ?? .35; U.fade[0] = opt.fade ?? 1; U.sat[0] = (opt.saturation ?? 1.06)*1.06; U.sharp[0] = P.on.sharpen ? 1 : 0; U.adapt[0] = P.on.adapt ? 1 : 0;
+      px[0] = 1/W; px[1] = 1/H; U.bloom = chain[0].tex; U.meter = meters[0].tex; U.time[0] = opt.time; U.exposure[0] = opt.exposure ?? 1; U.bloomAmt[0] = (opt.bloom ?? .12)*1.25; U.vig[0] = opt.vignette ?? .35; U.fade[0] = opt.fade ?? 1; U.sat[0] = (opt.saturation ?? 1.06)*1.06; U.sharp[0] = P.on.sharpen ? 1 : 0; U.adapt[0] = P.on.adapt ? 1 : 0; const c = opt.tint ?? NIGHT, m = opt.meter ?? NIGHT; put(U.dark, c.dark ?? NIGHT.dark); put(U.light, c.light ?? NIGHT.light); put(U.lift, c.lift ?? NIGHT.lift); U.aim[0] = m.mid ?? NIGHT.mid; U.aim[1] = m.lo ?? NIGHT.lo; U.aim[2] = m.hi ?? NIGHT.hi;
       pass('grade', null, src); gl.depthMask(true); prev.set(now); fresh = false; count++; } };
   return P;
 }

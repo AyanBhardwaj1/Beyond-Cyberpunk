@@ -12,7 +12,7 @@
 //   events              suit { id, from, suit } when looks and moves change    suitopen { id, suit } one was earned    power { id, name, p } an ability begins
 // H.suit is what he wears, for other systems to read as H.suit?.x ?? default. In Halflight every number changes nothing:
 //   id, name, light [r, g, b]    glide can he glide at all    wings does fx draw the wings of light    thrust launch and beats of light    noise loudness of his steps and landings
-//   seen how visible he is    breaks how fast guards and balance go    above how far takedowns from above reach    set his own blow in the place of a normal one
+//   seen how visible he is    breaks how fast guards and balance go    above how far takedowns from above reach    parry length of the guard window    frail damage he takes    set his own blow in the place of a normal one
 //   clips his own clips for hero/pose.js by key    gait { idle, walk, run, crouch, sneak } his stance and step on top of the normal ones
 //
 // A SUIT'S FILE, src/suits/<id>.js, imported when he first chooses it: export default async X => ({
@@ -21,7 +21,7 @@
 //   scale      { all: { windup: .8 }, slam: { reach: 1.4 } }     factors on the hero's normal blows (all = light, heavy and throw)
 //   moves, clips   put into W.combat.moves and .clips once, with the suit's prefix; a move may have hit(H, to, act, move) and at(H, act, move)
 //   set        { palm: 'mn_shove', ... }                         his own blow for a normal one
-//   ability    { name, cost (Lumen), wait (s), use(H) -> true if it began, on: bool while it lasts, again(H) the key pressed while it lasts }
+//   ability    { name, cost (Lumen), wait (s), use(H) -> true if it began, on: bool while it lasts, again(H) the key pressed while it lasts, loose: true if he may change suits meanwhile }
 //   strike(H, C), wave(H, C) -> true if it took the press        turns(attacker, H, r, move) -> true if the attack does not reach him
 //   on(from), off(), update(dt), draw(vp, right, top), glow(vp, right, top)     off() leaves the world as it was
 //   stand      colours, lights and proportions of the stand-in until there is a model, see look.js })
@@ -31,7 +31,7 @@
 import { ROWS } from './list.js';
 import { createLook } from './look.js';
 const KEY = 'beyond-halflight-suit', SECS = .75, PEAK = .46, HOLD = 6;      // how long the light runs, the share of it after which he is covered and the suit is changed, how long it waits there for a file that is slow to come
-const PLAIN = { glide: true, wings: true, thrust: true, noise: 1, seen: 1, breaks: 1, above: 1, light: [1, .42, .08], set: null, clips: null, gait: null };
+const PLAIN = { glide: true, wings: true, thrust: true, noise: 1, seen: 1, breaks: 1, above: 1, parry: 1, frail: 1, light: [1, .42, .08], set: null, clips: null, gait: null };
 
 export async function createSuits(W, load) {
   const H = W.hero, T = H.tune, C = W.combat, by = {}, kits = {}, undo = [], parts = {}, live = [], S = { list: [], favourites: [], now: null, chosen: 'halflight', why: '', change: 0, all: true, power: null, rows: ROWS }; let shown = false, ink = null;
@@ -50,7 +50,7 @@ export async function createSuits(W, load) {
   W.on('hit', e => { if (e.from === H) { const m = C.moves[e.move]; if (m?.own && m.hit) m.hit(H, e.to, H.act, m); } });
   // the file of a suit: once, when it is first asked for
   const kit = r => kits[r.id] ??= import(`./${r.id}.js`).then(m => m.default(X)).then(k => { for (const n in k.moves) { const m = k.moves[n]; m.by ??= ['halflight']; m.name = n; m.clip ??= n; m.own = r.id; once(m); C.moves[n] = m; } if (C.clips && k.clips) Object.assign(C.clips, k.clips);
-    k.row = r; k.suit = { ...PLAIN, set: k.set ?? null, ...k.wear, id: r.id, name: r.name }; if (k.ability) k.power = { id: r.id, name: k.ability.name, cost: k.ability.cost ?? 0, wait: k.ability.wait ?? 0, ready: 1, get on() { return !!k.ability.on; } }; k.ready = true; kits[r.id] = k; return k; })
+    k.row = r; k.suit = { ...PLAIN, set: k.set ?? null, ...k.wear, id: r.id, name: r.name }; if (k.ability) k.power = { id: r.id, name: k.ability.name, cost: k.ability.cost ?? 0, wait: k.ability.wait ?? 0, ready: 1, loose: !!k.ability.loose, get on() { return !!k.ability.on; } }; k.ready = true; kits[r.id] = k; return k; })
     .catch(e => { kits[r.id] = { failed: true }; console.warn(`suits: ${r.name} cannot be worn: ${String(e.message).split('\n')[0].slice(0, 160)}`); return null; });
 
   // ---- the numbers of a suit, written over those of the game and taken back again
@@ -64,7 +64,7 @@ export async function createSuits(W, load) {
   const no = s => { S.why = s; return false; };
   S.can = id => { S.why = ''; const r = by[id], c = W.story?.X?.cast, g = W.gear; if (id !== undefined && hidden(r)) return no('There is no such suit yet.'); if (r && !r.open) return no(r.how ?? 'Not earned yet.'); if (H.hp <= 0 || H.dead) return no('Not now.');
     if (C.engaged > 0) return no('Not in a fight.'); if (W.skiff?.on) return no('Step off the skiff first.'); if (c?.carried) return no('Set them down first.'); if (c?.falling) return no('Somebody is falling.');
-    if (g?.over > 0) return no('Wait until the overdrive has run out.'); if (g?.aiming || g?.kite || H.act?.gear) return no('Put the tool away first.'); if (S.power?.on || H.stun > 0 || H.act && !H.act.free || H.move.lost > 0) return no('In a moment.'); return true; };
+    if (g?.over > 0) return no('Wait until the overdrive has run out.'); if (g?.aiming || g?.kite || H.act?.gear) return no('Put the tool away first.'); if (S.power?.on && !S.power.loose || H.stun > 0 || H.act && !H.act.free || H.move.lost > 0) return no('In a moment.'); return true; };
   S.set = id => { if (id === undefined || !S.can(id) || id === S.chosen) return false; if (kits[id]?.failed) delete kits[id]; const r = by[id], k = kit(r); S.chosen = id; keep(); look.fetch(r);
     if (W.state !== 'play' && W.state !== 'pause') { run.t = -1; run.done = true; S.change = 0; if (k.ready) wear(k); else k.then(q => { if (S.chosen === id) q ? wear(q) : S.chosen = S.now.id; }); return true; }
     if (run.done) { run.t = 0; run.from = H.suit.light; run.held = 0; } run.to = r; run.done = false; return true; };
@@ -89,6 +89,7 @@ export async function createSuits(W, load) {
     if (run.t >= 0) { const real = dt/Math.max(.15, W.slow || 1)/(W.freeze > 0 ? .02 : 1), at = SECS*PEAK; run.t += real;      // slow motion and hit-stop do not hold the light up
       if (!run.done && run.t >= at) { const k = kit(run.to); if (k.ready) { run.done = true; if (S.now === run.to) look.wear(k); else wear(k); } else if (k.failed || (run.held += real) > HOLD) { run.done = true; run.to = S.now; S.chosen = S.now.id; S.why = 'It could not be loaded.'; keep(); } else run.t = at; }
       if (run.t >= SECS && run.done) run.t = -1; S.change = run.t < 0 ? 0 : run.t/SECS; }
+    if (H.state === 'tether' && !H.move.S?.tether) { H.state = 'air'; H.tether = null; }      // something took hold of him on the line and the line is gone: move.js would look for it as soon as he is free
     if (H.suit.glide === false && H.state === 'glide') { H.state = 'air'; if (H.gliding) { H.gliding = false; W.emit('glide', { on: false, p: H.p }); } }      // whoever put him on wings he does not have
     { const a = H.act; if (a && a.struck && !a.said && a.move?.own && a.move.at) a.move.at(H, a, a.move); } on.update?.(dt); const w = on.power, a = on.ability; if (w) { if (w.ready < 1 && !a.on) w.ready = Math.min(1, w.ready+dt/Math.max(.1, w.wait)); const I = W.input;
       if (I.hit('power') || I.pad && I.down('drain') && I.hit('burst')) { const bound = H.hp <= 0 || H.stun > 0 || H.act && !H.act.free; if (a.on) { if (a.again) a.again(H); } else if (bound || w.ready < 1 || w.cost > H.lumen) W.emit('empty', { p: H.p }); else if (a.use(H) === true) { H.spend?.(w.cost); w.ready = w.wait ? 0 : 1; W.emit('power', { id: on.row.id, name: w.name, p: H.p }); } } }

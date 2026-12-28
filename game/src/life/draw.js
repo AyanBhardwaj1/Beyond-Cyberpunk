@@ -12,7 +12,7 @@ const I = 30, G_ = 12, MOST = 1500, MOSTG = 900;                              //
 const VS = `
 layout(location=0) in vec3 P;layout(location=1) in vec4 N;layout(location=2) in vec4 C;layout(location=3) in vec2 UV;
 layout(location=4) in vec4 i0;layout(location=5) in vec4 i1;layout(location=6) in vec4 i2;layout(location=7) in vec4 ca;layout(location=8) in vec4 cb;layout(location=9) in vec4 i4;layout(location=10) in vec4 i5;layout(location=11) in vec4 i6;layout(location=12) in vec4 i7;
-uniform mat4 vp;uniform int anim;uniform float clock;
+uniform mat4 vp;uniform vec4 dayK;uniform int anim;uniform float clock;
 out vec3 wp,n,col,op;out vec2 uv;out float ao;flat out int mat;flat out vec4 ta,tb,par,sk,lm;flat out vec3 ld;flat out float seed,power;
 vec3 rot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 void turn(inout vec3 p,inout vec3 m,vec3 at,float a){float c=cos(a),s=sin(a);p-=at;p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c)+at;m=vec3(m.x,m.y*c-m.z*s,m.y*s+m.z*c);}
@@ -29,18 +29,18 @@ else if(anim==2){float t=clock*1.7+i0.w*30.,g=uv.y;p.z+=(sin(t+p.x*2.1+g*1.3)*.1
 else if(anim==3){int k=int(uv.x+.5);if(k>0){float a=sin(i4.x)*i4.y+i4.z,e=k==1?1.:-1.,x=abs(p.x),c=cos(a),s=sin(a);p=vec3(e*x*c,p.y+x*s,p.z-.12*x);m=vec3(-e*s,c,0.);}}
 else if(anim==4){int k=int(uv.x+.5);if(k>0&&k<5){float e=(k==1||k==4)?1.:-1.;turn(p,m,vec3(0.,uv.y,k<3?.13:-.13),sin(i4.x+(k<3?0.:.7))*e*i4.y);}else if(k==5){float t=max(0.,-p.z-.16);p.x+=sin(clock*2.1+i0.w*3.+t*7.)*t*.45;p.y+=sin(clock*1.3+i0.w)*t*.25;}p.y+=abs(cos(i4.x))*i4.y*.04;}
 if(mat==12){float b=i4.y,r=floor(p.y*7.),t=floor(clock*13.);float g=fract(sin(r*12.9+t*78.2+i0.w)*43758.5);p.x+=step(.72,g)*(g-.86)*4.*b;p.y*=1.-b*.25*step(.8,fract(t*.37));}
-vec3 q=p*i2.xyz;m=normalize(m/max(i2.xyz,vec3(1e-3)));wp=i0.xyz+rot(i1,q);n=rot(i1,m);ao=N.w;ta=ca*ca;tb=cb*cb;ta.a=ca.a;tb.a=cb.a;par=i4;sk=i5;lm=i6;ld=i7.xyz;seed=i0.w;power=i2.w;gl_Position=vp*vec4(wp,1.);}`;
+vec3 q=p*i2.xyz;m=normalize(m/max(i2.xyz,vec3(1e-3)));wp=i0.xyz+rot(i1,q);n=rot(i1,m);ao=N.w;ta=ca*ca;tb=cb*cb;ta.a=ca.a;tb.a=cb.a;par=i4;sk=i5;lm=vec4(i6.rgb*dayK.y,i6.a);ld=i7.xyz;seed=i0.w;power=i2.w*(mat==6||mat==7?dayK.z:mix(.08,1.,dayK.y));gl_Position=vp*vec4(wp,1.);}`;
 const FS = `${LIGHT}
 ${DRESS}
 in vec3 wp,n,col,op;in vec2 uv;in float ao;flat in int mat;flat in vec4 ta,tb,par,sk,lm;flat in vec3 ld;flat in float seed,power;uniform sampler2D letters;uniform float clock;out vec4 o;
 float h1(float x){return fract(sin(x*12.9898)*43758.5453);}
 // soft light on a face that looks along n, from this thing's own reading of the probes. The curves of ambient() in render/light.js
-vec3 soft(vec3 n){float w=.5+.5*n.y,k=lm.w,j=length(ld);return SKYGAIN*sk.rgb*((1.-k)*.25+k*w*w*.9)+lm.rgb*((1.-j)*.25+j*max(dot(n,ld)/max(j,1e-3)*.86+.14,0.));}
-vec3 cityLight(vec3 r){vec2 g=vec2(atan(r.x,r.z)*22.,r.y*30.),c=floor(g),f=fract(g);vec2 e=smoothstep(vec2(.05),vec2(.45),f)*smoothstep(vec2(1.),vec2(.6),f);float on=step(.80,h1(c.x*1.7+c.y*37.))*smoothstep(.55,.0,abs(r.y-.14))*e.x*e.y*1.3;return vec3(.60,.33,.13)*on*.6;}
+vec3 soft(vec3 n){float w=.5+.5*n.y,k=lm.w,j=length(ld);return SKYGAIN*sk.rgb*((1.-k)*.25+k*w*w*.9)+dayB*clamp(dot(sk.rgb,vec3(3.3)),0.,1.)*(.62-.38*n.y)+lm.rgb*((1.-j)*.25+j*max(dot(n,ld)/max(j,1e-3)*.86+.14,0.));}
+vec3 cityLight(vec3 r){vec2 g=vec2(atan(r.x,r.z)*22.,r.y*30.),c=floor(g),f=fract(g);vec2 e=smoothstep(vec2(.05),vec2(.45),f)*smoothstep(vec2(1.),vec2(.6),f);float on=step(.80,h1(c.x*1.7+c.y*37.))*smoothstep(.55,.0,abs(r.y-.14))*e.x*e.y*1.3;return vec3(.60,.33,.13)*on*.6*dayK.z;}
 vec3 solidly(vec3 N,vec3 V,vec3 alb,float rough,float metal,float wetness){float up=max(N.y,0.),nv=max(dot(N,V),.02);rough=mix(rough,.16,wetness*up);alb*=1.-.35*wetness*up;
  vec3 f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-nv,5.)*(1.-rough*.7),R=reflect(-V,N);vec3 c=alb*(1.-metal*.8)*soft(N)+soft(R)*F*(1.-.5*rough)*1.3;if(rough<.4)c+=cityLight(R)*F*(1.-rough)*1.6*(sk.a*.4+.6);
  float j=length(ld);if(j>.05&&par.w<.99){vec3 L=ld/j,H=normalize(V+L);float nl=max(dot(N,L),0.),a=max(rough*rough,.05);c+=lm.rgb*(F*D_(max(dot(N,H),0.),a)*V_(nl,nv,a)*nl*2.4)*j*(1.-par.w);}
- float ml=max(dot(N,moonDir),0.);if(ml>0.){float seen=moonAt.w>0.?mix(sk.a,moonlit(wp,N),moonNear(wp)):sk.a;c+=brdf(N,V,moonDir,alb,rough,metal)*moonCol*seen;}
+ float ml=max(dot(N,moonDir),0.);if(ml>0.){float seen=dayK.x>0.?sunSeen(wp,N):moonAt.w>0.?mix(sk.a,moonlit(wp,N),moonNear(wp)):sk.a;c+=brdf(N,V,moonDir,alb,rough,metal)*moonCol*seen;}
  if(par.w>.01)c+=lamps(wp,N,V,alb,rough,metal)*par.w;return c*ao;}
 float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x),f.y);}
@@ -87,7 +87,7 @@ const GFS = `${LIGHT}
 in vec2 q;in vec3 wp;flat in vec4 k;flat in int kind;flat in float len,tall;flat in vec3 way;uniform sampler2D letters;uniform float clock;out vec4 o;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
-void main(){float a=0.,v=0.;vec3 c=k.rgb;
+void main(){float a=0.,v=0.;vec3 c=k.rgb*mix(kind==4?.40:.05,1.,dayK.y);
 if(kind==0){float r=length(q);if(r>1.)discard;v=pow(1.-r,3.)*.42+exp(-r*r*60.)*2.2;}
 else if(kind==1){float r=abs(q.y);v=pow(1.-r,2.)*smoothstep(-1.,1.,-q.x*k.a+(1.-abs(k.a)))*smoothstep(1.,.92,abs(q.x));}
 else if(kind==2){float r=dot(q,q);if(r>1.)discard;v=pow(1.-r,2.);}

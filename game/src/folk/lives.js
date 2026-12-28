@@ -15,7 +15,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
   const make = (d, seed) => {
     const L = looks.make(d.role ?? 'any', seed, d.look ?? X.look?.(d.name) ?? {}), f = stage.make(L); f.hands = L.hands; f.seed = sin(seed*91.7)*.4999+.5; f.p[0] = d.p[0]; f.p[1] = d.p[1]; f.p[2] = d.p[2]; f.yaw = d.yaw ?? 0; f.fade = fresh ? 1 : 0; if (d.seat) f.play('sit');
     // every field a person will ever have, in one place and with its final kind (O: a decimal). V8 then needs only one shape for all of them
-    const r = { id: ++serial, seed, name: d.name ?? null, role: d.role ?? 'any', wears: L.id, age: L.age, kid: null, parent: null, f, p: f.p, d, kind: d.kind ?? 'stay', place: d.place ?? null, home: d.p, face: f.yaw+O, acts: d.acts ?? null, act: null, actT: O, k: floor(rand()*7), group: d.group ?? null, seat: !!d.seat, still: !!(d.still || d.seat), spot: null, queue: null, path: null, pi: 0, v: O, gone: O, gait: 'walk', arrive: null, end: null, lane: (rand()-.5)*.7, off: [.1, .1], push: [.1, .1], slow: 1+O, roof: !!d.roof, carry: NOTHING(), body: null, tick: fresh ? O : rand()*.17, light: rand()*.6, re: null, scare: O, cool: rand()*6, lookAt: null, dead: false, bold: rand(), film: rand(), dread: rand(), seenHero: O, stay: O, thanks: O, bowT: O, back: O, pause: O, torch: false, torchIn: O, torchOff: O, talking: false, far: O, cam: O,
+    const r = { id: ++serial, seed, name: d.name ?? null, role: d.role ?? 'any', wears: L.id, age: L.age, kid: null, parent: null, f, p: f.p, d, kind: d.kind ?? 'stay', place: d.place ?? null, home: d.p, face: f.yaw+O, acts: d.acts ?? null, act: null, actT: O, k: floor(rand()*7), group: d.group ?? null, seat: !!d.seat, still: !!(d.still || d.seat), spot: null, queue: null, path: null, pi: 0, v: O, gone: O, gait: 'walk', arrive: null, end: NaN, lane: (rand()-.5)*.7, off: [.1, .1], push: [.1, .1], slow: 1+O, roof: !!d.roof, carry: NOTHING(), body: null, tick: fresh ? O : rand()*.17, light: rand()*.6, re: null, scare: O, cool: rand()*6, lookAt: null, dead: false, bold: rand(), film: rand(), dread: rand(), seenHero: O, stay: O, thanks: O, bowT: O, back: O, pause: O, torch: false, torchIn: O, torchOff: O, talking: false, far: O, cam: O,
       met: false, eager: O, leaveT: O, out: false, standT: 2+rand()*9, keeps: null, lastSpot: null, floor: d.p[1]+O, floorT: 0, best: -1e9+O, track: null, stuck: 0, leg: -1, wallX: O, wallZ: O, wallT: O, creep: O, stop: false, ang: (d.lead ?? 0)+O, mate: null, going: false, held: false, moving: false, toldAt: -999+O, saved: null, known: null };
     r.off[0] = r.off[1] = r.push[0] = r.push[1] = 0;
     r.seat = !!d.seat; f.low = r.seat; if (r.group) r.group.members.push(r); list.push(r); V.stats.made++; return r;
@@ -25,7 +25,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
   const drop = r => { giveUp(r); release(r); if (r.group) cut(r.group.members, r); if (r.kid) r.kid.parent = null; if (r.parent) r.parent.kid = null; r.dead = true; };
   const stranger = (p, yaw, plain) => { const r = make({ p, yaw, kind: 'walker', role: rand() < .16 ? 'old' : rand() < .1 ? 'courier' : 'any' }, 9000+floor(rand()*9e5)); outfit(r, plain); return r; };
   const open = P => {
-    P.on = true; P.seed ??= floor(abs(P.p[0]*73.1+P.p[2]*179.3))+7; for (const g of P.groups) g.members.length = 0; if (!P.known) { P.known = true; for (const g of P.groups) streets.occupy(g.p, 1.6); for (const t of P.things) streets.occupy(t.p, 1.1, 1); for (const q of P.queues) for (const p of q.line) streets.occupy(p, .7, 1); }
+    P.on = true; P.seed ||= floor(abs(P.p[0]*73.1+P.p[2]*179.3))+7; for (const g of P.groups) g.members.length = 0; if (!P.known) { P.known = true; for (const g of P.groups) streets.occupy(g.p, 1.6); for (const t of P.things) streets.occupy(t.p, 1.1, 1); for (const q of P.queues) for (const p of q.line) streets.occupy(p, .7, 1); }
     if (P.arrive && !fresh) { P.arrive = false; P.late = P.folk.map((d, i) => ({ d, i, t: .6+i*.55+rand()*1.5 })); return; }
     const own = P.folk.map((d, i) => { d.place = P; return d.is = make(d, P.seed+i*17); }); for (const r of own) if (r.kind === 'pair' || r.kind === 'kids') r.mate = own.find(o => o !== r && o.kind === r.kind);
     for (const q of P.queues) { q.users.length = 0; if (fresh) for (let i = 0; i < q.start; i++) { const r = stranger(q.line[i], q.yaw, true); join(r, q); } } if (fresh) for (const s of P.spots) if (!s.user && !s.kept && rand() < .72 && list.length < FULL) settle(stranger(s.p, s.yaw, true), s);
@@ -67,7 +67,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
 
   // ---- going somewhere
   const PACE = { amble: .88, walk: 1.28, hurry: 1.8, shuffle: .52, skip: 1.9 }, speedOf = r => (r.scare > 0 ? 3.7+.6*r.bold : r.body ? 1.02 : r.kind === 'stay' ? (r.eager > W.time ? 2.5 : 1.9) : PACE[r.gait])*(r.f.size < .8 ? .82 : 1);
-  const go = (r, p, end, then) => { const a = streets.near(r.p), b = streets.near(p), way = a >= 0 && b >= 0 ? streets.route(a, b, r.id%17) : null; V.stats.routes++; if (!way) { V.stats.lost++; return false; } way.push([...p]); if (way.length > 1 && flat(way[0], r.p) < 1.6) way.shift(); r.path = way; r.pi = 0; r.end = end; r.arrive = then; r.act = null; r.still = r.body === 'wheelchair'; dress(r); return true; };
+  const go = (r, p, end, then) => { const a = streets.near(r.p), b = streets.near(p), way = a >= 0 && b >= 0 ? streets.route(a, b, r.id%17) : null; V.stats.routes++; if (!way) { V.stats.lost++; return false; } way.push([...p]); if (way.length > 1 && flat(way[0], r.p) < 1.6) way.shift(); r.path = way; r.pi = 0; r.end = end ?? NaN; r.arrive = then; r.act = null; r.still = r.body === 'wheelchair'; dress(r); return true; };
   const settle = (r, s) => { release(r); s.user = r; r.spot = s; r.group = s.group ?? null; r.group?.members.push(r); r.seat = !!s.seat; r.still = r.seat; r.f.low = r.seat || r.body === 'wheelchair'; r.face = s.yaw; r.acts = s.acts; r.stay = between(s.stay ?? [10, 25]); if (s.roof) r.roof = true; r.home = s.p; r.k = floor(rand()*5); if (r.seat || flat(r.p, s.p) < .1) { r.p[0] = s.p[0]; r.p[1] = s.p[1]; r.p[2] = s.p[2]; r.f.yaw = s.yaw; } next(r); };
   const join = (r, q) => { release(r); r.queue = q; q.users.push(r); r.roof = q.roof; r.acts = ACTS.idle; r.face = q.yaw; next(r); };
   const giveUp = r => { if (r.keeps) { if (r.keeps.kept === r) r.keeps.kept = null; r.keeps = null; } r.path = null; r.arrive = null; };
@@ -84,7 +84,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
     const dt = TICK[0], f = r.f, p = r.p, push = r.push, off = r.off; let vx = 0, vz = 0, gone = 0;
     if (r.path) {
       const end = r.pi === r.path.length-1, t = r.path[r.pi]; let dx = t[0]-p[0], dz = t[2]-p[2]; const d = Math.sqrt(dx*dx+dz*dz);
-      if (d < (end ? .16 : 1)) { if (!end) r.pi++; else { const a = r.arrive; if (r.end !== null) r.face = r.end; r.path = null; r.arrive = null; r.keeps = null; off[0] = off[1] = 0; if (a) a(); else { f.play('stand'); dress(r); } } }
+      if (d < (end ? .16 : 1)) { if (!end) r.pi++; else { const a = r.arrive; if (r.end === r.end) r.face = r.end; r.path = null; r.arrive = null; r.keeps = null; off[0] = off[1] = 0; if (a) a(); else { f.play('stand'); dress(r); } } }
       else {
         let want = r.scare > 0 ? 3.7+.6*r.bold : r.body ? 1.02 : r.kind === 'stay' ? (r.eager > W.time ? 2.5 : 1.9) : PACE[r.gait]; if (f.size < .8) want *= .82; if (end && want > .35+d*1.4) want = .35+d*1.4;
         if (!end && d > 1.6) { const l = r.lane/d, x = dx; dx -= dz*l; dz += x*l; } const l0 = Math.sqrt(dx*dx+dz*dz) || 1; dx = dx/l0+off[0]; dz = dz/l0+off[1]; const l = Math.sqrt(dx*dx+dz*dz) || 1, a = atan2(dx, dz)-f.yaw, turn = a-TAU*round(a/TAU), most = 4.2*dt;
@@ -103,7 +103,10 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
   const SIDE = new Float64Array(3), body = [.1, .1, .1], solid = W.city.solid, nav = W.ai.nav;
   const wall = r => {
     const p = r.p; body[0] = p[0]; body[1] = p[1]+.16; body[2] = p[2]; const hits = solid.push(body, r.body ? .32 : .2, 1.45); let x = 0, z = 0; for (let i = 0; i < hits.length; i++) { const h = hits[i], b = h.box, n = h.n; if (b.moving || b.c[1]+b.h[1] < p[1]+.4 || n[1] > .7 || n[1] < -.7) continue; x += n[0]*h.depth; z += n[2]*h.depth; }
-    if (x === 0 && z === 0 && nav.has(p) && nav.node(p, 0, 1.4) < 0) { const k = nav.node(p, 2, 1.4); if (k >= 0) { x = nav.x(k)-p[0]; z = nav.z(k)-p[2]; const l = Math.sqrt(x*x+z*z), m = l > .12 ? .12/l : 1; x *= m; z *= m; } }
+    if (x === 0 && z === 0 && nav.has(p)) {
+      let k = nav.node(p, 0, 1.4); if (k < 0) { k = nav.node(p, 2, 1.4); if (k >= 0) { x = nav.x(k)-p[0]; z = nav.z(k)-p[2]; const l = Math.sqrt(x*x+z*z), m = l > .12 ? .12/l : 1; x *= m; z *= m; } }
+      else { const dx = p[0]-nav.x(k), dz = p[2]-nav.z(k); body[1] = p[1]; if (dx > .12 || dx < -.12) { body[0] = p[0]+(dx > 0 ? .4 : -.4); body[2] = p[2]; if (nav.node(body, 0, 1.4) < 0) x = dx > 0 ? .12-dx : -.12-dx; } if (dz > .12 || dz < -.12) { body[0] = p[0]; body[2] = p[2]+(dz > 0 ? .4 : -.4); if (nav.node(body, 0, 1.4) < 0) z = dz > 0 ? .12-dz : -.12-dz; } }      // a cell of the map is .75 m wide: next to an edge only its middle is safe
+    }
     const l = Math.sqrt(x*x+z*z); if (l < .004) return false; SIDE[0] = x/l; SIDE[1] = z/l; SIDE[2] = l; return true;
   };
   // room between people: walkers lean away from whoever is ahead, everybody makes way for the hero
@@ -193,8 +196,10 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
   const unseen = j => { const x = streets.X[j], y = streets.Y[j], z = streets.Z[j], dx = x-H.p[0], dy = y-H.p[1], dz = z-H.p[2], d = Math.sqrt(dx*dx+dy*dy+dz*dz); if (d > 88 || X.held && X.held(x, z) && rand() < .93) return false; if (fresh || d > 76) return true; eye[0] = x; eye[1] = y; eye[2] = z; return X.hidden(eye); };
   let near = 0;
   // walkers come and go where nobody looks, or far off. Right after a jump there is no such place yet, so the street simply starts out full
-  const fill = () => {
-    let n = 0; for (let i = 0; i < list.length; i++) if (list[i].kind === 'walker') n++; const want = floor(WALKERS*min(1, streets.count/500)*(V.mood === 'empty' ? .06 : V.mood === 'lamps' ? .8 : 1)*(X.held?.(H.p[0], H.p[2]) ? .35 : 1));
+  let surplus = 0; const fill = () => {
+    let n = 0; for (let i = 0; i < list.length; i++) if (list[i].kind === 'walker') n++; const want = floor(WALKERS*min(1, streets.count/500)*(W.roam?.on ? W.roam.fill ?? 1 : 1)*(V.mood === 'empty' ? .06 : V.mood === 'lamps' ? .8 : 1)*(X.held?.(H.p[0], H.p[2]) ? .35 : 1));
+    // free roam (src/roam): when its crowd slider goes down, the surplus walks off, five a second. Never outside free roam
+    if (n > want && W.roam?.on && --surplus <= 0) { surplus = 12; for (let k = 0; k < 8; k++) { const r = list[floor(rand()*list.length)]; if (r.kind !== 'walker' || r.dead || r.parent || r.leaveT > 0 || r.talking || r.scare > 0) continue; if (r.far > 12 && X.hidden(r.p)) drop(r); else r.leaveT = .1; break; } }
     for (let k = fresh ? 6 : 1; k-- > 0 && n < want && list.length < FULL;) { const i = streets.random(H.p, fresh ? 8 : 24, 84, rand, 8, unseen); if (i < 0) continue; const r = stranger(streets.pos(i), rand()*6.28); n++; onward(r); if (r.path) { const t = r.path[0]; r.f.yaw = atan2(t[0]-r.p[0], t[2]-r.p[2]); r.v = speedOf(r); } }
   };
   const run = P => {

@@ -19,6 +19,12 @@ export function bend(b, p, L, x, y, z) {
   }
   if (L.arm) b.collar(q, L); b.fk(p, A); b.fk(p, C); b.fk(p, E);
 }
+/** swings the upper part of limb L so that its elbow or knee comes nearer to x, y, z in body space, by share k and at most `most` radians. The lower part goes along */
+export function point(b, p, L, x, y, z, k, most) {
+  const wq = b.wq, wp = b.wp, a = L.A*3, c = L.C*3; if (L.arm) b.collar(p.q, L); b.fk(p, L.A); b.fk(p, L.C); const ex = wp[c]-wp[a], ey = wp[c+1]-wp[a+1], ez = wp[c+2]-wp[a+2], tx = x-wp[a], ty = y-wp[a+1], tz = z-wp[a+2], n = 1/(sqrt(ex*ex+ey*ey+ez*ez)*sqrt(tx*tx+ty*ty+tz*tz) || 1e-9);
+  const rx = (ey*tz-ez*ty)*n, ry = (ez*tx-ex*tz)*n, rz = (ex*ty-ey*tx)*n, l = sqrt(rx*rx+ry*ry+rz*rz); if (l < 1e-4) return; const h = min(most, acos(cl((ex*tx+ey*ty+ez*tz)*n))*k)/2, s = sin(h)/l;
+  Q[0] = rx*s; Q[1] = ry*s; Q[2] = rz*s; Q[3] = cos(h); mul(U, Q, wq, L.A*4); b.local(p.q, L.A, b.parent[L.A], U); if (L.arm) b.collar(p.q, L); b.fk(p, L.A); b.fk(p, L.C); b.fk(p, L.end);
+}
 /** turns bone i to the world turn w, by share k */
 export function aim(b, p, i, w, k) {
   const wq = b.wq, o = i*4, d = wq[o]*w[0]+wq[o+1]*w[1]+wq[o+2]*w[2]+wq[o+3]*w[3], s = d < 0 ? -k : k, j = 1-k; const x = wq[o]*j+w[0]*s, y = wq[o+1]*j+w[1]*s, z = wq[o+2]*j+w[2]*s, v = wq[o+3]*j+w[3]*s, l = 1/(sqrt(x*x+y*y+z*z+v*v) || 1); U[0] = x*l; U[1] = y*l; U[2] = z*l; U[3] = v*l; b.local(p.q, i, b.parent[i], U); b.fk(p, i);

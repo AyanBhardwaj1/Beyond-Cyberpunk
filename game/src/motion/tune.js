@@ -32,11 +32,15 @@ export const T = {
   lift: .34,         // a foot this far from its place is brought there by the joints, not in a straight line
   takeOver: .15,     // seconds in which the ground takes over a foot that comes down
   sink: .34,         // how far the hips go down to let the lower foot stand
+  pivotSink: .13,    // how far the hips go down over a foot he turns on
+  whirl: 7,          // radians a second: turning faster than this, he turns on the foot that stands
+  climb: .75,        // share of a steady climb that the hips go along with at once
 
   // hands and feet that strike
   hit: .055,         // seconds before contact in which the limb is drawn to the opponent
   hitOut: .10,       // and afterwards back
   hitMax: .26,       // the hand is never moved over by more than this: from further away a miss stays a miss
+  jointMost: .45,    // the most an upper arm or a thigh is turned so that the elbow or the knee lands, radians
 
   // weight
   torso: { w: 12, z: .55, lean: .0050, side: .0075 },     // spring rate, damping, lean for every m/s2 along and across
@@ -45,5 +49,6 @@ export const T = {
   fins: { w: 19, z: .30, lean: .0060 },
   acc: 38,           // more than this many m/s2 count as this many
   hero: .55,         // share of the torso's lean for the hero, whose clips lean already
+  shift: { side: .016, sink: .006, fore: .007, roll: .018, slow: .85, fast: 2.1, ease: 2.5 },      // standing: metres and radians the weight goes from leg to leg, radians a second
   breath: { slow: 1.6, fast: 4.2, chest: .040, arms: .035, tire: .055, rest: .075 },
 };

@@ -6,6 +6,7 @@
 //   P.crack(slab, n)  takes n from its hp, breaks it at 0: event `platform` { kind: 'break', p }   P.on(box) -> slab or null   P.near(p, r, style) -> slab   P.count   P.clear()
 // The solids of the city never forget a box, so the boxes are lent out and taken back. They are marked as moving, with speed 0:
 // the hero module then never takes one for a safe place to bring him back to.
+import { hyp } from './len.js';
 const MOST = 80, AWAY = -500, ICE = [.45, .85, 1.25], LIGHT = [.62, .92, 1.35], MIX = [0, 0, 0];
 export default (W, X) => {
   const S = W.city.solid, spare = [], live = [], cages = [], waiting = [], byBox = new Map(), a4 = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]; let made = 0, D = null, serial = 0;
@@ -29,7 +30,7 @@ export default (W, X) => {
     caged: a => { for (const c of cages) if (c.who === a) return c; return null; },
     free(a) { const c = P.caged(a); if (!c) return false; for (const s of c.list) { P.take(s, true); if (s.box) s.box.off = true; } cages.splice(cages.indexOf(c), 1); return true; },
     on: b => b ? byBox.get(b) ?? null : null,
-    near(p, r, style) { let best = null; for (const s of live) { if (s.fade || style && s.style !== style || !s.box) continue; const c = s.box.c, d = Math.hypot(c[0]-p[0], c[2]-p[2]); if (d < r && Math.abs(c[1]-p[1]) < 3) { r = d; best = s; } } return best; },
+    near(p, r, style) { let best = null; for (const s of live) { if (s.fade || style && s.style !== style || !s.box) continue; const c = s.box.c, d = hyp(c[0]-p[0], c[2]-p[2]); if (d < r && Math.abs(c[1]-p[1]) < 3) { r = d; best = s; } } return best; },
     // a wall crossed by the flat line from a to b, at the height of a's chest
     between(a, b) { for (const s of live) { if (s.style !== 'wall' || s.fade || !s.box) continue; const q = s.box, y = a[1]+1; if (Math.abs(y-q.c[1]) > q.h[1]+.3) continue; const ax = a[0]-q.c[0], az = a[2]-q.c[2], bx = b[0]-q.c[0], bz = b[2]-q.c[2], u = ax*q.cos-az*q.sin, w = ax*q.sin+az*q.cos, U = bx*q.cos-bz*q.sin, V = bx*q.sin+bz*q.cos; if (w*V > 0) continue; const x = u+(U-u)*(w/(w-V || 1)); if (Math.abs(x) < q.h[0]+.05) return s; } return null; },
     crack(s, n = 1) { if (!s || s.fade) return false; s.hot = 1; s.hp -= n; if (s.hp > 0) return false; const c = s.box.c, p = [c[0], c[1], c[2]]; P.take(s, true); s.box.off = true; W.emit('platform', { kind: 'break', p, style: s.style }); W.fx?.spark?.('parry', p, [0, 1, 0]); return true; },
@@ -38,7 +39,7 @@ export default (W, X) => {
       for (let i = live.length-1; i >= 0; i--) { const s = live[i]; s.t += dt; s.hot = Math.max(0, s.hot-dt*2.4); if (!s.fade && s.t > s.secs) s.fade = .001; if (s.fade) { s.fade += dt/(s.style === 'ice' ? .8 : .28); if (s.fade > .5 && s.box && !s.box.off) s.box.off = true; if (s.fade >= 1) { drop(i); continue; } } s.k = Math.min(1, s.k+dt/s.grow); }
       for (let i = cages.length-1; i >= 0; i--) if (cages[i].list.every(over)) cages.splice(i, 1); },
     glow() {
-      if (!D || !live.length) return; const e = W.cam.p; for (let i = 0; i < live.length; i++) { const s = live[i], b = s.box; if (!b) continue; const c = b.c, far = Math.hypot(c[0]-e[0], c[1]-e[1], c[2]-e[2]); if (far > 95) continue; const last = s.secs-s.t, blink = !s.fade && last < .8 ? .55+.45*Math.sin(s.t*34) : 1, a = s.k*(1-s.fade)*blink, q = s.color, m = MIX, g = a*(.55+1.9*s.hot); box = b; m[0] = q[0]*g; m[1] = q[1]*g; m[2] = q[2]*g;
+      if (!D || !live.length) return; const e = W.cam.p; for (let i = 0; i < live.length; i++) { const s = live[i], b = s.box; if (!b) continue; const c = b.c, far = hyp(c[0]-e[0], c[1]-e[1], c[2]-e[2]); if (far > 95) continue; const last = s.secs-s.t, blink = !s.fade && last < .8 ? .55+.45*Math.sin(s.t*34) : 1, a = s.k*(1-s.fade)*blink, q = s.color, m = MIX, g = a*(.55+1.9*s.hot); box = b; m[0] = q[0]*g; m[1] = q[1]*g; m[2] = q[2]*g;
         const g0 = .4+.6*s.k, X0 = b.h[0]*g0, Z0 = b.h[2]*g0;
         if (s.style === 'wall') { const y1 = b.h[1]*(2*s.k-1); at(a4[0], -X0, -b.h[1], 0); at(a4[1], X0, -b.h[1], 0); at(a4[2], X0, y1, 0); at(a4[3], -X0, y1, 0); }
         else { at(a4[0], -X0, b.h[1], -Z0); at(a4[1], X0, b.h[1], -Z0); at(a4[2], X0, b.h[1], Z0); at(a4[3], -X0, b.h[1], Z0); }

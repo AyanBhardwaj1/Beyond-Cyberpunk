@@ -17,15 +17,17 @@
 // "far": { "mesh" or "file", "size" or "bytes" } beside "file" in cast.json is a simpler mesh with the same bones and palette. It is drawn beyond FAR metres and in shadow maps.
 // An actor's `faded`, 0 to 1, thins the body out until nothing of it is drawn. Its shadow and F.matrices stay.
 // A figure that is loaded later: F.meshes[id] = F.mesh(bin), F.far[id] = F.mesh(farBin), F.defs[id] = { palette, ... }.
-// Draw state others may use: F.matrices(a) (this frame's skin matrices, worked out once per picture), F.meshOf(a), F.defs, F.Body, F.drawDepth(vp, actors).
+// Draw state others may use: F.matrices(a) (this frame's skin matrices, 16 numbers for each of F.most bones, worked out once per picture), F.meshOf(a), F.defs, F.Body, F.drawDepth(vp, actors).
+// F.part(vp, mesh, skin, a, seams): a loose thing in the colours of actor a, moved by matrices of its own. How bones reach a shader: engine/bones.js.
 import { LIGHT } from './light.js';
 import { m4 } from '../engine/math.js';
+import { BONES, MOST, rows } from '../engine/bones.js';
 const KINDS = [['light', null], ['skin', /skin|lip|face/], ['hair', /hair|brow|lash|stubble/], ['eye', /eye|iris|pupil|sclera/], ['glass', /glass|visor/], ['metal', /metal|steel|chrome/], ['suit', /suit|panel|sole|shoe|rubber|boot/], ['gloss', /leather|porcelain|gloss|lacquer/], ['cloth', /cloth|wrap|stitch|top|bottom|accent|coat|scarf|knit/]];
 const ID = { plain: 0, skin: 1, cloth: 2, suit: 3, gloss: 4, metal: 5, glass: 6, hair: 7, eye: 8, light: 9, facet: 10, frost: 11 }, FAR = 24, FAST = 1.006, CROWD = 6, SPOTS = 8;      // the last three are shared with engine/post.js
 const kindOf = p => ID[p.kind] ?? ((p.emit ?? [0]).some(x => x > 0) ? 9 : ID[KINDS.find(([, re]) => re?.test(p.name ?? ''))?.[0]] ?? 0);
-const VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=5) in float A;layout(location=2) in uvec4 M;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;uniform mat4 bones[40];uniform float kinds[16];
+const VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=5) in float A;layout(location=2) in uvec4 M;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;${BONES}uniform float kinds[16];
 out vec3 wp,rp,rn,strand;centroid out vec3 n;out float shut,part;flat out int mat,kind;
-void main(){mat4 m=bones[B.x]*K.x+bones[B.y]*K.y+bones[B.z]*K.z+bones[B.w]*K.w;vec4 w=m*vec4(P,1.);wp=w.xyz;n=mat3(m)*N;rp=P;rn=N;shut=A;part=float(M.y)/255.;mat=int(M.x)&15;kind=int(kinds[mat]+.5);strand=kind==7?mat3(m)*(vec3(P.x*1.5,-.55,-1.)-N*dot(vec3(P.x*1.5,-.55,-1.),N)):vec3(0.);gl_Position=vp*w;}`;
+void main(){mat4 m=pose(B,K);vec4 w=m*vec4(P,1.);wp=w.xyz;n=mat3(m)*N;rp=P;rn=N;shut=A;part=float(M.y)/255.;mat=int(M.x)&15;kind=int(kinds[mat]+.5);strand=kind==7?mat3(m)*(vec3(P.x*1.5,-.55,-1.)-N*dot(vec3(P.x*1.5,-.55,-1.),N)):vec3(0.);gl_Position=vp*w;}`;
 const FS = `${LIGHT}
 in vec3 wp,rp,rn,strand;centroid in vec3 n;in float shut,part;flat in int mat,kind;uniform vec4 pal[16];uniform vec4 glow[16];uniform float flash,seams,moving,edge;out vec4 o;
 float hash(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
@@ -66,12 +68,13 @@ c+=back*edge*(kind==2||kind==11?alb*1.6+.10:kind==1?alb*.8+.10:kind==7?alb+.03:k
 // struck: a warm rim, and the body half again as bright, so the pose stays readable
 float hit=clamp(flash*5.,0.,1.);c=c*(1.+.5*hit)+vec3(3.2,2.,1.)*pow(1.-nv,2.2)*hit;
 o=vec4(max(vec3(0.),fogged(c,wp)),1.+moving);}`;
-const SHADOW_VS = `layout(location=0) in vec3 P;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;uniform mat4 bones[40];void main(){mat4 m=bones[B.x]*K.x+bones[B.y]*K.y+bones[B.z]*K.z+bones[B.w]*K.w;gl_Position=vp*m*vec4(P,1.);}`;
+const SHADOW_VS = `layout(location=0) in vec3 P;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;${BONES}void main(){mat4 m=pose(B,K);gl_Position=vp*m*vec4(P,1.);}`;
 // what passers-by wear and look like, for palette entries that carry a `tint` name. Linear colours
 const PEOPLE = { skin: [[.56, .335, .235], [.44, .245, .155], [.33, .172, .100], [.205, .105, .062], [.115, .058, .036], [.62, .40, .29]], hair: [[.018, .012, .010], [.045, .024, .014], [.11, .058, .028], [.20, .19, .18], [.010, .009, .010]],
   top: [[.125, .165, .205], [.32, .23, .07], [.055, .10, .095], [.24, .085, .062], [.30, .28, .24], [.045, .05, .075], [.13, .15, .08]], bottom: [[.060, .058, .066], [.035, .045, .075], [.12, .10, .075], [.028, .028, .032]], shoes: [[.075, .055, .045], [.03, .03, .034], [.24, .22, .20]], accent: [[.42, .30, .12], [.10, .32, .33], [.45, .15, .11], [.36, .34, .30]] };
 export async function createFigures(W, load) {
-  const { G } = W, { gl } = G, prog = G.program('figure', VS, FS), depth = G.program('figureDepth', SHADOW_VS, 'void main(){}'), F = { defs: {}, meshes: {}, far: {}, Body: null, prog, depth, stats: { draws: 0, tris: 0, skins: 0 } };
+  let old = null;      // the shader as it was before engine/bones.js, made when somebody asks for F.prog. New code uses F.part instead
+  const { G } = W, { gl } = G, prog = G.program('figure', VS, FS), depth = G.program('figureDepth', SHADOW_VS, 'void main(){}'), F = { most: MOST, defs: {}, meshes: {}, far: {}, Body: null, depth, get prog() { return old ??= G.program('figure with 40 bones', VS.replace(BONES, 'uniform mat4 bones[40];mat4 pose(uvec4 b,vec4 k){return bones[b.x]*k.x+bones[b.y]*k.y+bones[b.z]*k.z+bones[b.w]*k.w;}'), FS); }, stats: { draws: 0, tris: 0, skins: 0 } };
   const attrs = [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [5, 1, gl.UNSIGNED_BYTE, true, 15], [2, 4, gl.UNSIGNED_BYTE, false, 16, true], [3, 4, gl.UNSIGNED_BYTE, false, 20, true], [4, 4, gl.UNSIGNED_BYTE, true, 24]];
   const mesh = F.mesh = b => G.mesh(b.verts, b.index, b.stride, attrs);
   try { const cast = await load.json('./assets/cast/cast.json'), mod = await import('../body.js'); F.Body = mod.Body; const all = cast.people ?? cast.cast; for (const id in all) { F.defs[id] = { ...cast, ...all[id], id }; F.meshes[id] = mesh(await load.bin(`./assets/cast/${all[id].file ?? id+'.bin'}`, all[id].bytes ?? 1e6)); const far = all[id].far, name = far?.mesh ?? far?.file; if (name) try { F.far[id] = mesh(await load.bin(`./assets/cast/${name}`, far.size ?? far.bytes ?? 1e5)); } catch (e) { console.warn(`${id} has no far mesh:`, e.message); } } } catch (e) { console.warn('cast assets not ready, using stand-ins:', e.message); }
@@ -81,13 +84,13 @@ export async function createFigures(W, load) {
   // ---- skin matrices: once per actor and picture, kept on the actor with last picture's, so we know who moves fast
   const place = m4.id(), spot = (S, J, i, o, at) => { const m = i*16, x = J[i*3], y = J[i*3+1], z = J[i*3+2]; for (let k = 0; k < 3; k++) o[at+k] = S[m+k]*x+S[m+4+k]*y+S[m+8+k]*z+S[m+12+k]; }, q0 = new Float32Array(3), q1 = new Float32Array(3), KEY = ['head', 'chest', 'hips', 'handL', 'handR', 'footL', 'footR'], GROUNDED = ['footL', 'footR', 'toeL', 'toeR', 'shinL', 'shinR', 'hips'], SIZE = [.12, .12, .085, .085, .10, .10, .23];
   // a machine has joints but none of ours by name, and a thing on a table has none at all: never count on hips and feet without asking
-  const human = b => !!b?.J && b.index?.hips !== undefined, some = (b, most) => { const n = Math.min(40, b.J.length/3 | 0), k = Math.min(n, most); return Array.from({ length: k }, (_, i) => Math.floor(i*n/k)); };
+  const human = b => !!b?.J && b.index?.hips !== undefined, some = (b, most) => { const n = Math.min(MOST, b.J.length/3 | 0), k = Math.min(n, most); return Array.from({ length: k }, (_, i) => Math.floor(i*n/k)); };
   const keyBones = b => human(b) ? KEY.map(n => b.index[n]).filter(i => i !== undefined) : some(b, 10), groundBones = b => human(b) ? GROUNDED.map(q => b.index[q] ?? b.index.hips) : some(b, 7);
   // Everything from here on runs for every figure in every picture and makes nothing that has to be collected again. A decimal number given to a function or returned by one can become an
   // object, so points, sizes and speeds stay in locals and in fixed arrays: a.swift is an array of one, and Math.sqrt is used because Math.hypot always makes some.
   // A small function written inside another one that uses its variables costs an object too, every time the outer one runs, so the rare work (keyBones, groundBones, dress) stands on its own
   F.matrices = a => {
-    const now = W.post?.frames ?? 0, frame = W.frame; let S = a.skin; if (!S) { S = a.skin = new Float32Array(640); a.skin0 = new Float32Array(640); a.swift = new Float64Array(1); a.skinAt = -1; a.skinFrame = -9; } if (a.skinAt === now && a.skinFrame === frame) return S;
+    const now = W.post?.frames ?? 0, frame = W.frame; let S = a.skin; if (!S) { S = a.skin = new Float32Array(MOST*16); a.skin0 = new Float32Array(MOST*16); a.swift = new Float64Array(1); a.skinAt = -1; a.skinFrame = -9; } if (a.skinAt === now && a.skinFrame === frame) return S;
     S = a.skin0; a.skin0 = a.skin; a.skin = S; const near = frame-a.skinFrame < 3; a.skinAt = now; a.skinFrame = frame; const p = a.p, yaw = a.yaw, s = Math.sin(yaw), c = Math.cos(yaw), k = a.scale ?? 1; place[0] = place[10] = c*k; place[2] = -s*k; place[8] = s*k; place[5] = k; place[12] = p[0]; place[13] = p[1]; place[14] = p[2];
     const b = a.body, T = a.skin0; if (b) b.write(place, S); else S.set(place, 0); F.stats.skins++;
     // the furthest any joint has gone since the last picture, in metres
@@ -105,13 +108,15 @@ export async function createFigures(W, load) {
   const crowd = { n: 0, data: new Float32Array(CROWD*SPOTS*4) }, who = new Array(CROWD).fill(null), how = new Float32Array(CROWD); W.post.crowd = crowd; W.post.link?.(W);
   const gather = actors => { let n = 0; const e = W.cam.p; for (let i = 0; i < actors.length; i++) { const a = actors[i], p = a.p; if (a.hidden) continue; mid[0] = p[1]+.5; if (!seen(a)) continue; const x = p[0]-e[0], y = p[1]-e[1], z = p[2]-e[2], d = Math.sqrt(x*x+y*y+z*z); if (d > 55 || n === CROWD && d >= how[CROWD-1]) continue; let j = n < CROWD ? n++ : CROWD-1; while (j > 0 && how[j-1] > d) { how[j] = how[j-1]; who[j] = who[j-1]; j--; } how[j] = d; who[j] = a; }
     const D = crowd.data; crowd.n = n; for (let i = 0; i < n; i++) { const a = who[i], o = i*SPOTS*4, S = F.matrices(a), b = a.body?.J ? a.body : null, man = human(b), ids = b ? b.groundBones ??= groundBones(b) : null, big = Math.min(.3, (a.r ?? .3)*.4); D[o] = a.p[0]; D[o+1] = a.p[1]+.35; D[o+2] = a.p[2]; D[o+3] = 1; for (let j = 0; j < 7; j++) { const t = o+4+j*4; if (b && ids.length) spot(S, b.J, ids[j%ids.length], D, t); else { D[t] = a.p[0]; D[t+1] = a.p[1]+(a.body ? .06 : .15+j*.1); D[t+2] = a.p[2]; } D[t+3] = b && !man ? big : (b || !a.body ? SIZE[j] : big*.6)*(a.scale ?? 1); } } };
-  const own = { vp: null, bones: null, pal: null, glow: null, kinds: null }, focus = [0, 0, 0], cast = { vp: null, bones: null };
+  const own = { vp: null, rows: null, pal: null, glow: null, kinds: null }, focus = [0, 0, 0], cast = { vp: null, rows: null };
   const single = n => ({ at: prog.u[n]?.loc ?? null, v: new Float32Array(1) }), flash = single('flash'), seams = single('seams'), moving = single('moving'), edge = single('edge'), send = q => gl.uniform1fv(q.at, q.v);
   F.draw = (vp, actors) => {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); own.vp = vp; const t = F.stats; t.draws = t.tris = 0; const px = .5*W.G.canvas.height/Math.tan((W.cam.fov ?? 1)/2), e = W.cam.p; look(vp); gather(actors);
-    for (let i = 0; i < actors.length; i++) { const a = actors[i], p = a.p; if (a.hidden || a.faded > .98) continue; mid[0] = p[1]+(a.h ?? 1.8)*.5; if (!seen(a)) continue; const x = p[0]-e[0], y = p[1]+1-e[1], z = p[2]-e[2], d = Math.max(.5, Math.sqrt(x*x+y*y+z*z)), m = d > FAR && a.body && F.far[a.figure] || F.meshOf(a); if (!m || m.count === 0) continue; F.palette(a); own.bones = F.matrices(a); own.pal = a.pal; own.glow = a.glow; own.kinds = a.kinds;
+    for (let i = 0; i < actors.length; i++) { const a = actors[i], p = a.p; if (a.hidden || a.faded > .98) continue; mid[0] = p[1]+(a.h ?? 1.8)*.5; if (!seen(a)) continue; const x = p[0]-e[0], y = p[1]+1-e[1], z = p[2]-e[2], d = Math.max(.5, Math.sqrt(x*x+y*y+z*z)), m = d > FAR && a.body && F.far[a.figure] || F.meshOf(a); if (!m || m.count === 0) continue; F.palette(a); own.rows = rows(F.matrices(a)); own.pal = a.pal; own.glow = a.glow; own.kinds = a.kinds;
       const k = a.swift[0]*px/d; flash.v[0] = a.flash ?? 0; seams.v[0] = a.seams ?? 1; moving.v[0] = k < .35 ? 0 : (FAST-1)*Math.min(1, (k-.35)/.9); edge.v[0] = a === W.hero ? 1.7 : .8;
       focus[0] = p[0]; focus[1] = p[1]+1; focus[2] = p[2]; G.use(prog, W.light.uniforms(focus)); G.set(prog, own); send(flash); send(seams); send(moving); send(edge); const thin = a.faded > .02; if (thin) { gl.enable(gl.SAMPLE_COVERAGE); gl.sampleCoverage(1-a.faded, false); } m.draw(); if (thin) gl.disable(gl.SAMPLE_COVERAGE); t.draws++; t.tris += m.count/3; } };
-  F.drawDepth = (vp, actors) => { cast.vp = vp; for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a.hidden) continue; cast.bones = F.matrices(a); const m = a.body && F.far[a.figure] || F.meshOf(a); if (!m) continue; G.use(depth, cast); m.draw(); } };
+  F.part = (vp, mesh, skin, a, glow = 1) => { F.palette(a); own.vp = vp; own.rows = rows(skin); own.pal = a.pal; own.glow = a.glow; own.kinds = a.kinds; flash.v[0] = moving.v[0] = 0; seams.v[0] = glow; edge.v[0] = .8; focus[0] = skin[12]; focus[1] = skin[13]; focus[2] = skin[14];
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); G.use(prog, W.light.uniforms(focus)); G.set(prog, own); send(flash); send(seams); send(moving); send(edge); mesh.draw(); };
+  F.drawDepth = (vp, actors) => { cast.vp = vp; for (let i = 0; i < actors.length; i++) { const a = actors[i]; if (a.hidden) continue; cast.rows = rows(F.matrices(a)); const m = a.body && F.far[a.figure] || F.meshOf(a); if (!m) continue; G.use(depth, cast); m.draw(); } };
   return F;
 }

@@ -3,6 +3,7 @@
 //   camera(dt)      a slow look over the ward on the title. The hero's camera may call it first and stop if it returns true.
 //   boss({ name, hp, phases, phase, marks, open })  the line at the top for a boss, every frame of the fight. See hud.js.
 //   prompt(a, t, p) "press this to do that" at a place in the world. Call it on every frame it applies; it leaves on its own.
+// Free roam (W.roam) is the second way to play: its own entry on the title, the radar at its large size, what he is dealing with (deal.js), and the city panel (dials.js).
 // Death: somebody emits `died`. The light closes while the hero falls, Teo speaks in the dark, and it opens on `respawn`. If nobody answers with one, we do.
 import { CSS, FONT } from './style.js';
 import { createSettings } from './settings.js';
@@ -14,6 +15,9 @@ import { createRadio } from './lines.js';
 import { createWords } from './words.js';
 import { createCards } from './cards.js';
 import { createPick } from './pick.js';
+import { createRadar } from './radar.js';
+import { createDeal } from './deal.js';
+import { createDials } from './dials.js';
 import { clamp, smooth } from '../engine/math.js';
 const CLOSE = 1.05, LAST = 4.2, OPEN = .8;      // seconds: closing, the longest it may stay dark, opening
 
@@ -24,31 +28,34 @@ export function createUI(W) {
   let subs = null;
   const store = createSettings(W, () => { root.classList.toggle('still', W.settings.reduceMotion); if (subs) subs.dataset.size = W.settings.subtitles; }), keys = createKeys(W);
   const hud = createHud(W, root, keys), shut = Object.assign(document.createElement('div'), { className: 'shut', innerHTML: '<div class="l"></div><div class="r"></div><i></i>' }); root.append(shut); const words = createWords(W, root); subs = words.el; subs.dataset.size = W.settings.subtitles;
-  const cards = createCards(W, hud.box), pick = createPick(W, hud.box); const hints = createHints(W, hud, keys, store), radio = createRadio(W); let was = 'title', begun = false, ready = false, over = 0, tries = 0, tryT = 0, note = 0, leaveSoon = false, sawDown = 0;
+  const cards = createCards(W, hud.box), pick = createPick(W, hud.box), radar = createRadar(W, hud.box), deal = createDeal(W, hud.box); const hints = createHints(W, hud, keys, store), radio = createRadio(W); let was = 'title', begun = false, ready = false, over = 0, tries = 0, tryT = 0, note = 0, leaveSoon = false, sawDown = 0;
 
   W.on('say', d => { if (d?.text) words.say(d.who, d.text, d.secs); }); W.on('objective', d => hud.objective(d));
 
   // ---- the pointer. A browser may refuse it for a second after Escape, so ask a few times, then say how to get it
   const take = () => { if (W.input.locked || W.input.pad) return; tries = 6; tryT = 0; };
   const reach = dt => { if (!tries) return; if (W.input.locked) { tries = 0; return; } if ((tryT -= dt) > 0) return; tryT = .35; W.input.lock(); if (--tries === 0 && !W.input.refused) note = 5; };
-  const unnote = () => { if (note) hud.hint(''); note = 0; }; W.on('click', () => { if (W.state === 'play') { unnote(); W.input.lock(); } });
-  let had = false; W.on('lock', on => { if (on) { had = true; tries = 0; unnote(); if (W.state !== 'play' && W.state !== 'dead') try { document.exitPointerLock(); } catch {} return; } if (!had) return; had = false; if (W.state === 'play') pause(); else if (W.state === 'dead') leaveSoon = true; });
+  // the city panel wants the pointer free and the game going on. Closing it takes the pointer back
+  const dials = createDials(W, root, { opened() { tries = 0; words.hush?.(); hud.box.classList.add('away'); hints.stop(); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} }, closed(quiet) { hud.box.classList.remove('away'); if (!quiet && W.state === 'play') take(); } });
+  const unnote = () => { if (note) hud.hint(''); note = 0; }; W.on('click', () => { if (W.state === 'play') { if (dials.on) return dials.shut(); unnote(); W.input.lock(); } });
+  let had = false; W.on('lock', on => { if (on) { had = true; tries = 0; unnote(); if (W.state !== 'play' && W.state !== 'dead') try { document.exitPointerLock(); } catch {} return; } if (!had) return; had = false; if (dials.on) return; if (W.state === 'play') pause(); else if (W.state === 'dead') leaveSoon = true; });
   const away = () => { if (!test && W.state === 'play') pause(); }; addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 
   // ---- title, play, pause
-  function go() { const first = !begun, again = W.state === 'pause'; if (!again) { wake = .001; shutters(1, 1); } begun = true; W.state = 'play'; W.input.enabled = true; take(); reach(1); W.emit(first ? 'start' : 'resume'); if (first) radio.moment('start'); if (again) hud.recall(4); follow(); }
-  function pause() { if (W.state !== 'play') return; if (over) { leaveSoon = true; return; } W.state = 'pause'; tries = 0; W.emit('pause'); cards.paused(); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} follow(); }
-  function leave() { W.state = 'title'; words.hush(); hints.stop(); hud.clear(); cards.clear(); pick.clear(); follow(); }
-  let sample = 0; const front = createFront(W, root, keys, store, { go, leave, recall: () => hud.recall(9), closed: () => { sample = 0; }, changed: k => { if (k === 'subtitles') sample = 4; } });
+  // The story hears `start` the first time it is chosen, and free roam never sends it
+  function go(how) { const again = W.state === 'pause', roam = again ? !!W.roam?.on : how === 'roam' && !!W.roam?.start, first = !again && !roam && !begun; if (!again) { wake = .001; shutters(1, 1); if (roam) { W.roam.start(); W.sound?.wake?.(); } } if (!roam) begun = true; W.state = 'play'; W.input.enabled = true; if (how !== 'city') { take(); reach(1); } W.emit(first ? 'start' : 'resume'); if (first) radio.moment('start'); if (again) hud.recall(4); follow(); }
+  function pause() { if (W.state !== 'play') return; dials.shut(true); if (over) { leaveSoon = true; return; } W.state = 'pause'; tries = 0; W.emit('pause'); cards.paused(); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} follow(); }
+  function leave() { W.state = 'title'; dials.shut(true); if (W.roam?.on) W.roam.stop?.(); radar.clear(); deal.clear(); words.hush(); hints.stop(); hud.clear(); cards.clear(); pick.clear(); follow(); }
+  let sample = 0; const front = createFront(W, root, keys, store, { go, leave, city() { go('city'); dials.open(); }, recall: () => hud.recall(9), closed: () => { sample = 0; }, changed: k => { if (k === 'subtitles') sample = 4; } });
   W.on('ready', () => { ready = true; if (W.state === 'title') front.set('title', { begun }); });
   // somebody else may change W.state (a test, a scene): the screen follows whatever it says
-  function follow() { const s = W.state; if (s === was && (front.mode !== 'load' || !ready)) return; if (s === 'title') { over = wake = 0; shutters(0); } was = s; if (s === 'play') { front.set('off'); W.input.enabled = true; } else if (s === 'pause') { W.input.enabled = false; front.set('pause', { note: hud.goal, begun }); } else if (s === 'title') { W.input.enabled = true; front.set('title', { begun }); } else if (s === 'dead') { front.set('off'); if (!over) fall(); } }
+  function follow() { const s = W.state; if (s === was && (front.mode !== 'load' || !ready)) return; if (s === 'title') { over = wake = 0; shutters(0); } was = s; if (s === 'play') { front.set('off'); W.input.enabled = true; } else if (s === 'pause') { W.input.enabled = false; front.set('pause', { note: hud.goal, begun }); } else if (s === 'title') { W.input.enabled = true; dials.shut(true); front.set('title', { begun }); } else if (s === 'dead') { front.set('off'); if (!over) fall(); } }
 
   // ---- when he falls: the light closes to a line, Teo says one thing, and he is back
   const [L, R, slit] = shut.children; let back = 0, wake = 0, shown = '';
   function shutters(k, beam = 0) { const key = k+'/'+beam; if (key === shown) return; shown = key; shut.style.visibility = k > 0 ? 'visible' : 'hidden'; if (W.settings.reduceMotion) { L.style.transform = R.style.transform = 'none'; shut.style.opacity = k; slit.style.opacity = 0; return; } shut.style.opacity = 1; L.style.transform = `translateX(${((k-1)*101).toFixed(2)}%)`; R.style.transform = `translateX(${((1-k)*101).toFixed(2)}%)`; slit.style.opacity = beam.toFixed(2); slit.style.transform = `scaleY(${clamp(beam).toFixed(3)})`; }
   function fall() { if (over) return; over = .001; back = 0; words.hush(); hints.stop(); cards.clear(); radio.forget(); }
-  W.on('died', fall); W.on('respawn', () => { if (over && !back) back = over; });
+  W.on('died', () => { dials.shut(true); fall(); }); W.on('respawn', () => { if (over && !back) back = over; });
   // the title gives way to the dark, and the light opens on him
   function waking(dt) { if (!wake || over) return; wake += dt; const k = 1-smooth(.4, 1.35, wake); shutters(k, 1-smooth(.35, .8, wake)); if (k <= 0) wake = 0; }
   function dying(dt) { if (!over) return; wake = 0; const t0 = over; over += dt;
@@ -74,15 +81,15 @@ export function createUI(W) {
       for (const l of shown) { const dx = l.p[0]-p[0], dy = l.p[1]-p[1], dz = l.p[2]-p[2], d = Math.hypot(dx, dy, dz); if (d < 12 || d > 120) continue; if ((dx*Math.sin(yaw)+dz*Math.cos(yaw))/d > .8 && C.solid.clear(p, [l.p[0]-dx/d*.8, l.p[1]-dy/d*.8, l.p[2]-dz/d*.8])) s += 900/(d+20); } if (s > top) { top = s; best = { p, yaw: yaw+.12 }; } } }
     return best ?? { p: [C.spawn.p[0], C.spawn.p[1]+16, C.spawn.p[2]], yaw: C.spawn.yaw }; }
 
-  return { camera, front, hud, hints, keys, store, words, progress: p => front.progress(p), loading: () => front.loading(), fail: e => front.fail(e),
+  return { camera, front, hud, radar, dials, hints, keys, store, words, progress: p => front.progress(p), loading: () => front.loading(), fail: e => front.fail(e),
     boss: d => hud.boss(d),
     prompt(action, text, p) { hud.ask(`${keys.glyph(action)} ${text}`, p); },
     update(dt) {
-      follow(); front.pad(dt); reach(dt); if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }
-      if (W.input.any('map') && (W.state === 'play' || W.state === 'pause') && !over) { pause(); front.night(); }
+      follow(); front.pad(dt); reach(dt); if (dials.on) { if (W.input.any('pause') || W.input.any('city')) dials.shut(); } else if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }
+      else if (W.input.any('map') && (W.state === 'play' || W.state === 'pause') && !over) { pause(); front.night(); }
       waking(dt); dying(dt); const playing = W.state === 'play' && !(over && !back); if (front.mode === 'off') words.update(dt); showSample(dt);
-      pick.update(dt, playing && !over); subs.classList.toggle('mute', muted || pick.on); hud.box.classList.toggle('picking', pick.on); hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; ask();
-      cards.update(dt, hud.fighting); hud.titled = cards.titled; radio.update(dt, hud.fighting); if (cards.titled || cards.reading) { if (hints.now) hints.stop(); unnote(); } else if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked && !hud.fighting ? 'Click to steer with the pointer' : ''); } else hints.update(dt, pick.on || words.busy || !!W.story?.X?.radio?.busy);
+      pick.update(dt, playing && !over); subs.classList.toggle('mute', muted || pick.on); hud.box.classList.toggle('picking', pick.on); if (playing && !over && !dials.on) { if (W.roam?.on && W.input.hit('city')) { if (dials.open()) W.emit('dials'); } else if (W.input.hit('range')) { radar.range(); W.emit('range'); } } hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; if (dials.on) dials.update(dt, hud.fighting || !W.hero.grounded || !!W.skiff?.on); radar.update(dt, !over && !dials.on && !cards.reading && !hud.titled, hud.fighting); deal.update(dt, !!over || hud.titled); ask();
+      cards.update(dt, hud.fighting); hud.titled = cards.titled; radio.update(dt, hud.fighting); if (cards.titled || cards.reading) { if (hints.now) hints.stop(); unnote(); } else if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked && !hud.fighting ? 'Click to steer with the pointer' : ''); } else if (!dials.on) hints.update(dt, pick.on || words.busy || !!W.story?.X?.radio?.busy);
       const H = W.hero; sawDown = (H.hp ?? 1) <= 0 && !over ? sawDown+dt : 0; if (sawDown > 1.2) W.emit('died');                // nobody called it, so we do
     } };
 }

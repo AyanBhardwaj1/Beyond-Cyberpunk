@@ -5,7 +5,7 @@
 //   3  runner  a chase over the roofs                listener                 none
 //   4  beat    a fight only the beat can win         kite                     none
 //   5  pulse   tracing the pulse to its source       overdrive                warden: two, at the very end, come for the relay
-//   6  water   a search in the flooded arcades       prism                    warden, then one mule on the quay
+//   6  water   a search in arcades that fill up      prism                    warden, then one mule on the quay (rising water: flood.js)
 //   7  home    walking Teo through the dark          none                     needle, on the roofs over his way
 //   8  cradle  a climb                               none                     cradle (boss)
 //   9  nine    the stump of Tenfold                  none                     conductor (boss)

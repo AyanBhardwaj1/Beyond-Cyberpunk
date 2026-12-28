@@ -5,6 +5,7 @@
 // Nothing is drawn, uploaded or allocated while nothing is asked for. Colours are linear and added to the picture.
 import { LIGHT } from '../render/light.js';
 import { FONT } from './font.js';
+import { BONES, rows } from '../engine/bones.js';
 const SEGS = 3600, TRIS = 2600, SF = 16, TF = 11;
 // A: from, width (over 0 screen pixels at 900 lines, under 0 metres). B: to, dash (over 0 a period in metres, under 0 the length of one running pulse).
 // C: colour, share of it that shows through walls. D: strength at both ends, dash speed or place of the pulse 0..1, lit part of a dash
@@ -23,8 +24,8 @@ float s=k.x+floor(k.z),b=pow(.5+.5*sin(T*(1.3+h(s))+h(s+3.)*6.28),3.),film=.05+.
 o=vec4(c.rgb*(film+line*1.5+halo)*exp(-d*fogDen*.6),c.a*(.35+.65*line));}`;
 const SOLID_VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=2) in float M;uniform mat4 vp,model;out vec3 wp,n;flat out int m;void main(){vec4 w=model*vec4(P,1.);wp=w.xyz;n=mat3(model)*N;m=int(M+.5);gl_Position=vp*w;}`;
 const SOLID_FS = `${LIGHT}uniform vec4 pal[8];uniform vec4 glow[8];uniform float power;in vec3 wp,n;flat in int m;out vec4 o;void main(){vec3 V=normalize(eye-wp),N=normalize(n);vec4 a=pal[m],e=glow[m];vec3 c=shade(wp,N,V,a.rgb,a.a,e.a,1.)+e.rgb*power*(.35+.65*max(dot(N,V),0.));o=vec4(fogged(c,wp),1.);}`;
-const GHOST_VS = `layout(location=0) in vec3 P;layout(location=1) in vec4 N;layout(location=2) in uvec4 M;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;uniform mat4 bones[40];uniform float T,torn;uniform vec3 at;out vec3 wp,n;flat out uint m;float h(float x){return fract(sin(x*78.233)*43758.5453);}
-void main(){mat4 b=bones[B.x]*K.x+bones[B.y]*K.y+bones[B.z]*K.z+bones[B.w]*K.w;n=mat3(b)*N.xyz;vec4 w=b*vec4(P,1.);float s=floor((w.y-at.y)*22.),j=step(1.-torn*.75-.030,h(s+floor(T*19.)));w.xyz+=vec3(h(s+1.)-.5,0.,h(s+2.)-.5)*j*(.10+.5*torn);wp=w.xyz;m=M.x;gl_Position=vp*w;}`;
+const GHOST_VS = `layout(location=0) in vec3 P;layout(location=1) in vec4 N;layout(location=2) in uvec4 M;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;${BONES}uniform float T,torn;uniform vec3 at;out vec3 wp,n;flat out uint m;float h(float x){return fract(sin(x*78.233)*43758.5453);}
+void main(){mat4 b=pose(B,K);n=mat3(b)*N.xyz;vec4 w=b*vec4(P,1.);float s=floor((w.y-at.y)*22.),j=step(1.-torn*.75-.030,h(s+floor(T*19.)));w.xyz+=vec3(h(s+1.)-.5,0.,h(s+2.)-.5)*j*(.10+.5*torn);wp=w.xyz;m=M.x;gl_Position=vp*w;}`;
 const GHOST_FS = `uniform vec3 eye,tint,at;uniform float T,power,torn,rise,fogDen;in vec3 wp,n;flat in uint m;out vec4 o;float h(float x){return fract(sin(x*78.233)*43758.5453);}
 void main(){vec3 v=eye-wp;float d=length(v);v/=d;float f=1.-abs(dot(normalize(n),v)),y=wp.y-at.y;if(y>rise*2.1)discard;float seam=m==3u||m==7u?1.:0.,scan=.30+pow(.5+.5*sin((y*13.-T*1.3)*6.2832),4.)*1.05,band=exp(-pow((fract(y*.42-T*.62)-.5)*8.,2.)),fl=1.-.5*step(.93,h(floor(T*17.)))-.22*step(.8,h(floor(T*31.)+9.)),lip=exp(-pow((y-rise*2.1)*14.,2.))*step(rise,.985),out_=step(h(floor(y*60.)+floor(T*24.)),torn*.8);
 vec3 a=mix(tint,vec3(1.,.90,.72),.35*f);float g=((pow(f,1.8)*1.5+.34)*scan+.75*band*(.4+f)+pow(f,3.)*1.1+seam*2.6+lip*3.)*fl;o=vec4(a*g*power*(1.-out_)*exp(-d*fogDen*.6),(.42+.35*f)*min(power,1.)*(1.-out_));}`;
@@ -66,9 +67,9 @@ export function createDraw(W) {
   const S = { vp: null, model: null, pal: null, glow: null, power: 1 };
   D.solid = (vp, mesh, model, look, power = 1, at = null) => { solidProg ??= G.program('gear solid', SOLID_VS, SOLID_FS); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); S.vp = vp; S.model = model; S.pal = look.pal; S.glow = look.glow; S.power = power; G.use(solidProg, S); if (at) G.set(solidProg, W.light.uniforms(at)); mesh.draw(); };
   // ---- a person of light
-  const Q = { vp: null, bones: null, eye: null, tint: null, at: null, T: 0, power: 1, torn: 0, rise: 1, fogDen: 0 };
-  D.ghost = (vp, a, tint, power, torn, rise) => { const F = W.figures, mesh = a.body && F.meshOf(a); if (!mesh) return; ghostProg ??= G.program('gear ghost', GHOST_VS, GHOST_FS); Q.vp = vp; Q.bones = a.bones ?? F.matrices(a); Q.eye = W.cam.p; Q.tint = tint; Q.at = a.p; Q.T = W.time; Q.power = power*D.gain; Q.torn = torn; Q.rise = rise; Q.fogDen = W.light?.fogDen ?? .004;
-    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.CULL_FACE); G.use(ghostProg, Q);
+  const Q = { vp: null, rows: null, eye: null, tint: null, at: null, T: 0, power: 1, torn: 0, rise: 1, fogDen: 0 };
+  D.ghost = (vp, a, tint, power, torn, rise) => { const F = W.figures, mesh = a.body && F.meshOf(a); if (!mesh) return; ghostProg ??= G.program('gear ghost', GHOST_VS, GHOST_FS); Q.vp = vp; Q.eye = W.cam.p; Q.tint = tint; Q.at = a.p; Q.T = W.time; Q.power = power*D.gain; Q.torn = torn; Q.rise = rise; Q.fogDen = W.light?.fogDen ?? .004;
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.CULL_FACE); Q.rows = rows(a.bones ?? F.matrices(a)); G.use(ghostProg, Q);
     gl.colorMask(false, false, false, false); gl.depthMask(true); mesh.draw(); gl.colorMask(true, true, true, true); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); mesh.draw(); gl.disable(gl.BLEND); gl.depthMask(true); };      // depth first, so only the front of the figure glows
   return D;
 }

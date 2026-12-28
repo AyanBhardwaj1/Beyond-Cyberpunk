@@ -32,18 +32,18 @@ else{ // rows of slow bars, for boards over the road
  float r=floor(q.y*5.),x=fract(q.x*1.4-T*(.05+.03*r)+r*.37);c=t*step(x,.55)*smoothstep(.42,.36,abs(fract(q.y*5.)-.5))*1.1;}
 // rows of lamps, seen from near only
 vec2 g=abs(fract(p/.22)-.5);float near=clamp(1.5-max(px.x,px.y)/.09,0.,1.);c*=mix(1.,smoothstep(.50,.30,max(g.x,g.y))*1.9,near);vec2 b=min(p,sz-p);c*=smoothstep(.25,.35,min(b.x,b.y));float tear=step(.985,fract(sin(floor(clock*9.)+k.z*37.)*4375.5));c*=1.-.5*tear*step(.5,fract(q.y*7.+clock));
-vec3 V=normalize(eye-wp),N=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(N,V)<0.)N=-N;c=c*k.w+vec3(.010,.013,.016)*(ambient(N)*4.+.2)+fogTint(reflect(-V,N))*(.04+.6*pow(1.-max(dot(N,V),0.),5.));o=vec4(fogged(c,wp),1.);}`;
+vec3 V=normalize(eye-wp),N=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(N,V)<0.)N=-N;c=c*k.w*mix(.03,1.,dayK.y)+vec3(.010,.013,.016)*(ambient(N)*4.+.2)+fogTint(reflect(-V,N))*(.04+.6*pow(1.-max(dot(N,V),0.),5.));o=vec4(fogged(c,wp),1.);}`;
 const LETTER = `${LIGHT}${HEAD}
 void main(){if(!gl_FrontFacing)discard;float d=texture(art,q/SHEET).r,s=clamp(fwidth(d)*.7,.02,.5);vec3 t=TINTS[int(k.y)];int kind=int(k.x);float a=smoothstep(.5-s,.5+s,d);
 if(kind==${KIND.paint}){a*=k.w;o=vec4(fogged(vec3(.012,.014,.016),wp)*a,a);return;}
-float halo=smoothstep(.05,.5,d);vec3 c=mix(t,vec3(1.),.35*smoothstep(.62,.95,d))*k.w;float fc=fogClear(wp);o=vec4((mix(fogTint(normalize(wp-eye)),c,fc)*a+t*halo*halo*.10*k.w*fc*(1.-a)),a);}`;
+float halo=smoothstep(.05,.5,d);vec3 c=mix(t,vec3(1.),.35*smoothstep(.62,.95,d))*k.w*mix(.04,1.,dayK.y);float fc=fogClear(wp);o=vec4((mix(fogTint(normalize(wp-eye)),c,fc)*a+t*halo*halo*.10*k.w*fc*(1.-a)),a);}`;
 // a heron of light, forty metres high, that lifts its feet out of the canal. The picture turns with the viewer about its own axis
 const HOLO_VS = `layout(location=0) in vec3 P;layout(location=1) in vec4 Q;layout(location=2) in vec4 K;uniform mat4 vp;uniform vec3 eye;out vec3 wp;out vec2 q;flat out vec2 sz;flat out vec4 k;void main(){vec2 d=normalize(eye.xz-P.xz);wp=vec3(P.x+d.y*(Q.x-.5)*Q.z,P.y+Q.y*Q.w,P.z-d.x*(Q.x-.5)*Q.z);q=Q.xy;sz=Q.zw;k=K;gl_Position=vp*vec4(wp,1.);}`;
 const HOLO = `${LIGHT}${HEAD}uniform vec4 him;
 void main(){vec3 t=TINTS[int(k.y)];float T=clock,y=q.y,d=distance(wp,eye),near=distance(wp,him.xyz),stir=smoothstep(9.,2.,near);float row=floor(y*sz.y/.42),j=h1(row+floor(T*11.))-.5;vec2 u=q;u.x+=j*(.004+.16*stir)+step(.988,h1(floor(y*9.)+floor(T*5.)))*.05*j*4.;
 float sway=sin(T*.45),step_=max(0.,sin(T*.9));u.x+=(.012*sway)*smoothstep(.2,1.,y);if(u.x>.55&&y<.45)u.y-=step_*.035*smoothstep(.45,.2,y);
 float A=pic(2,0,u),L=pic(2,1,u),e=.05,in_=smoothstep(.5-e,.5+e,A),rim=in_*(1.-smoothstep(.5,.72,A));vec3 c=t*(in_*(.10+.12*y)+rim*.85)+mix(t,vec3(1.),.6)*smoothstep(.45,.55,L)*.9;float px=fwidth(y*sz.y);c*=mix(1.,.55+.75*smoothstep(.2,.5,abs(fract(y*sz.y/.42-T*.6)-.5)),clamp(1.4-px*3.,0.,1.));
-float cone=smoothstep(.5,.0,abs(q.x-.5)/(.10+.9*y))*exp(-y*3.2)*.10;c+=t*cone;c*=k.w*(.9+.1*sin(T*31.))*smoothstep(1.5,6.,d);o=vec4(c*fogClear(wp),0.);}`;
+float cone=smoothstep(.5,.0,abs(q.x-.5)/(.10+.9*y))*exp(-y*3.2)*.10;c+=t*cone;c*=k.w*mix(.05,1.,dayK.y)*(.9+.1*sin(T*31.))*smoothstep(1.5,6.,d);o=vec4(c*fogClear(wp),0.);}`;
 export async function loadArt(W, load) {
   const { G } = W, { gl } = G, J = await load.json('./assets/heights/art.json'), img = await load.image('./assets/heights/art.webp', J.bytes); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const tex = G.tex(img.width, img.height, { internal: gl.R8, format: gl.RED, type: gl.UNSIGNED_BYTE, data: img, mips: true }); img.close?.(); return { J, tex };

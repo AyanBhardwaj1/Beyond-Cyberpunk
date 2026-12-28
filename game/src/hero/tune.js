@@ -165,7 +165,10 @@ export const T = {
   wing: { level: .06, steep: .52, from: .12, to: .80, ease: 5 },   // how far the ribs turn leading edge up (radians) in a level and in a steep glide, and the descent angles between
   air: { fade: .12 },                               // how fast he forgets the speed of the tram he jumped from, per second
   edge: { walk: 7, fly: 20, v: 13, turn: 12 },     // the end of the district: metres he can stray out on foot and in the air, most outward speed at the line, how early a glide starts to turn back
-  recover: { every: .35, below: -26, time: .62, cost: 8 },   // safe places are remembered this often
+  recover: { every: .35, below: -26, time: .62, cost: 8,   // safe places are remembered this often
+    room: .5,          // ... and only where there is floor this far out on every side: not on a wall top, not on the rim
+    again: 10,         // a second fall within this many seconds: he goes to the nearest wide floor instead, and pays no Lumen
+    step: 1.5, far: 24, wide: 1.6 },   // looked for in rings this far apart, out to this far; so much floor on every side of it
 
   cam: {
     dist: 4.3, distAir: 5.0, distFly: 5.7, distFast: 8.4,     // how far back: running, jumping, gliding, very fast
