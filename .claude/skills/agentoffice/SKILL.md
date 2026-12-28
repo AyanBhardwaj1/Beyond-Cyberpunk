@@ -134,6 +134,13 @@ The user is the founder, at the top. The usual plan:
 - **Match the size to the work.** A small job needs the chief and one or two engineers, no leads. Rename teams to fit the project.
 - **Show the true chain.** Set `reportsTo` to whoever really started or coordinates that agent. If you started an engineer yourself, it reports to `chief`, whatever the table says.
 
+When several people work on the same files and the same computer:
+
+- **One browser at a time, in a fixed order.** A page in 3D needs about 1 GB and every processor core, and two at once make good tests fail. Everybody starts theirs as `python3 SKILL/scripts/turn.py NUMBER command ...`. The lowest waiting number goes first, whoever is not ready holds up nobody. `turn.py list` shows the queue; `turn.py hold "why"` and `turn.py open` stop and reopen it, for example during a release.
+- **Test and release only frozen copies.** The shared folder changes while a test runs in it. `python3 SKILL/scripts/release.py freeze COPY --from FOLDER --before LAST_COPY` makes the copy and lists what to upload. A frozen copy is never changed: a repair goes into the shared folder and into the next copy.
+- **Compare what is online with the copy.** Save the answer of `list_files` as a file after every upload, then run `release.py compare COPY SAVED_FILE`. Commit from the same copy.
+- **Say where a file came from.** Before you call one old or put it back, look at what differs and ask its owner. The same content as an earlier commit does not show that a file is out of date.
+
 ## 5. Tell an agent to report
 
 The live record needs nothing from anybody. For the leads, and for work with pictures and tests worth seeing, paste this into the prompt, with the values filled in (`BOSS` is the desk it reports to, `SKILL` the full path of this folder):
@@ -216,13 +223,13 @@ No access to the online page: run `python3 SKILL/scripts/office.py serve` and op
 
 A wish about the office is a change to `app/`, for every project from then on. Nothing in the skill may name a particular project.
 
-1. Work in `app/`, then freeze a copy of the whole folder. Test and publish only that copy, so half-finished work of others never goes online.
+1. Work in `app/`, then freeze a copy of the whole folder: `python3 scripts/release.py freeze COPY --before LAST_COPY`. Test and publish only that copy, so half-finished work of others never goes online.
 2. Quick checks without a browser, from this folder: `node scripts/wiring.test.cjs [APP]` (every import and name fits together), `node scripts/status.test.cjs`, `node scripts/office.test.cjs`, `node scripts/seating.test.mjs`, `node scripts/motion.test.mjs`, `node scripts/pace.test.mjs`, `node scripts/frame.test.mjs`, `node scripts/visitor.test.mjs`, `node scripts/rooms.test.mjs` (counts what every room costs to draw).
 3. The computer screens, pictures in seconds and no 3D room needed: `APP=<app folder> node scripts/desk.shot.cjs OUT .agentoffice/status.json "dex:live:1440x900:4" "iris:live:390x780t:4"` (desk, page, size with `t` for touch, seconds). It reports page errors and anything that sticks out.
-4. In the room: `floors`, `comfort`, `chat`, `arrival`, `city` and `you` `.test.cjs`. Each opens a browser of about 1 GB, so run at most two at a time.
+4. In the room: `floors`, `comfort`, `chat`, `arrival`, `city` and `you` `.test.cjs`. Each opens a browser of about 1 GB, so start each one through `python3 scripts/turn.py NUMBER ...` (section 4).
 5. Look at the pictures yourself, on a computer size and a phone size. A passed test does not say that it looks good.
 6. Keep it quick (see below), and set `VERSION` in `app/office/speed.js` to the name of this version.
-7. `publish_files` with `slug`, `base_version` and only the changed files. Paths must match `list_files`. The database and its rules stay as they are. Pages of other projects get the change when their session publishes the new files.
+7. `publish_files` with `slug`, `base_version` and only the changed files, which are in `COPY.files`. Paths must match `list_files`. Afterwards run `release.py compare` (section 4). The database and its rules stay as they are. Pages of other projects get the change when their session publishes the new files.
 8. Commit exactly what went online, then renew the plugin folder and the copies in other projects from it: the whole folder, never single files.
 
 ### Keep it quick

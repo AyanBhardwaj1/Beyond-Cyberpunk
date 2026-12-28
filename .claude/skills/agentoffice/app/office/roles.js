@@ -1,6 +1,7 @@
 // What people do here. Seven people have a voice of their own in cast.js; everybody else gets one from their job, and a name and a look from names.js.
 import { CAST, ORDER } from './cast.js';
 import { NAMES } from './names.js';
+import { VOICES } from './voices.js';
 // job: [title, usual team, level, what they are for, picture on a quiet screen, greetings, small talk, goodbyes]
 const R = (title, team, level, does, screen, hello, chats, bye) => ({ title, team, level, does, screen, hello, chats, bye });
 export const ROLES = {
@@ -44,12 +45,12 @@ export const jobOf = d => ROLES[d?.job] ? d.job : 'engineer';
 export function persona(id, d = {}) {
   const taken = new Set(ORDER.map(i => CAST[i]?.name)); let n = NAMES.find(x => x.name === d.name);
   if (!n) { const h = hash(id) % NAMES.length; for (let k = 0; k < NAMES.length && !n; k++) { const c = NAMES[(h+k) % NAMES.length]; if (!taken.has(c.name)) n = c; } n ??= NAMES[h]; }
-  const job = jobOf(d), r = ROLES[job]; return { ...VOICE, name: d.name || n.name, look: d.look || n.look, shade: n.shade, pitch: n.pitch, color: n.color, screen: r.screen, hello: r.hello, chats: r.chats, bye: r.bye, job };
+  const job = jobOf(d), r = ROLES[job], name = d.name || n.name, v = VOICES[name] ?? {}; return { ...VOICE, ...v, name, look: d.look || n.look, shade: n.shade, pitch: n.pitch, color: n.color, screen: r.screen, hello: [...(v.hello ?? []), ...r.hello], chats: [...r.chats, ...(v.chats ?? [])], bye: [...(v.bye ?? []), ...r.bye], job };
 }
 const FIRST = ORDER.length, born = {};
 // Somebody new sits down: from here on they are in CAST and ORDER like everybody else. The order does not depend on who was read first.
 export function adopt(id, d) {
   if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(id) || (!CAST[id] && ORDER.length >= 160)) return false; born[id] ??= String(d?.startedAt || '~');
-  if (CAST[id]) { const c = CAST[id]; if (c.look && d?.job && c.job !== d.job) CAST[id] = { ...persona(id, d), name: c.name, look: c.look, shade: c.shade, color: c.color, pitch: c.pitch }; return true; }
+  if (CAST[id]) { const c = CAST[id]; if (c.look && d?.job && c.job !== d.job) CAST[id] = { ...persona(id, { ...d, name: c.name }), name: c.name, look: c.look, shade: c.shade, color: c.color, pitch: c.pitch }; return true; }
   CAST[id] = persona(id, d); ORDER.push(id); const tail = ORDER.splice(FIRST).sort((a, b) => born[a].localeCompare(born[b]) || a.localeCompare(b)); ORDER.push(...tail); return true;
 }

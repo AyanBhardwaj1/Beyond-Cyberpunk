@@ -13,3 +13,15 @@ export function swipe(root, { on, skip = () => false, move }) {
   root.addEventListener('pointerup', e => { if (q?.id !== e.pointerId) return; const dx = e.clientX-q.x, dy = e.clientY-q.y, quick = performance.now()-q.t < 700; end(); if (quick && Math.abs(dx) > 56 && Math.abs(dx) > 1.7*Math.abs(dy)) on(dx < 0 ? 1 : -1); });
   root.addEventListener('pointercancel', e => { if (q?.id === e.pointerId) end(); });
 }
+// Right after a swipe the browser takes the next tap only as "stop rolling" and sends no click, so that a button seems dead. Then the lifted finger counts, once.
+// A button inside the very list that is still rolling is left alone: there the tap is meant to stop the list. Only Close counts there too: nobody taps it to stop anything.
+export function sureTaps(doc = document, { wait = 120, slop = 10, hold = 500 } = {}) {
+  const PRESS = 'button,a[href],summary', now = () => performance.now(); let q = null, due = 0, sent = -1e9, roll = { el: null, t: -1e9 };
+  const on = (n, f) => doc.addEventListener(n, f, { capture: true, passive: n !== 'click' }), far = e => Math.hypot(e.clientX-q.x, e.clientY-q.y) > slop;
+  on('scroll', e => { roll = { el: e.target, t: now() }; });
+  on('pointerdown', e => { clearTimeout(due); due = 0; sent = -1e9; const b = e.pointerType === 'touch' && e.isPrimary && e.target.closest?.(PRESS); q = b ? { b, id: e.pointerId, x: e.clientX, y: e.clientY, t: now(), rolls: now()-roll.t < 160 && roll.el !== doc && roll.el.contains(b) && !b.matches('.x,.close') } : null; });
+  on('pointermove', e => { if (q?.id === e.pointerId && far(e)) q = null; }); on('pointercancel', () => { q = null; });
+  on('pointerup', e => { if (q?.id !== e.pointerId) return; const { b, t, rolls } = q, ok = !rolls && !far(e) && now()-t < hold; q = null; if (ok) due = setTimeout(() => { due = 0; if (b.isConnected && !b.closest('[inert]')) { b.click(); sent = now(); } }, wait); });
+  // The browser's own click came after all: in time it is the one that counts, too late it is dropped, whatever lies under the finger by now.
+  on('click', e => { if (!e.isTrusted) return; if (due) { clearTimeout(due); due = 0; } else if (now()-sent < 700) { sent = -1e9; e.preventDefault(); e.stopImmediatePropagation(); } });
+}

@@ -31,8 +31,8 @@ export const PASSERS = [
 const shoes = (c, i) => { c[5] = [...[[.05, .028, .018], [.40, .38, .34], [.024, .023, .024], [.13, .068, .032]][i%4], c[5][3]]; return c; };
 // o: gm, gr the light on the paving; env, envC what is mirrored; light(p) the light around a place as nine numbers a colour; small: a phone; blocks: where nobody can walk through is added here
 export function createPassers(G, L, base, { gm, gr, env, light, small = false, blocks }) {
-  const { gl } = G, list = [], meshes = new Map(); let far = null, pr = null, flat = null, drop = null, atlas = null, gone = false, busy = null, seen = [], frame = 0, drops = null;
-  const rows = PASSERS.filter(p => p.phone || !small), able = !!Person.prototype.outdoors; if (able) for (const w of rows) if (!w.walk) { const [x, z] = w.sit ?? w.stand; blocks.push([x-.24, z-.24, x+.24, z+.24]); }
+  const { gl } = G, list = [], meshes = new Map(), room = new Map(); let far = null, pr = null, flat = null, drop = null, atlas = null, gone = false, busy = null, seen = [], frame = 0, drops = null;
+  const rows = PASSERS.filter(p => p.phone || !small), able = !!Person.prototype.outdoors; if (able) for (const w of rows) if (!w.walk) { const [x, z] = w.sit ?? w.stand, b = [x-.24, z-.24, x+.24, z+.24]; blocks.push(b); room.set(w, [b, [...b]]); }
   async function load() {
     if (!able) return; const P = await L.json(base+'people/people.json');                       // without this way of moving they would type in the air
     for (const [i, w] of rows.entries()) { if (!P.people[w.look]) continue; if (!meshes.has(w.look)) { const b = await L.bin(`${base}people/${w.look}.bin`, 0); if (gone) return; if (P.people[w.look].far) far ??= await L.bytes(base+'people/far.bin', 314664).catch(() => null); if (gone) return; const m = personMesh(G, b, P.people[w.look], far); m.least = m.lod?.[1] ?? (m.less?.length ? { first: m.less[1][0], count: m.less[1][1] } : m); meshes.set(w.look, m); await m.ready; if (gone) return; }
@@ -47,7 +47,7 @@ export function createPassers(G, L, base, { gm, gr, env, light, small = false, b
     // eye: where you are. Who is near moves in every frame, further off 30 or 20 times a second, and out of the picture eight times a second and without working out the body.
     // Somebody comes or goes only while nobody looks
     update(dt, t, eye) { if (!seen.length) return; frame++; const out = eye[2] < 0;
-      for (const p of seen) { const h = p.head, d = p.far = Math.hypot(h[0]-eye[0], h[2]-eye[2]), on = out && d < 60 && view.ball(h[0], .95, h[2], 1.6), fresh = on && !p.shown; p.wait += dt; if (!on) p.hid = p.rank >= 8 ? S.most < 12 : S.most < 2 && !p.w.house; p.shown = on;
+      for (const p of seen) { const h = p.head, d = p.far = Math.hypot(h[0]-eye[0], h[2]-eye[2]), on = out && d < 60 && view.ball(h[0], .95, h[2], 1.6), fresh = on && !p.shown; p.wait += dt; if (!on) { const hid = (p.rank >= 8 ? S.most < 12 : S.most < 2 && !p.w.house) || p.hid && d < 1.5, r = room.get(p.w); if (r && hid !== p.hid) for (let k = 0; k < 4; k++) r[0][k] = hid ? 1e6 : r[1][k]; p.hid = hid; } p.shown = on;
         if (p.w.house) { p.focus = d < (p.focus ? 8.5 : 7.5) && eye[2] < -18.4; if (d > 25) p.hailed = false; else if (p.focus && !p.hailed && !p.re) { p.hailed = true; p.react('wave'); } }
         if (p.hid) { p.wait = 0; continue; } if (!fresh && p.wait < (!on ? .12 : d < 9 ? 0 : d < 20 ? .033 : .05)-.004) continue; p.visible = on; p.update(Math.min(p.wait, .14), t, eye, false, on); p.wait = 0; p.redo = true; } },
     // Ahead of every picture: the shape that the light sees of those close by, half of them each time (a shadow that is one picture old looks the same), and where their shadows lie. mid: the picture has begun already

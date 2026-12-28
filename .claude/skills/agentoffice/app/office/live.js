@@ -42,7 +42,8 @@ export const since = s => s < 6 ? 'now' : `${span(s)} ago`;
 // How things stand in a few words: "Now", "12 s ago", "Quiet for 12 min", "On this step for 8 min", "Finished"
 export const pulse = e => e.over ? `Finished ${since(e.age)}` : e.still ? `On this for ${span((Date.now()-e.since)/1000)}` : e.quiet ? `Quiet for ${span(e.age)}` : e.age < 6 ? 'Now' : since(e.age);
 export const forWords = (e, now = Date.now()) => e.since && !e.over && !e.still && now-e.since > 20e3 ? `for ${span((now-e.since)/1000)}` : '';
-export const clock = t => t ? new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+const CLOCK = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });       // kept: making it anew for every time costs far more than using it
+export const clock = t => t ? CLOCK.format(t) : '';
 // "Editing search.js" is a verb and a file; a whole sentence stays a sentence.
 const TWO = /^(Editing|Writing|Reading|Running|Searching|Testing:?|Looking at the picture|Opening the guide|Running the test)\s+(\S{1,60})$/;
 export function headline(e, text = e.now, k = e.kind) { const m = TWO.exec(text); if (m) return { verb: m[1].replace(/:$/, ''), thing: m[2], file: /\.\w{1,6}$/.test(m[2]) }; const verb = KINDS[k]; return { verb: text.startsWith(verb) ? '' : verb, thing: text, file: false }; }

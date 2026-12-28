@@ -11,6 +11,7 @@ import { createAudio } from './audio.js';
 import { store } from './store.js';
 import { prefs, calm } from './prefs.js';
 import { createPanels } from './panels.js';
+import { createLarge } from './large.js';
 import { createList } from './list.js';
 import { createChart } from './chart.js';
 import { createFinder } from './finder.js';
@@ -22,7 +23,7 @@ import { createChat } from './chat.js';
 import { createTalk } from './talk.js';
 import { report, copy } from './report.js';
 import { speedText, countText } from './speed.js';
-import { $, el, btn, icon } from './ui.js';
+import { $, el, btn, icon, sureTaps } from './ui.js';
 
 export function start() {
   const body = document.body, saved = window.claude?.hot?.data ?? {}, coarse = matchMedia('(pointer: coarse)').matches;
@@ -34,7 +35,7 @@ export function start() {
   const touch = v => { if (app.touch === v && body.classList.contains('touch') === v) return; app.touch = v; body.classList.toggle('touch', v); fit(); room?.hint(); };
   // compact: the bar at the bottom, for fingers and for narrow windows. flat: a phone held sideways.
   const fit = () => { const c = app.touch || innerWidth < 760; body.classList.toggle('compact', c); body.classList.toggle('flat', c && innerHeight < 500); }; addEventListener('resize', fit); touch(coarse); fit();
-  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touch(true); else if (e.pointerType === 'mouse') touch(false); }, true);
+  sureTaps(); addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touch(true); else if (e.pointerType === 'mouse') touch(false); }, true);
 
   const panels = app.panels = createPanels({ home: () => page ? $(page) : inside ? $('view') : $('title').querySelector('button:not([hidden])'), changed: top => { still = !!top && top.el.matches('.over') && top.el.id !== 'settings'; $('view').tabIndex = top || !inside ? -1 : 0; if (top) { room?.rest(); room?.unlock(); } room?.hint(); } });   // the mouse is given back: a panel is there to be clicked
   const pics = app.pics = createPictures(() => { room?.pictures(); monitor.update(status, org); list.soon(); });
@@ -68,14 +69,16 @@ export function start() {
 
   // ---------------- list and org chart: two full pages, one switch
   const list = createList({ root: $('list'), ids, pics, place, open: openPage, talk: id => app.talk(id), fresh: id => app.fresh(id), canWalk: id => id ? reach(id) : !!room, walk: id => { showPage(null); app.enter(); last = id; room.go(id, { then: deskOf(status, id) ? 'look' : 'talk' }); } });
+  // a phone held sideways has room for two or three large screens instead of the wall
+  const sideways = () => app.touch && body.classList.contains('flat'), large = createLarge(app, { pics, order: () => inOrder().filter(id => deskOf(status, id)), open: openPage, talk: id => app.talk(id) });
   const chart = createChart({ box: $('people'), place, talk: id => app.talk(id), fresh: id => app.fresh(id), you: () => showPage(null), open: (id, sub) => { if (reach(id)) { showPage(null); app.enter(); last = id; room.go(id, deskOf(status, id) ? { then: 'stand' } : { then: 'talk' }); } else openPage(id, { sub }); } });
   function showPage(p, toggle) { if (p && toggle && page === p) p = null; if (p === page) return; const was = page; page = p; if (was) { $(was).classList.remove('on'); $(was).hidden = true; }
-    if (p) { more.closeAll(); finder.close(); map.close(); if (room) { room.stopWalk(); if (room.talk) room.endTalk(false); if (room.lean) room.letGo(false); room.unlock(); } if (tour.on) tour.stop(); const e = $(p); e.hidden = false; e.classList.add('on'); store.set('people', p); redraw(true); if (was) panels.shut($(was), false); panels.open(e, { close: () => showPage(null), beside: ['dock'], focus: e.querySelector('h2') }); news.greet(); }
+    if (p) { more.closeAll(); finder.close(); map.close(); if (room) { room.stopWalk(); if (room.talk) room.endTalk(false); if (room.lean) room.letGo(false); room.unlock(); } if (tour.on) tour.stop(); const e = $(p); e.hidden = false; e.classList.add('on'); if (p === 'large') large.show(); else store.set('people', p); redraw(true); if (was) panels.shut($(was), false); panels.open(e, { close: () => showPage(null), beside: ['dock'], focus: e.querySelector('h2') }); news.greet(); }
     else panels.shut($(was));
     body.classList.toggle('paged', !!page); app.dock(); }
   for (const [p, other] of [['list', 'roster'], ['roster', 'list']]) { $(`${p}org`).onclick = () => showPage(other); }
   $('rclose').onclick = $('lclose').onclick = () => showPage(null); $('lfind').onclick = $('rfind').onclick = () => finder.show(); $('lcopy').onclick = () => app.act.copy(); $('lwalk').onclick = () => { if (room) { showPage(null); app.enter(); } else if (failed) app.act.retry(); else walkIn(); };
-  function redraw(force) { if (page === 'list') list.draw(status, org, force); if (page === 'roster') chart.draw(org, status); map.draw(); $('dockpeople').classList.toggle('news', news.any); $('dockmail').classList.toggle('news', chat.any); }
+  function redraw(force) { if (page === 'list') list.draw(status, org, force); if (page === 'roster') chart.draw(org, status); if (page === 'large') large.draw(); map.draw(); $('dockpeople').classList.toggle('news', news.any); $('dockmail').classList.toggle('news', chat.any); }
 
   // ---------------- status
   const put = (id, text) => { const e = $(id); if (e.textContent !== text) e.textContent = text; };       // the page is only touched when a word has changed
@@ -97,8 +100,8 @@ export function start() {
   $('going').onclick = () => room?.stopWalk(true);
 
   // ---------------- the bar: People, Screens, Map, Find, More
-  const dock = [['dockpeople', 'People', 'people', () => showPage(page ? null : store.get('people') === 'roster' ? 'roster' : 'list')], ['wallbtn', 'Screens', 'screens', () => app.wall()], ['dockmap', 'Map', 'map', () => app.act.map()], ['dockfind', 'Find', 'find', () => finder.show()], ['dockmail', 'Messages', 'mail', () => chat.messages()], ['dockmore', 'More', 'more', () => more.more()]].map(([id, name, pic, f]) => { const b = btn(null, () => { shutPage(); f(); }); b.id = id; b.append(icon(pic), el('span', '', name)); $('dock').append(b); return b; });
-  app.dock = () => { const on = { dockpeople: !!page, dockmap: map.open, dockmore: !$('menu').hidden || !$('settings').hidden || !$('help').hidden }; for (const b of dock) b.id in on && b.setAttribute('aria-pressed', on[b.id]); body.classList.toggle('docked', inside || !!page); $('wallbtn').hidden = !room; $('lwalk').textContent = inside ? 'Back to the room' : room ? 'Walk in' : failed ? 'Try the room again' : 'Walk in when it is ready'; };
+  const dock = [['dockpeople', 'People', 'people', () => showPage(page && page !== 'large' ? null : store.get('people') === 'roster' ? 'roster' : 'list')], ['wallbtn', 'Screens', 'screens', () => sideways() ? showPage(page === 'large' ? null : 'large') : app.wall()], ['dockmap', 'Map', 'map', () => app.act.map()], ['dockfind', 'Find', 'find', () => finder.show()], ['dockmail', 'Messages', 'mail', () => chat.messages()], ['dockmore', 'More', 'more', () => more.more()]].map(([id, name, pic, f]) => { const b = btn(null, () => { shutPage(); f(); }); b.id = id; b.append(icon(pic), el('span', '', name)); $('dock').append(b); return b; });
+  app.dock = () => { const on = { dockpeople: !!page && page !== 'large', wallbtn: page === 'large', dockmap: map.open, dockmore: !$('menu').hidden || !$('settings').hidden || !$('help').hidden }; for (const b of dock) b.id in on && b.setAttribute('aria-pressed', on[b.id]); body.classList.toggle('docked', inside || !!page); $('wallbtn').hidden = !room && !sideways(); $('lwalk').textContent = inside ? 'Back to the room' : room ? 'Walk in' : failed ? 'Try the room again' : 'Walk in when it is ready'; };
 
   // ---------------- keys
   addEventListener('keydown', e => {

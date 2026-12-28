@@ -223,7 +223,7 @@ export function createCity(G) {
   const MINE = ['SD', 'SC', 'zA', 'zB', 'hA', 'hB', 'gw', 'AM', 'HZ', 'WX', 'WL', 'cg', 'room', 'SEA', 'hill', 'plan', 'low', 'gA', 'gB', 'SM', 'shade', 'dome'];
   // one piece of it: the shadows, the sky in four parts, thirty-two slices, and at last the change
   function piece() { const { w, s, k } = work; if (k === 0) shade(w, s); else if (k < 5) clouds(s, V, s.d*(k-1)/4, s.d*k/4); else if (k < 5+SLICES) paint(w, s, k-5); else { gl.bindTexture(gl.TEXTURE_2D, s.pano.tex); gl.generateMipmap(gl.TEXTURE_2D); for (const e of MINE) U[e] = V[e]; U.pano = s.pano; U.flags = s.flags; U.PQ = s.PQ; U.PC = s.PC; front = 1-front; row = 0; const { done, loud } = work; work = null; told = glance(U); done?.(); if (loud) tell(); return; } work.k++; }
-  let stepped = 0; const finish = () => { while (work) piece(); calm(); };
+  let stepped = -1e9; const finish = () => { while (work) piece(); calm(); };
 
   function* build(id, part) {
     for (const k in SHADERS) if (!pr[k]) { pr[k] = prog(...SHADERS[k]); yield; }
@@ -365,7 +365,7 @@ export function createCity(G) {
       const my = ++job, id = C.building = now.city, part = { parts: [] }, steps = build(id, part); work = null; let ready = null;
       const show = w => { ready = w; renew(w, () => { const old = W; W = w; C.building = null; if (old !== w) drop(old); U.up = C.up(...floorN); C.stats = { instances: w.instances, corners: w.corners, lines: w.lines[0]+w.lines[1], trees: w.trees, live: w.close.reduce((a, p) => a+p.n, 0) }; moved = -1; }); };
       if (o.atonce) { let q; do q = steps.next(); while (!q.done); show(q.value); finish(); return true; }
-      C.ready = (async () => { for (let last = performance.now();;) { const t = performance.now(), slice = Math.min(250, Math.max(7, (t-last)*(t-last > 60 ? 1 : .5))); let q; do { if (ready) { if (work) piece(); } else { q = steps.next(); if (q.done && my === job) show(q.value); } } while ((!ready || work) && my === job && performance.now()-t < slice); if (ready) calm(); last = performance.now(); if (my !== job) { if (W !== ready || !ready) drop(ready ?? (q?.done ? q.value : part)); return false; } if (ready && !work) return true; await new Promise(r => setTimeout(r, 0)); } })();
+      C.ready = (async () => { for (let last = performance.now();;) { const t = performance.now(), slice = Math.min(250, Math.max(7, (t-last)*(t-last > 60 ? 1 : .5))); let q; do { if (ready) { if (work && performance.now()-stepped > 2000) piece(); break; } else { q = steps.next(); if (q.done && my === job) show(q.value); } } while ((!ready || work) && my === job && performance.now()-t < slice); if (ready) calm(); last = performance.now(); if (my !== job) { if (W !== ready || !ready) drop(ready ?? (q?.done ? q.value : part)); return false; } if (ready && !work) return true; await new Promise(r => setTimeout(r, ready && performance.now()-stepped < 2000 ? 16 : 0)); } })();
       C.ready.catch(e => { if (!W || W.plan !== part.plan) drop(part); if (my === job) { work = null; C.building = null; if (W) now.city = W.id; } console.warn('The city could not be built:', e); }); return change; },
     // which floor the window belongs to: the higher, the more of the city lies below
     up(n, top = n, w = W) { const c = w?.c ?? {}, hi = c.up ?? 170, lo = Math.min(c.low ?? 70, hi); return n <= 0 ? 0 : top <= 1 ? hi : hi-(hi-lo)*Math.min(1, (top-n)/Math.max(top-1, 6)); },

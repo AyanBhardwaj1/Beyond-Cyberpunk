@@ -1,6 +1,8 @@
 """More rooms for the floors of the tower, in the same shell and light as the studio (office_build.py).
 
 Usage: python build/rooms_build.py <lab|forum> preview <folder> [views]      or      <lab|forum> bake [--fast]
+After a bake the files go through build/lean.mjs (node build/lean.mjs <folder of meshoptimizer 1.x> <baked folder> <app/assets/floors/NAME>): it thins the meshes and sorts them
+into the cells that app/office/rooms.js draws. Then node scripts/rooms.test.mjs counts what every view costs. Keep the baked files: thinned ones cannot be thinned again.
 `studio bake` makes the room of office_build.py again with the opening for the lift in its wall; its files belong in app/assets itself.
 Each room keeps the seven places, the lift and the wall with the screens where they are, and is written to app/assets/floors/<name>/.
 """

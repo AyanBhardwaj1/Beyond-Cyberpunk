@@ -1,6 +1,7 @@
 // Things you can do to somebody that really change how they work. What each one means stands here once: the words on the page, the pace, and the line the agent gets.
 // Hands and faces are built elsewhere: room.S.you.gesture(name, person) moves your own hands, person.react(name) answers. Without them everything still works.
 import { PACES } from './live.js';
+import { VOICES } from './voices.js';
 export const ACTIONS = [
   { name: 'pat', label: 'Pat on the back', does: 'Works quicker from here on', pace: 'quick', kind: 'pat', says: ['That helps. Quicker it is.', 'Thank you. I will pick up the pace.'], text: 'The founder gave you a pat on the back. Good work, and please work quicker from here on: take the shortest good way, show a first result early, skip side work.' },
   { name: 'coffee', label: 'Bring a coffee', does: 'Fresh energy: works quicker', pace: 'quick', kind: 'pat', says: ['Oh, coffee. You are getting this sooner now.', 'Perfect. Give me a moment and watch me go.'], text: 'The founder brought you a coffee. Please work quicker from here on: take the shortest good way, show a first result early, skip side work.' },
@@ -13,8 +14,10 @@ export const actionOf = name => name === 'normal' ? NORMAL : ACTIONS.find(a => a
 export const paceWords = { quick: 'Shortest good way, first results early', normal: 'The usual pace', careful: 'Thinks longer, checks everything twice' }, paceName = p => PACES[p] ?? PACES.normal;
 // The message for the inbox
 export const letter = (a, to) => ({ to, kind: a.kind, text: a.text, pace: a.pace });
-const turn = {};
-export const answerTo = a => { const all = a.says ?? ['All right.'], i = turn[a.name] = ((turn[a.name] ?? -1)+1)%all.length; return all[i]; };
+// What they say to it: their own line (voices.js, by name) if they have one, otherwise the shared one. The lines take turns, for each person by themselves.
+const turn = {}, OWN = { pat: 'pat', coffee: 'coffee', slow: 'think', suggest: 'suggest' }, HEARD = ['Got it. I will work it in and tell you how it went.'];
+const reply = (what, c, shared) => { const own = VOICES[c?.name]?.[OWN[what]], all = own?.length ? own : shared, k = `${what} ${c?.name ?? ''}`, i = turn[k] = ((turn[k] ?? -1)+1)%all.length; return all[i]; };
+export const answerTo = (a, c) => reply(a.name, c, a.says ?? ['All right.']), heard = c => reply('suggest', c, HEARD);
 // Your own hands, and their answer to it. The hand brings the answer with it when it arrives (you.js), so react is called here only when there is no hand.
 // Somebody you talk to from afar is not standing in front of you: then neither. Nothing here may stop the message from going out.
 export function show(app, a, person) { const r = app.room, you = r?.S?.you; if (!person || r?.byId?.[person.c?.id] !== person) return; try { if (you?.gesture) you.gesture(a.name, person); else person.react?.(a.name); } catch (e) { console.warn('gesture', e); } }
