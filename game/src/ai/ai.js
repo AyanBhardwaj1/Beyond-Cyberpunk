@@ -4,6 +4,7 @@
 //   W.ai.torches[]  { p, d, on 0..1, range, angle, kind: 'torch'|'lamp', actor }, the same objects every frame, for effects and light
 //   W.ai.waves[]    feelings running through the Choir { on, p, t, kind, reach }, speed in W.ai.waveSpeed, for effects and sound
 //   actor.scripted = true   hands off: no thinking, no senses, no place in the ring, never sleeps. Walking (actor.m), clips (actor.n.doing), head, lights and flinches still run. Set it to false to give the actor back
+//   W.ai.spawn(figure, p, { yaw, group, type, deaf }): deaf = not one of the Choir, their nerve does not reach them (nerve.js).  W.ai.walk = go, drive, done and the rest of walk.js for people from other modules.
 //   W.ai.spawn(figure, p, { yaw, group, type }): a figure not in tune.js gets a blade's numbers, changed by type { r, h, hp, walk, wary, run, ring .. }.   W.beat.hold = bpm sets the tempo from outside, 0 gives it back
 //   W.ai.room(n)    is there room for n more people (the ward holds 24 of mine, sleeping ones included; the Choir has 18 places of its own, so a full street never keeps an encounter asleep)
 //   W.ai.civs.most = 0 stops my own passers-by, .adopt(actor, from) gives me a civilian to run (from: scared of that point), .release(actor) gives one back
@@ -30,7 +31,7 @@ export function createAI(W) {
   const said = new Map(), voice = { t: -9, next: -9, prio: 0, reply: null, replyT: 0 };
   const speak = (a, text) => { const secs = 1.3+text.length*.052; voice.t = W.time; voice.next = W.time+secs; a.n.speakT = secs; W.emit('say', { who: a.voice, text, secs, actor: a, p: a.p }); };
   X.say = (a, key, prio = 0, partner) => {   // prio 0 idle chatter, 1 useful, 2 important
-    const L = LINES[key], H = W.hero; if (!L || a.dead || hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]) > (prio > 1 ? 42 : 24)) return false; if (W.time < voice.next+(prio > 1 ? -1 : prio ? .4 : 5) && !(prio > voice.prio)) return false;
+    const L = a.crew ? a.crew.lines?.[key] : LINES[key], H = W.hero; if (!L?.length || a.dead || hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]) > (prio > 1 ? 42 : 24)) return false; if (W.time < voice.next+(prio > 1 ? -1 : prio ? .4 : 5) && !(prio > voice.prio)) return false;
     const last = said.get(key) ?? -1; let i = Math.floor(rand()*L.length); if (i === last) i = (i+1)%L.length; said.set(key, i); voice.prio = prio; voice.reply = null; const l = L[i]; if (Array.isArray(l)) { speak(a, l[0]); if (partner) { voice.reply = partner; voice.replyT = voice.next+.35; voice.text = l[1]; } } else speak(a, l); return true;
   };
 
@@ -40,7 +41,7 @@ export function createAI(W) {
     const t = TYPE[figure] ??= { ...TYPE.choir_blade, bare: true, ...opt.type }, civ = figure === 'civilian', names = NAMES[figure] ?? NAMES.civilian, tall = opt.type?.h ?? W.figures?.defs?.[figure]?.height ?? t.h; nav.need(p);      // as tall as the figure really is
      const a = { id: figure+(++serial), team: civ ? 'civ' : 'choir', figure, p: [p[0], p[1]+.03, p[2]], v: [0, 0, 0], yaw: opt.yaw ?? 0, r: t.r, h: tall, hp: t.hp, maxHp: t.hp, grounded: true, wall: null, hidden: false, asleep: false, flash: 0, seams: 1, seams0: 1, state: '', stun: 0, dead: false, alert: 0, mode: 'calm', group: null, channel: null, blind: 0, act: null, hurtAt: 0, voice: names[serial%names.length],
       // what the figures, the poses and the ground add later, here from the start: one kind of object for everybody (see B.setup in brain.js)
-      ceiling: false, floor: null, pal: null, glow: null, kinds: null, skin: null, skin0: null, swift: null, skinAt: -1, skinFrame: -1, poseFrom: null, lastMove: '' };
+      ceiling: false, floor: null, pal: null, glow: null, kinds: null, skin: null, skin0: null, swift: null, skinAt: -1, skinFrame: -1, poseFrom: null, lastMove: '', deaf: !!opt.deaf, crew: null };
     W.city.solid.push(a.p, a.r, a.h); a.torch = { p: [p[0], p[1]+1.3, p[2]], d: [0, 0, 1], on: 0, range: figure === 'choir_lantern' ? TORCH.lamp : TORCH.range, angle: figure === 'choir_lantern' ? TORCH.lampAngle : TORCH.angle, kind: figure === 'choir_lantern' ? 'lamp' : 'torch', actor: a };
     brain.setup(a); walk.setup(a); anim.setup(a); if (civ) { civs.setup(a); if (opt.look) civs.dress(a, opt.look); if (!opt.plan) civs.list.push(a); } else { choir.push(a); senses.torches.push(a.torch); W.combat?.setup?.(a); if (opt.group) brain.join(a, opt.group); } everyone.push(a); W.actors.push(a); return a;
   }
@@ -54,7 +55,7 @@ export function createAI(W) {
   W.on('land', e => { const l = clamp(((e.speed ?? 0)-4)/15)*(e.machine ? 1 : hush()); if (l > .05) { brain.hear(e.p ?? W.hero.p, l, 'land'); civs.noise(e.p ?? W.hero.p, l); } });
   W.on('jump', e => { const l = clamp(e?.launch ?? 0); if (l > .1) { const p = e.p ?? W.hero.p; brain.hear(p, (.35+.55*l)*hush(), 'launch'); civs.noise(p, l*hush()); } });
   W.on('noise', e => { if (e?.p) { const l = e.loud > 1 ? clamp(e.loud/24) : e.loud ?? .5; brain.hear(e.p, l, e.kind ?? 'noise'); civs.noise(e.p, l); } });
-  W.on('hit', e => { if (e.to?.team !== 'choir') return; if (e.kind !== 'takedown') { nerve.send('hurt', e.to.p, e.kind === 'light' ? .6 : 1, e.to, 30); if (e.from === W.hero) brain.hear(e.p ?? e.to.p, .5, 'hit'); } });
+  W.on('hit', e => { if (e.to?.team !== 'choir') return; const m = e.to.n; if (m && m.by !== W.hero) m.by = e.from ?? null; if (e.kind !== 'takedown') { nerve.send('hurt', e.to.p, e.kind === 'light' ? .6 : 1, e.to, 30); if (e.from === W.hero) brain.hear(e.p ?? e.to.p, .5, 'hit'); } });
   W.on('parry', e => { if (e.to && e.to !== W.hero && e.from !== W.hero) return; const k = e.perfect ? 1.35 : .8; W.beat.broken = Math.max(W.beat.broken, e.perfect ? 2.2 : 1.1); const o = e.from === W.hero ? e.to : e.from; nerve.send('parry', o?.p ?? W.hero.p, k, null, e.perfect ? 30 : 14); if (e.perfect) { const v = ring.list[Math.floor(rand()*ring.list.length)]; if (v) X.say(v, 'parry', 1); } });
   W.on('takedown', e => { if (e.to) e.to.takenFrom = e.kind; });
   const fallen = []; W.on('down', e => { if (e.actor?.team === 'choir') fallen.push(e.actor, W.time); });
@@ -107,7 +108,7 @@ export function createAI(W) {
   const PALM = [0, -.10, 0];
   function hand(a, far) { const t = a.torch, y = a.yaw+a.n.lookYaw*.9; if (a.body && far < 40 && !a.hidden) { const s = a.body.def.sockets, p = s?.lamp ? a.body.socket('lamp') : s?.batonLTip ? a.body.socket('batonLTip') : a.body.socket('handL', PALM); if (Math.abs(p[0]-a.p[0])+Math.abs(p[2]-a.p[2]) < 3) { t.p[0] = p[0]; t.p[1] = p[1]; t.p[2] = p[2]; return; } } const s = Math.sin(y), c = Math.cos(y); t.p[0] = a.p[0]+s*.42+c*.2; t.p[1] = a.p[1]+a.h*.74; t.p[2] = a.p[2]+c*.42-s*.2; }
 
-  const A = { update, draw() {}, spawn, remove, nav, room: n => X.room(n), waves: nerve.waves, waveSpeed: NERVE.speed, torches: senses.torches, eyes: { k: 0, actor: null, exposure: 0 }, rescue: null, encounters: enc.list, enc, brain, ring, civs, groups: brain.groups,
+  const A = { update, draw() {}, spawn, remove, nav, walk, room: n => X.room(n), waves: nerve.waves, waveSpeed: NERVE.speed, torches: senses.torches, eyes: { k: 0, actor: null, exposure: 0 }, rescue: null, encounters: enc.list, enc, brain, ring, civs, groups: brain.groups,
     group: opt => { const p = opt.home ?? W.hero.p, g = brain.group({ ...opt, home: [...p] }); if (!g.loop) { const n = nav.node(p, 4, 2); g.loop = [[...p]]; for (let i = 0; i < 3; i++) { const m = nav.around(p, 5, 14, rand, n); if (m >= 0) g.loop.push(nav.pos(m)); } if (g.loop.length < 2) g.loop.push([...p]); } return g; },
     noise(p, loud = .5, kind = 'noise') { W.emit('noise', { p, loud, kind }); },
     clearAll() { for (const a of [...everyone]) remove(a); brain.groups.length = 0; for (const e of enc.list) { e.group = e.captive = null; if (e.state === 'set') e.state = 'wait'; } A.rescue = null; } };

@@ -4,7 +4,7 @@ const HINTS = [
   { id: 'parry', duel: 1, when: c => c.blow < 1.1, done: 'parry', text: g => `${g('parry')} Parry, just as the falling line turns white` },
   { id: 'takedown', when: c => c.prey && !c.fight, done: 'takedown', text: g => `${g('strike')} Take them down now, while they can't see you` },
   { id: 'strike', duel: 1, when: c => c.fight && c.foe < 7, done: c => c.struck, text: g => `${g('strike')} Strike as the mark closes, right on the beat` },
-  { id: 'move', when: c => c.time > .8 && c.ground, done: c => c.gone > 3, text: (g, d) => d === 'keys' || d === 'pad' ? `${g('move')} Run<br>${g('look')} Look around` : `${g('move')} Run<br>${d === 'mouse' ? 'Move the mouse' : 'Slide on the trackpad'} to look around` },
+  { id: 'move', when: c => c.time > .8 && c.ground, done: c => c.gone > 3, text: (g, d) => d === 'keys' || d === 'pad' ? `${g('move')} Run<br>${g('look')} Look\u00a0around` : `${g('move')} Run<br>${d === 'mouse' ? 'Move the mouse' : 'Slide on the trackpad'} to look around` },
   { id: 'jump', needs: 'move', when: c => c.ground && !c.fight, done: 'jump', text: g => `${g('jump')} Jump` },
   { id: 'launch', needs: 'jump', when: c => c.ground && !c.fight && c.lumen > 20, done: c => c.rise > 14, text: g => `Hold ${g('jump')} until the light gathers, then let go` },
   { id: 'glide', needs: 'jump', when: c => c.drop > 6 && !c.gliding, done: 'glide', text: (g, d) => d === 'pad' ? `Hold ${g('glide')} in the air to open the fins` : `${g('jump')} again in the air opens the fins` },

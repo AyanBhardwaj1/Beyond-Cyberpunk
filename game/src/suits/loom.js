@@ -65,7 +65,7 @@ const CLIPS = {
   // somebody in the web: arms spread, pulled about by it
   loo_caught: { loop: 1.3, keys: [[0, { hip: [0, -.06, -.04], hr: [-6, 14, 4], sp: [-4, 6, 0], ch: [-8, 6, 0], hd: [10, 20, 0], L: { to: [.80, .34, .10] }, R: { to: [.76, .10, .24] }, l: { at: [.14, .12] }, r: { at: [.18, -.14], pitch: 20 } }], [.5, { hip: [.03, -.12, .02], hr: [6, -16, -4], sp: [4, -6, 0], ch: [4, -8, 0], hd: [16, -24, 0], L: { to: [.76, .20, .24] }, R: { to: [.80, .30, .06] }, l: { at: [.14, .12] }, r: { at: [.18, -.14], pitch: 20 } }], [1, { hip: [0, -.06, -.04], hr: [-6, 14, 4], sp: [-4, 6, 0], ch: [-8, 6, 0], hd: [10, 20, 0], L: { to: [.80, .34, .10] }, R: { to: [.76, .10, .24] }, l: { at: [.14, .12] }, r: { at: [.18, -.14], pitch: 20 } }]] },
 };
-const by = ['halflight'], MOVES = {      // each blow alone is lighter than Halflight's. Two people on one thread make up for it, three more than that
+const by = ['halflight'], MOVES = {      // each blow alone is lighter than the first suit's. Two people on one thread make up for it, three more than that
   loo_flick:   { by, limb: 'handR', windup: .12, active: .05, recover: .22, free: .10, reach: 2.50, arc: .8,  damage: 7,  push: 1.6, lift: 0,   stun: .50, kind: 'light', effect: 'stagger', thread: 'handR' },
   loo_lash:    { by, limb: 'handL', windup: .13, active: .05, recover: .22, free: .10, reach: 2.40, arc: 1.4, damage: 7,  push: 1.8, lift: 0,   stun: .55, kind: 'light', effect: 'stagger', thread: 'handL' },
   loo_coil:    { by, limb: 'handR', windup: .18, active: .07, recover: .26, free: .13, reach: 2.30, arc: 1.8, damage: 9,  push: -2.6, lift: 0,  stun: .80, kind: 'light', effect: 'stagger', thread: 'handR' },

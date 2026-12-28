@@ -12,9 +12,9 @@ const home = M => HOME.map(([n, p], i) => { const a = M.who('home'+n, () => n ==
 const part = (n, text, at) => ({ at: [-9, 63, 188.6, 1.4], lumen: 100, set(M, fresh) { if (n === 1) for (const a of M.get('line') ?? []) if (!a.gone && M.dist(a.p, M.H.p) > 9) M.cast.remove(a); boss(M, 'conductor', NINE, n, fresh); },
   *run(M) { const B = M.get('boss').B; if (!B) return; if (M.W.skiff) M.W.skiff.lock = true; dim(M); M.voice('Maren', B.actor); M.guard(() => { if (B.lost && M.H.hp > 0) M.fail('Somebody fell.'); }); aim(M, text, () => at(M, B)); yield* M.until(() => B.done || n < 3 && B.phase > n); } });
 export const nine = {
-  id: 'nine', model: 'stage', wip: true, name: 'Nine', line: 'He has one floor left to climb.', place: 'Tenfold', p: [0, 28, 168], r: 24, cells: 6, rides: true, needs: W => !!W.foes?.conductor, end: 'Everybody is down.', go: 'Tenfold. The stairs, and then up the outside.',
+  id: 'nine', model: 'stage', name: 'Nine', line: 'He has one floor left to climb.', place: 'Tenfold', p: [0, 28, 168], r: 24, cells: 6, rides: true, needs: W => !!W.foes?.conductor, end: 'Everybody is down.', go: 'Tenfold. The stairs, and then up the outside.',
   call: ['Maren: I heard the crane put its hook down. That was kind of you.', 'Reid: Come down, Maren.', "Maren: Not until they're in time. They're so close. Come up and hear them.", "Teo: You don't have to do nine by yourself.", "Reid: I won't be. Stay on the line."],
-  after: ["Teo: Halflight, dispatch. The board's empty. I don't actually know what I do when the board's empty.", 'Reid: Sleep.', 'Teo: Right. Yes.', "Teo: There's a cat on the crane."],
+  after: ["Teo: Blackline, dispatch. The board's empty. I don't actually know what I do when the board's empty.", 'Reid: Sleep.', 'Teo: Right. Yes.', "Teo: There's a cat on the crane."],
   stages: [
     { at: [-4, 25.8, 168, 0], lumen: 95, set(M, fresh) { if (!fresh || !M.get('line')?.some(a => !a.gone)) M.set('line', LINE.map((p, i) => { const a = M.foe(['choir_blade', 'choir_lantern', 'choir_brute', 'choir_blade', 'choir_blade'][i], M.stand(p, 4), { hands: true, yaw: Math.PI }); a.peace = true; a.mode = 'calm'; a.alert = 0; M.cast.doing(a, 'watch'); return a; })); },
       *run(M) { // nobody up here lifts a hand. That is the worst of it

@@ -1,6 +1,7 @@
 // The night goes on while he works: the rain thickens and stops, fog comes off the canal, a power cut rolls from block to block, for a while the big streets hang out lanterns, and when the work is done the sky opens.
 //   N.now { rain, mist, open: 0..1, cut: number of dark blocks, feast: 0..1, t: seconds of this night }     others may read it, nobody has to
 //   N.cut() N.feast(seconds)   begin one now
+// Free roam (W.roam.on) has its own weather: then nothing is written here. While W.roam.day is true no power cut and no lantern hour begins, and one that is running ends.
 // Sets W.fx.rain, and W.city.sky.open and W.city.sky.haze.mist where the sky has them. Costs a few numbers a frame, and the lanterns' two draw calls while they hang.
 import { clamp, damp, smooth, rng } from '../engine/math.js';
 const LOOP = 800, RAIN = [[0, .46], [110, .62], [210, .97], [330, 1], [430, .42], [500, .04], [650, 0], [710, .22], [800, .46]], MIST = [[0, .25], [330, .15], [450, .55], [560, 1], [660, .85], [740, .35], [800, .25]], CUT_FIRST = 170, CUT = [430, 760], FEAST_FIRST = 330, FEAST = [620, 900], FEAST_SECS = 260, DARK = 38, STEP = 1.5, SLOT = 10;
@@ -40,8 +41,8 @@ export function createNight(X) {
     const mission = X.mission(), c = chapter(), over = c >= 1; now.t += dt; if ((tick -= dt) < 0) { tick = 5; X.sv.night = Math.round(now.t); }
     const t = now.t%LOOP, rain = over ? 0 : mission ? Math.max(.42, along(RAIN, t)) : along(RAIN, t), mist = over ? .35 : along(MIST, t); now.rain = damp(now.rain, rain, .25, dt); const flown = W.world?.run; now.mist = damp(now.mist, flown ? Math.min(.1, mist) : mist, flown ? 1.4 : .25, dt);      // a line has to be seen, also down on the water
     now.open = damp(now.open, over ? 1 : clamp((.12-now.rain)*3)*.45*smooth(.3, .8, c+.3), .12, dt);
-    if (W.fx) W.fx.rain = now.rain < .01 ? 0 : now.rain; if (S && 'open' in S) S.open = now.open; if (S?.haze && 'mist' in S.haze) S.haze.mist = now.mist;
-    cutting(dt); feast(dt); if (mission || !X.S) return;
+    const R = W.roam?.on ? W.roam : null; if (!R) { if (W.fx) W.fx.rain = now.rain < .01 ? 0 : now.rain; if (S && 'open' in S) S.open = now.open; if (S?.haze && 'mist' in S.haze) S.haze.mist = now.mist; }
+    if (R?.day) { if (cut) back(true); feastT = 0; } cutting(dt); feast(dt); if (mission || !X.S || R?.day) return;
     if (!cut && (cutIn -= dt) < 0) { cutIn = 20; if (X.idle('night') && !W.combat.engaged && feastT <= 0 && !over) N.cut(); }
     if (feastT <= 0 && (feastIn -= dt) < 0) { feastIn = 15; if (X.idle('night') && !cut && X.posts.cleared() > 0) { N.feast(); feastIn = rnd(...FEAST); } }
   };

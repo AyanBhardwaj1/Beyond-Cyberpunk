@@ -33,14 +33,14 @@ float wave(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(has
 float sheen2(vec3 T,vec3 H,float e){float d=dot(T,H);return pow(max(1.-d*d,0.),e*.5)*smoothstep(-1.,0.,d);}
 void main(){vec3 N=normalize(n),V=normalize(eye-wp);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);vec4 a=pal[mat],g=glow[mat];vec3 alb=a.rgb;float rough=a.a,metal=g.a,nv=max(dot(N,V),0.),dist=distance(eye,wp);
 // detail in the surface itself, only while the eye can resolve it
-float fine=0.,fw=length(fwidth(rp));if(kind==3||kind==2){float f=smoothstep(.0045,.0012,fw);if(f>0.){vec3 b=abs(normalize(rn));vec2 q=b.x>b.y&&b.x>b.z?rp.zy:b.y>b.z?rp.xz:rp.xy;if(kind==3){const vec2 R=vec2(1.,1.7320508);q*=150.;vec2 x=mod(q,R)-R*.5,y=mod(q-R*.5,R)-R*.5;x=abs(dot(x,x)<dot(y,y)?x:y);fine=f*(smoothstep(.36,.5,max(x.x,dot(x,vec2(.5,.8660254))))-.25);rough=clamp(rough+fine*.22,.05,1.);alb*=1.-.6*fine;}
+float fine=0.,dull=0.,fw=length(fwidth(rp));if(kind==3||kind==2){float f=smoothstep(.0045,.0012,fw);if(f>0.){vec3 b=abs(normalize(rn));vec2 q=b.x>b.y&&b.x>b.z?rp.zy:b.y>b.z?rp.xz:rp.xy;if(kind==3){const vec2 R=vec2(1.,1.7320508);q*=150.;vec2 x=mod(q,R)-R*.5,y=mod(q-R*.5,R)-R*.5;x=abs(dot(x,x)<dot(y,y)?x:y);fine=f*(smoothstep(.36-min(fw*60.,.24),.5,max(x.x,dot(x,vec2(.5,.8660254))))-.25);rough=clamp(rough+fine*.22,.05,1.);alb*=1.-.6*fine;}
 else{fine=f*(wave(q*vec2(420.,420.))+.6*sin(q.x*1500.)*sin(q.y*1500.)-.5);alb*=1.+.22*fine;}}}
 if(kind==10)alb=mix(alb,g.rgb,smoothstep(.12,.80,1.-nv));if(kind==11)alb=mix(alb*(.92+.16*wave(rp.xy*90.+rp.z*70.)),g.rgb,clamp(part,0.,1.));
 if(kind==2||kind==1)alb*=.90+.20*wave(rp.xy*31.+rp.z*17.);
-// the weave is really there: its grooves tilt the light
-float groove=fine*(kind==3?-.00026:.00010);vec3 wx=dFdx(wp),wy=dFdy(wp),ra=cross(wy,N),rb=cross(N,wx);float det=dot(wx,ra),gx=dFdx(groove),gy=dFdy(groove);if(fine!=0.)N=normalize(abs(det)*N-sign(det)*(gx*ra+gy*rb));
+// the weave is really there: its grooves tilt the light. A groove is a millimetre wide, so from arm's length on it is thinner than a pixel, and then it makes the cloth duller instead: single pixels would catch the light like sequins
+float seen=smoothstep(.0012,.0004,fw),groove=fine*seen*(kind==3?-.00026:.00010);dull=kind==3?.085*(1.-seen):0.;vec3 wx=dFdx(wp),wy=dFdy(wp),ra=cross(wy,N),rb=cross(N,wx);float det=dot(wx,ra),gx=dFdx(groove),gy=dFdy(groove);if(fine!=0.)N=normalize(abs(det)*N-sign(det)*(gx*ra+gy*rb));
 // a highlight never gets smaller than the bend of the surface inside one pixel, so nothing glitters
-vec3 nx=dFdx(N),ny=dFdy(N);float bend=min(.5*(dot(nx,nx)+dot(ny,ny)),.20);rough=sqrt(sqrt(min(rough*rough*rough*rough+bend,1.)));
+vec3 nx=dFdx(N),ny=dFdy(N);float bend=min(.5*(dot(nx,nx)+dot(ny,ny))+dull,.20);rough=sqrt(sqrt(min(rough*rough*rough*rough+bend,1.)));
 // a line of light thinner than a pixel or two burns less, or every step of its edge would be full white
 if(kind==9){vec3 c=g.rgb*seams*(1.-clamp(part,0.,1.))*(.55+.45*nv)*mix(1.,.30,smoothstep(.0010,.0085,fw));c+=ambient(N)*.04;c*=1.+flash*2.;o=vec4(fogged(c,wp),1.+moving);return;}
 float ao=clamp(shut,0.,1.),occ=mix(1.,ao,.55),grz=pow(1.-max(nv,.08),2.6);vec3 S=kind==7?normalize(strand+vec3(1e-4)):vec3(0.),back=vec3(0.),c;float str=kind==7?wave(vec2(atan(rp.x,rp.z+.02)*46.,rp.y*9.))-.5:0.;
@@ -55,14 +55,14 @@ float nl=dot(N,L);
 if(kind==7){vec3 H=normalize(L+V),T1=normalize(S+N*(str*.5-.08)),T2=normalize(S+N*(str*.5+.14));float w=clamp(nl*.6+.4,0.,1.);c+=I*(alb*w*.35+(vec3(.030)*sheen2(T1,H,95.)+(alb*.55+.006)*sheen2(T2,H,18.))*w*(.6+.8*(str+.5)));}
 else if(kind==1){vec3 w=clamp((nl+vec3(.42,.16,.08))/(1.+vec3(.42,.16,.08)),0.,1.);c+=I*alb*w*w*.3183*vec3(1.06,.98,.95);if(nl>0.){vec3 H=normalize(L+V);float nh=max(dot(N,H),0.),F=.028+.97*pow(1.-max(dot(V,H),0.),5.);c+=I*nl*F*(.65*D_(nh,rough*rough+wide*.5)+.35*D_(nh,rough*rough*.38+wide*.5))*V_(nl,nv,rough*rough);}}
 else if(kind==2||kind==11){float w=clamp((nl+.25)/1.25,0.,1.);c+=I*alb*w*w*.36;}
-else{c+=brdfW(N,V,L,alb,rough,metal,wide)*I;if((kind==3||kind==4)&&nl>0.){vec3 H=normalize(L+V);float F=.04+.96*pow(1.-max(dot(V,H),0.),5.),r=kind==4?.10:.17;c+=I*nl*F*D_(max(dot(N,H),0.),r*r+bend+wide*.35)*V_(nl,nv,r)*(kind==4?.8:.45);}}
+else{c+=brdfW(N,V,L,alb,rough,metal,wide)*I;if((kind==3||kind==4)&&nl>0.){vec3 H=normalize(L+V);float F=.04+.96*pow(1.-max(dot(V,H),0.),5.),r=kind==4?.10:.17;c+=I*nl*F*D_(max(dot(N,H),0.),r*r+bend+wide*.35)*V_(nl,nv,r)*(kind==4?.8:.25);}}
 back+=I*grz*max(nl*.55+.45,0.)*(.30+.70*max(-dot(V,L),0.));}
 if(kind==6||kind==10){vec3 R=reflect(-V,N);float F=.05+.95*pow(1.-nv,5.);vec2 k=vec2(atan(R.x,R.z)*9.,R.y*13.),f=fract(k);float win=step(.62,hash(floor(k)))*step(.18,f.x)*step(.25,f.y)*smoothstep(.75,.1,abs(R.y-.12));c+=(ambient(R)*1.4+vec3(1.,.55,.22)*win*(.05+.5*dot(ambient(vec3(R.x,0.,R.z)),vec3(.33))))*F;}
 if(kind==8)c+=vec3(.9,.95,1.)*smoothstep(.985,.997,dot(reflect(-V,N),normalize(V+vec3(.25,.75,0.))))*(dot(E,vec3(.4))+.04);
 if(kind<10)c+=g.rgb*seams*(.55+.45*nv);      // figures that bring a palette of their own may glow in any kind
 // frost: one cell in nine holds a crystal that lights up at its own angle
 if(kind==11){float f=smoothstep(.0036,.0010,fw)*(1.-clamp(part,0.,1.));if(f>0.){vec3 b=abs(normalize(rn));vec2 q=(b.x>b.y&&b.x>b.z?rp.zy:b.y>b.z?rp.xz:rp.xy)*260.,i=floor(q),e=fract(q)-.5;float h=hash(i),t=.5+.5*sin(h*91.+dot(V,vec3(hash(i+7.),hash(i+13.),hash(i+29.))-.5)*60.);c*=1.+14.*f*step(.89,h)*t*t*t*t*t*t*smoothstep(.45,.15,length(e));}}
-c+=back*edge*(kind==2||kind==11?alb*1.6+.10:kind==1?alb*.8+.10:kind==6||kind==10?vec3(.10):vec3(.22));
+c+=back*edge*(kind==2||kind==11?alb*1.6+.10:kind==1?alb*.8+.10:kind==7?alb+.03:kind==6||kind==10?vec3(.10):vec3(.22));
 // struck: a warm rim, and the body half again as bright, so the pose stays readable
 float hit=clamp(flash*5.,0.,1.);c=c*(1.+.5*hit)+vec3(3.2,2.,1.)*pow(1.-nv,2.2)*hit;
 o=vec4(max(vec3(0.),fogged(c,wp)),1.+moving);}`;

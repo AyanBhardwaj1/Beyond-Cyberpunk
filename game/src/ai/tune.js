@@ -25,6 +25,8 @@ export const SEE = {
 export const HEAR = { range: 24, wall: .55, dark: 1.25, cap: .86 };           // metres at loudness 1; through walls; sharper in the dark; hearing alone never starts a fight
 export const NERVE = { speed: 26, lag: .10, reach: 46 };                       // how fast a feeling travels through the Choir (m/s), the least delay, how far
 export const BEAT = { calm: 72, wary: 88, fight: 104, peak: 142, up: 4, down: 2 };  // bpm, and the most it changes on one beat
+// the ring. All in seconds: feints while he is busy with somebody (chance per beat), quiet spell after which the nearest goes at once, and after which somebody throws; least time between two throws; two on one beat from this many fighters on
+export const PACE = { feint: .16, busy: .55, quiet: 1.9, dart: 2.5, darts: 6, two: 6, twoOdds: .4 };
 export const LOSE = { light: 4.2, dark: 2.0 };                                 // seconds without seeing you before they give up the chase
 export const SEARCH = { time: 34, wary: 55 };                                  // seconds of searching, then seconds of staying wary
 export const COUNT = 28;                                                        // a calm gang counts itself every this many beats, and notices who is missing

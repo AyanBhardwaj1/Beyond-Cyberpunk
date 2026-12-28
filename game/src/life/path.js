@@ -30,7 +30,8 @@ export function lane(pts, { closed = true, even = 7 } = {}) {
   return L;
 }
 // moves a solid box and tells whoever stands on it how: vel in m/s, step in metres (and radians) this frame. A jump of more than 6 m is no movement
-export const mover = (solid, kind, h, more) => { const b = solid.add({ c: [0, -500, 0], h, yaw: 0, kind, block: -1, ...more }); b.moving = true; b.vel = [0, 0, 0]; b.step = [0, 0, 0, 0]; b.to = new Float64Array([0, -500, 0, 0]); b.first = true; return b; };
+// All of them are made with the same fields: the engine reads thousands of boxes a frame and is quick only while they are of few kinds
+export const mover = (solid, kind, h, more) => { const b = solid.add({ c: [0, -500, 0], h, yaw: 0, kind, block: -1, moving: true, vel: [0, 0, 0], step: [0, 0, 0, 0], to: new Float64Array([0, -500, 0, 0]), first: true, tram: undefined, train: undefined, craft: undefined, boat: undefined, cart: undefined, car: undefined }); for (const k in more) b[k] = more[k]; return b; };
 export function place(solid, b, x, y, z, yaw, dt) { const t = b.to; t[0] = x; t[1] = y; t[2] = z; t[3] = yaw; carry(solid, b, dt); }
 // the same from b.to = [x, y, z, yaw], without making numbers
 export function carry(solid, b, dt) { const t = b.to, o = b.c, v = b.vel, s = b.step, dx = t[0]-o[0], dy = t[1]-o[1], dz = t[2]-o[2]; let a = t[3]-(b.yaw || 0); a -= Math.PI*2*Math.round(a/(Math.PI*2)); const far = b.first || Math.abs(dx)+Math.abs(dy)+Math.abs(dz) > 6, i = far || !dt ? 0 : 1/dt, k = far ? 0 : 1; b.first = false; v[0] = dx*i; v[1] = dy*i; v[2] = dz*i; s[0] = dx*k; s[1] = dy*k; s[2] = dz*k; s[3] = a*k; solid.moveTo(b); }

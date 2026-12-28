@@ -7,7 +7,7 @@ import { FIGURES } from './moves.js';
 const D = Math.PI/180;
 // layout: hips xyz, hips spine chest head rotations, then hands (weight, xyz, swing out twist bend, wrist xyz), feet (weight, xyz, pitch yaw, swing out twist bend), fins, whole-body spin
 const HIP = 0, ROT = 3, HAND = 15, HN = 11, FOOT = HAND+2*HN, FN = 10, FIN = FOOT+2*FN, SPIN = FIN+1, N = SPIN+3;
-const EASE = { in: t => t*t, in3: t => t*t*t, out: t => 1-(1-t)*(1-t), out3: t => 1-(1-t)**3, io: t => t*t*(3-2*t), lin: t => t, snap: t => 1-(1-t)**4, over: t => { const s = 1.9, u = t-1; return u*u*((s+1)*u+s)+1; } };
+const EASE = { in: t => t*t, in3: t => t*t*t, whip: t => t**1.45, out: t => 1-(1-t)*(1-t), out3: t => 1-(1-t)**3, io: t => t*t*(3-2*t), lin: t => t, snap: t => 1-(1-t)**4, over: t => { const s = 1.9, u = t-1; return u*u*((s+1)*u+s)+1; } };
 
 const trio = (o, i, v, k = 1) => { o[i] = v[0]*k; o[i+1] = v[1]*k; o[i+2] = v[2]*k; };
 function flatten(k) {                                                              // one authored key pose to numbers; missing limbs come from the ready stance
@@ -43,8 +43,15 @@ function apply(R, t, c) {
   R.fins(clamp(V[FIN]));
 }
 
+// How a body gives: away from the exact direction of the blow (gx to its left, gz forward), and first where it was hit. Quick in, slow out, with a small swing back
+const HITS = { high: [6, 10, 20, 30, 0], mid: [18, 16, 6, -12, -.05], low: [24, 4, -4, -14, -.10] };      // hips, spine, chest, head in degrees; how far the hips drop
+function yieldTo(act) {
+  const h = HITS[act.place] ?? HITS.mid, t = act.t, k = act.force*(t < .05 ? t/.05 : Math.exp(-(t-.05)*6.5)*Math.cos((t-.05)*11))*D, mid = act.place === 'mid' && act.gz < 0 ? -1 : 1, f = act.gz*k, s = -act.gx*k, w = act.twist*k*14;
+  V[ROT] += f*h[0]*mid; V[ROT+2] += s*h[0]; V[ROT+3] += f*h[1]*mid; V[ROT+5] += s*h[1]; V[ROT+6] += f*h[2]; V[ROT+8] += s*h[2]; V[ROT+9] += f*h[3]; V[ROT+11] += s*h[3]; V[ROT+4] += w; V[ROT+7] += w; V[ROT+10] -= w*1.4; V[HIP+1] += h[4]*Math.max(0, k/D); V[HIP] += act.gx*.05*k/D; V[HIP+2] += act.gz*.05*k/D;
+}
+
 export function phaseOf(act) {
-  if (act.react) return clamp(act.t/act.secs); const m = act.move; if (act.hitAt === undefined && m.drop) return act.t < m.windup ? act.t/m.windup*.7 : .9;
+  if (act.react) return clamp(act.t/act.secs); const m = act.move; if (act.hitAt === undefined && m.drop) return act.t < act.wind ? act.t/act.wind*.7 : .9;
   if (m.name === 'shield') return act.stop === undefined ? 1+Math.min(.99, act.t*2) : 2+clamp((act.t-act.stop)/m.recover); if (m.kind === 'guard') return act.t < m.active ? 1+act.t/m.active : 2+clamp((act.t-m.active)/m.recover);
   if (act.left > 0) { if (!m.swing) return clamp(1-act.left/act.wind, 0, .999); const rise = Math.min(.36, Math.max(.12, act.wind-m.swing-.04)); return act.left <= m.swing ? .8+.2*(1-act.left/m.swing) : act.t < rise ? .5*act.t/rise : .5+.3*clamp((act.t-rise)/Math.max(.01, act.wind-m.swing-rise)); }
   const s = -act.left; return s < m.active ? 1+s/m.active : 2+clamp((s-m.active)/m.recover);
@@ -57,7 +64,7 @@ export function createPoser(W, C) {
     start(a, act, secs) { const b = a.body; act.blendT = 0; act.blend = secs; if (!b) return; if (W.motion?.cut?.(a, secs, act)) { act.blend = 0; return; } if (!a.poseFrom) a.poseFrom = b.keep(); else a.poseFrom.copy(b.cur); },
     drive(a, dt) {
       const b = a.body, act = a.act; if (act.still && act.posed || !act.react && !act.move && act.phase === undefined) return; act.blendT = (act.blendT ?? 9)+dt; if (!b) return; const c = clipOf(act.clip); let ph = act.phase ?? phaseOf(act); if (c.loop && act.react) ph = (act.t/c.loop)%1;
-      sample(c, ph); if (act.mirror) flip(); ctx.tremble = act.move?.swing && act.left > act.move.swing ? .010*clamp(act.t/act.wind) : c.shake; ctx.lift = act.react ? (FIGURES[a.figure]?.thick ?? 0)*onFloor(act.clip, ph) : 0; const p = b.pose(apply, W.time, ctx); act.posed = true;
+      sample(c, ph); if (act.mirror) flip(); if (act.force) yieldTo(act); ctx.tremble = act.move?.swing && act.left > act.move.swing ? .010*clamp(act.t/act.wind) : c.shake; ctx.lift = act.react ? (FIGURES[a.figure]?.thick ?? 0)*onFloor(act.clip, ph) : 0; const p = b.pose(apply, W.time, ctx); act.posed = true;
       if (act.blend > 0 && act.blendT < act.blend && a.poseFrom) { const k = act.blendT/act.blend; b.blend(a.poseFrom, p, k*k*(3-2*k)); }
     },
     preview(b, name, ph, mirror, figure) { sample(clipOf(name), ph); if (mirror) flip(); ctx.tremble = 0; ctx.lift = (FIGURES[figure]?.thick ?? 0)*onFloor(name, ph); return b.pose(apply, 0, ctx); },

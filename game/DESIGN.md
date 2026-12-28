@@ -1,6 +1,6 @@
-# Beyond: Halflight. Design and working rules
+# Beyond: Cyberpunk. Design and working rules
 
-**Beyond: Halflight** ("Beyond" for short) is an original open-city vigilante game that runs in a browser on an M1 MacBook Air.
+**Beyond: Cyberpunk** ("Beyond" for short) is an original open-city vigilante game that runs in a browser on an M1 MacBook Air.
 
 ## Originality rule
 Everything here is ours: names, silhouettes, symbols, colours, story, music, levels. Do not
@@ -13,7 +13,9 @@ part of our hero; a bat emblem, scalloped wings or anybody else's logo or suit l
 **Hero.** Reid Calloway, 24 (he). Night-shift flying rescue medic and former test pilot of the *Catch
 rig*, a suit made to pull falling people out of the air. A tower called Tenfold came down, the company
 that owned it (Meridian Lift) cancelled the rescue programme and sealed the report. Reid kept the rig.
-The street calls him **Halflight**.
+The street calls him **Blackline**, or just **Line**: a thin dark stroke across a lit sky, and the one
+line on the board that Teo never closes. (Files, figure ids and storage keys still say `halflight`, the
+old name of the game. That is on purpose: saved games depend on it. Players must never see it.)
 
 **Look.** White, black swept hair, blue eyes, square jaw, a classic leading-man face. 1.88 m, a gymnast's
 build: broad shoulders, narrow waist, real muscle. The rig is a skin-thin, near-black midnight flight suit,

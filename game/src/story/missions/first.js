@@ -8,7 +8,7 @@ export const first = {
   stages: [
     { at: [0, 74, -200, 0], fly: 23, lumen: 70, set(M) { const a = bel(M); M.voice('Bel', a); M.cast.hang(a, EDGE, 1.9); },
       *run(M) {
-        const { H } = M, a = M.get('bel'); M.say(["Teo: Halflight, Teo here. It's wet, it's late, and you're my whole board tonight.", "Teo: Rigger on the Mast Yard mast. Bel. She's run out of ladder, and she's stopped shouting.", 'Reid: Two minutes.', "Teo: She hasn't got two minutes."]);
+        const { H } = M, a = M.get('bel'); M.say(["Teo: Blackline, Teo here. It's wet, it's late, and you're my whole board tonight.", "Teo: Rigger on the Mast Yard mast. Bel. She's run out of ladder, and she's stopped shouting.", 'Reid: Two minutes.', "Teo: She hasn't got two minutes."]);
         yield* M.wait(1.2); M.goal('The mast in Mast Yard. Top of it.', a.p); yield* M.until(() => M.flat(H.p, MAST) < 92); } },
     { at: [18, 62, 8, -.76], fly: 23, lumen: 70, set(M) { const a = bel(M); M.voice('Bel', a); if (M.cast.live.get(a)?.how !== 'hang') M.cast.hang(a, EDGE, 1.9); },
       *run(M) { // she lets go when he is close enough to be in time
@@ -25,6 +25,6 @@ export const first = {
         if (!close()) { gang.forEach((g, i) => { cast.doing(g, 'idle'); cast.walk(g, M.stand([-51.5-i*3.6, 14, 90+i*1.5]), 1.6, 1); }); M.say(['Choir: This one heard the count.', 'Choir: Then this one is in it.'], { after: .2 }); }
         cast.doing(a, 'cower'); M.goal('Keep them off Bel.', a.p); yield* M.until(close, 6.5);
         M.fight(gang); yield* M.beaten(gang); M.done('Quiet.'); cast.doing(a, 'talk'); yield* M.wait(1.2);
-        yield* M.hear(['Bel: Will they be all right?', "Reid: They'll wake up cross. All at once, probably.", 'Bel: What do I call you? For when I tell people.', 'Teo: Halflight. He hates it. Tell everyone.']); } },
+        yield* M.hear(['Bel: Will they be all right?', "Reid: They'll wake up cross. All at once, probably.", 'Bel: What do I call you? For when I tell people.', 'Teo: Blackline. Line, to his friends. He hates both. Tell everyone.']); } },
   ],
 };

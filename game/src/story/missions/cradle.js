@@ -4,7 +4,7 @@ const MAST = [56, 37.7, 114], START = [60.6, 37.2, 110, -.86];
 // the sealed box that is nearest to him
 const seal = (M, B) => { let b = null, bd = 1e9; for (const l of B.locks) { if (!l.on) continue; const d = M.dist(l.at, M.H.p); if (d < bd) { bd = d; b = l.at; } } return b; };
 export const cradle = {
-  id: 'cradle', model: 'cradle', wip: true, name: 'The Last Good Order', line: 'A crane is only as kind as whoever is giving the orders.', place: 'The long roof below Tenfold', p: [56, 38, 112], r: 24, cells: 4, needs: W => !!W.foes?.cradle, end: 'The hook is down.', go: 'The long roof this side of Tenfold.',
+  id: 'cradle', model: 'cradle', name: 'The Last Good Order', line: 'A crane is only as kind as whoever is giving the orders.', place: 'The long roof below Tenfold', p: [56, 38, 112], r: 24, cells: 4, needs: W => !!W.foes?.cradle, end: 'The hook is down.', go: 'The long roof this side of Tenfold.',
   call: ["Brandt: Reid. Meridian have put in a demolition order. For the stump. For four o'clock.", 'Reid: There are people on it.', "Brandt: It says 'vacant'. I checked it twice. It says 'vacant'.", "Teo: There's a crane walking up the street. On its own. I'd like that noted."],
   after: ['Brandt: I have cancelled the order. My old password still works.', "Teo: What's the password?", "Brandt: 'Acceptable'. I was upset at the time."],
   stages: [

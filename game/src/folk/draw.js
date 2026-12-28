@@ -110,6 +110,9 @@ export function createDraw(W) {
   R.depth = vp => { if (!kd) return; X.vp = vp; G.use(depth, X); people(cvao, kd); gl.activeTexture(gl.TEXTURE0); }; Object.defineProperty(R, 'casting', { get: () => kd*T });
   R.drawGlow = (vp, right, top) => { stats.glows = ng; if (!ng) return; load(gb, glow, ng*12); X.vp = vp; X.right = right; X.top = top; G.use(air, W.light.uniforms(W.cam.p, true)); G.set(air, X); gl.bindVertexArray(gvao); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ng); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null); stats.draws++; };
   const F = new Float32Array(24); R.look = vp => { for (let p = 0; p < 6; p++) { const i = p >> 1, s = p&1 ? -1 : 1, x = vp[3]+s*vp[i], y = vp[7]+s*vp[4+i], z = vp[11]+s*vp[8+i], l = Math.hypot(x, y, z) || 1; F[p*4] = x/l; F[p*4+1] = y/l; F[p*4+2] = z/l; F[p*4+3] = (vp[15]+s*vp[12+i])/l; } };
+  // the same without passing decimals, which would each become a small object: R.patch() and R.spark() give a place in R.patches (7 numbers) and R.sparks (12, order as in R.glow) or -1; R.shows(p, up, r) looks at an array
+  R.patches = shade; R.sparks = glow; R.patch = () => ns >= MOSTS ? -1 : ns++*7; R.spark = () => ng >= MOSTG ? -1 : ng++*12;
+  R.shows = (p, up, r) => { const x = p[0], y = p[1]+up, z = p[2]; for (let i = 0; i < 24; i += 4) if (F[i]*x+F[i+1]*y+F[i+2]*z+F[i+3] < -r) return false; return true; };
   R.sees = (x, y, z, r) => { for (let i = 0; i < 24; i += 4) if (F[i]*x+F[i+1]*y+F[i+2]*z+F[i+3] < -r) return false; return true; };
   return R;
 }

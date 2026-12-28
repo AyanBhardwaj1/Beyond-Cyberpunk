@@ -8,7 +8,7 @@ export const LINES = {
   curious: ['Something moved. Not one of ours.', 'Hold on. That was a new sound.', 'Did we hear that, or did I?', 'There is a gap in the noise over there.', 'I felt someone look at us.'],
   heard: ['Footsteps. We only have so many feet.', 'That was not on the beat.', 'Somebody is walking out of time.'],
   nothing: ['Nothing. Give everyone their shoulders back.', 'A cat. Let us agree it was a cat.', 'All clear. Breathe out, all of you.', 'Never mind. Back to four.'],
-  seen: ['There. The one with the line of light.', 'We see you. All of us, at once.', 'He is here. Count in.', 'Halflight. On the next beat.', 'Got him. Take your places.'],
+  seen: ['There. The one with the line of light.', 'We see you. All of us, at once.', 'He is here. Count in.', 'Blackline. On the next beat.', 'Got him. Take your places.'],
   lost: ['Where did he go? Do not all look the same way.', 'I had him. Now nobody has him.', 'Lost him. Spread out, stay in time.', 'He stepped out of the count.'],
   search: ['Check behind that. No, the other that.', 'If you were a light, where would you go?', 'Slowly. Listen between the beats.', 'He was here. The air is still warm.'],
   high: ['Look up. People never look up.', 'From above. Watch the ledges.', 'The roofs. Check the roofs.'],

@@ -3,10 +3,20 @@
 import { clamp } from './math.js';
 const CELL = 12, NONE = Object.freeze([]), DOWN = [0, -1, 0], O = [.5, .5, .5], D = [.5, .5, .5], TO = new Float64Array(4), R = new Float64Array(1), key = (x, z) => (x+4096)*8192+(z+4096);
 const cells = b => [Math.floor((b.c[0]-b.ex)/CELL), Math.floor((b.c[0]+b.ex)/CELL), Math.floor((b.c[2]-b.ez)/CELL), Math.floor((b.c[2]+b.ez)/CELL)];
+// Every box has the same fields in the same order, whoever adds it. Boxes of different shapes are different kinds of object to V8, and every number read from them becomes garbage:
+// that was a third of all of it in a fight. A field that several modules set later belongs in here. The .5 says "this will hold decimals" before the real value comes.
+const three = l => { const o = [.5, .5, .5]; o[0] = l[0]; o[1] = l[1]; o[2] = l[2]; return o; };
+class Box {
+  constructor(o) {
+    this.c = three(o.c); this.h = three(o.h); this.yaw = .5; this.cos = .5; this.sin = .5; this.ex = .5; this.ez = .5; this.yaw = o.yaw || 0; this.kind = o.kind; this.block = o.block; this.id = 0; this.seen = 0; this.off = false; this.cells = null;
+    this.moving = o.moving; this.vel = o.vel; this.step = o.step; this.to = o.to; this.first = o.first; this.gone = o.gone; this.beam = o.beam; this.tram = o.tram; this.boat = o.boat; this.craft = o.craft; this.car = o.car; this.cart = o.cart; this.train = o.train; for (const k in o) if (!(k in this)) this[k] = o[k];
+  }
+}
 export class Solid {
   constructor() { this.boxes = []; this.grid = new Map(); this.stamp = 0; }
-  add(b) {
-    b.id = this.boxes.length; b.cos = Math.cos(b.yaw || 0); b.sin = Math.sin(b.yaw || 0); b.seen = 0; b.off = false; this.boxes.push(b);
+  // gives back the box to keep: it is a new one with the same content, not the object handed in
+  add(o) {
+    const b = new Box(o); b.id = this.boxes.length; b.cos = Math.cos(b.yaw); b.sin = Math.sin(b.yaw); this.boxes.push(b);
     this.file(b); return b;
   }
   // puts a box into the lists of the cells it covers, and remembers them in b.cells
@@ -18,7 +28,7 @@ export class Solid {
   move(b, x, y, z, yaw = b.yaw || 0) { TO[0] = x; TO[1] = y; TO[2] = z; TO[3] = yaw; return this.moveTo(b, TO); }
   // the same with the place in a list [x, y, z, yaw], for whoever moves many boxes every frame: handing over a list makes no garbage, four decimal numbers do
   moveTo(b, to = b.to) {
-    const x = to[0], y = to[1], z = to[2], yaw = to[3], c = b.c; c[0] = x; c[1] = y; c[2] = z; if (yaw !== (b.yaw || 0)) { b.yaw = yaw; b.cos = Math.cos(yaw); b.sin = Math.sin(yaw); b.ex = Math.abs(b.cos)*b.h[0]+Math.abs(b.sin)*b.h[2]; b.ez = Math.abs(b.sin)*b.h[0]+Math.abs(b.cos)*b.h[2]; }
+    const x = to[0], y = to[1], z = to[2], yaw = to[3], c = b.c; c[0] = x; c[1] = y; c[2] = z; if (yaw !== b.yaw) { b.yaw = yaw; b.cos = Math.cos(yaw); b.sin = Math.sin(yaw); b.ex = Math.abs(b.cos)*b.h[0]+Math.abs(b.sin)*b.h[2]; b.ez = Math.abs(b.sin)*b.h[0]+Math.abs(b.cos)*b.h[2]; }
     const g = b.cells; if (Math.floor((x-b.ex)/CELL) === g[0] && Math.floor((x+b.ex)/CELL) === g[1] && Math.floor((z-b.ez)/CELL) === g[2] && Math.floor((z+b.ez)/CELL) === g[3]) return b;
     for (let i = g[0]; i <= g[1]; i++) for (let j = g[2]; j <= g[3]; j++) { const k = key(i, j), l = this.grid.get(k), n = l ? l.indexOf(b) : -1; if (n >= 0) { l[n] = l[l.length-1]; l.pop(); if (!l.length) this.grid.delete(k); } }
     this.file(b); return b;

@@ -52,7 +52,7 @@ export function createBare(W, H) {
   const F = W.figures, body = H.body, def = F?.defs?.halflight; let made = null, coming = null, want = false, hold = false, from = 0, to = 0, begun = 0, secs = 0, clock = 0, seen = W.time, plain = null, base = null;
   // where he looks and how his eyes stand, all smoothed
   const E = { gaze: null, w: 0, y: 0, x: 0, ey: [0, 0], ex: [0, 0], wy: 0, wx: 0, wander: 0, blink: 2, at: -1, shut: 0, lid: 0, then: 0 }, keep = new Float32Array(8), p3 = [0, 0, 0], v3 = [0, 0, 0], q4 = new Float32Array(4), r9 = new Float32Array(9);
-  const can = () => H.hp <= 0 || H.dead ? 'Not now.' : !body || !def ? 'There is no model of him.' : H.figure !== 'halflight' ? 'Only in Halflight.' : W.combat?.engaged > 0 || H.act ? 'Not in a fight.' : H.gliding || H.state === 'glide' ? 'Not in flight.' : '';
+  const can = () => H.hp <= 0 || H.dead ? 'Not now.' : !body || !def ? 'There is no model of him.' : H.figure !== 'halflight' ? 'Only in Blackline.' : W.combat?.engaged > 0 || H.act ? 'Not in a fight.' : H.gliding || H.state === 'glide' ? 'Not in flight.' : '';
   const tick = () => { const d = W.time-seen; seen = W.time; if (d > 0) clock += W.state === 'title' ? d*2 : d; };      // on the title the game's clock runs at half speed
   const share = () => { tick(); return secs > 0 ? from+(to-from)*clamp((clock-begun)/secs) : to; };
 

@@ -30,5 +30,6 @@ export function createStreets(W) {
     const out = []; let i = 0; while (i < ids.length-1) { let j = Math.min(ids.length-1, i+4); while (j > i+1 && !nav.line(N[ids[i]], N[ids[j]])) j--; for (let k = i+1; k < j; k++) if (busy[ids[k]]) { j = k; break; } out.push(S.pos(ids[j])); i = j; } return out;
   };
   const f3 = [0, 0, 0]; S.floor = (x, y, z) => { f3[0] = x; f3[1] = y; f3[2] = z; const m = nav.node(f3, 1, 1.4); return m < 0 ? y : nav.y(m); };
+  S.level = p => { const m = nav.node(p, 1, 1.4); return m < 0 ? p[1] : nav.y(m); };
   return S;
 }

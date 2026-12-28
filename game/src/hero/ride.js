@@ -24,6 +24,7 @@ export function createRide(H, S, M) {
     R.v[0] = (p[0]-x)/dt; R.v[1] = (p[1]-y)/dt; R.v[2] = (p[2]-z)/dt; if (fresh) { fresh = false; for (let i = 0; i < 3; i++) H.v[i] -= R.v[i]; }
     M.carried[0] += p[0]-x; M.carried[1] += p[1]-y; M.carried[2] += p[2]-z; M.carried[3] += d; if (H.state !== 'ground' && H.state !== 'perch') solid.push(p, H.r*.9, H.h); mark(b); };
   // something heavy ran into him: thrown clear, not carried along on its nose
-  R.bump = dt => { const c = H.wall, b = c?.box; if (!b?.moving || b === R.box || S.bumpT > 0 || !b.vel) return false; const n = c.n, into = b.vel[0]*n[0]+b.vel[2]*n[2]; if (into < 3.5) return false; S.bumpT = .6; const px = -n[2], pz = n[0], c2 = mid(b), s = (H.p[0]-c2[0])*px+(H.p[2]-c2[2])*pz > 0 ? 1 : -1; H.v[0] = b.vel[0]*.9+px*s*5; H.v[2] = b.vel[2]*.9+pz*s*5; H.v[1] = 4.5+into*.12; return into; };
+  // how fast it comes at him counts from what he stands on: the hanger arm of his own tram stands still
+  R.bump = dt => { const c = H.wall, b = c?.box; if (!b?.moving || b === R.box || S.bumpT > 0 || !b.vel) return false; const n = c.n, q = R.box?.vel, into = (b.vel[0]-(q ? q[0] : 0))*n[0]+(b.vel[2]-(q ? q[2] : 0))*n[2]; if (into < 3.5) return false; S.bumpT = .6; const px = -n[2], pz = n[0], c2 = mid(b), s = (H.p[0]-c2[0])*px+(H.p[2]-c2[2])*pz > 0 ? 1 : -1; H.v[0] = b.vel[0]*.9+px*s*5; H.v[2] = b.vel[2]*.9+pz*s*5; H.v[1] = 4.5+into*.12; return into; };
   return R;
 }

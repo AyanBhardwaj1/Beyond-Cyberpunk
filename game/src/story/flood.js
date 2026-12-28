@@ -19,9 +19,9 @@ float a=hill(p);vec2 g=vec2(hill(p+vec2(e,0.))-a,hill(p+vec2(0.,e))-a)/e*mix(.03
 for(int i=0;i<6;i++){vec4 r=rings[i];if(r.w<=0.)continue;vec2 q=p-r.xy;float l=length(q)+1e-4,s=l-r.z;g+=q/l*sin(s*13.)*exp(-s*s*7.)*r.w*.42;}
 vec3 N=normalize(vec3(-g.x,1.,-g.y));float f=pow(1.-max(dot(N,V),0.),4.);
 // the colour of the canal, browner. What it mirrors comes from render/wet.js, which reads the alpha that draw() sets
-float scum=smoothstep(.62,.80,ns(p*vec2(1.4,.7)-vec2(0.,.5*clock))*.6+ns(p*5.-vec2(0.,.7*clock))*.4)*near;vec3 alb=mix(vec3(.016,.036,.034),vec3(.060,.058,.042),scum);
+float scum=smoothstep(.58,.86,ns(p*vec2(3.1,.42)-vec2(.2*ns(p*.7),.55*clock))*.62+ns(p*vec2(9.,2.2)-vec2(0.,.8*clock))*.38)*near*.55;vec3 alb=mix(vec3(.016,.036,.034),vec3(.060,.058,.042),scum);
 vec3 c=alb*(ambient(N)*1.5+vec3(.03,.045,.05))+lamps(wp,N,V,alb*1.6,.34,0.);
-o=vec4(max(fogged(c,wp),vec3(0.)),clamp(.58+.34*f+.25*high+.10*scum,0.,.97));}`;
+o=vec4(max(fogged(c,wp),vec3(0.)),clamp(.56+.34*f+.36*high+.10*scum,0.,.97));}`;
 export function createFlood(W) {
   const F = { on: false, y: -99 }, rings = new Float32Array(24), U = { vp: null, level: 0, usual: 0, clock: 0, high: 0, rings }, STEP = 3, RUN = 26; W.tide = 0; let prog = null, vao = null, buf = null, idx = 0, areas = [], want = -99, floor = -99, base = -99, draining = false, next = 0, last = [1e9, 0, 0], mid = [0, 0, 0], reach = 0;
   function build() {

@@ -9,9 +9,13 @@
 //   setup(actor)                 hp and weight at spawn            options(actor) -> [{ name, min, max, windup }]  (shared, read only)
 //   attack(actor, name, {feint}) -> bool, lands on the beat        threats(actor) -> [{ from, t, name, parry }]    (shared, valid this frame)
 //   hit(from, to, opts)          one hit from outside              target, prompt, flow, shield, counter, numb     for the interface and effects
+//   flow: unbroken blows (reset when he is hurt, running out after 4.5 s without one).  charge 0..16 and tier 0, 1, 2: what the flow has earned. tier 1 (8 blows) offers `carousel`, tier 2 (16) `undertow`, both with `use`; finisher(H) names the one that would start now, or null
+//   good: the last press of strike was on the beat.   count(H): one more blow landed (for suits and gadgets that strike through C.strike).   stagger(a, secs, dx, dz, 'high'|'mid'|'low', force 0..1)
+//   Suits: H.suit has parry (guard window), frail (damage taken), breaks (guards), above (takedowns from height), all factors, 1 = normal. H.suit.set = { role: 'move' } puts their own move in the place of a normal one, see `like`, `at`, `hit` in moves.js.   Gadgets: tool.weave(H, target) -> true throws it in the middle of a string
 //   numb 0..1: how hardened the gang is against off-beat hits.  prompt is null or { kind: 'hush_back'|'hush_drop'|'hush_hoist'|'pin'|'counter', actor }
 // Events besides those in ENGINE.md: tell {from,to,t,parry,move,feint}, swing {from,to,t,parry,color}, evade, blocked {broken}, shield {on}, burst {p,r,kind}, quake {p,r},
-//   slammed {actor,p,n,force}, floored {actor,p,speed}, caught {actor,p}, pinned {actor,p}, swish {p,kind}, empty {p}, crate {p,v} (a thrown crate hit something)
+//   slammed {actor,p,n,force}, floored {actor,p,speed}, caught {actor,p}, pinned {actor,p}, swish {p,kind}, empty {p}, crate {p,v} (a thrown crate hit something, or somebody was thrown into it),
+//   flow {p,n,tier} a finisher has been earned, finisher {p,kind,n} it starts, roped {actor,p} a line takes hold of one of them, haul {p,n} he pulls them in, weave {p,id} a tool inside a string. `parry` has how: 'parry_side'|'parry_over'|'parry_back'|'parry_two'|'parry_catch', `hit` has place and force 0..1. from is whoever threw them when somebody is thrown into a wall or into others
 import { clamp, wrap } from '../engine/math.js';
 import { MOVES, optionsOf } from './moves.js';
 import { createReact, lying } from './react.js';
@@ -19,6 +23,7 @@ import { createPlayer } from './player.js';
 import { createChoir } from './choir.js';
 import { createPoser } from './pose.js';
 import { CLIPS } from './clips.js';
+const len = (x, y, z = 0) => Math.sqrt(x*x+y*y+z*z);      // Math.hypot makes garbage on every call
 
 export function createCombat(W) {
   const C = { foeHooks: true, clock: 0, target: null, prompt: null, hurtAt: -99, engaged: 0, moves: MOVES, clips: CLIPS }, own = { bpm: 100, phase: 0, count: 0 }, live = [], out = [], hint = { kind: '', actor: null }; let slowT = 0, slowK = 1, foes = 0, tick = 0;
@@ -27,10 +32,10 @@ export function createCombat(W) {
   C.pose = createPoser(W, C); createReact(W, C); createPlayer(W, C); createChoir(W, C);
   C.options = a => optionsOf(a.figure, a.lastMove);
   C.threats = actor => { out.length = 0; let n = 0; for (const a of W.actors) { const r = a.act; if (!r?.move || r.target !== actor || r.feint || r.met || !r.move.swing || r.left < -r.move.active) continue; const e = live[n] ??= { from: null, t: 0, name: '', parry: 'yes' }; n++; e.from = a; e.t = Math.max(0, r.left); e.name = r.name; e.parry = r.move.parry; out.push(e); } return out; };
-  C.hit = (from, to, o = {}) => { const d = o.dir ?? [to.p[0]-from.p[0], 0, to.p[2]-from.p[2]], l = Math.hypot(d[0], d[2]) || 1; return to === W.hero ? false : C.strike(from, to, { effect: o.kind === 'light' || !o.kind ? 'stagger' : 'down', ...o }, d[0]/l, d[2]/l); };
+  C.hit = (from, to, o = {}) => { const d = o.dir ?? [to.p[0]-from.p[0], 0, to.p[2]-from.p[2]], l = len(d[0], d[2]) || 1; return to === W.hero ? false : C.strike(from, to, { effect: o.kind === 'light' || !o.kind ? 'stagger' : 'down', ...o }, d[0]/l, d[2]/l); };
 
   // keep bodies apart while combat owns one of the two. Only enemies give way: the hero belongs to the hero module
-  const apart = (H, dt) => { if (H.act?.hush) return; for (const a of W.actors) { if (a === H || a.team !== 'choir' || a.dead || (!a.act && !H.act) || (a.act?.react && !a.grounded) || lying(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = Math.hypot(dx, dz), need = a.r+H.r+.06; if (d >= need || Math.abs(a.p[1]-H.p[1]) > 1.4) continue; const k = (need-d)*Math.min(1, dt*14), ux = d > .02 ? dx/d : Math.sin(H.yaw), uz = d > .02 ? dz/d : Math.cos(H.yaw); a.p[0] += ux*k; a.p[2] += uz*k; W.city.solid.push(a.p, a.r, a.h); } };
+  const apart = (H, dt) => { if (H.act?.hush) return; for (const a of W.actors) { if (a === H || a.team !== 'choir' || a.dead || (!a.act && !H.act) || (a.act?.react && !a.grounded) || lying(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = len(dx, dz), need = a.r+H.r+.06; if (d >= need || Math.abs(a.p[1]-H.p[1]) > 1.4) continue; const k = (need-d)*Math.min(1, dt*14), ux = d > .02 ? dx/d : Math.sin(H.yaw), uz = d > .02 ? dz/d : Math.cos(H.yaw); a.p[0] += ux*k; a.p[2] += uz*k; W.city.solid.push(a.p, a.r, a.h); } };
 
   C.update = dt => {
     const H = W.hero, real = Math.min(.05, dt/(W.slow*(W.freeze > 0 ? .02 : 1))); if (!H) return; tick++;
@@ -39,18 +44,18 @@ export function createCombat(W) {
     C.updatePlayer(H, dt); let engaged = 0, close = 99;
     for (const a of W.actors) { if (a.flash > 0) a.flash = Math.max(0, a.flash-real*1.5); if (a.poise > 0) a.poise = Math.max(0, a.poise-dt*.35); if (a.blind > 0) a.blind -= dt; if (a.stun > 0) a.stun -= dt;
       if (a.act?.react) C.advanceReact(a, dt); else if (a !== H && a.act?.move) C.advanceAttack(a, dt);
-      if (a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .6) { const d = Math.hypot(a.p[0]-H.p[0], a.p[2]-H.p[2]); if (d < 30) { engaged++; close = Math.min(close, d); } } }
-    if (C.numb > 0) C.numb = Math.max(0, C.numb-dt*.10); C.updatePending(dt); apart(H, dt); C.engaged = engaged; if (engaged > foes) foes = engaged; if (!engaged) foes = 0;
+      if (a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .6) { const d = len(a.p[0]-H.p[0], a.p[2]-H.p[2]); if (d < 30) { engaged++; close = Math.min(close, d); } } }
+    if (C.numb > 0) C.numb = Math.max(0, C.numb-dt*.10); C.updatePending(dt); C.updateThrown(dt); apart(H, dt); C.engaged = engaged; if (engaged > foes) foes = engaged; if (!engaged) foes = 0;
     if (H.hp > 0 && H.hp < H.maxHp && C.clock-C.hurtAt > 5 && close > 14) H.hp = Math.min(H.maxHp, H.hp+7*dt);
-    if (tick%5 === 0) { look(H, close); C.crateNear = H.hp > 0 && !C.prompt ? C.canGrab(H) : null; } if (C.crateNear) { const q = C.crateNear.box.c; spot[0] = q[0]; spot[1] = q[1]+C.crateNear.box.h[1]+.35; spot[2] = q[2]; W.ui?.prompt?.('use', 'Throw', spot); } for (const a of W.actors) if (a.act) C.pose.drive(a, dt); if (C.crate) C.carry(H);
+    if (tick%5 === 0) { look(H, close); C.ready = H.hp > 0 && !C.prompt?.kind?.startsWith('hush') ? C.finisher(H) : null; C.crateNear = H.hp > 0 && !C.prompt && !C.ready ? C.canGrab(H) : null; } if (C.ready) { spot[0] = H.p[0]; spot[1] = H.p[1]+2.25; spot[2] = H.p[2]; W.ui?.prompt?.('use', C.ready === 'undertow' ? 'Haul them in' : 'Whirl one round', spot); } if (C.crateNear) { const q = C.crateNear.box.c; spot[0] = q[0]; spot[1] = q[1]+C.crateNear.box.h[1]+.35; spot[2] = q[2]; W.ui?.prompt?.('use', 'Throw', spot); } for (const a of W.actors) if (a.act) C.pose.drive(a, dt); if (C.crate) C.carry(H);
   };
   const spot = [0, 0, 0];
   const look = (H, close) => {                                                     // what the next press would do, for the interface
     C.target = close < 9 && H.hp > 0 ? C.pick(H, H.grounded ? undefined : 9) : null; const q = H.hp > 0 ? C.quiet(H) : null;
     if (q) { hint.kind = C.quietHow; hint.actor = q; } else if (C.counter.until > C.clock && !C.counter.from.dead) { hint.kind = 'counter'; hint.actor = C.counter.from; } else if (C.target && lying(C.target)) { hint.kind = 'pin'; hint.actor = C.target; } else { C.prompt = null; return; } C.prompt = hint; };
 
-  W.on('down', e => { if (foes >= 2 && !W.actors.some(a => a !== e.actor && a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .6 && Math.hypot(a.p[0]-W.hero.p[0], a.p[2]-W.hero.p[2]) < 30)) { foes = 0; C.slowmo(.3, .6); } });      // the last one standing falls slowly
-  W.on('land', e => { const H = W.hero; if (!e.dive || !e.ring || e.slam || H.act?.move?.drop) return; for (const a of W.actors) { if (a.team !== 'choir' || a.dead) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = Math.hypot(dx, dz) || 1; if (d < e.ring && Math.abs(a.p[1]-H.p[1]) < 2) C.strike(H, a, { move: 'dive', damage: 14, push: 6, lift: 3.4, stun: 1.1, kind: 'heavy', effect: 'down', quiet: true }, dx/d, dz/d); } });
+  W.on('down', e => { if (foes >= 2 && !W.actors.some(a => a !== e.actor && a.team === 'choir' && !a.dead && (a.alert ?? 0) >= .6 && len(a.p[0]-W.hero.p[0], a.p[2]-W.hero.p[2]) < 30)) { foes = 0; C.slowmo(.3, .6); } });      // the last one standing falls slowly
+  W.on('land', e => { const H = W.hero; if (!e.dive || !e.ring || e.slam || H.act?.move?.drop) return; for (const a of W.actors) { if (a.team !== 'choir' || a.dead) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = len(dx, dz) || 1; if (d < e.ring && Math.abs(a.p[1]-H.p[1]) < 2 && C.strike(H, a, { move: 'dive', damage: 14, push: 6, lift: 3.4, stun: 1.1, kind: 'heavy', effect: 'down', quiet: true }, dx/d, dz/d)) C.count(H); } });
   W.on('respawn', () => { const H = W.hero; H.act = null; H.dead = false; C.hurtAt = -99; C.resetPlayer(); C.clearPending(); slowT = 0; W.slow = 1; W.freeze = 0; for (const a of W.actors) C.cancel(a); });
   return C;
 }

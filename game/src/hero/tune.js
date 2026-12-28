@@ -11,7 +11,7 @@ export const T = {
     accel: 52,         // push off from standing
     accelTop: 7,       // push left when close to top speed: the last few m/s have to be earned
     brake: 38,         // slowing with the stick let go
-    over: 9,           // slowing from above top speed (after a dash or a fast landing), gentle so speed is kept
+    over: 3.2,         // slowing from above top speed (after a dash or a fast landing), gentle so speed is kept
     rampUp: .95,       // seconds of straight running from run to sprint
     rampDown: .30,     // seconds to lose the sprint
     turnSlow: 26,      // turning rate at a walk: next to instant
@@ -30,8 +30,9 @@ export const T = {
     gDown: 26,         // gravity on the way down, heavier than on the way up so jumps land with intent
     gLong: 15,         // gravity once a fall is long: the drop opens out and becomes flight
     longFrom: 13, longTo: 26,    // fall speeds between which gDown fades into gLong
-    coyote: .12,       // you may still jump this long after leaving an edge
-    buffer: .15,       // a jump pressed this early before landing still counts
+    coyote: .16,       // you may still jump this long after leaving an edge
+    buffer: .25,       // jump, dash, line and slide pressed this early still count
+    soon: .14,         // this close to the ground (seconds) a press means the next jump, higher up it means the wings
     air: 26, airTurn: 3.4,       // steering in the air, and how fast a quick flight bends
     airSpeed: 8.6,     // what steering alone can reach in the air. Speed above it is kept, not cut
     dragAir: .10,      // share of sideways speed lost each second with no input
@@ -68,7 +69,15 @@ export const T = {
     mouse: 2.4,        // how firmly the flight follows the camera while you steer with it
   },
 
-  dive: { pull: 8, max: 88 },         // extra push towards the ground with crouch held, and the speed limit
+  dive: { pull: 8, max: 88,           // extra push towards the ground with crouch held, and the speed limit
+    keep: .8,          // letting go of a dive opens the fins by itself and keeps this share of the speed the extra push gave. It carries him forward but never higher: climbing uses it up first
+    fade: .16,         // and it fades by this share each second
+    open: 5, from: 12, // least height and falling speed for the fins to open by themselves
+  },
+
+  pace: { fade: 20 },                 // his speed is remembered for a moment (lost at this rate per second): vaults, climbs and landings hand it back
+
+  brush: { r: 2.6, floor: 2.2, push: 2.7, top: 34 },     // flying this close to a wall or a roof pushes him on (m/s each second), up to a speed
 
   skim: {
     r: 3.1,            // distance from a sign or lamp that counts
@@ -96,41 +105,56 @@ export const T = {
     thrust: 5, burn: 7,   // push along the swing with the stick forward, and its Lumen per second
     loss: .035,        // share of energy lost each second
     cost: 4, top: 34,
+    fling: 2.4,        // speed added when he lets go on the way up
     glideAt: 9,        // let go faster than this, high enough, and the fins open by themselves
   },
+
+  // a short tap on the line button, or any press while perched: the line takes hold of an edge in view and pulls him there in a straight line
+  zip: { tap: .20, range: 52, near: 5.5, cone: .62, up: 26, down: 26,      // seconds that still count as a tap, reach, least distance, how far off the view it may lie (radians), most height difference
+    v: 34, from: 17, accel: 95, dry: 17, cost: 5,        // top speed, first speed, and the slow pull with an empty rig
+    brake: 190,        // slowing into the perch
+    exit: .82, hop: 5.2, jump: 9.6 },                    // stick held on arrival: this share of the speed is kept and he clears the edge; with jump he goes up as well
+
+  // the line round a post: press it while steering towards a lamp post or pylon close by
+  whirl: { reach: 4.2, from: 4.5, min: 1.35, max: 2.7, v: 12.5, gain: 5, top: 22, most: 5.6, fall: 4, exit: 1.07, hop: 3.2 },      // reach, least speed, radii, speed he is brought to, what the turn adds each second, most radians, gravity while he hangs out from it, speed and lift on letting go
 
   dash: {
     v: 25, time: .15, cost: 9, wait: .34,     // the rig throws him
     dryV: 14, dryWait: .62,                   // a plain sidestep when the rig is empty, always there for dodging
-    exit: 11.5,        // speed left after a ground dash with the stick held
+    exit: 14,          // speed left after a ground dash with the stick held
     glide: 8.5,        // speed added when dashing out of a glide
     safe: .22,         // seconds of being untouchable (H.safe, read by combat)
   },
 
-  slide: { from: 5.5, v: 11.6, brake: 6.4, end: 3.6, steer: 1.9, time: 1.25, wait: .7, jump: 1.06 },
+  slide: { under: .34,      // seconds ahead that he looks for something to slide under by himself
+    from: 5.5, v: 11.6, brake: 6.4, end: 3.6, steer: 1.9, time: 1.25, wait: .7, jump: 1.06 },
 
   wall: {
     reach: .42,        // distance to a wall that still counts as touching
     from: 4.6,         // least speed along the wall
     v: 10.2, accel: 14,
-    lift: 3.4, g: 7.6, time: 1.5,            // the run is a shallow arc
+    bleed: .16,        // above that he loses speed at this rate: a fast arrival stays fast
+    lift: 3.4, g: 6.6, time: 1.8,            // the run is a shallow arc
     upV: 10.3, upG: 15.5, upTime: .62,        // running straight up
+    fromRun: 9,        // running straight into a wall faster than this takes him up it
+    turnUp: .62,       // share of the speed into a wall that becomes speed up it
     cling: .26, slip: 5.5,                   // hold on for a moment, then slip
-    kickOut: 7.8, kickUp: 9.9, kickKeep: .92,
+    kickOut: 7.8, kickUp: 9.9, kickKeep: 1,
     again: .38,        // seconds before the same wall can be used again
     maxSame: 2,        // runs up the same wall without touching ground
     coyote: .12,
   },
 
-  ledge: { reach: 2.42, low: .5, mantle: 1.42, grabV: 13, climb: .46, quick: .30, shimmy: 1.9, jumpUp: 10.2, auto: .10 },
+  ledge: { reach: 2.62, low: .42, mantle: 1.5, grabV: 14, climb: .36, swift: .30, quick: .24, out: 5.2, keep: 14, shimmy: 3.0, jumpUp: 10.2, auto: .08, toward: .5, leave: .22, off: 8, offUp: 5 },       // toward: how squarely the stick must point at a wall before he takes hold of its edge. leave: held this long sideways at the end of a ledge or away from the wall, he springs off (off and up, m/s). out: speed after a climb with the stick held, keep: most speed a quick step up hands back
   vault: { low: .5, high: 1.42, look: .13, time: .27, from: 3.2, drop: 2.4 },   // drop: he only hops over by himself when the floor behind is at most this much lower
 
-  perch: { snap: 1.7, drop: 2.6, jump: 1.18 },
+  perch: { snap: 1.7, drop: 2.6, jump: 1.18, out: 11 },
 
   land: {
     soft: 7, hard: 15, dive: 24,     // speeds into the ground that change the landing
-    roll: .42, stop: .34, slam: .46, // seconds each takes out of your control
-    keep: .92,                       // share of sideways speed kept by a roll
+    roll: .34, stop: .20, slam: .32, // seconds each takes out of your control
+    keep: .99,                       // share of sideways speed kept by a roll
+    turn: .52, turnMax: 17,          // with the stick held, this share of the whole falling speed becomes running speed, up to turnMax
     ring: .16,                       // metres of shock ring for every m/s of a dive landing
   },
 
@@ -146,15 +170,17 @@ export const T = {
   cam: {
     dist: 4.3, distAir: 5.0, distFly: 5.7, distFast: 8.4,     // how far back: running, jumping, gliding, very fast
     height: 1.56, heightFly: 1.0, shoulder: .42,
-    fov: 1.02, fovFast: 1.34, fast0: 10, fast1: 48,           // view widens between these speeds
+    fov: 1.02, fovFast: 1.40, fast0: 9, fast1: 42,            // view widens between these speeds
     ahead: .11, aheadMax: 3.4,                                // looks ahead of travel
     roll: .30, rollWall: .13, rollRun: .035,
     pitchMin: -1.32, pitchMax: 1.12, rest: -.13, restFly: -.31,
-    turnHelp: 1.15, helpAfter: .9,                            // slow turn towards travel when the mouse is still
+    turnHelp: 1.55, helpAfter: .35,                           // turn towards travel when the hand is off the mouse: with keys alone he can run a whole route
+    keepX: .44, keepY: .34, keepRate: 3.2,                                   // he never leaves this middle part of the picture (radians to the side, below)
+    into: .15, intoRun: .035, intoMax: .17,                   // the picture looks a little into a turn (radians, by bank and by turning rate)
     flyHelp: 2.3, flyAfter: .38, flyTip: .55,                              // the same in flight, firmer, and from higher up (restFly) so the wings show
     out: 3.0, in: 17, feelIn: 9,                              // easing back out after an obstacle, pulling in, and drawing in before a corner
     radius: .24, min: .95,
-    bend0: .45, bend1: 1.25, swing: 4.5, follow: .45,         // sliding along a wall: from which angle (radians) the distance shrinks and where it is nearly nothing, how fast the boom may swing round a corner, how much the view turns after him
+    bend0: .45, bend1: 1.25, swing: 4.5, swingUp: 22, inUp: 900, blind: 1.5, foresee: .2, leadIn: 4.5, follow: .45,         // sliding along a wall: from which angle (radians) the distance shrinks and where it is nearly nothing, how fast the boom may swing round a corner, how much the view turns after him
     dip: .030, dipMax: .55, spring: 95, damp: 13,             // landing dip
     shake: .062, shakeRoll: .030, decay: 1.9, freq: 17,
     fight: 5.7, fightSide: .85, fightTurn: .5, fightR: 13, fightPull: .22, fightPitch: -.24,

@@ -7,6 +7,7 @@
 //   sheet(name, [[label, fn], ...], { cols: 3, w: 480 })   many views in one picture, without the interface: each fn sets up a view (step, camera), and is drawn into one tile.
 // Several scenarios in one run, on one page: a.js,b.js,c.js. Starting the game costs 5 to 10 s here, so this is much cheaper than three runs.
 // It may load helpers: const { kit } = await import('/test/lib/kit.js').
+// --release goes to the front of the line, still one browser at a time. Only for the release check, so only for main and Pax.
 // --blind draws nothing: for sound, interface logic, events and leaks. It has a queue of its own, so it never waits for pictures and pictures never wait for it.
 // --limit is the longest the scenario may run, in seconds: at most 120 with pictures, 300 blind or with --profile. A long limit waits a little longer in the queue.
 // --probe counts WebGL calls, listeners and audio nodes (test/lib/probe.js, as window.__probe). --profile gives the page window.__profile(fn).
@@ -18,7 +19,7 @@ const [out, file, size = '640x360'] = args, root = path.join(__dirname, '..'), [
 const types = { js: 'text/javascript', mjs: 'text/javascript', html: 'text/html', json: 'application/json', webp: 'image/webp', bin: 'application/octet-stream' }, sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   // a ticket each, oldest first. A limit over 60 s counts as arriving that much later, so short looks go first and nobody waits for ever
-  const line = path.join(os.tmpdir(), lane+'-queue'), ticket = path.join(line, String(Date.now()+Math.max(0, limit-60000)).padStart(15, '0')+'-'+process.pid), alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }, gone = f => { try { fs.unlinkSync(f); } catch {} };
+  const line = path.join(os.tmpdir(), lane+'-queue'), ticket = path.join(line, String(flags.release ? 0 : Date.now()+Math.max(0, limit-60000)).padStart(15, '0')+'-'+process.pid), alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }, gone = f => { try { fs.unlinkSync(f); } catch {} };
   fs.mkdirSync(line, { recursive: true }); fs.writeFileSync(ticket, ''); process.on('exit', () => gone(ticket)); process.on('SIGTERM', () => process.exit(1)); process.on('SIGINT', () => process.exit(1));
   const ahead = () => { let n = 0; for (const f of fs.readdirSync(line).sort()) { if (f === path.basename(ticket)) break; if (alive(+f.split('-')[1])) n++; else gone(path.join(line, f)); } return n; };
   for (let i = 0; ; i++) { const n = ahead(); if (!n) try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); break; } catch { let pid = 0; try { pid = +fs.readFileSync(lock, 'utf8'); } catch {} if (pid && !alive(pid)) gone(lock); } if (i && i%240 === 0) console.log(`waiting for the browser, ${n} ahead`); if (i > 7200) throw new Error('browser lock is busy'); await sleep(250); } gone(ticket);

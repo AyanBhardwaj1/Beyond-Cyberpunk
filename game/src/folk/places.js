@@ -18,7 +18,7 @@ export const ACTS = {
   dance: [act('dance', 14, 30)], play: [act('play', 60, 120, hold(null, null, 'squeezebox'))]
 };
 const away = (p, yaw, x, z) => [p[0]+x*cos(yaw)+z*sin(yaw), p[1], p[2]-x*sin(yaw)+z*cos(yaw)], facing = (p, q) => atan2(q[0]-p[0], q[2]-p[2]);
-const builder = (id, p, r) => { const P = { id, p, r, things: [], folk: [], spots: [], groups: [], queues: [], seen: false };
+const builder = (id, p, r) => { const P = { id, p, r, things: [], folk: [], spots: [], groups: [], queues: [], seen: false, on: false, known: false, arrive: false, seed: null, late: null, stand: null, moved: 0, dropped: 0 };      // every field a place will ever have
   P.put = (thing, q, yaw = 0, more) => { P.things.push({ thing, p: q, yaw, ...more }); return P; };
   P.man = (role, q, yaw, acts, more) => { const f = { role, p: q, yaw, acts, ...more }; P.folk.push(f); return f; };
   P.spot = (q, yaw, acts, stay, more) => { const s = { p: q, yaw, acts, stay, place: P, user: null, ...more }; P.spots.push(s); return s; };
@@ -50,6 +50,15 @@ export function market() {      // block 9: two rows of stalls with an aisle bet
   // two children around the tree, somebody who should be watching them
   for (let i = 0; i < 2; i++) P.folk.push({ role: i ? 'small' : 'child', p: at(60+3*sin(i), -124+3*cos(i)), yaw: 0, kind: 'kids', mid: at(60, -124), rad: 2.85, lead: i, name: i ? null : 'pim' }); P.man('any', at(56.6, -122.6), facing([56.6, 0, -122.6], [60, 0, -124]), ACTS.idle);
   return P;
+}
+// Places are laid out by pattern (a ring, a bench, an awning), so somebody can end up inside a lamp base, a crate or a counter, or beyond an edge. Before a place opens for the first time everyone in it is checked against the solid world:
+// who stands badly moves to the nearest free spot within 1.2 m, and a seat or a spot without one is given up. People with a name always stay
+export const stands = (solid, p, seat) => { const g = solid.ground(p[0], p[1]+1.4, p[2], 2.6), up = g ? g.p[1]-p[1] : -9; if (up < -.2 || up > (seat ? .52 : .2)) return false; if (seat) return true; const q = [p[0], p[1]+.16, p[2]]; solid.push(q, .2, 1.45); return (q[0]-p[0])**2+(q[2]-p[2])**2 < .0036; };
+export function fit(P, solid) {
+  const drop = new Set(), all = [...P.folk, ...P.spots].filter(d => !d.high && d.kind !== 'pair' && d.kind !== 'kids'); P.moved = 0;
+  const settle = (p, seat, d) => { if (stands(solid, p, seat)) return true; if (!seat) for (let k = 1; k <= 6; k++) for (let a = 0; a < 12; a++) { const q = [p[0]+sin(a*.5236)*k*.2, p[1], p[2]+cos(a*.5236)*k*.2]; if (!stands(solid, q, false) || d && all.some(o => o !== d && !drop.has(o) && (o.p[0]-q[0])**2+(o.p[2]-q[2])**2 < .3)) continue; p[0] = q[0]; p[2] = q[2]; P.moved++; if (d?.group) d.yaw = facing(q, d.group.p); return true; } return false; };
+  for (const d of all) { if (d.way) for (const w of d.way) settle(w.p ?? w, false, null); if (!settle(d.p, !!d.seat, d) && !d.name) drop.add(d); }
+  if (drop.size) { P.folk = P.folk.filter(d => !drop.has(d)); P.spots = P.spots.filter(d => !drop.has(d)); for (const d of P.folk) if (d.front) d.front = d.front.filter(s => !drop.has(s)); } P.dropped = drop.size; return P;
 }
 // where a post of the Choir stood and its light is back (W.world.posts): the neighbours come out and stay out
 export function square(o, nav, solid) {

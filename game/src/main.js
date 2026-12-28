@@ -1,4 +1,4 @@
-// Beyond: Halflight. Boot and frame loop. Systems talk through W and never import each other.
+// Beyond: Cyberpunk. Boot and frame loop. Systems talk through W and never import each other.
 import { createGL, loader } from './engine/gl.js';
 import { createPost } from './engine/post.js';
 import { createInput } from './engine/input.js';
