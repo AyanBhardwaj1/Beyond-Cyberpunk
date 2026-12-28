@@ -1,17 +1,14 @@
-<p align="center"><img src="docs/images/banner.webp" alt="Beyond: Cyberpunk. The rooftops of Lantern Ward at night, with neon signs and rain" width="100%"></p>
+<p align="center"><img src="docs/anim/banner.svg" alt="Beyond: Cyberpunk. The rooftops of Lantern Ward at night, in the rain, with neon signs. An open city at night. Light is your fuel, and darkness is your cover." width="100%"></p>
 
 **Beyond: Cyberpunk** is an original third-person open-city action game that runs in a browser tab. No download, no game engine, no plugins: the renderer, animation, physics, enemies and music are all written from scratch in plain JavaScript and WebGL2.
 
 You are **Reid Calloway**, a night-shift flying rescue medic. A tower came down, the company that owned it buried the report and shut the rescue programme, and Reid kept the suit. On the street they call him **Blackline**.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/market.webp" alt="The night market in the rain, with stalls, lanterns and passers-by under umbrellas"></td>
-    <td width="50%"><img src="docs/images/street.webp" alt="A wet stone street in Lantern Ward with lit windows and signs"></td>
-  </tr>
-</table>
+**On this page:** [The game](#the-game) · [Play it](#play-it) · [How it works](#how-it-works) · [Speed](#speed-before-and-after) · [Find your way around the code](#find-your-way-around-the-code) · [Where it stands](#where-it-stands) · [The office next door](#the-office-next-door)
 
-## Light is fuel
+## The game
+
+### Light is fuel
 
 Everything runs on one resource, **Lumen**.
 
@@ -19,20 +16,39 @@ Everything runs on one resource, **Lumen**.
 - **Spend it.** Launch off a street, dash, burst, use your suit's power.
 - **Drain it.** Empty a block's signs and the block really goes dark. You can hide there, but enemies switch on torches and get nervous.
 
-## What is in the game
+### What is in it
 
 | | |
 |---|---|
-| **Movement** | Run, climb, wall-run, launch, swing on a tether, glide and dive between towers. There is also a flying skiff. |
-| **Combat** | Strikes, bursts, throws and parries. The Choir, a gang that shares one nervous system, attacks in rhythm, so you fight on the beat. |
-| **Enemies** | The Choir's blades, brutes and lanterns, and machines and bosses such as the Warden, the Mule and the Cradle. 26 more kinds, from street thugs to blade masters and drone pilots, are being built and are not in the game yet. |
-| **Story** | Nine missions, with Teo, a dry and very tired dispatcher, in your ear. |
-| **Free roam** | Walk the city by night, in any weather. Daylight is being finished. A radar shows robberies, getaways, hostages, gang fights, duels and boss hunts nearby. |
-| **Suits** | Twenty are designed, each with its own way of moving and fighting. The first ones are playable, the rest are being built. |
+| **Movement** | Run, climb, wall-run, launch, swing on a tether, glide and dive between towers. There is also a flying skiff, the Lark. |
+| **Combat** | Strikes, bursts, throws, parries and finishers. The Choir, a gang that shares one nervous system, attacks in rhythm, so you fight on the beat. |
+| **Enemies** | The Choir's blades, brutes and lanterns, and five machines that were all built to help somebody: the Warden, the Mule, the Needle, the Cradle and the Conductor. 26 more kinds of enemy are being built and are not in the game yet. |
+| **Tools** | Lure, snare, listener, kite, prism, overdrive. All of them run on Lumen, and you earn them on the way. |
+| **Free roam** | Walk the city by night. A radar shows robberies, getaways, hostages, gang fights, duels and boss hunts nearby, sixteen kinds of event in all. |
+| **Suits** | Twenty are designed, each with its own way of moving and fighting. Two can be worn now, chosen on the Loadout page (`L` on the title, in the pause menu or while you walk): **Mantle**, which glides on stiff panels and falls like a door, and **Tideline**, which swings the longest and jumps off walls twice. The rest are being built. |
 
-<img src="docs/images/hours.webp" alt="The same canal at dawn, morning, noon, golden hour, dusk and night" width="100%">
+### Nine missions
 
-<p align="center"><em>One canal at six times of day, all from the running game.</em></p>
+Teo, a dry and very tired dispatcher, is in your ear for all of them.
+
+| | Mission | What they tell you |
+|---|---|---|
+| 1 | **First Call** | Reid Calloway. Flying medic. The last one. |
+| 2 | **Counting In** | Thimble Court. One clerk. No lights. |
+| 3 | **Light Feet** | Something of Reid's is leaving over the roofs. |
+| 4 | **Market Time** | There is a clock with feet under the market lights. |
+| 5 | **Where It Comes From** | Three small boxes. One large one. Follow the beat home. |
+| 6 | **Knocking** | The arcades flood at ten past. There are people in them. |
+| 7 | **Teo Goes Out** | Two hundred metres. He has done harder things. He cannot think of one. |
+| 8 | **The Last Good Order** | A crane is only as kind as whoever is giving the orders. |
+| 9 | **Nine** | He has one floor left to climb. |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/market.webp" alt="The night market in the rain, with stalls, lanterns and passers-by under umbrellas"></td>
+    <td width="50%"><img src="docs/images/street.webp" alt="A wet stone street in Lantern Ward with lit windows and signs"></td>
+  </tr>
+</table>
 
 ## Play it
 
@@ -55,38 +71,318 @@ Then open <http://localhost:8000>. Gamepads work too.
 | `C` | Crouch | `V` | Sense |
 | `H` | Change suit | `Z` | Suit power |
 | `Tab` | Map | `B` | Call the skiff |
+| `E` | Use. In a long flow: the finisher for a whole group | `L` | Loadout: choose your suit |
+| `Esc` | Pause | | |
 
-## How it is made
+`L` opens the Loadout from the title and the pause menu. While you walk it does so too, as long as you strike with the mouse. If you fight on keys alone, or somebody is attacking you, it stays the parry.
 
-<img src="docs/images/roofs.webp" alt="Looking down from a rooftop over the ward, with the Wren Rooms sign in front" width="100%">
+## How it works
 
-- **No dependencies.** Plain ES modules and WebGL2, no bundler and no packages.
-- **Generated assets.** The models, textures and baked light come from the scripts in [`game/tools`](game/tools).
-- **Computed sound.** The sound effects are worked out from noise and sine waves, not recordings.
-- **Tested without a screen.** A simulator plays the real missions and fights in Node, thousands of steps at a time.
+This is the long part, for people who like to know. Every section links to the file it talks about. The numbers are constants from the code or counts made from the game's own files, unless it says otherwise. Code excerpts are copied from the source and only wrapped or shortened.
+
+| The ward in numbers | |
+|---|---|
+| Size | 410 × 410 m, 46 blocks |
+| Solid boxes to stand on, run along and bump into | 11,277 |
+| Lamps and signs, each with its own charge | 2,687 |
+| Places to perch | 1,243 |
+| Points that know how bright the air is | 52,215, one every 7 m |
+| Cells the ward is cut into | 28 × 28, each 17.5 m wide and in 4 layers |
+| Packages the game depends on | 0 |
+
+Contents: [one picture](#one-picture-from-key-to-screen) · [the city](#drawing-a-city) · [windows](#a-room-behind-every-window) · [light](#light-that-can-be-taken-away) · [wet streets](#wet-streets-and-haze) · [smoothing and size](#a-picture-that-finds-its-own-size) · [movement](#movement) · [animation](#animation) · [figures](#people-near-and-far) · [combat](#combat-on-the-beat) · [the nerve](#one-nerve-for-the-whole-gang) · [the street](#a-busy-street-for-little-money) · [sound](#sound-from-nothing) · [free roam](#free-roam) · [testing](#a-player-made-of-code)
+
+### One picture, from key to screen
+
+<img src="docs/anim/frame.svg" alt="Animated diagram: the nine stops of one picture, from the simulation step through city, people, light, reflections, history and bloom to the final grade, and what each one adds to a street" width="100%">
+
+The game always moves in steps of 1/60 s, up to four of them for one picture. Each step runs in a fixed order: input, city, people, enemies, hero, combat, story, effects, light, camera, sound. Then one picture is drawn. A fixed step means that a jump is the same height on every machine, and that a test can play the game without a screen and get the same game.
+
+The loop fits into [about sixty lines](game/src/main.js). Systems never import each other. They hang on one object, `W`, and talk through two functions:
+
+```js
+W.on('beat', fn)          // listen
+W.emit('beat', data)      // tell everybody, now, in order
+```
+
+Large parts such as the skiff, the story or the crowd are loaded one by one. One that fails to start is left out, says so in the console, and the rest of the game goes on.
+
+| Pass | What happens | What it costs |
+|---|---|---|
+| Send | Everybody who has something for the graphics chip sends it *before* the picture begins | At most 224 kB of city a picture |
+| City, people, light | Drawn into one picture of half floats, near to far, so hidden walls cost no light | One draw call for many pieces, where the browser has multi-draw |
+| Mirrors and haze | Traced and gathered at a third of the width and height, then laid on together | 10 steps a ray, one full-size pass |
+| History | Mixes in what earlier pictures already know | 11 texture reads a pixel |
+| Bloom | Four steps down from a quarter of the size | 1.9 |
+| Grade | Exposure from 48 samples, film curve, sharpening, grain | 7 |
+
+<details>
+<summary><b>Deeper:</b> why nothing is uploaded in the middle of a picture, and other quiet rules</summary>
+
+- Chips that draw in tiles have to put the picture down and pick it up again when data arrives half way. So the loop has a `prepare` phase for all modules, and only then `post.begin()`.
+- Every change of render target on such a chip loads and stores the whole image. Each pass that covers everything says first that the old content is not needed, with `invalidateFramebuffer`.
+- Every shader program draws once behind the loading screen ([`warm.js`](game/src/engine/warm.js)). Browsers finish compiling at the first draw, and that would otherwise be a hitch in play.
+- Garbage is a budget too. V8 turns a decimal number into an object on the heap when it is handed to a function it does not inline, or stored in an object whose shape it does not know. Hot code passes places in typed arrays, and every collision box has the same fields in the same order ([`solid.js`](game/src/engine/solid.js)). Differently shaped boxes were a third of all garbage in a fight.
+- Screens with 120 pictures a second get every second one. Screens that do not fit 1/60, such as 75, 90 and 144 Hz, get steps of their own length, always the same, so nothing has to be guessed between two of them.
+
+</details>
+
+### Drawing a city
+
+<img src="docs/anim/cells.svg" alt="Animated diagram: a map of the ward from above. From the street most cells in view are hidden by houses and are not drawn. From above the roofs all of them are" width="100%">
+
+The ward is stored as instances: a wall here, a window there, one of 85 kit pieces turned and coloured. It takes two forms in memory.
+
+1. **A light version of everything**, one merged mesh that stands ready from the start.
+2. **Full detail close by.** Cells nearer than 40 m are stamped into vertices while you move, up to a time budget of 1.5 ms a picture, and given back beyond 52 m. The pool they go into is made once and never grows.
+
+What the houses hide is never sent. That is not worked out while you play. [`city_seen.mjs`](game/tools/city_seen.mjs) asks beforehand, for every cell you can stand in and eight heights of the eye, from how high up each part of the ward shows over the roofs. Every rounding goes to the side of "seen". In play the answer is one byte in a table. The numbers in the drawing come from that table.
+
+<details>
+<summary><b>Deeper:</b> one vertex in 32 bytes</summary>
+
+[`stamp.js`](game/src/city/stamp.js) unpacks instances into this layout:
+
+| Bytes | Content |
+|---|---|
+| 0–11 | Position, three floats |
+| 12–15 | Normal, and how open the corner is to the sky, four signed bytes |
+| 16–19 | Texture coordinates, two 16-bit numbers |
+| 20–23 | Light map coordinates, two 16-bit numbers |
+| 24–27 | Colour and material, four bytes |
+| 28–31 | Which lamp or block owns it, and which light chart it uses |
+
+The owner is what makes draining cheap. A glowing sign knows its lamp and a window knows its block, so darkness is a change in a small table and no vertex moves.
+
+Near cells are drawn in rings of 45, 85, 150 and 260 m, near ones first, so the depth test throws away most of what is behind. Street clutter ends at 95 m.
+
+</details>
+
+### A room behind every window
+
+<img src="docs/anim/window.svg" alt="Animated diagram: as you walk past a window, the flat picture of a room behind it moves a little against the frame" width="100%">
+
+64 rooms are painted once into one texture while the game loads. A window picks one. The picture sits a little behind the glass, so it has to shift as you walk by, and that is one line in the shader ([`smooth.js`](game/src/city/smooth.js)):
+
+```glsl
+vec2 t = .5 + (uv-.5)*.90 - clamp(vec2(dot(V,T), dot(V,B)) / max(nv,.2), -1.2, 1.2)*.05;
+```
+
+`V` points to the eye, `T` and `B` lie along the window, `nv` says how squarely you look at it. There is no room, no geometry and one texture read.
+
+### Light that can be taken away
+
+<img src="docs/anim/drain.svg" alt="Animated diagram: Lumen fills up while the lamps of a block go out one after another, the windows follow, guards switch on torches and see less far" width="100%">
+
+Soft light in games is often baked, and baked light cannot be switched off. Here it can.
+
+[`city_bake.py`](game/tools/city_bake.py) contains a small ray tracer in C. It follows light straight and over two bounces, and it keeps two kinds apart. Sky and moon go into one layer. Lamp light is stored **per block**: every patch of wall remembers its strongest blocks in slots. At run time each slot is multiplied by the power its block has right now. Drain a block and its lamps go, and so does the light they threw on the house across the street.
+
+- Holding drain takes .62 of a charge a second, the nearest lamps first. A whole block takes about 4 seconds and gives 46 Lumen.
+- A block counts as dark below .15 of its light and as lit again above .45. The gap keeps it from flickering between the two.
+- Lamps recover on their own, .016 a second.
+- People and enemies take their light from a grid of 59 × 59 × 15 points, so they go dark with the block.
+
+### Wet streets and haze
+
+A wet surface asks for a mirror by writing `alpha = 1 - mirror`. Nothing else is needed: people and effects write 1 and stay dry. Reflections are then traced through the finished picture at a third of its size, ten steps a ray, longer the farther it goes. Where the ray leaves the picture it falls back on a painted sky and the signs nearby. Puddles come from noise, and raindrops draw rings in them ([`wet.js`](game/src/render/wet.js)).
+
+The haze has layers: clear air in the street, a band between about 45 and 70 m that is lit from below, cold air above it, low cloud from about 200 m. How much haze lies between two heights has an exact formula, so nothing has to march through it ([`haze.js`](game/src/render/haze.js)).
+
+### A picture that finds its own size
+
+<img src="docs/anim/pace.svg" alt="Animated diagram: when pictures take too long, the size drops at once to what fits, and it climbs back one step after ten calm seconds" width="100%">
+
+There is a ladder of picture sizes, from .35 to 1.2 million pixels, each with a tier of effects. All of them are built behind the loading screen, so a change costs nothing in play ([`pace.js`](game/src/engine/pace.js)).
+
+- Too slow for about .4 s: straight to the size that fits, by the measured ratio.
+- Ten calm seconds: one step up. A step that fails is not tried again for a minute, then two, then four, up to ten.
+- If a smaller picture does not help, pixels were not the problem, and the sharpness is given back.
+
+Smaller pictures stay calm because of the history. The camera moves by less than a pixel each time, in a pattern of eight, and [`post.js`](game/src/engine/post.js) keeps 93 % of what it already knew about a point. What it knew is pulled into the range of colours around that pixel today, so a lamp that has gone out does not leave a ghost.
+
+<details>
+<summary><b>Deeper:</b> texture reads for each pixel, by tier</summary>
+
+Counted in the shaders, not measured.
+
+| Tier | History | Bloom | Grade | Soft corner shadows | Together |
+|---|---|---|---|---|---|
+| 0 and 1 | 11 | 1.9 | 7 | off | 20 |
+| 2 | 20 | 1.9 | 7 | 7, four looks at a quarter of the size | 36 |
+| 3, only when you ask for "sharp" | 20 | 7.3 | 7 | 13, eight looks at half size | 47 |
+
+The city's own surfaces went the same way. Five baked light maps became two sheets, which are laid out again one block a picture when lamps change. A wall now needs five texture reads at most, where it used to need fifteen to twenty-four.
+
+</details>
+
+### Movement
+
+<img src="docs/anim/flight.svg" alt="Animated diagram: a figure launches from a street, glides, dives, skims three lamps, swings on a tether and lands on a roof, while a chart shows height and speed trading places" width="100%">
+
+The wing obeys one law: **lift acts across the direction of travel**. It can bend a path, and it can never add energy. After each step the speed is not guessed but settled, from how far the body really moved up or down and what drag took ([`flight.js`](game/src/hero/flight.js)):
+
+```js
+// speed after a frame in which he really moved `dy` upwards: exact bookkeeping, so no energy appears
+export const settle = (F, V, dy, dt, thrust = 0) => {
+  const e = V*V - 2*A.g*dy - 2*F.drag*V*dt;
+  F.speed = Math.sqrt(Math.max(1, e)) + thrust;
+  return F.speed;
+};
+```
+
+So a dive is a loan, and pulling up pays it back. New energy has a price in light:
+
+| Move | What it does | Lumen |
+|---|---|---|
+| Launch | Hold for .46 to 1.15 s, leave the street at 17 to 30 m/s | 12 to 26 |
+| Beat of light | 6.8 m/s upwards | 9 |
+| Skim | Pass a lamp within 3.1 m at 9 m/s or more | gives 7, and 14 % more for each one in a row |
+| Tether | 36 m of line. Reeling in trades speed for height, and only the winch costs | 1.6 a metre |
+| Let go | 2.4 m/s on top if you are on the way up | none |
+| Dash | 25 m/s for .15 s, safe for .22 s | 9 |
+
+Below about 12 m/s the wing stalls, and the nose drops by itself until there is air over it again. The path in the drawing was computed with the game's own wing and numbers.
+
+Climbing works with probes. Rays look for the wall in front, its top edge, and room to stand above it. A ledge can be caught 2.62 m up. The hands then get a place on that edge, and the body follows them.
+
+### Animation
+
+<img src="docs/anim/inertia.svg" alt="Animated diagram: a knee angle over time. A cross-fade mixes two clips and wobbles, the game's way plays the new clip at once and lets only the difference die away" width="100%">
+
+The usual way to change from one clip to another is to play both and fade. Feet slide and knees go soft, because the average of two good poses is often a bad one. [`joints.js`](game/src/motion/joints.js) never mixes. The new clip plays at once. What is kept is the *difference* to the pose on screen, and the speed every joint had, and both die away on a critically damped spring:
+
+```js
+const y = rate[i], e = exp(-y*real);
+for (let c = r; c < r+3; c++) {
+  const j = v[c]+x[c]*y;
+  x[c] = e*(x[c]+j*real); v[c] = e*(v[c]-j*y*real);
+}
+```
+
+Most changes take .075 to .24 s, a hit .045 s. Strides follow the distance covered, not the clock. A foot that touches the ground and moves slower than 1.6 m/s carries weight, so it is nailed there. It is lifted and set down again once the clip wants it more than .17 m away.
+
+### People near and far
+
+<img src="docs/anim/levels.svg" alt="Animated diagram: the same enemy with 11,900, 5,600, 2,400 and 600 triangles. How tall he is in the picture decides which one is drawn" width="100%">
+
+What counts is not how far away somebody is, but how tall in the picture. The coarser meshes are only new index lists over the same points, so there is nothing to bake again. [`lod.mjs`](game/tools/lod.mjs) finds them by collapsing one edge after another, the one that changes the surface least first. The drawing shows a real enemy from the game at its four levels.
+
+### Combat on the beat
+
+<img src="docs/anim/beat.svg" alt="Animated diagram: three attacks on a shared pulse. Each warning is stretched until the blow lands on a beat, with the windows for striking and parrying" width="100%">
+
+The Choir shares one pulse. An attack is a row of data with a shortest warning, and [`choir.js`](game/src/combat/choir.js) stretches that warning until the blow lands on a beat:
+
+```js
+while (C.beatIn(n) < m.windup && n < 12) n++;   // the first beat far enough away
+```
+
+At most two ever land on the same beat. The light on the attacker says what to do: **cyan** can be parried, **pale gold** only with perfect timing, **coral** has to be avoided.
+
+| Window | Length |
+|---|---|
+| Strike on the beat | .125 s either side |
+| Parry | .28 s |
+| Perfect parry | .105 s |
+| Finishers | after 8 and 16 blows in an unbroken flow |
+
+### One nerve for the whole gang
+
+<img src="docs/anim/nerve.svg" alt="Animated diagram: one enemy sees you, a wave runs through the streets at 26 metres a second, each of the others turns when it arrives, and their pulse rises" width="100%">
+
+There is no alarm that everybody hears at once. A feeling starts at a body, waits .1 s and then spreads at 26 m/s, up to 46 m far ([`nerve.js`](game/src/ai/nerve.js)). You can see it run down a street. Seven kinds travel: seen, heard, hurt, down, parried, calm, and a head count. The Choir counts itself every 28 beats, and somebody who does not answer is missed.
+
+Their pulse is 72 when they are calm, 88 when wary, 104 in a fight and up to 142 at the peak. It never jumps: 4 up or 2 down with each beat at most. The fight music is locked to the same clock.
+
+How far they see depends on the light that falls on you. In full light it is 43 m. Walking in the dark it is about 9 m, crouched and still in the dark about 4 m. A torch finds movement: hold still and it slides over you, unless it is right on top of you. At most three of them think in one picture.
+
+### A busy street for little money
+
+- **The people close to you** can wear and carry anything, and all of them together are two draw calls. Every coat, hat and stool is cut into pieces of 24 triangles in one texture. An instance is nothing but a piece and the person it belongs to. Limbs of far people are updated ten times a second, but they walk on in every picture ([`folk/draw.js`](game/src/folk/draw.js)).
+- **The crowd beyond them**, some nineteen hundred under umbrellas, is simpler. At about 100 m a passer-by is handed from one system to the other, a few triangles at a time.
+- **Residents** are the same person every time you meet them.
+- **Trams** need no simulation. Six of them hang under the lantern line, and where each one is follows from the clock alone. They are solid boxes that move, so you can stand on one and be carried ([`tram.js`](game/src/life/tram.js)).
+
+### Sound from nothing
+
+There is not a single audio file in the game. [`bank.js`](game/src/sound/bank.js) computes 100 sounds, 16 of them loops, from noise and sine waves while the game loads: 181 seconds in all, worked out away from the main thread. A footstep on a wet street is a falling tone, two short bursts of filtered noise, a thin hiss for the film of water and nine single drops.
+
+[`music.js`](game/src/sound/music.js) is a band with rules instead of a recording. One clock and one chord are shared by seven layers, for the street, for height, for speed, for hiding, for a fight, and they come and go with what you do. One theme belongs to Reid, "the fall and the catch": down a fourth, down another fourth, and it hangs. The second time it is thrown up past where it began. The sounds are tuned to the same chord, and the warning before a blow resolves into it when the blow lands.
+
+### Free roam
+
+Each kind of event is a generator function: a beginning you can walk in on, a middle that goes on without you, and an end either way ([`crimes.js`](game/src/roam/crimes.js)). It is advanced one step at a time, so a robbery reads like a short story with `yield` between the sentences.
+
+The director knows up to eight cases at once. A far one is a dozen numbers: where, what, and how long it will last without you. It turns into people when you come within 100 m, falls asleep beyond 125 m and is over beyond 165 m. At most two are alive together, and quiet stretches are part of the rhythm.
+
+<img src="docs/images/hours.webp" alt="The same canal at dawn, morning, noon, golden hour, dusk and night" width="100%">
+
+<p align="center"><em>One canal at six times of day, all from the running game. In free roam it is always night for now. Daylight is being finished.</em></p>
+
+### A player made of code
+
+[`sim.mjs`](game/test/sim.mjs) runs the real `main.js`, city, hero, combat and enemies in Node, without a browser. Graphics calls go nowhere, and pictures are skipped. A small script holds the stick and plays: all nine missions from start to end, fights, climbs, free roam.
+
+```bash
+cd game
+node test/check.mjs          # static checks
+node test/unit.mjs           # collision and maths against brute force
+node test/sim.mjs story      # the missions, played by a script
+```
+
+48 scenarios stand ready in [`test/scenarios`](game/test/scenarios). Garbage has limits as well: one test plays a fight, a run, a flight and a ride, and fails when a picture throws away more memory than [`limits.json`](game/test/limits.json) allows. The limits only ever go down. What a simulator cannot see, such as looks, sound and real WebGL, goes through a browser script that draws and saves pictures.
+
+### Speed, before and after
+
+<img src="docs/anim/speed.svg" alt="Animated bar chart: build 15 at 100 percent, build 16 at about half, build 17 between 20 and 28 percent of the drawing time, in software drawing on our build machine, not measured on a Mac" width="100%">
+
+The same street and the same fight, seen from the same camera, now take **between 20 and 28 percent of the drawing time of two builds ago**. That is software drawing on our build machine, which is busy with other work, so a range is the honest answer. It is not measured on a Mac, and it says nothing about pictures a second.
+
+| | Build 15 | Build 16 | Build 17 |
+|---|---|---|---|
+| Drawing time, street and fight | 100 % | about half | between 20 and 28 % |
+| Triangles, street / fight | | 588,000 / 868,000 | 280,000 / 319,000 |
+| Draw calls, street / fight | | 136 / 161 | 75 / 102 |
+
+What changed most: what houses hide is not drawn, the ward has a light version, five light maps became two sheets, the passes after the scene read fewer textures, and figures far away are coarser.
+
+It has a price. Houses more than about 40 m away have lost their window frames and balconies. At the starting size the scene is drawn with one sample a pixel instead of four and without soft corner shadows, and reflections of near lamps on the ground are a little grainy.
+
+## Find your way around the code
 
 | Folder | What is in it |
 |---|---|
-| [`game/src`](game/src) | The game: engine, city, hero, combat, enemies, story, sound |
+| [`game/src/engine`](game/src/engine) | WebGL, the passes after the scene, picture size, input, collision, maths |
+| [`game/src/city`](game/src/city), [`render`](game/src/render) | The ward, light, figures, water, haze, sky |
+| [`game/src/hero`](game/src/hero), [`motion`](game/src/motion) | Movement, wing, tether, camera, animation |
+| [`game/src/combat`](game/src/combat), [`ai`](game/src/ai), [`foes`](game/src/foes) | Blows and beats, senses and the nerve, machines and bosses |
+| [`game/src/folk`](game/src/folk), [`life`](game/src/life) | People, crowd, trams, boats, traffic |
+| [`game/src/story`](game/src/story), [`roam`](game/src/roam), [`world`](game/src/world) | Missions, free roam, things to find |
+| [`game/src/sound`](game/src/sound), [`ui`](game/src/ui) | Sound bank, music, interface |
 | [`game/assets`](game/assets) | Models, textures and baked light |
+| [`game/tools`](game/tools) | The scripts that make those: models, surfaces, signs, light |
 | [`game/test`](game/test) | Checks, the simulator and browser tests |
 | [`game/DESIGN.md`](game/DESIGN.md) | World, characters and design rules |
 | [`game/ENGINE.md`](game/ENGINE.md) | How the modules fit together |
 
-```bash
-cd game
-node test/check.mjs
-```
-
 ## Where it stands
 
-The game is playable and still in development. Right now the work is on speed, with a steady 60 fps on an M1 MacBook Air as the goal, on opening every part of the city, and on the new design of Reid's own suit.
+The game is playable and still in development. A steady 60 fps on an M1 MacBook Air is the goal, and speed comes before everything else.
+
+Coming next, and not in the game yet:
+
+- More of the twenty suits, and a tab each for fighting styles and gadgets on the Loadout page.
+- Three ways to get around: cape and line, wings, thrusters.
+- Fighting styles of their own, from boxing to wrestling.
+- New gadgets, among them a blaster and a laser.
+- The whole day in free roam.
 
 ## The office next door
 
 <img src="docs/images/plaza.webp" alt="The plaza in front of the Agent Office tower" width="100%">
 
-Dozens of AI agents work on this game at the same time, so I made a place to see them. **Agent Office** is a first-person 3D office where each agent sits at a desk: you can look at what is on their screen, talk to them and give them suggestions. It is its own tool, separate from the game, and I plan to use it for other projects too. [See how it works](.claude/skills/agentoffice/SKILL.md).
+Dozens of AI agents work on this game at the same time, so I made a place to see them. **Agent Office** is a first-person 3D office where each agent sits at a desk: you can look at what is on their screen, talk to them and give them suggestions. It is its own tool, separate from the game, and I plan to use it for other projects too.
 
 ---
 
