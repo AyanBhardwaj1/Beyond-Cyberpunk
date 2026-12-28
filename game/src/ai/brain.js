@@ -129,7 +129,7 @@ export function createBrain(X) {
     if (!walk.done(a)) walk.stop(a); n.doing = 'raise'; look(a, l.p, .6); face(a, l.p, .2); a.channel = l; let left = 0; city.eachLamp(l.p, 16, m => { if (m.block === l.block && m.charge < .9) { m.charge = Math.min(1, m.charge+dt*RELIGHT.rate); left++; } }); if (l.charge > .85 || !left) { n.relight = null; a.channel = null; } return true;
   }
   // give up the chase when nobody has seen the hero for a while
-  B.lose = () => { const f = X.fight.list; if (!f.length) return; let dark = 0; for (const a of f) dark += a.n.dark; if (W.time-mem.t < (dark*2 > f.length ? LOSE.dark : LOSE.light)) return; const gs = new Set(), v = f[0]; for (const a of f) { a.n.sus = .5; setMode(a, 'search'); if (a.group) gs.add(a.group); } say(v, 'lost', 2); for (const g of gs) B.startSearch(g, mem.p, mem.high, 'lost'); X.fight.refresh(); };
+  B.lose = () => { const f = X.fight.list; if (!f.length) return; let dark = 0; for (const a of f) dark += a.n.dark; if (W.time-mem.t < (dark*2 > f.length ? LOSE.dark : LOSE.light)*(1-.5*clamp(W.hero.veil || 0))) return; const gs = new Set(), v = f[0]; for (const a of f) { a.n.sus = .5; setMode(a, 'search'); if (a.group) gs.add(a.group); } say(v, 'lost', 2); for (const g of gs) B.startSearch(g, mem.p, mem.high, 'lost'); X.fight.refresh(); };
   B.settle = () => { for (const g of B.groups) { g.mode = 'calm'; g.search = null; g.wary = 30; g.pause = 0; for (const a of g.list) if (!a.dead && !a.scripted) { setMode(a, 'calm'); a.n.sus = 0; a.n.wary = 30; } } X.fight.refresh(); };
   return B;
 }

@@ -17,10 +17,10 @@ const canvas = document.getElementById('view'), W = { time: 0, dt: 0, frame: 0, 
 for (const n of ['heights', 'life', 'folk', 'foes', 'gear', 'skiff', 'world', 'story']) W[n] = { update() {} }; events(W);
 const paint = () => W.ui?.loading?.();      // gives the browser one frame, so that the loading screen can say what comes next
 async function boot() {
-  const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; W.post = createPost(G);
+  const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; for (const l of ['city/ward', 'cast/cast']) load.ahead(`./assets/${l}.json`); W.post = createPost(G);
   { const d = Math.min(devicePixelRatio || 1, 2); W.stats.scale = Math.min(1, Math.sqrt(1.5e6/(innerWidth*innerHeight*d*d))); }      // start near the pixel budget, then adapt
   W.input = createInput(canvas, { onClick: () => W.emit('click'), playing: () => W.state === 'play', onLock: l => W.emit('lock', l) }); W.ui = createUI(W); W.light = createLight(W);
-  await paint(); W.figures = await createFigures(W, load); await paint(); W.city = await createCity(W, load); await paint(); W.fx = await createFx(W, load); await paint(); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); await extras(load); W.ready = true; W.emit('ready');
+  await paint(); W.figures = await createFigures(W, load); await paint(); W.city = await createCity(W, load); await paint(); W.fx = await createFx(W, load); await paint(); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); await extras(load); W.unused = load.drop(); W.ready = true; W.emit('ready');
   if (!window.__manual) requestAnimationFrame(tick);
 }
 // systems the game can run without: one that fails to load or start is left out, and says so

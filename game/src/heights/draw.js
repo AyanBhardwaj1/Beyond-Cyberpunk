@@ -14,7 +14,8 @@ export function createDraw(W, mesh) {
   const noise = () => { const n = 64, r = rng(5), d = new Uint8Array(n*n*4); for (let i = 0; i < d.length; i++) d[i] = 90+r()*80; return G.tex(n, n, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, wrap: gl.REPEAT, mips: true, data: d }); }, ripple = W.city.sky?.common?.ripple ?? noise();
   const U = { vp: null, ripple, clock: 0, rainy: .6, cloudy: 1 };
   const inView = (vp, a, b) => { for (let p = 0; p < 6; p++) { const i = p >> 1, s = p&1 ? -1 : 1, x = vp[3]+s*vp[i], y = vp[7]+s*vp[4+i], z = vp[11]+s*vp[8+i], w = vp[15]+s*vp[12+i]; if (x*(x > 0 ? b[0] : a[0])+y*(y > 0 ? b[1] : a[1])+z*(z > 0 ? b[2] : a[2])+w < 0) return false; } return true; };
-  const list = l => { let a = 0, n = 0; const flush = () => { if (n) { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a*4); stats.draws++; stats.tris += n/3; } n = 0; }; for (const c of mesh.chunks) { const [s, k] = c.run[l]; if (!k) continue; if (!c.seen || c.dist > NEAR[l]) { flush(); continue; } if (!n) a = s; n += k; } flush(); };
+  // a small gap between two visible chunks is drawn too: cheaper than one more call
+  const GAP = 6000, list = l => { let a = 0, n = 0, gap = 0; const flush = () => { if (n) { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a*4); stats.draws++; stats.tris += n/3; } n = gap = 0; }; for (const c of mesh.chunks) { const [s, k] = c.run[l]; if (!k) continue; if (!c.seen || c.dist > NEAR[l]) { gap += k; if (gap > GAP) flush(); continue; } if (!n) { a = s; gap = 0; } n += k+gap; gap = 0; } flush(); };
   return { stats, U, inView, chunks: mesh.chunks,
     draw(vp) {
       const e = W.cam.p; for (const c of mesh.chunks) { c.seen = inView(vp, c.lo, c.hi); const x = Math.max(c.lo[0]-e[0], 0, e[0]-c.hi[0]), y = Math.max(c.lo[1]-e[1], 0, e[1]-c.hi[1]), z = Math.max(c.lo[2]-e[2], 0, e[2]-c.hi[2]); c.dist = Math.hypot(x, y, z); }

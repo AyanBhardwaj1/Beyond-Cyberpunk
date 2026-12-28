@@ -62,7 +62,7 @@ export function createWalk(W, nav, rand) {
     // nobody runs over an edge by accident: the map says cheaply where a drop may be, one ray makes sure. Along the edge is fine, across it is not
     brink(a, dt) {
       const m = a.m, v = a.v; if (M.drop(a.p[0], a.p[1], a.p[2])) { let x = 0, z = 0; for (let i = 0; i < 8; i++) { const sx = Math.sin(i*.7854), sz = Math.cos(i*.7854); if (!M.drop(a.p[0]+sx*.4, a.p[1], a.p[2]+sz*.4)) { x += sx; z += sz; } } const d = hypot(x, z); if (d > .01) { x /= d; z /= d; v[0] = x*1.8; v[2] = z*1.8; a.p[0] += x*2.4*dt; a.p[2] += z*2.4*dt; m.rest = 0; } return; }      // half over it after a lunge or a push: back to firm ground
-      const l = hypot(v[0], v[2]); if (l < .1) return; const k = .10+.16/l, px = a.p[0]+v[0]*k, pz = a.p[2]+v[2]*k; if (!M.drop(px, a.p[1], pz)) return;
+      const l = hypot(v[0], v[2]); if (l < .1) return; const k = .055+.02/l, px = a.p[0]+v[0]*k, pz = a.p[2]+v[2]*k; if (!M.drop(px, a.p[1], pz)) return;
       const sx = !M.drop(px, a.p[1], a.p[2]), sz = !M.drop(a.p[0], a.p[1], pz); if (sx && (!sz || Math.abs(v[0]) > Math.abs(v[2]))) v[2] = 0; else if (sz) v[0] = 0; else v[0] = v[2] = 0;
     },
     drop: (x, y, z) => !solid.ground(x, y+.3, z, 1.9),      // stepping down from a crate is no drop

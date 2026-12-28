@@ -4,10 +4,10 @@ import { T } from './tune.js';
 const { sin, cos, hypot } = Math, noise = (t, s) => sin(t+s*7.1)*.5+sin(t*2.13+s*3.7)*.3+sin(t*4.31+s*1.3)*.2;
 export function createView(W, H, F) {
   const C = T.cam, V = { yaw: 0, tip: 0, still: 9, dist: C.dist, near: C.dist, lag: 0, fov: 1.02, roll: 0, k: 1, back: 9, t: 0, last: 0, side: 0 }, K = H.cam, P = H.move.P, piv = [0, 0, 0], back = [0, 0, 0], dir = [0, 0, 1], from = [0, 0, 0], fdir = [0, 0, 1], q = [0, 0, 0], start = [0, 0, 0]; let ffov = 1, froll = 0;
-  const hold = () => { const c = W.cam; for (let i = 0; i < 3; i++) { from[i] = c.p[i]-H.p[i]; fdir[i] = c.dir[i]; } ffov = c.fov/(W.settings.fov ?? 1); froll = c.roll ?? 0; };
+  const seen = V.seen = [...H.p], hold = () => { const c = W.cam; for (let i = 0; i < 3; i++) { from[i] = c.p[i]-seen[i]; fdir[i] = c.dir[i]; } ffov = c.fov/(W.settings.fov ?? 1); froll = c.roll ?? 0; };
   V.begin = () => { V.yaw = K.yaw; V.tip = clamp(K.pitch, -1.2, .9); V.still = 9; hold(); V.k = 0; V.dist = V.near = clamp(K.dist ?? C.dist, 3, C.far); V.lag = 0; V.roll = froll; V.fov = ffov; V.last = F.speed; V.back = 9; };
   // give it back: the hero's camera goes on from here, and what little it differs melts away
-  V.end = () => { hold(); V.back = 0; const s = { yaw: V.yaw, pitch: V.tip, dist: V.dist, near: V.near, fov: V.fov, roll: V.roll }; if (K.resume) K.resume(s); else { K.yaw = s.yaw; K.pitch = s.pitch; K.dist = s.dist; K.near = s.near; K.fov = s.fov; K.roll = s.roll; K.py = H.p[1]; K.still = 0; } };
+  V.end = () => { hold(); V.back = 0; const s = { yaw: V.yaw, pitch: V.tip, dist: V.dist, near: V.near, fov: V.fov, roll: V.roll }; K.resume(s); };
   // the craft turned by itself (stick, walls, the edge of the ward): the view goes with it. What the hand on the mouse asked for stays where it is
   V.carry = a => { V.yaw = wrap(V.yaw+a); };
   V.update = dt => { const S = W.settings, motion = S.reduceMotion ? .15 : S.cameraMotion ?? 1, I = W.input, play = W.state === 'play', lx = play ? I.look[0] : 0, ly = play ? I.look[1] : 0; V.t += dt; if (Math.abs(lx)+Math.abs(ly) > 1e-5) V.still = 0; else V.still += dt;

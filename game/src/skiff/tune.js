@@ -8,6 +8,7 @@ export const T = {
   sink: 9, hover: 1.05, cushion: 2.6,             // C sinks this fast; least height over ground, and where the cushion begins to be felt
   hull: { r: .56, at: [1.25, 0, -1.25], thin: .24, up: .16 },       // three balls along the keel; posts and rails only count at the thin core
   wall: { bounce: .22, rub: .8, head: .80, climb: 9, turn: 6.5 },  // rub: share of speed lost each second while scraping
+  dodge: { secs: .85, k: 1.15 },                 // how far ahead, in seconds, it leans away from a wall by itself, and how hard
   near: { reach: 3.6, speed: 17, wait: .30, lumen: 2 },      // passing something this close pays a little light
   edge: { soft: 4, hard: 17, top: 250 },          // metres outside the district, and the highest it goes
   call: { air: 1.15, ground: 1.75, near: .60, far: 85, over: 34, catch: 1.5, cool: .35, keep: 45, leave: 75 },    // seconds until it is with him, falling and standing; how far off it first shows; how long it waits unused, and how far he may walk before it goes home

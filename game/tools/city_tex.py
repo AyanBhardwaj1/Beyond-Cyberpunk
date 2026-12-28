@@ -32,7 +32,7 @@ def surface(name):
     """returns albedo (N,N,3) around .5, height in centimetres, roughness"""
     n1, n2, fine, mid = noise(1.2, 1, 16, 21), noise(1.0, 4, 64, 22), noise(.4, 40, 256, 23), noise(1.4, 2, 40, 24); g = lambda v, c=(1, 1, 1): np.stack([v*k for k in c], -1)
     if name in ('pave', 'step'):
-        d, idv = courses(4 if name == 'pave' else 2, (3, 5) if name == 'pave' else 2, 0, .5, .5, 3, .35); d = warp(d, 3, 31); j = ss(.004, .016, d); chips = ss(.35, .9, n2+fine*.5)*.35; h = j*1.6+(idv-.5)*.55+n2*.10+fine*.05-chips*.3; v = (.40+.16*(idv-.5)+.05*n1+.04*fine)*(.42+.58*j); a = g(v, (1.0, .985, .95)); a[..., 1] += (1-j)*.03*(n1 > 0); r = .62+.16*fine-.10*(idv-.5)-(1-j)*.0; return a, h, r
+        d, idv = courses(4 if name == 'pave' else 3, (3, 5) if name == 'pave' else (2, 3), 0, .5, .5, 3, .35); d = warp(d, 3, 31); j = ss(.004, .016, d); chips = ss(.35, .9, n2+fine*.5)*.35; h = j*1.6+(idv-.5)*.55+n2*.10+fine*.05-chips*.3; v = (.40+.16*(idv-.5)+.05*n1+.04*fine)*(.42+.58*j); a = g(v, (1.0, .985, .95)); a[..., 1] += (1-j)*.03*(n1 > 0); r = .62+.16*fine-.10*(idv-.5)-(1-j)*.0; return a, h, r
     if name == 'cut':
         d, idv = courses(5, (3, 4), 0, .35, .5, 9, .3); d = warp(d, 4, 41); j = ss(.004, .022, d); rock = noise(1.3, 3, 90, 42); h = j*2.6+rock*1.0*j+(idv-.5)*.9; v = (.40+.18*(idv-.5)+.07*rock+.04*fine)*(.36+.64*j); a = g(v, (1.0, .97, .90)); moss = ss(.25, 1.0, n1+.7*(1-j)+.3*n2); a = a*(1-moss[..., None]*.65)+np.array([.16, .22, .13])*moss[..., None]*.65; return a, h, .82-.1*rock
     if name == 'plaster':
@@ -59,7 +59,7 @@ def surface(name):
     if name == 'leaf':
         d1, d2, i1 = cells(9, 101); a1, b1, i2 = cells(17, 102); c1, e1, i3 = cells(29, 103); top = i1 > .45; h = np.where(top, 2.2-d1*9*2.0, 0)+(1-a1*17)*1.3*i2+(1-c1*29)*.5; v = .05+.17*np.clip(1-a1*13, 0, 1)*(.4+.8*i2)+.10*np.clip(1-c1*22, 0, 1)*i3+np.where(top, .12*np.clip(1-d1*8, 0, 1), 0)
         return np.stack([v*(.55+.25*i2), v*(.95+.1*i3), v*(.42+.12*i1)], -1), h*1.3, .50+.25*i2
-    if name == 'trim': d, idv = courses(2, 3, 0, 0, .5, 37); j = ss(.0015, .006, d); pit = ss(.5, 1, n2*.6+fine*.6); h = j*.6-pit*.35+n1*.1; v = .54+.05*(idv-.5)+.05*n1+.03*fine-.10*ss(.2, 1, noise(1.0, 2, 80, 72, (.1, 1))); return g(v*(.55+.45*j), (1, .98, .94)), h, .70+.10*fine
+    if name == 'trim': d, idv = courses(3, (3, 4), 0, .3, .5, 37, .2); d = warp(d, 1.5, 38); j = ss(.002, .009, d); pit = ss(.35, .9, n2*.6+fine*.7); run = ss(.15, .9, noise(1.0, 2, 80, 72, (.08, 1))); lime = ss(.55, 1., noise(1.1, 2, 60, 73, (.1, 1)))*.10; moss = ss(.35, 1.1, n1+.6*(1-j)+.3*n2)[..., None]*.55; h = j*1.1-pit*.5+n1*.12+(idv-.5)*.3; v = .50+.13*(idv-.5)+.07*n1+.04*fine-.17*run+lime-.08*pit; a = g(v*(.42+.58*j), (1, .975, .92)); return a*(1-moss)+np.array([.15, .20, .13])*moss, h, .72+.10*fine-.16*run
     if name == 'bed': d1, d2, i1 = cells(11, 111); e = ss(.004, .022, d2-d1); h = e*2.6+(i1-.5)*.8; v = (.28+.2*(i1-.5)+.05*n1)*(.35+.65*e); return g(v, (.9, 1.0, .92)), h, .6+0*v
     if name == 'panel': d, idv = courses(4, 4, 0, 0, 0, 43); j = ss(.0009, .0034, d); brushed = noise(.4, 20, 256, 97, (.06, 1)); h = j*.55+(idv-.5)*.10+n1*.05; v = .48+.05*(idv-.5)+.03*n1+.02*brushed; return g(v*(.45+.55*j), (.98, 1, 1.02)), h, .36+.05*brushed+.10*(idv-.5)+.2*(1-j)
 

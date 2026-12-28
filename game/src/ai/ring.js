@@ -5,6 +5,8 @@ export function createRing(X) {
   const { W, nav, walk, rand, nerve, say, mem } = X, beat = nerve.beat, out = [0, 0, 0], c = [0, 0, 0], q = [0, 0, 0], OPT = { feint: true };
   const F = X.fight = { list: [], t: 0, last: -9, spin: 1, falls: 0, centre: c, hero: -1, tick: 0, flying: false };
   F.refresh = () => { let n = 0; for (const a of X.choir) if (a.mode === 'fight' && !a.dead && !a.asleep && !a.scripted) F.list[n++] = a; F.list.length = n; };
+  // does anybody have him in sight? Somebody who fades from view is lost at once, somebody behind a crate is still followed for a moment
+  const kept = () => W.time-mem.t < (W.hero.veil > .4 ? .35 : 1.5);
   const reach = a => F.list.length < 2 && a.figure === 'choir_lantern' ? 3.1 : TYPE[a.figure].ring+(F.list.length > 5 ? .5 : 0),      // a lantern left alone has nobody to call: it stands and fights
     dist = (a, H) => hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]), out1 = a => a.act || a.n.lost > 0;
   F.place = turn => {   // deal out the places: keep everybody in the order they already stand in, so nobody crosses
@@ -19,7 +21,7 @@ export function createRing(X) {
   function choose(a, d) { const l = options(a); if (!l) return null; let best = null, s = -1e9; for (const o of l) { if (d > o.max+4.2) continue; const v = (d >= o.min && d <= o.max ? 1.4 : 0)+rand()*1.5-(d < o.min ? 1.2 : 0); if (v > s) { s = v; best = o; } } return best; }
   // on every beat: who goes next, who pretends to
   F.beat = () => {
-    const H = W.hero, L = F.list; if (!L.length || H.hp <= 0) return; if (beat.count%6 === 0 && rand() < .5) F.spin = -F.spin; if (beat.broken > 0) return;
+    const H = W.hero, L = F.list; if (!L.length || H.hp <= 0 || !kept()) return; if (beat.count%6 === 0 && rand() < .5) F.spin = -F.spin; if (beat.broken > 0) return;
     let busy = 0; for (const a of L) if (a.act ? a.act.move && !a.act.react && !a.act.feint : a.n.role === 'go') busy++;
     const most = L.length > 3 && beat.heat > .3 ? 2 : 1, gap = L.length < 2 ? 3 : L.length < 4 ? 2 : beat.heat > .5 ? 0 : 1; if (busy) F.last = Math.max(F.last, beat.count-(most > 1 ? gap : 0)); if (busy < most && beat.count-F.last > gap-1 && F.t > 1.1) {
       let best = null, bs = -1e9, opt = null; for (const a of L) { const n = a.n; if (a.act || n.role === 'go' || n.lost > 0 || n.daze > 0 || a.blind > 0 || a.stun > 0) continue; const d = dist(a, H), o = choose(a, d); if (!o) continue; const s = (W.time-n.swing)*.55*TYPE[a.figure].pick+(shown(a) ? 2.6 : 0)-Math.max(0, d-o.max)*.8+rand()*1.6-(n.sees > 0 ? 0 : 1.5); if (s > bs) { bs = s; best = a; opt = o; } }
@@ -36,10 +38,11 @@ export function createRing(X) {
   // one fighter, every frame
   F.move = (a, dt) => {
     const n = a.n, t = TYPE[a.figure], H = W.hero, dx = c[0]-a.p[0], dz = c[2]-a.p[2], d = hypot(dx, dz) || .01, ux = dx/d, uz = dz/d; n.roleT += dt; if (n.lost > 0) n.lost -= dt; if (n.daze > 0) n.daze -= dt; if (a.act) { if (n.role === 'go' && !a.act.move) n.role = ''; return; }
-    const eyes = W.time-mem.t < 1.5, from = eyes ? H.p : mem.p; q[0] = from[0]; q[1] = from[1]+1.1; q[2] = from[2]; X.brain.look(a, q, .3); a.m.face = Math.atan2(q[0]-a.p[0], q[2]-a.p[2]); n.doing = 'fight';
+    const eyes = kept(), from = eyes ? H.p : mem.p; q[0] = from[0]; q[1] = from[1]+1.1; q[2] = from[2]; X.brain.look(a, q, .3); a.m.face = Math.atan2(q[0]-a.p[0], q[2]-a.p[2]); n.doing = 'fight';
     if (a.blind > 0) { a.m.face = a.yaw+Math.sin(W.time*3+n.seed)*.8; walk.drive(a, Math.sin(W.time*1.7+n.seed)*.5, Math.cos(W.time*1.3+n.seed)*.5); return; }
     if (n.daze > 0) { walk.drive(a, -ux*.35, -uz*.35); return; }
     if (n.lost > 0) { const w = n.seed+W.time*.8, k = d < 7 ? 1 : 0; walk.drive(a, (Math.sin(w)*.6-ux*.7)*k, (Math.cos(w)*.6-uz*.7)*k); return; }
+    if (n.role === 'go' && !eyes) n.role = '';      // nobody strikes at a man they cannot see
     if (n.role === 'go') { const o = n.move, r = dist(a, H); if (r >= o.min && r <= o.max && Math.abs(wrap(a.m.face-a.yaw)) < .5) { const ok = W.combat.attack(a, o.name); n.swing = W.time; if (ok || n.roleT > 1.2) { n.role = 'back'; n.roleT = 0; if (ok) return; } } else if (n.roleT > 2.2) { n.role = ''; n.swing = W.time-3; } if (n.role === 'go' && d < 9 && direct(a)) { const s = r < o.min ? -t.walk*1.6 : t.run*clamp((r-o.max*.8)/1.4, .3, .9); walk.drive(a, ux*s, uz*s); return; } }
     if (n.role === 'back' && n.roleT > .9) n.role = ''; if (n.feint > 0) { n.feint -= dt; const s = n.feint > .16 ? 3.4 : -2.6; walk.drive(a, ux*s, uz*s); return; }
     if (d > reach(a)+5.5 || !direct(a)) { const k = nav.descend(walk.node(a), out); if (k === 2 && a.grounded && hypot(out[0]-a.p[0], out[2]-a.p[2]) < 4.2) { walk.leap(a, out); return; } if (k) { a.m.face = null; const x = out[0]-a.p[0], z = out[2]-a.p[2], l = hypot(x, z) || 1; walk.drive(a, x/l*t.run, z/l*t.run, true); } else if (d < 30) walk.chase(a, H.p, ux, uz, d, t.run*.8); else walk.drive(a, 0, 0); return; }

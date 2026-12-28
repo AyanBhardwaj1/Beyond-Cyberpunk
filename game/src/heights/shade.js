@@ -12,7 +12,7 @@ in vec3 wp;in vec2 q;in float ao;flat in vec3 n;flat in vec2 sz;flat in uvec4 k;
 uniform sampler2D ripple;uniform float clock,rainy,cloudy;
 // what black glass mirrors: the glow of the streets below, haze on the horizon, the dark above, and somebody else's windows
 vec3 around(vec3 r){float y=r.y;vec3 c=mix(fogTint(r)*1.15,fogCol*vec3(.20,.26,.36),smoothstep(0.,.65,y));c+=vec3(.085,.046,.018)*exp(-abs(y+.10)*5.)+vec3(.030,.015,.006)*smoothstep(0.,-.8,y);
-vec2 a=vec2(atan(r.x,r.z)*22.,y*26.),i=floor(a),f=fract(a);c+=vec3(.42,.24,.10)*step(.90,h2(i+7.))*smoothstep(.40,.02,abs(y-.06))*step(.2,f.x)*step(.3,f.y)*.55;return c;}
+vec2 a=vec2(atan(r.x,r.z)*22.,y*26.),i=floor(a),f=fract(a);float on=h2(i+7.);c+=mix(vec3(1.,.56,.22),vec3(.35,.85,1.),step(.965,on))*step(.86,on)*smoothstep(.42,.02,abs(y-.04))*step(.2,f.x)*step(.3,f.y)*.42;c+=vec3(.10,.055,.022)*smoothstep(.30,.0,abs(y+.02));return c;}
 // a lit office floor behind the pane: floor, ceiling with lamp rows, a back wall with doors and shelves, columns, now and then somebody standing. One ray, three planes
 vec3 office(vec2 p,vec3 r,float id,vec3 tone){vec3 t=vec3((r.y>0.?3.15-p.y:.25-p.y)/(r.y+(r.y>0.?1e-4:-1e-4)),8./r.z,1.4/r.z);float m=min(t.x,t.y);vec3 h=vec3(p,0.)+r*m,c;float depth=.42+.58*exp(-h.z*.10);
 if(m==t.x&&r.y>0.){float l=abs(fract(h.z/2.4)-.5)*2.4,x=abs(fract(h.x/3.)-.5);c=vec3(.20)+3.4*smoothstep(.17,.11,l)*step(x,.42);}
@@ -25,11 +25,11 @@ void main(){vec3 N=n,V=eye-wp;float d=length(V);V/=d;int mat=int(k.x),par=int(k.
 vec2 fw=fwidth(q);float px=max(fw.x,fw.y),alpha=1.,mir=0.;vec4 big=texture(ripple,wp.xz*.0061+wp.y*.0043),wear=texture(ripple,vec2(dot(wp,T),dot(wp,B))*.053);
 // light that lies along an edge washes over the face beside it
 float e=0.,far=.16;if((par&1)>0)e+=exp(-q.x*far)+.8*exp(-q.x*1.1);if((par&2)>0)e+=exp(-(sz.x-q.x)*far)+.8*exp(-(sz.x-q.x)*1.1);if((par&4)>0)e+=exp(-q.y*far)+.8*exp(-q.y*1.1);if((par&8)>0)e+=exp(-(sz.y-q.y)*far)+.8*exp(-(sz.y-q.y)*1.1);
-float more=float(par>>4);vec3 amb=ambient(N)*1.25+vec3(.085,.046,.019)*exp(-max(wp.y,0.)/42.)*(.62-.38*N.y),wash=tint*e*.55,c;float A=.35+.65*ao;
+float more=float(par>>4);vec3 amb=ambient(N)*1.25+vec3(.085,.046,.019)*exp(-max(wp.y,0.)/42.)*(.62-.38*N.y),wash=tint*e*.26,c;float A=.35+.65*ao;
 if(mat==${1}){ // black glass. more: how many floors are lit, of 15
  const float F=3.9,W=1.5;vec2 g=vec2(q.x/W,q.y/F),i=floor(g),f=fract(g),w=fw/vec2(W,F);float hf=h1(i.y*1.37+seed*7.7),bays=floor(sz.x/W),fine=clamp(1.3-w.x*2.2,0.,1.);
  float pane=h2(i+seed*3.);vec3 M=normalize(N+(T*(pane-.5)+B*(h2(i+19.+seed)-.5))*.022*fine);float nv=max(dot(M,V),0.),fr=.055+.945*pow(1.-nv,5.);vec3 R=reflect(-V,M);
- c=around(R)*fr*1.5+vec3(.0040,.0060,.0075)*A;c+=(moonCol*D_(max(dot(M,normalize(V+moonDir)),0.),.05)*.03)*step(0.,dot(N,moonDir));
+ c=around(R)*(fr*1.5+.035)+vec3(.0050,.0072,.0090)*A;c+=(moonCol*D_(max(dot(M,normalize(V+moonDir)),0.),.05)*.03)*step(0.,dot(N,moonDir));
  // lit floors: one unbroken run of bays each, so that light lies in clear rows
  float busy=step(1.-more/15.*.62,hf),x0=floor(h1(i.y*3.31+seed*1.9)*bays*.55),x1=x0+3.+floor(h1(i.y*5.17+seed)*bays*.8);busy*=step(x0,i.x)*step(i.x,x1);float lone=(1.-busy)*step(.988,h2(i*1.31+seed));
  if(busy+lone>0.){vec3 r=vec3(-dot(V,T),-dot(V,B),max(dot(V,N),.04)),tone=h1(i.y*2.3+seed)<.24?vec3(1.,.66,.34):mix(vec3(.62,.88,1.),vec3(.86,.96,1.),hf*7.-floor(hf*7.)),avg=tone*.55;
@@ -53,7 +53,7 @@ else{ // everything that is lit from outside
  if(mat==${0}){ // pale panels, one and a half floors high, thin dark joints, rain stains below them
   vec2 g=vec2(q.x/3.,q.y/5.85),i=floor(g);g.x+=.5*mod(i.y,2.);i=floor(g);vec2 f=abs(fract(g)-.5)*vec2(3.,5.85),w=max(fw,.012);float j=max(smoothstep(1.5-.030-w.x,1.5-.030,f.x),smoothstep(2.925-.030-w.y,2.925-.030,f.y))*clamp(1.5-px*1.2,0.,1.),v=h2(i+seed);
   float run=texture(ripple,vec2(q.x*.031+seed*.17,wp.y*.0021)).a,run2=texture(ripple,vec2(q.x*.11,wp.y*.0047)).b;alb=vec3(.235,.250,.262)*(.84+.22*v)*(.82+.36*big.b)*(1.-.34*smoothstep(.52,.80,run)-.16*smoothstep(.5,.75,run2));alb*=1.-.62*j;rough=.46+.2*wear.a;
-  if(more>0.){float r=step(1.-more/15.*.5,h2(i*1.7+seed+5.)),s=smoothstep(.16+w.x,.16,f.x)*step(f.y,1.9);glow=r*s*clamp(1.6-px*2.,.25,1.);} }
+  if(more>0.){float cx=i.x*2.+mod(i.y,2.),rows=max(floor(sz.y/5.85),1.),y0=floor(h1(cx*1.9+seed*3.1)*rows*.7),y1=y0+2.+floor(h1(cx*4.3+seed)*rows*.45),r=step(1.-more/15.*1.3,h1(cx*2.7+seed*5.3))*step(y0,i.y)*step(i.y,y1),s=smoothstep(.16+w.x,.16,f.x)*step(f.y,1.9);glow=r*s*clamp(1.6-px*2.,.25,1.);} }
  else if(mat==${2}){alb=vec3(.060,.066,.074)*(.75+.5*wear.b);rough=.36+.25*wear.a;metal=.6;}
  else if(mat==${7}){vec2 g=q/vec2(6.,3.),f=abs(fract(g)-.5),w=fw/vec2(6.,3.);float j=max(smoothstep(.485-w.x,.485,f.x),smoothstep(.48-w.y,.48,f.y))*clamp(1.4-px,0.,1.);alb=vec3(.085,.092,.10)*(.8+.4*h2(floor(g)+seed))*(1.-.6*j);vec2 p=(fract(g)-.5)*vec2(6.,3.);float l=more>0.?step(.5,h2(floor(g)*vec2(1.,1.)+seed*.7)*step(mod(floor(g.x)+floor(g.y),2.),.5)):0.;glow=l*smoothstep(.34+px,.26,max(abs(p.x)*.35,abs(p.y)))*more*.16;wash+=tint*l*.35*exp(-dot(p,p)*.35);}
  else if(mat==${9}){float a=texture(ripple,wp.xz*.21+wp.y*.17).a,b=texture(ripple,wp.xz*.9+wp.y*.6).b;alb=mix(vec3(.020,.050,.024),vec3(.10,.17,.06),a*b*1.6);rough=.8;}
@@ -63,7 +63,7 @@ else{ // everything that is lit from outside
    float bd=min(min(q.x,sz.x-q.x),min(q.y,sz.y-q.y));paint=max(paint,smoothstep(.10+px,.10,abs(bd-.8))*.7);}
   else{alb=vec3(.052,.055,.060)*(.8+.45*wear.a);float x=q.x-sz.x*.5;paint=smoothstep(.07+fw.x,.07,abs(abs(x)-.22))*.9+smoothstep(.07+fw.x,.07,abs(abs(x)-sz.x*.5+.55))*.8;glow=smoothstep(.12+px,.10,abs(abs(x)-sz.x*.5+.25))*smoothstep(.35+fw.y,.3,abs(fract(q.y/6.)-.5)*6.)*1.4;}
   alb=mix(alb,vec3(.42,.44,.45),clamp(paint,0.,1.)*(.55+.45*wear.b)*clamp(1.6-px*3.,.3,1.));rough=mix(.42,.10,pud);alb*=mix(.62,.34,pud);mir=mix(.20+.25*wear.a,.80,pud)*wet;}
- else alb=vec3(.10);
- c=alb*(1.-metal*.5)*(amb+wash)*A+brdf(N,V,moonDir,alb,rough,metal)*moonCol*1.1;float nv=max(dot(N,V),0.),fr=.04+.96*pow(1.-nv,5.);if(mir<=0.)c+=around(reflect(-V,N))*(fr*(1.-rough)+metal*.25)*.6*A+wash*fr*.2;c+=mix(tint,vec3(1.),.15)*glow*2.2;}
+ else{float a=texture(ripple,wp.xz*.043+wp.y*.05).a,b=texture(ripple,wp.xz*.31+wp.y*.27).b;alb=mix(vec3(.15,.145,.135),vec3(.055,.056,.055),smoothstep(.35,.75,a))*(.65+.6*b);rough=.75;} // old torn concrete
+ c=alb*(1.-metal*.5)*(amb+wash)*A+brdf(N,V,moonDir,alb,rough,metal)*moonCol*1.1;float nv=max(dot(N,V),0.),fr=.04+.96*pow(1.-nv,5.);if(mir<=0.)c+=around(reflect(-V,N))*(fr*(1.-rough)+metal*.25)*.6*A+wash*fr*.2;c+=mix(tint,vec3(1.),.15)*glow*2.2;if(mat==3||mat==4||mat==9||mat==12)c+=lamps(wp,N,V,alb,rough,metal);}
 vec3 res=fogged(c,wp);
 ${VEILED ? `if(mat!=${11}){float up=smoothstep(188.,296.,wp.y+(texture(ripple,wp.xz*.0032+vec2(time*.0009,wp.y*.0021)).b-.5)*110.);alpha=1.-up*cloudy;}o=vec4(res*alpha,alpha);` : 'o=vec4(res,1.-mir);'}}`;

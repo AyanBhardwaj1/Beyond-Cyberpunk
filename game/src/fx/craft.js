@@ -19,8 +19,8 @@ else if(K==1){// nine straight sides, a bright rim and a few cut faces
 float g=atan(q.y,q.x),s=.69813,i=floor(g/s+.5),d=cos(i*s-g)*r/.94,px=fwidth(r)*1.2;if(d>1.+px)discard;float rim=smoothstep(.10+px,.02,1.-d),edge=smoothstep(px*1.5+.012,0.,abs(sin(i*s+s*.5-g))*r)*step(.30,d),in2=smoothstep(.27+px,.27-px,d),lip=smoothstep(.035+px,0.,abs(d-.30));
 a=(rim*2.2+edge*.30+.13+.20*h(i)*step(.3,d)+lip*.9)*(1.-in2*.85)*smoothstep(1.+px,1.-px,d);hide=.22*(1.-in2)*e.z;}
 else if(K==2){// the haze, pushed aside in a torn ring
-if(r>1.)discard;float u=e.y,R=mix(.30,.80,1.-pow(max(0.,1.-u),2.5)),w=.10+.16*u,n=texture(cloud,q*.42+c.w*3.1+T*.02).x,m=texture(cloud,q*1.3-c.w*2.3-T*.05).x,d=(r-R+(n-.5)*.24)/w;a=exp(-d*d*2.2)*smoothstep(.22,.72,n*.6+m*.6)*(1.-u)*(1.-u)*smoothstep(1.,.86,r);}
-else if(K==3){float y=clamp(q.y,0.,1.),n=texture(cloud,vec2(q.x*.16+c.w,y*.7+T*.08)).x;a=pow(1.-x,1.8)*smoothstep(0.,.10,y)*pow(1.-y,1.6)*(.35+.95*n)*pow(max(0.,1.-e.y),1.4)*smoothstep(-.02,.10,e.y);}
+if(r>1.)discard;float u=e.y,R=mix(.30,.80,1.-pow(max(0.,1.-u),2.5)),w=.13+.20*u,n=texture(cloud,q*.30+c.w*3.1+T*.02).x,m=texture(cloud,q*.95-c.w*2.3-T*.05).x,d=(r-R+(n-.5)*.62)/w;d*=d<0.?.55:1.25;a=exp(-d*d*2.)*smoothstep(.40,.86,n*.55+m*.65)*(1.-u)*(1.-u)*smoothstep(0.,.08,u)*smoothstep(1.,.70,r);}
+else if(K==3){float y=clamp(q.y,0.,1.),n=texture(cloud,vec2(q.x*.16+c.w,y*.7+T*.08)).x;a=exp(-x*x*5.)*(1.-x*x)*smoothstep(0.,.22,y)*pow(1.-y,2.)*(.35+.95*n)*pow(max(0.,1.-e.y),1.4)*smoothstep(-.02,.10,e.y);}
 else{if(r>1.)discard;a=pow(1.-r,3.)*.5+exp(-r*r*34.)*1.2;}
 o=vec4(col*a,hide);}`;
 export function createCraft(W, common, cloud) {

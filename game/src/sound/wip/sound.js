@@ -1,6 +1,8 @@
 // Sound and music for Beyond: Halflight. Web Audio only; every sound is computed here, there are no audio files.
 // createSound(W) -> { update(dt), wake(), ui(kind), on }. Nothing is made until the player clicks (start, or the pointer locks).
-// See mixer.js for the signal path, bank.js for the raw sounds, music.js for the band, proof.js for how it is tested without ears.
+// mixer.js the signal path   bank.js the raw sounds   music.js the band   drama.js when it drops (a leap, the last blow)   proof.js how it is tested without ears
+// world.js the ward   rig.js the hero   fight.js fights   movers.js trams, traffic, boats, the Lark   machines.js, tools.js, crowd.js what the events 'machine', 'gear' and 'crowd' sound like
+// W.sound.hears[id] is true for every gadget covered here; src/gear keeps its stand-in sounds quiet for those.
 import { clamp, damp, smooth } from '../../engine/math.js';
 import { createMixer } from './mixer.js';
 import { createMusic } from './music.js';
@@ -13,7 +15,7 @@ import { createMachines } from './machines.js';
 import { createTools, HEARS } from './tools.js';
 import { createCrowd } from './crowd.js';
 import { NAMES, make } from './bank.js';
-const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'rescued', 'taken', 'story', 'crate', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost', 'leap', 'skiff', 'tram', 'machine', 'gear', 'crowd'];
+const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'rescued', 'taken', 'story', 'crate', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost', 'leap', 'skiff', 'tram', 'machine', 'gear', 'crowd', 'boss'];
 
 // the bank is computed once, in a worker if the page allows one, otherwise in small helpings here
 function fill(S) {
@@ -21,7 +23,7 @@ function fill(S) {
   const ready = new Promise(res => { try { const w = new Worker(new URL('./bank.worker.js', import.meta.url), { type: 'module' }), give = () => { w.terminate(); slow().then(res); }; let t = setTimeout(give, 9000); w.onerror = e => { e.preventDefault?.(); clearTimeout(t); give(); }; w.onmessage = e => { clearTimeout(t); if (e.data.done) { w.terminate(); res(); } else { raw.set(e.data.name, e.data); t = setTimeout(give, 9000); } }; w.postMessage({ sr: RATE }); } catch { slow().then(res); } });
   return ready.then(() => raw);
 }
-export function buffers(raw) { const map = new Map(), irs = {}; for (const [n, b] of raw) { const a = new AudioBuffer({ length: b.ch[0].length, numberOfChannels: b.ch.length, sampleRate: b.sr }); b.ch.forEach((c, i) => a.copyToChannel(c, i)); if (n.startsWith('ir')) irs[n] = a; else map.set(n, a); } raw.clear(); return { irs, get: n => map.get(n) }; }
+export function buffers(raw) { const map = new Map(), irs = {}; for (const [n, b] of raw) { const a = new AudioBuffer({ length: b.ch[0].length, numberOfChannels: b.ch.length, sampleRate: b.sr }); b.ch.forEach((c, i) => a.copyToChannel(c, i)); if (/^ir[A-Z]/.test(n)) irs[n] = a; else map.set(n, a); } raw.clear(); return { irs, get: n => map.get(n) }; }
 
 export function createSound(W) {
   let raw = null, ctx = null, want = false, M = null, mus, world, rig, fight, drama, movers, machines, tools, crowd; const S = { on: false, hears: HEARS }, G = { playing: false, fight: 0, hidden: 0, fly: 0, high: 0, move: 0, drive: 0, heat: 0, dark: 0, speed: 0, world: 1, quiet: false, foes: 0, near: [] };

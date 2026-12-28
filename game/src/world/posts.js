@@ -67,7 +67,7 @@ export function createPosts(X) {
   }
   P.open = open;
   // after a save was read or thrown away
-  P.restore = () => { for (const o of list) { const v = X.sv.posts[o.id], how = v ? v === 2 ? 'quiet' : 'loud' : ''; if (how === o.open) continue; if (o.awake) rest(o); o.open = how; o.turn = 99; o.warm = how ? 1 : 0; o.mark.state = how ? 'open' : 'held'; o.mark.how = how; o.seen = !!how; if (!o.lamps) gather(o); for (const e of o.lamps) if (how) e.l.charge = 1; else e.l.charge = Math.min(e.l.charge, e.k); o.down.length = 0; } if (!P.begun) { P.begun = true; for (const o of list) { if (!o.lamps) gather(o); if (!o.open) for (const e of o.lamps) e.l.charge = e.l.power = e.k; } city.dirty = true; } };
+  P.restore = () => { for (const o of list) { const v = X.sv.posts[o.id], how = v ? v === 2 ? 'quiet' : 'loud' : ''; if (how === o.open) continue; if (o.awake) rest(o); o.open = how; o.turn = 99; o.warm = how ? 1 : 0; o.mark.state = how ? 'open' : 'held'; o.mark.how = how; o.seen = !!how; if (!o.lamps) gather(o); for (const e of o.lamps) if (how) e.l.charge = 1; else e.l.charge = Math.min(e.l.charge, e.k); o.down.length = 0; } if (!P.begun) { P.begun = true; for (const o of list) { if (!o.lamps) gather(o); if (!o.open) for (const e of o.lamps) { e.l.charge = e.k; e.l.power = e.k+.01; } } city.dirty = true; } };
 
   // ---- afterwards: people under the lanterns, and a tune. The tune is made of the piano notes the sound desk already has
   const TUNE = [0, -1, 7, -1, 12, 11, 7, -1, 3, -1, 7, 10, -1, 7, 3, -1, -2, -1, 5, -1, 10, 9, 5, -1, -4, -1, 3, 8, 7, 3, 2, -1], BASS = [-12, -12, -14, -16];

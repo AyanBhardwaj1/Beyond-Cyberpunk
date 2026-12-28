@@ -32,7 +32,7 @@ const LINES_FS = `in vec2 q;flat in float b;out vec4 o;void main(){o=vec4(vec3(.
 // low health: the light closes in from the corners in the shape of the glider, and a thin line of the suit's light goes with it
 const CLOSE_FS = `uniform float low,beat,aspect,hurt;in vec2 uv;out vec4 o;void main(){vec2 p=abs(uv*2.-1.)*vec2(1.,.86);float n=1.18,d=pow(pow(p.x,n)+pow(p.y,n),1./n),e=mix(1.75,.98,low)-beat*.05*low;float a=smoothstep(e-.22,e+.62,d)*min(.93,low*1.35),l=smoothstep(.30,0.,abs(d-e-.06))*low*(.012+.030*beat);
 // a blow: the outermost corners go dark for a moment with a thin warm edge. Never a wash of colour: warnings on the ground are red too
-float c=hurt*smoothstep(1.12,1.95,d);o=vec4(vec3(1.,.42,.12)*l+vec3(.10,.016,.008)*c,1.-(1.-a)*(1.-.55*c));}`;
+float c=hurt*smoothstep(1.12,1.95,d);o=vec4(vec3(1.,.42,.12)*l+vec3(.035,.007,.004)*c,1.-(1.-a)*(1.-.55*c));}`;
 // people and lamps seen through walls
 const GHOST_VS = `layout(location=0) in vec3 P;layout(location=1) in vec4 N;layout(location=3) in uvec4 B;layout(location=4) in vec4 K;uniform mat4 vp;uniform mat4 bones[40];uniform float swell;out vec3 wp,n;void main(){mat4 m=bones[B.x]*K.x+bones[B.y]*K.y+bones[B.z]*K.z+bones[B.w]*K.w;n=mat3(m)*N.xyz;vec4 w=m*vec4(P,1.);w.xyz+=normalize(n)*swell;wp=w.xyz;gl_Position=vp*w;}`;
 const GHOST_FS = `uniform vec3 eye,tint;uniform float sense,T;in vec3 wp,n;out vec4 o;void main(){vec3 v=normalize(eye-wp);float f=pow(1.-abs(dot(normalize(n),v)),2.2),scan=.75+.25*smoothstep(.2,.5,abs(fract(wp.y*9.-T*.7)-.5));o=vec4(tint*(f*1.5+.055)*scan*sense,0.);}`;
@@ -42,7 +42,7 @@ const VEIL_FS = `${DEPTH}uniform sampler2D copy;uniform vec2 res;uniform vec3 ey
 void main(){vec2 uv=gl_FragCoord.xy*res;vec3 e=wp-eye,v=normalize(e),N=normalize(n);float z=dot(e,camF),f=-dot(N,v);if(f<=0.||metres(uv)<z-.09)discard;float edge=1.-f,bend=edge*edge*(.030+.10/max(z,1.));vec2 s=clamp(uv+vec2(dot(N,camR),dot(N,camU))*bend,res,1.-res);vec3 c=texture(copy,s).rgb;
 // beads of water: small cells on the suit that light up in turn, most of them where the outline turns away
 vec3 g=b*58.,i=floor(g),q=fract(g)-.5;float r=h(i),t=fract(T*(.7+.9*r)+r*7.),bead=smoothstep(.36,.10,length(q))*step(1.-.55*rain,h(i+7.))*pow(1.-t,2.);float rim=pow(edge,3.2);
-c=c*(1.-.16*rim)+l*(rim*.10+bead*(.18+1.6*edge*edge));o=vec4(c*veil,veil);}`;
+c=c*(1.-.30*rim)+(l+.012)*(rim*.38+bead*(.45+4.2*edge*edge));o=vec4(c*veil,veil);}`;
 const MARK_VS = `${COMMON}uniform float sense,pulse;uniform vec3 heart;uniform vec4 mk[24];uniform vec4 mc[24];out vec2 q;out vec4 c;void main(){vec4 m=mk[gl_InstanceID];gl_Position=vec4(2.,2.,2.,1.);if(m.w<=0.||distance(m.xyz,heart)>pulse)return;float d=distance(m.xyz,eye);q=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);float s=max(.17,pix*d*7.);c=vec4(mc[gl_InstanceID].rgb*sense*exp(-d*.016),m.w);gl_Position=vp*vec4(m.xyz+(camR*q.x+camU*q.y*1.5)*s,1.);}`;
 const MARK_FS = `in vec2 q;in vec4 c;out vec4 o;void main(){float d=abs(q.x)+abs(q.y);if(d>1.)discard;float line=smoothstep(.17,.03,abs(d-.84)),fill=step(q.y*.5+.5,c.w*.84+.08)*step(d,.62);o=vec4(c.rgb*(line*1.5+fill*.9+pow(1.-d,3.)*.5),0.);}`;
 

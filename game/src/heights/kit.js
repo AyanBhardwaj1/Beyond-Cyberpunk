@@ -1,5 +1,5 @@
 // Parts that towers are put together from: light strips, ledges, landing decks, legs, crowns. All in a tower's own frame (see mesh.js).
-import { STONE, GLASS, METAL, DECK, STRIP, LINE, SOFFIT, LOBBY, GARDEN, SOLID, FINE, COOL, WARM, LEFT, RIGHT, FOOT, HEAD } from './mesh.js';
+import { STONE, GLASS, METAL, DECK, STRIP, LINE, SOFFIT, LOBBY, GARDEN, SOLID, FINE, VEIL, COOL, CLOUD } from './mesh.js';
 export const metal = { mat: METAL }, soffit = (tint = COOL, n = 5, seed = 3) => ({ mat: SOFFIT, tint, par: n << 4, seed }), glass = (seed, lit = 4, tint = COOL, edges = 0) => ({ mat: GLASS, seed, tint, par: lit << 4 | edges }), stone = (seed, tint = COOL, edges = 0, slits = 0) => ({ mat: STONE, seed, tint, par: slits << 4 | edges }), line = (tint, k = 6) => ({ mat: LINE, tint, par: k << 4 }), floor = (ring = 0, tint = COOL, edges = 15) => ({ mat: DECK, tint, par: ring << 4 | edges });
 export function kit(F, X) {
   const K = { F }, across = side => side[0] === 'x';
@@ -14,7 +14,7 @@ export function kit(F, X) {
   // posts and rails along a line of the deck
   const rail = K.rail = (x0, z0, x1, z1, y) => { const l = Math.hypot(x1-x0, z1-z0), n = Math.max(1, Math.round(l/2)), t = .05, X0 = Math.min(x0, x1), X1 = Math.max(x0, x1), Z0 = Math.min(z0, z1), Z1 = Math.max(z0, z1); for (let i = 0; i <= n; i++) { const x = x0+(x1-x0)*i/n, z = z0+(z1-z0)*i/n; F.box(x-t, y, z-t, x+t, y+1.02, z+t, { skin: metal, no: 'topunder' }, FINE); } for (const h of [.5, 1.02]) F.box(X0-t, y+h, Z0-t, X1+t, y+h+.07, Z1+t, { skin: metal }, FINE); F.solidBox(X0-t, y, Z0-t, X1+t, y+1.08, Z1+t, 'rail'); };
   // a landing deck on a wall. gap: how much of the front stays open for landing (0..1). lobby: a lit hall behind it
-  K.deck = (side, p, u0, u1, y, out, { ring = 9, tint = COOL, gap = .5, lobby = 0, lamps = true, name } = {}) => {
+  K.deck = (side, p, u0, u1, y, out, { ring = 9, tint = COOL, gap = .5, lobby = 0, lamps = true, guard = false, name } = {}) => {
     const g = side[1] === '+' ? 1 : -1, T = .7, ax = across(side), at = (d, u, h) => ax ? F.at(p+g*d, h, u) : F.at(u, h, p+g*d), low = y-T, m = Math.min(5, out*.55);
     on(side, p, u0, u1, low, y, out, { skin: { side: metal, top: floor(ring, tint), under: soffit(tint, 6, u0|0) }, solid: 'ledge' }); on(side, p+g*.02, u0-.03, u1+.03, y-.42, y-.20, out, { skin: line(tint, 9), no: 'topunder' });
     // a wedge below carries it
@@ -22,12 +22,49 @@ export function kit(F, X) {
     const L = (d0, a, d1, b) => ax ? rail(p+g*d0, a, p+g*d1, b, y) : rail(a, p+g*d0, b, p+g*d1, y), e = out-.35, mid = (u0+u1)/2, hw = (u1-u0)/2*gap; L(.2, u0+.3, e, u0+.3); L(.2, u1-.3, e, u1-.3); if (gap < .95) { L(e, u0+.3, e, mid-hw); L(e, mid+hw, e, u1-.3); }
     if (lobby) on(side, p, mid-lobby/2, mid+lobby/2, y, y+6.5, .08, { skin: { [side]: { mat: LOBBY, tint, seed: 1 }, side: metal } });
     if (lamps) for (const u of [u0+.7, u1-.7]) { const q = at(out-.8, u, y); F.box(...(ax ? [p+g*(out-.8)-.09, y, u-.09, p+g*(out-.8)+.09, y+3.1, u+.09] : [u-.09, y, p+g*(out-.8)-.09, u+.09, y+3.1, p+g*(out-.8)+.09]), { skin: { side: line(tint, 13), top: metal, under: metal } }); X.lamps.push({ p: [q[0], y+2.6, q[2]], n: [0, -1, 0], tint, r: 17, gain: 9 }); X.glow.push({ kind: 1, a: [q[0], y+2, q[2]], w: 1.7, tint, k: .7 }); }
-    const c = at(out*.5, mid, y); X.decks.push({ name, p: c, side, out, w: u1-u0, y }); return { c, at }; };
+    const c = at(out*.5, mid, y); X.decks.push({ name, p: c, side, out, w: u1-u0, y, guard }); return { c, at }; };
   // a leg down through whatever stands there
-  K.leg = (x, z, y0, y1, hx = 1.1, hz = 1.5, tint = null) => { F.box(x-hx, y0, z-hz, x+hx, y1, z+hz, { skin: { mat: METAL, ao: [.5, 1] }, no: 'topunder', solid: 'building' }); if (tint !== null) for (const s of ['z-', 'z+']) on(s, s === 'z+' ? z+hz : z-hz, x-.12, x+.12, y0, y1, .08, { skin: line(tint, 5), no: 'topunder' }); };
+  K.leg = (x, z, y0, y1, hx = 1.1, hz = 1.5, tint = null) => { F.box(x-hx, y0, z-hz, x+hx, y1, z+hz, { skin: { mat: METAL, ao: [.5, 1] }, no: 'topunder', solid: 'building' }); if (tint !== null) for (const s of ['z-', 'z+']) on(s, s === 'z+' ? z+hz : z-hz, x-.07, x+.07, Math.max(y0, y1-16), y1, .06, { skin: line(tint, 5), no: 'topunder' }); };
   K.collar = (x, z, y, r = 2.6) => F.box(x-r, y, z-r-.4, x+r, y+.7, z+r+.4, { skin: { side: metal, top: floor(0, COOL, 0) }, no: 'under', solid: 'ledge' });
   // dark boxes on a roof: plant rooms, tanks, ducts
   K.plant = (x0, z0, x1, z1, y, h, solid = 'building') => F.box(x0, y, z0, x1, y+h, z1, { skin: { side: { mat: METAL }, top: { mat: METAL } }, no: 'under', solid });
-  K.mast = (x, z, y, h, tint = 3) => { const t = .22; F.box(x-t*2, y, z-t*2, x+t*2, y+h*.4, z+t*2, { skin: metal, no: 'under', solid: 'post' }); F.box(x-t, y+h*.4, z-t, x+t, y+h, z+t, { skin: metal, no: 'under' }); const p = F.at(x, y+h+.4, z); F.box(x-.45, y+h, z-.45, x+.45, y+h+.9, z+.45, { skin: line(tint, 12) }); X.glow.push({ kind: 2, a: p, w: 5, tint, k: 1.6, phase: h*.37 }); };
+  K.mast = (x, z, y, h, tint = 3) => { const t = .22; F.box(x-t*2, y, z-t*2, x+t*2, y+h*.4, z+t*2, { skin: metal, no: 'under', solid: 'post' }); F.box(x-t, y+h*.4, z-t, x+t, y+h, z+t, { skin: metal, no: 'under' }); const p = F.at(x, y+h+.4, z); F.box(x-.45, y+h, z-.45, x+.45, y+h+.9, z+.45, { skin: line(tint, 12) }); X.glow.push({ kind: 2, a: p, w: 3.2, tint, k: 1.3, phase: h*.37 }); };
+  // a flat shape with any number of corners, anticlockwise from outside: [[x, y, z, u, v], ...], n: its normal in the tower's own frame
+  const poly = K.poly = (pts, n, w, h, o, list = SOLID) => { const { M } = F, a = F.at(0, 0, 0), b = F.at(...n), N = [b[0]-a[0], b[1]-a[1], b[2]-a[2]]; let first = -1; for (const [x, y, z, u, v] of pts) { const p = F.at(x, y, z), i = M.vert(p[0], p[1], p[2], N[0], N[1], N[2], 1, u, v, w, h, o.mat ?? 0, o.seed ?? 0, o.tint ?? 0, o.par ?? 0); if (first < 0) first = i; } for (let i = 2; i < pts.length; i++) M.cur.ix[list].push(first, first+i-1, first+i); };
+  // an upright block on a flat outline [[x, z], ...]: K.oval gives the right turning sense. The walls are one long face
+  K.prism = (pts, y0, y1, { side = { mat: STONE }, top = floor(), under = metal, no = '' } = {}) => {
+    const n = pts.length, len = pts.map((p, i) => Math.hypot(pts[(i+1)%n][0]-p[0], pts[(i+1)%n][1]-p[1])), W = len.reduce((a, b) => a+b, 0), H = y1-y0; let u = 0; const cuts = y0 < CLOUD && y1 > CLOUD ? [[y0, CLOUD, SOLID], [CLOUD, y1, VEIL]] : [[y0, y1, y0 >= CLOUD ? VEIL : SOLID]];
+    pts.forEach((p, i) => { const q = pts[(i+1)%n]; for (const [a, b, l] of cuts) F.M.quad(F.at(p[0], a, p[1]), F.at(q[0], a, q[1]), F.at(q[0], b, q[1]), F.at(p[0], b, p[1]), side, l, u, a-y0, u+len[i], b-y0, W, H); u += len[i]; });
+    const X0 = Math.min(...pts.map(p => p[0])), X1 = Math.max(...pts.map(p => p[0])), Z0 = Math.min(...pts.map(p => p[1])), Z1 = Math.max(...pts.map(p => p[1])); if (!no.includes('top')) poly(pts.map(([x, z]) => [x, y1, z, x-X0, z-Z0]), [0, 1, 0], X1-X0, Z1-Z0, top, y1 > CLOUD ? VEIL : SOLID); if (!no.includes('under')) poly(pts.map(([x, z]) => [x, y0, z, x-X0, z-Z0]).reverse(), [0, -1, 0], X1-X0, Z1-Z0, under, y0 > CLOUD ? VEIL : SOLID); };
+  K.oval = (rx, rz, n, turn = 0) => Array.from({ length: n }, (_, i) => { const a = turn+i/n*Math.PI*2; return [Math.cos(a)*rx, -Math.sin(a)*rz]; });
+  // a box in the collision only, turned on the spot by t against the tower's own frame
+  K.solid = (hx, hz, y0, y1, t = 0, kind = 'building', x = 0, z = 0) => { const b = F.solid.add({ c: F.at(x, (y0+y1)/2, z), h: [hx, (y1-y0)/2, hz], yaw: F.yaw+t, kind, block: -1 }); F.boxes.push(b); return b; };
+  // a block whose top falls from hi (at z0) to lo (at z1)
+  K.wedge = (x0, z0, x1, z1, y0, hi, lo, skin, steps = 8) => {
+    const L = n => skin[n] ?? skin.side, d = z1-z0, l = Math.hypot(d, hi-lo), T = lo > CLOUD || hi > CLOUD ? VEIL : SOLID; F.box(x0, y0, z0, x1, lo, z1, { skin, no: 'topz-' }); F.wall('z-', x0, y0, z0, x1, hi, z1, L('z-')); const h = hi-y0;
+    poly([[x1, lo, z1, 0, lo-y0], [x1, lo, z0, d, lo-y0], [x1, hi, z0, d, h]], [1, 0, 0], d, h, L('x+'), T); poly([[x0, lo, z0, 0, lo-y0], [x0, lo, z1, d, lo-y0], [x0, hi, z0, 0, h]], [-1, 0, 0], d, h, L('x-'), T);
+    poly([[x0, lo, z1, 0, 0], [x1, lo, z1, x1-x0, 0], [x1, hi, z0, x1-x0, l], [x0, hi, z0, 0, l]], [0, d/l, (hi-lo)/l], x1-x0, l, L('top'), T); for (let i = 0; i < steps; i++) { const a = z0+d*i/steps, b = z0+d*(i+1)/steps; F.solidBox(x0, y0, a, x1, hi+(lo-hi)*(i+.6)/steps, b, 'building'); } };
+  // a slanting beam on the wall `side`, from (u0, y0) to (u1, y1), w wide. out: how far it stands off
+  K.brace = (side, p, u0, y0, u1, y1, w, out, tint = null) => { const ax = across(side), g = side[1] === '+' ? 1 : -1, at = (d, u, y) => ax ? F.at(p+g*d, y, u) : F.at(u, y, p+g*d), l = Math.hypot(u1-u0, y1-y0), nx = -(y1-y0)/l*w/2, ny = (u1-u0)/l*w/2, turn = ax ? g > 0 : g < 0, q = (a, b, c, d, o) => turn ? F.M.quad(b, a, d, c, o) : F.M.quad(a, b, c, d, o);
+    q(at(out, u0-nx, y0-ny), at(out, u1-nx, y1-ny), at(out, u1+nx, y1+ny), at(out, u0+nx, y0+ny), metal); q(at(0, u0-nx, y0-ny), at(0, u1-nx, y1-ny), at(out, u1-nx, y1-ny), at(out, u0-nx, y0-ny), metal); q(at(out, u0+nx, y0+ny), at(out, u1+nx, y1+ny), at(0, u1+nx, y1+ny), at(0, u0+nx, y0+ny), metal);
+    if (tint !== null) { const k = .24/w; q(at(out+.03, u0-nx*k, y0-ny*k), at(out+.03, u1-nx*k, y1-ny*k), at(out+.03, u1+nx*k, y1+ny*k), at(out+.03, u0+nx*k, y0+ny*k), line(tint, 7)); } };
+  // where u on the wall is, from left to right as seen from outside
+  const sOf = (side, u) => side === 'x+' || side === 'z-' ? -u : u;
+  K.text = (side, p, u, y, size, str, o) => X.book?.text(F, side, p+(side[1] === '+' ? .08 : -.08), sOf(side, u), y, size, str, o);
+  // a great sign in its dark frame, with its light on the haze in front of it
+  K.sign = (side, p, u0, u1, y0, y1, kind, tint, power = 1.5, depth = .6) => { const g = side[1] === '+' ? 1 : -1, a = sOf(side, u0), b = sOf(side, u1); on(side, p, u0-.35, u1+.35, y0-.35, y1+.35, depth, { skin: metal, solid: 'sign' }); X.book?.panel(F, side, p+g*(depth+.05), Math.min(a, b), Math.max(a, b), y0, y1, kind, tint, power); const m = (u0+u1)/2, q = d => across(side) ? F.at(p+g*d, (y0+y1)/2, m) : F.at(m, (y0+y1)/2, p+g*d); X.glow.push({ kind: 1, a: q(5), w: Math.min(u1-u0, y1-y0)*.95, tint, k: .22 }); const n = q(1), o = q(0); X.lamps.push({ p: q(7), n: [n[0]-o[0], 0, n[2]-o[2]], tint, r: 34, gain: 26 }); };
+  // rising air: he is lifted by it, and sees thin streaks that climb
+  K.draft = (x, z, y, r = 8, h = 40, power = 1) => X.drafts.push({ p: F.at(x, y, z), r, h, power });
+  K.perch = (x, y, z) => X.perches.push(F.at(x, y, z));
+  // thin upright fins on a glass wall, from near they give it depth
+  K.fins = (side, p, u0, u1, y0, y1, step = 3, out = .55) => { const n = Math.round((u1-u0)/step); for (let i = 0; i <= n; i++) { const u = u0+(u1-u0)*i/n; on(side, p, u-.05, u+.05, y0, y1, out, { skin: metal, no: 'topunder' }, y1 > CLOUD ? VEIL : FINE); } };
+  // a cradle for the people who wash the glass, hanging on two cables from the edge above, with a work lamp
+  K.cradle = (side, p, u, y, top, tint = COOL) => { on(side, p, u-2.2, u+2.2, y, y+.12, 1.5, { skin: metal, solid: 'ledge' }); for (const h of [.55, 1.1]) for (const d of [.25, 1.45]) { const g = side[1] === '+' ? 1 : -1; on(side, p+g*d, u-2.2, u+2.2, y+h, y+h+.05, .05, metal, FINE); } for (const e of [-2, 2]) { on(side, p, u+e-.03, u+e+.03, y+.1, top, .06, { skin: metal, no: 'topunder' }, FINE); on(side, p, u+e-.12, u+e+.12, top-.1, top+.35, 1.2, metal, FINE); } on(side, p, u-.5, u+.5, y+1.7, y+1.85, .2, { skin: line(tint, 9) }); };
+  // a low kerb round a roof
+  K.kerb = (x0, z0, x1, z1, y, h = .45, t = .35) => { const o = { skin: metal, no: 'under' }; F.box(x0, y, z0, x1, y+h, z0+t, o); F.box(x0, y, z1-t, x1, y+h, z1, o); F.box(x0, y, z0+t, x0+t, y+h, z1-t, o); F.box(x1-t, y, z0+t, x1, y+h, z1-t, o); };
+  // the head of a tree: a lump of leaves, no two alike
+  K.crown = (x, y, z, r, seed) => { const n = 7, R = [[-.55, .55], [-.15, 1], [.35, .92], [.72, .5]], j = (a, b) => 1+.22*Math.sin(seed*3.7+a*2.3+b*4.1), P = (k, i) => { const q = (i%n)/n*Math.PI*2+seed, w = r*R[k][1]*j(k, i%n); return [x+Math.cos(q)*w, y+r*R[k][0]*.9, z-Math.sin(q)*w]; }, o = { mat: GARDEN, seed }; for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) F.M.quad(F.at(...P(k, i)), F.at(...P(k, i+1)), F.at(...P(k+1, i+1)), F.at(...P(k+1, i)), { ...o, ao: [.35+k*.25, .6+k*.2] }); const t = [x, y+r*.86, z], u = [x, y-r*.62, z]; poly([[...P(3, i), 0, 0], [...P(3, i+1), 1, 0], [...t, 1, 1]], [0, 1, 0], 1, 1, o); poly([[...P(0, i+1), 0, 0], [...P(0, i), 1, 0], [...u, 1, 1]], [0, -1, 0], 1, 1, o); } };
+  // cargo on a deck: dark boxes with a light line, one of them with another on top
+  K.cargo = (x, z, y, n = 3, seed = 1) => { for (let i = 0; i < n; i++) { const a = Math.sin(seed*7.1+i*3.3), w = .7+.35*Math.abs(Math.sin(seed+i*2.1)), h = .8+.5*Math.abs(Math.cos(seed*2+i)), cx = x+(i%2)*2.1-1+a*.25, cz = z+(i >> 1)*2-1; F.box(cx-w, y, cz-w*.8, cx+w, y+h, cz+w*.8, { skin: metal, no: 'under', solid: 'crate' }); F.box(cx-w-.01, y+h*.62, cz-w*.8-.01, cx+w+.01, y+h*.62+.06, cz+w*.8+.01, { skin: line(COOL, 4), no: 'topunder' }, FINE); if (i === 0) F.box(cx-w*.6, y+h, cz-w*.5, cx+w*.5, y+h+.7, cz+w*.5, { skin: metal, no: 'under', solid: 'crate' }); } };
   return K;
 }

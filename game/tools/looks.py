@@ -1,13 +1,22 @@
 """Ready-made people for the crowd kit (kit.py writes them into kit.json). A look names one part per slot and a build; colours not named here are picked from COLOURS by the person's seed."""
 # No coral and no orange, and no quilted coats: the Choir must stay easy to pick out by colour and by shape.
-def L(build, head, hair, top, bottom, shoes, bag=None, **colours):
-    p = dict(head='head_'+head, hair=hair, top='top_'+top, bottom='bottom_'+bottom, shoes='shoes_'+shoes)
-    if bag: p['bag'] = 'bag_'+bag
+def L(build, head, hair, upper, lower, feet, pack=None, **colours):
+    p = dict(head='head_'+head, hair=hair, top='top_'+upper, bottom='bottom_'+lower, shoes='shoes_'+feet)
+    if pack: p['bag'] = 'bag_'+pack
     p['handL'], p['handR'] = 'handL_open', 'handR_open'
     return dict(build=build, parts=p, colours=colours)
 YELLOW, WINE, TEAL, NAVY, CREAM, MOSS = (.44, .47, .12), (.115, .026, .034), (.045, .17, .175), (.040, .058, .105), (.46, .41, .32), (.11, .135, .062)
 WHITE, INK, PLUM, SKY = (.60, .58, .54), (.028, .030, .036), (.135, .050, .095), (.17, .27, .36)
 LOOKS = dict(
+    neighbour=L('elder', 'noor', 'hair_bob', 'raincoat', 'skirt', 'boots', top=PLUM),
+    old_porter=L('elder', 'abe', 'hair_thin', 'work', 'loose', 'boots', top=MOSS, trim=INK),
+    errand_girl=L('child', 'pip', 'hair_bob', 'raincoat', 'trousers', 'boots', top=YELLOW),
+    errand_boy=L('child', 'pip', 'hair_short', 'raincoat', 'trousers', 'low', top=TEAL),
+    toddler=L('small_child', 'pip', 'hat_rain', 'raincoat', 'loose', 'boots', top=YELLOW, hat=YELLOW),
+    baker=L('broad', 'sam', 'hair_short', 'apron', 'trousers', 'low', top=SKY, accent=CREAM),
+    stallholder=L('curvy', 'mira', 'hair_bun', 'apron', 'skirt', 'boots', accent=MOSS),
+    porter=L('average', 'sam', 'hat_cap', 'work', 'trousers', 'boots', top=NAVY, trim=INK),
+    walker=L('slim', 'mira', 'hair_bun', 'raincoat', 'trousers', 'low'),
     commuter=L('average', 'mira', 'hair_bob', 'raincoat', 'slim', 'low'),
     clerk=L('slim', 'yun', 'hair_swept', 'long', 'trousers', 'low', 'satchel'),
     docker=L('broad', 'oleg', 'hat_beanie', 'work', 'loose', 'boots', top=WINE, trim=NAVY),

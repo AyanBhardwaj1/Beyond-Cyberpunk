@@ -93,18 +93,18 @@ def garb(thick=.0165, hem=.745, skirt=None, quilt=None, sleeve=(.0600, .0510, .0
 def box_(hem, x=.52): return (-x, hem-.035, -.215), (x, 1.52, .205)
 def forearms(F):
     fo = union(cone(el, mix(el, wr, .35), .0420, .0405), cone(mix(el, wr, .30), wr+ud*.012, .0405, .0275), ellipsoid(mix(el, wr, .26)+V(.010, 0, -.002), (.034, .062, .040)), k=.03); EF = Frame(el, wr, (0, 0, 1), .05); F.put(*band(fo, EF, .020, Lv+.012, 8, 4, edges=(0, 0, 0, 0)), SKIN, F.body_w, mirror=True, name='forearm'); F.put(*band(cone(el-ud*.03, wr, .0600, .0500), EF, .028, .064, 9, 2, np.array([0, .005, 0])[:, None], lip=.012), TOP, {'foreL': 1}, mirror=True, name='cuff')
-def collar(F, m, r=.0800, h=.078, puffs=1, bump=.010, n=14, rise=.012, y=1.428, front=.012): F.put(*collar_ring((0, y, -.030), (0, y+h, -.012), r, r+.002, n, puffs, bump, .018, front, rise=rise), m, F.body_w, name='collar')
+def collar(F, m, r=.0800, h=.078, puffs=1, bump=.010, n=14, rise=.012, y=1.442, front=.012): r = .0665+(r-.07)*.5; F.put(*collar_ring((0, y, -.031), (0, y+h+.026, -.016), r+.004, r, n, puffs, bump, .018, front, rise=rise), m, F.body_w, name='collar')
 def flap(whole, y1, h=.0055, x=.012): return emboss(whole, TF_, [(x, .60), (x, .60), (x+.018, .50), (x+.004, .40), (x, y1), (x, y1), (.30, y1), (.30, .60), (.30, .60)], h, .0018)
 def pockets(whole, y=.14, h=.0045, w_=.095):
     for s in (1, -1): whole = emboss(whole, TF_, [(s*a, b) for a, b in [(.055, y-.01), (.055, y-.01), (.055+w_, y+.025), (.055+w_, y+.025), (.063+w_, y), (.063+w_, y), (.063, y-.035), (.063, y-.035)]][::s], h, .0016)
     return whole
 @part('top', 'top_raincoat', 150, long=True)
 def _():
-    F = fig('top_raincoat'); whole, _ = garb(); hood = lambda p: union(ellipsoid((0, 1.438, -.108), (.088, .050, .046)), ellipsoid((0, 1.395, -.128), (.060, .060, .030)), k=.03)(p); whole = pockets(flap(whole, -.18)); F.add('coat', union(whole, hood, k=.016), TOP, box_(.745), .0056, 860, hang(F, F.body_w, .94, .74, .66)); collar(F, TOP, h=.060); return F
+    F = fig('top_raincoat'); whole, _ = garb(); hood = lambda p: union(ellipsoid((0, 1.438, -.108), (.088, .050, .046)), ellipsoid((0, 1.395, -.128), (.060, .060, .030)), k=.03)(p); whole = pockets(flap(whole, -.18)); F.add('coat', union(whole, hood, k=.016), TOP, box_(.745), .0056, 860, hang(F, F.body_w, .97, .77, .93)); collar(F, TOP, h=.060); return F
 @part('top', 'top_long', 170, long=True)
 def _():
     F = fig('top_long'); whole, base = garb(.0185, .560, both(fall(.134, .178, .098, .140, 1.08, .56), lambda p: np.maximum(p[..., 1]-1.10, .36-p[..., 1]), .05), sleeve=(.0610, .0530, .0470)); whole = pockets(flap(whole, -.37), .06); lap = [(.0, .30), (.0, .30), (.030, .40), (.075, .47), (.075, .47), (.066, .54), (.066, .54), (.02, .56), (.0, .48)]
-    whole = emboss(emboss(whole, TF_, lap, .0060, .0018), TF_, [(-a, b) for a, b in lap][::-1], .0060, .0018); F.add('coat', whole, TOP, box_(.560), .0060, 960, hang(F, F.body_w, .96, .62, .80, .35)); F.put(*band(grow(base, .0225), TF_, .155, .195, 20, lip=.012), TRIM, {'spine': .8, 'hips': .2}, name='belt'); collar(F, TOP, .0790, .055, 1, .012, front=.020); return F
+    whole = emboss(emboss(whole, TF_, lap, .0060, .0018), TF_, [(-a, b) for a, b in lap][::-1], .0060, .0018); F.add('coat', whole, TOP, box_(.560), .0060, 960, hang(F, F.body_w, .97, .74, .93, .35)); F.put(*band(grow(base, .0280), TF_, .155, .195, 20, lip=.014), TRIM, {'spine': .8, 'hips': .2}, name='belt'); collar(F, TOP, .0790, .055, 1, .012, front=.020); return F
 @part('top', 'top_sweater', 130)
 def _(): F = fig('top_sweater'); whole, _ = garb(.0105, .860, sleeve=(.0540, .0465, .0395), neck=.058); F.add('coat', whole, TOP, box_(.860), .0056, 800, hang(F, F.body_w, .96, .84, .35)); collar(F, TRIM, .0700, .030, 1, .006, 12, rise=.02); return F
 @part('top', 'top_hoodie', 150)
@@ -114,15 +114,15 @@ def _():
 def _():
     F = fig('top_work'); whole, base = garb(.0150, .835, sleeve=(.0565, .0490, .0410)); y, x = np.array(F.arm_div)[::-1].T; D = lambda p: np.abs(p[..., 0])-(np.interp(p[..., 1], y, x)+.002); whole = emboss(whole, TF_, [(-.008, .60), (-.008, .60), (.008, .60), (.008, .60), (.008, -.1), (.008, -.1), (-.008, -.1), (-.008, -.1)], -.004, .0016); garment(F, 'coat', whole, [(TRIM, lambda p: -D(p), 560), (TOP, D, 420)], box_(.835), .0056, hang(F, F.body_w, .96, .84, .35))
     for h in (.075, .235): F.put(*band(grow(base, .0215), TF_, h, h+.040, 18, edges=(0, 0, 0, 0)), STRIP, F.body_w, name='strip')
-    F.inlay(['coat'], [TF_.hit([(s*.080, z) for z in np.linspace(.27, .50, 5)], whole) for s in (1, -1)], .034, STRIP, F.body_w, .0022, .04, name='strip2'); collar(F, TOP, .0740, .040, 1, .006, 12); return F
+    F.inlay(['coat'], [TF_.hit([(s*.080, z) for z in np.linspace(.27, .50, 5)], whole) for s in (1, -1)], .034, STRIP, F.body_w, .0040, .04, name='strip2'); collar(F, TOP, .0740, .040, 1, .006, 12); return F
 @part('top', 'top_apron', 160, work=True)
 def _():
     F = fig('top_apron'); whole, base = garb(.0110, .860, sleeve=(.0540, .0480, .0400), short=.040, neck=.058); F.add('coat', whole, TOP, box_(.860, .46), .0056, 640, hang(F, F.body_w, .96, .84, .35)); forearms(F); collar(F, TOP, .0700, .034, 1, .006, 12)
-    ys = np.array([.455, .40, .33, .26, .195, .14, .05, -.06, -.17, -.28, -.36]); hw = np.array([.078, .082, .090, .118, .165, .185, .192, .196, .198, .198, .196]); f = union(grow(base, .0190), fall(.140, .162, .108, .130, 1.08, .56), k=.03); F.put(*lay(f, TF_, hw[:, None]*np.linspace(-1, 1, 8)[None], ys[:, None], (.0035*np.sin(np.linspace(0, 9, 8)))[None]*S(-ys, -.1, .3)[:, None], lip=.007), ACCENT, hang(F, F.body_w, .96, .62, .85, .25), name='apron')
-    F.put(*band(grow(base, .0205), TF_, .178, .206, 18, lip=.008), ACCENT, {'spine': .8, 'hips': .2}, name='tie'); F.inlay(['coat'], [TF_.hit([(s*.068, .45), (s*.066, .52), (s*.060, .57)], whole) for s in (1, -1)], .018, ACCENT, F.body_w, .003, .03, name='strap'); return F
+    ys = np.array([.455, .40, .33, .26, .195, .14, .05, -.06, -.17, -.28, -.36]); hw = np.array([.078, .082, .090, .118, .165, .185, .192, .196, .198, .198, .196]); f = union(grow(base, .0190), fall(.142, .204, .112, .176, 1.06, .54), k=.03); F.put(*lay(f, TF_, hw[:, None]*np.linspace(-1, 1, 8)[None], ys[:, None], (.0035*np.sin(np.linspace(0, 9, 8)))[None]*S(-ys, -.1, .3)[:, None], lip=.007), ACCENT, hang(F, F.body_w, .98, .78, .96, .20), name='apron')
+    F.put(*band(grow(base, .0205), TF_, .178, .206, 18, lip=.008), ACCENT, {'spine': .8, 'hips': .2}, name='tie'); F.inlay(['coat'], [TF_.hit([(s*.068, .45), (s*.066, .50), (s*.063, .530)], whole) for s in (1, -1)], .018, ACCENT, F.body_w, .003, .03, name='strap'); return F
 @part('top', 'top_tunic', 160, long=True)
 def _():
-    F = fig('top_tunic'); whole, base = garb(.0110, .500, both(fall(.126, .182, .094, .146, 1.08, .50), lambda p: np.maximum(p[..., 1]-1.10, .30-p[..., 1]), .05), sleeve=(.0540, .0475, .0450), folds=.0095); F.add('coat', whole, TOP, box_(.500), .0060, 900, hang(F, F.body_w, .96, .60, .84, .40)); F.put(*band(grow(base, .0165), TF_, .150, .205, 20, 2, np.array([0, .004, 0])[:, None], lip=.010), ACCENT, {'spine': .8, 'hips': .2}, name='sash'); collar(F, TRIM, .0700, .040, 1, .005, 12); return F
+    F = fig('top_tunic'); whole, base = garb(.0110, .500, both(fall(.141, .186, .108, .166, 1.08, .50), lambda p: np.maximum(p[..., 1]-1.10, .30-p[..., 1]), .05), sleeve=(.0540, .0475, .0450), folds=.0095); F.add('coat', whole, TOP, box_(.500), .0060, 900, hang(F, F.body_w, .97, .74, .94, .40)); F.put(*band(grow(base, .0165), TF_, .150, .205, 20, 2, np.array([0, .004, 0])[:, None], lip=.010), ACCENT, {'spine': .8, 'hips': .2}, name='sash'); collar(F, TRIM, .0700, .040, 1, .005, 12); return F
 @part('top', 'top_bib', 160, work=True)
 def _():
     F = fig('top_bib'); shirt, base = garb(.0100, .860, sleeve=(.0545, .0480, .0400), short=.040, neck=.058); y, x = np.array(F.arm_div)[::-1].T; bib = lambda p: np.maximum(np.abs(p[..., 0])-(np.interp(p[..., 1], y, x)+.002), p[..., 1]-1.115); whole = lambda p: shirt(p)-.0050*np.clip(.5-bib(p)/.004, 0, 1); garment(F, 'coat', whole, [(TOP, bib, 640), (BOTTOM, lambda p: -bib(p), 200)], box_(.860, .46), .0056, hang(F, F.body_w, .96, .84, .35)); forearms(F); collar(F, TOP, .0700, .026, 1, .005, 12)
@@ -131,7 +131,7 @@ def _():
     return F
 
 # ---------------------------------------------------------------- below the waist
-LF = Frame(leg[0], leg[2], (0, 0, 1), .07); LT = np.linalg.norm(leg[2]-leg[0]); G2, Lu2, Ls2 = along(*leg)
+LF = Frame(leg[0], leg[2], (0, 0, 1), .07); LT = np.linalg.norm(leg[2]-leg[0]); G2, Lu2, Ls2 = along(*leg); LFz = (leg[2]-leg[0])/LT
 def trouser(F, r, end, folds=1., m=BOTTOM):
     def tr(p): s, w = G2(p); return union(cone(leg[0]+V(.004, 0, 0), leg[1], r[0], r[1]), cone(leg[1], leg[2], r[1], r[2]), ellipsoid(mix(leg[0], leg[1], .42)+V(.006, 0, .014), (r[0]*.8, .16, r[0]*.79)), k=.035)(p)-folds*(bunch(s, w, Lu2+.01, .085, .0080, 50, np.pi)+bunch(s, w, Lu2+Ls2-.05, .05, .0070, 66, 0, .6))
     hs = np.array([.0, .20, .32, .375, .425, .48, .60, LT-end-.075, LT-end-.035, LT-end]); a = np.arange(9)*2*np.pi/9; F.put(*lay(tr, LF, np.tile(a*.07, (len(hs), 1)), hs[:, None]+0*a[None], closed=True, lip=.012, edges=(0, 1, 0, 0), far=.115), m, F.body_w, mirror=True, name='trousers')
@@ -149,7 +149,8 @@ def shoe_part(id, n, shaft, r, **kw): F = fig(id); f, P = boot(J, cone(leg[1], l
 @part('shoes', 'shoes_low', 40)
 def _(): return shoe_part('shoes_low', 124, .115, (.05, .035), w=.96)
 @part('shoes', 'shoes_boots', 48)
-def _(): return shoe_part('shoes_boots', 160, .290, (.060, .050), w=1.04, ease=.016)
+def _():      # rubber boots: the shaft goes over the trousers
+    F = shoe_part('shoes_boots', 132, .125, (.055, .040), w=1.04); a = np.arange(10)*2*np.pi/10; hs = np.array([LT-.235, LT-.225, LT-.12, LT-.045, LT-.004]); r = np.array([.0745, .0745, .0690, .0610, .0520]); g = lambda p: length((p-leg[2])-((p-leg[2])@LFz)[..., None]*LFz)-.045; F.put(*lay(g, LF, np.tile(a*.07, (5, 1)), hs[:, None]+0*a[None], (r-.045)[:, None]+.0015*np.sin(a*3)[None], closed=True, lip=.016, edges=(1, 0, 0, 0), far=.115), SHOES, F.body_w, mirror=True, name='shaft'); return F
 
 # ---------------------------------------------------------------- hands, held things, bags
 def hand_part(id, side, grip):
@@ -170,7 +171,7 @@ def _():
     straps(F, .062, .100, LEATHER); return F
 @part('bag', 'bag_satchel', 50)
 def _():
-    F = fig('bag_satchel'); w = {'hips': .75, 'legL': .25}; c = V(.212, .900, -.010); R = rot_m((0, 1.45, .06)); F.put(*bevel_box(c, (.130, .095, .040), .016, R), BAG, w, name='bag'); F.put(*bevel_box(c+R@V(0, .030, .040), (.124, .062, .006), .004, R), LEATHER, w, name='flap'); bn = V(.62, .785, 0)/np.hypot(.62, .785); mid = V(.030, 1.215, -.018); BF = Frame(mid-bn, mid+bn, (0, 0, 1), .2); F.put(*band(grow(union(T, fall(), k=.05), .0275), BF, 1-.016, 1+.016, 24, lip=.012, far=.6), LEATHER, F.body_w, name='strap'); return F
+    F = fig('bag_satchel'); w = {'hips': .75, 'legL': .25}; c = V(.158, .962, -.135); R = rot_m((0, 2.30, .06)); F.put(*bevel_box(c, (.130, .095, .040), .016, R), BAG, w, name='bag'); F.put(*bevel_box(c+R@V(0, .030, .040), (.124, .062, .006), .004, R), LEATHER, w, name='flap'); bn = V(.62, .785, 0)/np.hypot(.62, .785); mid = V(.030, 1.215, -.018); BF = Frame(mid-bn, mid+bn, (0, 0, 1), .2); F.put(*band(grow(union(T, fall(), k=.05), .0275), BF, 1-.016, 1+.016, 24, lip=.012, far=.6), LEATHER, F.body_w, name='strap'); return F
 
 # ---------------------------------------------------------------- builds: (length, thickness) for limbs, (width, height, depth) for the rest
 def build(torso=(1, 1, 1), belly=(1, 1, 1), hips=(1, 1, 1), arm=(1, 1), leg=(1, 1), head=1., neck=(1, 1, 1), hand=1., foot=1.): return dict(hips=hips, spine=belly, chest=torso, neck=neck, head=(head,)*3, arm=arm, fore=arm, hand=(hand,)*3, leg=leg, shin=leg, foot=(foot,)*3, toe=(foot,)*3)
@@ -183,12 +184,12 @@ def far_of(F, n):
     from scipy.spatial import cKDTree
     mats = {}
     for v, t, nn, m, w, ao, nm in F.buf:
-        if m in (WHITE, IRIS, LIPS) or nm in ('brow', 'ridge', 'clip', 'strip2'): continue
-        mats.setdefault(m, []).append((v, t, nn, w))
+        if m in (WHITE, IRIS) or nm in ('brow', 'ridge', 'clip', 'strip2', 'cuff', 'tie'): continue
+        mats.setdefault(SKIN if m == LIPS else m, []).append((v, t, nn, w))
     area = {m: sum(length(np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]])).sum()/2 for v, t, _, _ in L) for m, L in mats.items()}; tot = sum(area.values()); out = []
     for m, L in mats.items():
         k = max(8, int(round(n*(.25/len(mats)+.75*area[m]/tot)))); b = np.cumsum([0]+[len(q[0]) for q in L]); V_ = np.concatenate([q[0] for q in L]); T_ = np.concatenate([q[1]+o for q, o in zip(L, b)]); N_ = np.concatenate([q[2] for q in L]); W_ = np.concatenate([q[3] for q in L])
-        v, t = weld(V_, T_, 1e-4); v, t = _decimate(v, t, k); v, t = weld(v, t, 1e-4); i = cKDTree(V_).query(v, k=min(4, len(V_)))[1]; g = N_[i].reshape(len(v), -1, 3).sum(1); fn = np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]]); q = np.zeros_like(v); np.add.at(q, t.reshape(-1), np.repeat(fn, 3, 0)); q /= np.maximum(length(q)[:, None], 1e-12); g = np.where((length(q) > .5)[:, None], q, g); g /= np.maximum(length(g)[:, None], 1e-9); out.append((v, t, g, m, W_[i.reshape(len(v), -1)[:, 0]], True, 'far'))
+        v, t = weld(V_, T_, 1e-4); v, t = _decimate(v, t, k); v, t = weld(v, t, 1e-4); i = cKDTree(V_).query(v, k=min(4, len(V_)))[1]; g = N_[i].reshape(len(v), -1, 3).sum(1); fn = np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]]); q = np.zeros_like(v); np.add.at(q, t.reshape(-1), np.repeat(fn, 3, 0)); q /= np.maximum(length(q)[:, None], 1e-12); g = np.where((length(q) > .5)[:, None], q, g); g /= np.maximum(length(g)[:, None], 1e-9); out.append((v+g*{HAIR: .0045, HAT: .0045, SHOES: .007, STRIP: .003, ACCENT: .003}.get(m, 0), t, g, m, W_[i.reshape(len(v), -1)[:, 0]], True, 'far'))
     return out
 def pack(bufs):
     b = 0; P, N, M, Wt, Ti = [], [], [], [], []

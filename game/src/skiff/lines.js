@@ -1,0 +1,17 @@
+// Thin lines and small figures of light in the world, all in one draw call. Lines keep a least width on the screen, so they never break into dashes.
+//   L.begin(vp, right, up)   L.seg(a, b, half width, r, g, b, k, fade)   L.text(str, centre, height, r, g, b, k, align)   L.frame(right, up) the plane that text lies in   L.end()
+const VS = `layout(location=0) in vec4 A;layout(location=1) in vec4 B;layout(location=2) in vec4 C;uniform mat4 vp;uniform vec3 eye;uniform float pix,fogDen;out float x;out vec3 c;
+void main(){float t=float(gl_VertexID>>1),s=float((gl_VertexID&1)*2-1);vec3 p=mix(A.xyz,B.xyz,t),d=B.xyz-A.xyz,v=p-eye;float l=length(v),w=max(A.w,pix*l*.75);vec3 n=cross(d,v);n/=max(length(n),1e-6);x=s;c=C.rgb*mix(1.,1.-B.w,t)*min(1.,A.w/w+.25)*exp(-l*fogDen)*smoothstep(.4,1.2,l);gl_Position=vp*vec4(p+n*w*1.6*s,1.);}`;
+const FS = `in float x;in vec3 c;out vec4 o;void main(){float a=max(0.,1.-abs(x));o=vec4(c*(a*a*1.5+exp(-x*x*18.)*.9),0.);}`, CAP = 420;
+// digits and the few letters it needs, four wide and six high, with cut corners like all writing of the rig
+const G6 = { 0: '1 0 0 1 0 5 1 6 3 6 4 5 4 1 3 0 1 0', 1: '1 5 2 6 2 0', 2: '0 5 1 6 3 6 4 5 4 3.8 0 0 4 0', 3: '0 6 4 6 2 3.6 3 3.6 4 2.6 4 1 3 0 1 0 0 .8', 4: '3 0 3 6 0 2 4 2', 5: '4 6 0 6 0 3.4 3 3.4 4 2.4 4 1 3 0 0 0', 6: '4 5.4 3 6 1 6 0 5 0 1 1 0 3 0 4 1 4 2.4 3 3.4 0 3.4', 7: '0 6 4 6 1.4 0', 8: '1 3.2 0 4 0 5 1 6 3 6 4 5 4 4 3 3.2 1 3.2 0 2.2 0 1 1 0 3 0 4 1 4 2.2 3 3.2', 9: '0 .6 1 0 3 0 4 1 4 5 3 6 1 6 0 5 0 3.6 1 2.6 4 2.6', M: '0 0 0 6 2 3.4 4 6 4 0' }, FONT = {}; for (const k in G6) FONT[k] = G6[k].split(' ').map(Number);
+export function createLines(W) {
+  const { G } = W, { gl } = G, P = G.program('larkLines', VS, FS), data = new Float32Array(CAP*12), vao = gl.createVertexArray(), buf = gl.createBuffer(), U = { vp: null, eye: new Float32Array(3), pix: .001, fogDen: .004 }; let n = 0, R = null, Up = null; const a = [0, 0, 0], b = [0, 0, 0];
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i*16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null);
+  const L = { get count() { return n; }, frame(r, u) { R = r; Up = u; },
+    begin(vp, right, up) { n = 0; U.vp = vp; R = right; Up = up; const c = W.cam; U.eye[0] = c.p[0]; U.eye[1] = c.p[1]; U.eye[2] = c.p[2]; U.pix = 2*Math.tan(c.fov/2)/G.canvas.height; },
+    seg(p, q, w, r, g, bl, k = 1, fade = 0) { if (n >= CAP || k <= .003) return; const o = n++*12; data[o] = p[0]; data[o+1] = p[1]; data[o+2] = p[2]; data[o+3] = w; data[o+4] = q[0]; data[o+5] = q[1]; data[o+6] = q[2]; data[o+7] = fade; data[o+8] = r*k; data[o+9] = g*k; data[o+10] = bl*k; data[o+11] = 1; },
+    text(s, p, h, r, g, bl, k = 1, align = .5) { const u = h/6, w = (s.length*5.4-1.4)*u; let x0 = -w*align; for (const ch of s) { const f = FONT[ch]; if (f) for (let i = 0; i+3 < f.length; i += 2) { const x1 = x0+f[i]*u, y1 = (f[i+1]-3)*u, x2 = x0+f[i+2]*u, y2 = (f[i+3]-3)*u; for (let j = 0; j < 3; j++) { a[j] = p[j]+R[j]*x1+Up[j]*y1; b[j] = p[j]+R[j]*x2+Up[j]*y2; } L.seg(a, b, h*.030, r, g, bl, k); } x0 += 5.4*u; } },
+    end() { if (!n) return false; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n*12); G.use(P, U); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); return true; } };
+  return L;
+}

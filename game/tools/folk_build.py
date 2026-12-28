@@ -11,7 +11,10 @@ TOP, ACCENT, CANOPY, HAT, GEAR = 2, 6, 11, 14, 15; DARK, WOOD, STEEL, PAPER, BRA
 PROPL, PROPR, MID, WHEEL = 20, 21, 22, 23       # bones of things: in the left palm, in the right, between both, and a pair of wheels
 class Bag:         # collects the pieces of one thing
     def __init__(s): s.buf = []
-    def put(s, v, t, n, m, w, ao=True, name=''): s.buf.append((np.asarray(v, float), np.asarray(t), np.asarray(n, float), m, w(v), ao, name))
+    def put(s, v, t, n, m, w, ao=True, name=''):
+        v, t, n = np.asarray(v, float), np.asarray(t), np.nan_to_num(np.asarray(n, float)); bad = length(n) < .5
+        if bad.any(): fn = np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]]); g = np.zeros_like(n); np.add.at(g, t.reshape(-1), np.repeat(fn, 3, 0)); n[bad] = g[bad]/np.maximum(length(g[bad])[:, None], 1e-12); n[length(n) < .5] = (0, 1, 0)      # the points of cones
+        s.buf.append((v, t, n, m, w(v), ao, name))
 class Ones:       # weights entirely on one bone, given by number
     def __init__(s, b): s.b = b
     def __call__(s, v): w = np.zeros((len(v), 24)); w[:, s.b] = 1; return w
@@ -74,23 +77,17 @@ def steamer(F, q):       # on a counter, y = 0 is the counter
 def wok(F, q): turn(F, [(.17, 0), (.15, .02), (.15, .15), (.19, .16)], DARK, 0, 9); turn(F, [(.0, .10), (.13, .13), (.23, .215), (.225, .218), (.12, .145), (.0, .118)], STEEL, 0, 14); rod(F, (.0, .20, -.21), (.0, .26, -.42), .013, WOOD, 0, 5); turn(F, [(.125, .150), (.10, .160), (.0, .164)], GREEN, 0, 9); turn(F, [(.151, .05), (.152, .10)], EMBER, 0, 9, ao=False)
 def bowls(F, q):
     for x, z, n in ((0, 0, 4), (.17, .02, 3), (.08, .16, 2)): [turn(F, [(.030, i*.022), (.066, .048+i*.022), (.070, .058+i*.022), (.0, .040+i*.022)], CLAY if x else PAPER, 0, 9, (x, 0, z)) for i in range(n)]
-def goods(F, q):         # heaps in shallow boxes: roots, fruit, something green
-    r = np.random.default_rng(5)
-    for x, m in ((-.36, GREEN), (0., CLAY), (.36, BRASS)): block(F, (x, .045, 0), (.165, .045, .21), WOOD, 0); [turn(F, [(.0, -.035), (.036, -.010), (.034, .018), (.0, .036)], m, 0, 6, (x+(r.random()-.5)*.24, .105+r.random()*.03, (r.random()-.5)*.32)) for _ in range(9)]
 def cloths(F, q):
     for i, (x, m) in enumerate(((-.34, ACCENT), (-.12, GEAR), (.11, HAT), (.34, TOP))): [block(F, (x, .03+k*.052, (k % 2)*.012), (.095, .024, .17), [m, PAPER, GEAR, ACCENT][k % 4] if k else m, 0, .010) for k in range(2+i % 3)]
 def lamps_(F, q):
     for i, (x, z) in enumerate(((-.36, .02), (-.18, -.08), (.0, .05), (.19, -.05), (.37, .06))): turn(F, [(.055, 0), (.055, .02), (.03, .02)], BRASS, 0, 8, (x, 0, z)); turn(F, [(.032, .02), (.062, .09), (.060, .15), (.034, .19)], EMBER if i % 2 else SCREEN, 0, 8, (x, 0, z), False); turn(F, [(.040, .19), (.036, .215), (.0, .225)], BRASS, 0, 8, (x, 0, z))
-def fish(F, q):
-    block(F, (0, .035, 0), (.52, .035, .24), PAPER, 0); r = np.random.default_rng(3); flat = rx(np.pi/2)@np.diag([.55, 1, 1.])
-    for i in range(9): turn(F, [(.0, -.17), (.030, -.09), (.034, .0), (.012, .11), (.030, .15)], STEEL, 0, 6, (-.42+i*.105, .088, (r.random()-.5)*.10), R=flat)
 def brazier(F, q): turn(F, [(.23, .0), (.25, .02), (.25, .56), (.27, .60), (.24, .60), (.23, .50)], DARK, 0, 12); turn(F, [(.225, .505), (.0, .515)], EMBER, 0, 9, ao=False); [block(F, (np.sin(a)*.1, .55, np.cos(a)*.1), (.025, .11, .025), WOOD, 0, 0, rz(a*.3)@rx(.5*np.cos(a))) for a in (0, 2.1, 4.2)]
 def coins(F, q): turn(F, [(.165, .040), (.165, .046), (.095, .055), (.090, .062), (.070, .016), (.0, .018)], HAT, 0, 12); [turn(F, [(.011, .020+i*.004), (.011, .024+i*.004), (.0, .025+i*.004)], BRASS, 0, 6, (x, 0, z)) for i, (x, z) in enumerate(((.02, .01), (-.03, .02), (.0, -.03), (.035, -.025)))]
 def kiteling(F, q): block(F, (0, 0, 0), (.001, .16, .16), ACCENT, PROPR, 0, rx(np.pi/4)); rod(F, (0, -.55, 0), (0, .16, 0), .005, WOOD, PROPR, 3)
 
-THINGS = dict(umbrella=umbrella, phone=phone, cup=cup, bowl=bowl, sticks=sticks, parcel=parcel, tray=tray, sack=sack, broom=broom, ladle=ladle, cards=cards, news=news, torch=torch, cane=cane, squeezebox=squeezebox, wheelchair=wheelchair, cart=cart, ladder=ladder, stool=stool, table=table, steamer=steamer, wok=wok, bowls=bowls, goods=goods, cloths=cloths, lamps=lamps_, fish=fish, brazier=brazier, coins=coins, kiteling=kiteling)
+THINGS = dict(umbrella=umbrella, phone=phone, cup=cup, bowl=bowl, sticks=sticks, parcel=parcel, tray=tray, sack=sack, broom=broom, ladle=ladle, cards=cards, news=news, torch=torch, cane=cane, squeezebox=squeezebox, wheelchair=wheelchair, cart=cart, ladder=ladder, stool=stool, table=table, steamer=steamer, wok=wok, bowls=bowls, cloths=cloths, lamps=lamps_, brazier=brazier, coins=coins, kiteling=kiteling)
 SMALL = {'phone', 'cup', 'bowl', 'sticks', 'cards', 'coins', 'torch', 'ladle'}      # not worth a triangle from far away
-STANDS = {'wheelchair', 'cart', 'ladder', 'stool', 'table', 'brazier', 'steamer', 'wok', 'goods', 'cloths', 'lamps', 'fish', 'bowls', 'coins'}
+STANDS = {'wheelchair', 'cart', 'ladder', 'stool', 'table', 'brazier', 'steamer', 'wok', 'cloths', 'lamps', 'bowls', 'coins'}
 
 def main(only):
     os.makedirs(OUT_, exist_ok=True); t0 = time.time(); Vs, meta, nv, ni = [[] for _ in range(6)], {}, 0, 0

@@ -1,7 +1,7 @@
 // Builds the moving things of the ward out of boxes, sections drawn along a line, tubes and turned shapes. Runs once, at load.
 // A vertex is 24 bytes: position 3f | normal xyz + openness 4 x i8 | colour rgb + material 4 x u8 | uv 2 x i16 (steps of 1/256).
 // Faces turn counter-clockwise seen from outside. x right, y up, z forward.
-export const M = { PAINT: 0, TRIM: 1, METAL: 2, PLAIN: 3, LAMP: 4, LINE: 5, INSIDE: 6, PANE: 7, CLOTH: 8, BODY: 9, LED: 10, GLASS: 11 };
+export const M = { PAINT: 0, TRIM: 1, METAL: 2, PLAIN: 3, LAMP: 4, LINE: 5, INSIDE: 6, PANE: 7, CLOTH: 8, BODY: 9, LED: 10, GLASS: 11, HOLO: 12, FUR: 13 };
 const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]], norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
 export class Mesh {
   constructor() { this.v = []; this.i = []; this.n = 0; this.mat = 0; this.col = [1, 1, 1]; this.uv = [0, 0]; this.ao = null; this.mx = null; }

@@ -1,5 +1,6 @@
 // What a frame asks of the machine. Run with --probe --profile. Counts are exact. GPU time on an M1 is NOT measured here and cannot be:
 // drawing in this browser is done by the processor. Script time is real but from this shared machine, so read it as a comparison.
+// needs: --probe --profile
 const { kit, r1, r2, at, DT, dist, seeded } = await import('/test/lib/kit.js'), T = kit(game, W, shot), H = W.hero, C = W.city, P = window.__probe, rnd = seeded(2), gl = W.G.gl; if (!P || !window.__profile) return 'SCENARIO ERROR run this with --probe --profile';
 const med = l => [...l].sort((a, b) => a-b)[l.length>>1] ?? 0, p95 = l => [...l].sort((a, b) => a-b)[Math.floor(l.length*.95)] ?? 0, k = n => n >= 1e6 ? r2(n/1e6)+'M' : n >= 1e4 ? Math.round(n/1e3)+'k' : String(Math.round(n));
 T.play(); T.full(); game.render(); const L0 = P.listeners;

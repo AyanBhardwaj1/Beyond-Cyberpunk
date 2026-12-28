@@ -11,6 +11,7 @@
 //   hair    7  two bands of shine across the strands, which run back and down from the crown
 //   eye     8  wet: always one clean spark of light
 //   light   9  anything with `emit`
+// An actor's `faded`, 0 to 1, thins the body out until nothing of it is drawn. Its shadow and F.matrices stay.
 // Draw state others may use: F.matrices(a) (this frame's skin matrices, worked out once per picture), F.meshOf(a), F.defs, F.Body, F.drawDepth(vp, actors).
 import { LIGHT } from './light.js';
 import { m4 } from '../engine/math.js';
@@ -32,7 +33,8 @@ else{fine=f*(wave(q*vec2(420.,420.))+.6*sin(q.x*1500.)*sin(q.y*1500.)-.5);alb*=1
 if(kind==2||kind==1)alb*=.90+.20*wave(rp.xy*31.+rp.z*17.);
 // a highlight never gets smaller than the bend of the surface inside one pixel, so nothing glitters
 vec3 nx=dFdx(N),ny=dFdy(N);float bend=min(.5*(dot(nx,nx)+dot(ny,ny)),.20);rough=sqrt(sqrt(min(rough*rough*rough*rough+bend,1.)));
-if(kind==9){vec3 c=g.rgb*seams*(.55+.45*nv);c+=ambient(N)*.04;c*=1.+flash*2.;o=vec4(fogged(c,wp),1.+moving);return;}
+// a line of light thinner than a pixel or two burns less, or every step of its edge would be full white
+if(kind==9){vec3 c=g.rgb*seams*(.55+.45*nv)*mix(1.,.30,smoothstep(.0010,.0085,fw));c+=ambient(N)*.04;c*=1.+flash*2.;o=vec4(fogged(c,wp),1.+moving);return;}
 float ao=clamp(shut,0.,1.),occ=mix(1.,ao,.55),grz=pow(1.-nv,4.);vec3 S=kind==7?normalize(strand+vec3(1e-4)):vec3(0.),back=vec3(0.),c;float str=kind==7?wave(vec2(atan(rp.x,rp.z+.02)*46.,rp.y*9.))-.5:0.;
 // soft light
 vec3 E=ambient(N);if(kind==1)E=mix(E,ambient(normalize(N+V*.6)),vec3(.45,.2,.12));c=alb*(1.-metal)*E*ao;
@@ -49,6 +51,7 @@ else{c+=brdfW(N,V,L,alb,rough,metal,wide)*I;if((kind==3||kind==4)&&nl>0.){vec3 H
 back+=I*grz*max(nl*.55+.45,0.)*(.30+.70*max(-dot(V,L),0.));}
 if(kind==6){vec3 R=reflect(-V,N);float F=.05+.95*pow(1.-nv,5.);vec2 k=vec2(atan(R.x,R.z)*9.,R.y*13.),f=fract(k);float win=step(.62,hash(floor(k)))*step(.18,f.x)*step(.25,f.y)*smoothstep(.75,.1,abs(R.y-.12));c+=(ambient(R)*1.4+vec3(1.,.55,.22)*win*(.05+.5*dot(ambient(vec3(R.x,0.,R.z)),vec3(.33))))*F;}
 if(kind==8)c+=vec3(.9,.95,1.)*smoothstep(.985,.997,dot(reflect(-V,N),normalize(V+vec3(.25,.75,0.))))*(dot(E,vec3(.4))+.04);
+c+=g.rgb*seams*(.55+.45*nv);      // figures that bring a palette of their own may glow in any kind
 c+=back*edge*(kind==2?alb*1.6+.10:kind==1?alb*.8+.10:kind==6?vec3(.10):vec3(.22));
 // struck: a warm rim, and the body half again as bright, so the pose stays readable
 float hit=clamp(flash*5.,0.,1.);c=c*(1.+.5*hit)+vec3(3.2,2.,1.)*pow(1.-nv,2.2)*hit;
@@ -67,28 +70,31 @@ export async function createFigures(W, load) {
   const standIn = { hero: [[.80, .77, .70, .5], [1.6, .55, .12]], choir: [[.62, .20, .16, .8], [.1, .9, 1.1]], civ: [[.16, .20, .26, .9], [0, 0, 0]] };
   // ---- skin matrices: once per actor and picture, kept on the actor with last picture's, so we know who moves fast
   const place = m4.id(), spot = (S, J, i, o, at) => { const m = i*16, x = J[i*3], y = J[i*3+1], z = J[i*3+2]; for (let k = 0; k < 3; k++) o[at+k] = S[m+k]*x+S[m+4+k]*y+S[m+8+k]*z+S[m+12+k]; }, q0 = new Float32Array(3), q1 = new Float32Array(3), KEY = ['head', 'chest', 'hips', 'handL', 'handR', 'footL', 'footR'], GROUNDED = ['footL', 'footR', 'toeL', 'toeR', 'shinL', 'shinR', 'hips'], SIZE = [.12, .12, .085, .085, .10, .10, .23];
+  // a machine has joints but none of ours by name, and a thing on a table has none at all: never count on hips and feet without asking
+  const human = b => !!b?.J && b.index?.hips !== undefined, some = (b, most) => { const n = Math.min(40, b.J.length/3 | 0), k = Math.min(n, most); return Array.from({ length: k }, (_, i) => Math.floor(i*n/k)); };
   const stamp = () => (W.post?.frames ?? 0)*1e6+(W.frame%1e6);
   F.matrices = a => {
     const now = stamp(); let S = a.skin; if (!S) { S = a.skin = new Float32Array(640); a.skin0 = new Float32Array(640); a.skinAt = -1; a.skinFrame = -9; } if (a.skinAt === now) return S;
     S = a.skin0; a.skin0 = a.skin; a.skin = S; const near = W.frame-a.skinFrame < 3; a.skinAt = now; a.skinFrame = W.frame; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), k = a.scale ?? 1; place[0] = place[10] = c*k; place[2] = -s*k; place[8] = s*k; place[5] = k; place[12] = a.p[0]; place[13] = a.p[1]; place[14] = a.p[2];
     if (a.body) a.body.write(place, S); else S.set(place, 0); F.stats.skins++;
     // the furthest any joint has gone since the last picture, in metres
-    let far = near ? 0 : 1; if (near && a.body?.J) { const ids = a.body.keyBones ??= KEY.map(n => a.body.index[n]).filter(i => i !== undefined); for (let j = 0; j < ids.length; j++) { spot(S, a.body.J, ids[j], q0, 0); spot(a.skin0, a.body.J, ids[j], q1, 0); far = Math.max(far, Math.hypot(q0[0]-q1[0], q0[1]-q1[1], q0[2]-q1[2])); } } else if (near) far = Math.hypot(S[12]-a.skin0[12], S[13]-a.skin0[13], S[14]-a.skin0[14]); a.swift = far; return S; };
+    let far = near ? 0 : 1; if (near && a.body?.J) { const ids = a.body.keyBones ??= human(a.body) ? KEY.map(n => a.body.index[n]).filter(i => i !== undefined) : some(a.body, 10); for (let j = 0; j < ids.length; j++) { spot(S, a.body.J, ids[j], q0, 0); spot(a.skin0, a.body.J, ids[j], q1, 0); far = Math.max(far, Math.hypot(q0[0]-q1[0], q0[1]-q1[1], q0[2]-q1[2])); } } else if (near) far = Math.hypot(S[12]-a.skin0[12], S[13]-a.skin0[13], S[14]-a.skin0[14]); a.swift = far; return S; };
   const hash = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h^s.charCodeAt(i), 16777619); return h >>> 0; };
   F.palette = a => { if (a.pal) { a.kinds ??= new Float32Array(16); return a; } const def = a.body && F.defs[a.figure]; a.pal = new Float32Array(64); a.glow = new Float32Array(64); a.kinds = new Float32Array(16); const set = (i, c, r, m, e, k = 0) => { a.pal.set([...c, r], i*4); a.glow.set([...e, m], i*4); a.kinds[i] = k; };
     if (def) { let h = hash(a.id ?? 0); def.palette.forEach((p, i) => { let c = p.color; const T = PEOPLE[p.tint]; if (T) { c = T[h%T.length]; h = Math.imul(h^h >>> 13, 0x5bd1e995) >>> 0; } set(i, c, p.rough, p.metal ?? 0, p.emit ?? [0, 0, 0], kindOf(p)); }); } else { const s = standIn[a.team] ?? standIn.civ; set(0, s[0].slice(0, 3), s[0][3], 0, [0, 0, 0]); set(1, [.05, .05, .05], .5, 0, s[1], s[1][0]+s[1][1] > 0 ? 9 : 0); } return a; };
   F.meshOf = a => a.body ? F.meshes[a.figure] : capsule;
+  const reach = a => Math.max(2.2, (a.r ?? 0)*4, (a.h ?? 0)*.9);
   const seen = (m, x, y, z, r) => { for (let i = 0; i < 6; i++) { const k = i >> 1, s = i&1 ? -1 : 1, a = m[3]+s*m[k], b = m[7]+s*m[4+k], c = m[11]+s*m[8+k], d = m[15]+s*m[12+k]; if (a*x+b*y+c*z+d < -r*Math.hypot(a, b, c)) return false; } return true; };
   // ---- the people nearest the camera press a soft shadow into the ground, see SHADE in engine/post.js
   const crowd = { n: 0, data: new Float32Array(CROWD*SPOTS*4) }, who = new Array(CROWD).fill(null), how = new Float32Array(CROWD); W.post.crowd = crowd; W.post.link?.(W);
-  const gather = (vp, actors) => { let n = 0; const e = W.cam.p; for (const a of actors) { if (a.hidden || !seen(vp, a.p[0], a.p[1]+.5, a.p[2], 2.2)) continue; const d = Math.hypot(a.p[0]-e[0], a.p[1]-e[1], a.p[2]-e[2]); if (d > 55 || n === CROWD && d >= how[CROWD-1]) continue; let j = n < CROWD ? n++ : CROWD-1; while (j > 0 && how[j-1] > d) { how[j] = how[j-1]; who[j] = who[j-1]; j--; } how[j] = d; who[j] = a; }
-    const D = crowd.data; crowd.n = n; for (let i = 0; i < n; i++) { const a = who[i], o = i*SPOTS*4, S = F.matrices(a), b = a.body?.J ? a.body : null, ids = b ? b.groundBones ??= GROUNDED.map(q => b.index[q] ?? 0) : null; D[o] = a.p[0]; D[o+1] = a.p[1]+.35; D[o+2] = a.p[2]; D[o+3] = 1; for (let j = 0; j < 7; j++) { const t = o+4+j*4; if (b) spot(S, b.J, ids[j], D, t); else { D[t] = a.p[0]; D[t+1] = a.p[1]+.15+j*.1; D[t+2] = a.p[2]; } D[t+3] = SIZE[j]*(a.scale ?? 1); } } };
+  const gather = (vp, actors) => { let n = 0; const e = W.cam.p; for (const a of actors) { if (a.hidden || !seen(vp, a.p[0], a.p[1]+.5, a.p[2], reach(a))) continue; const d = Math.hypot(a.p[0]-e[0], a.p[1]-e[1], a.p[2]-e[2]); if (d > 55 || n === CROWD && d >= how[CROWD-1]) continue; let j = n < CROWD ? n++ : CROWD-1; while (j > 0 && how[j-1] > d) { how[j] = how[j-1]; who[j] = who[j-1]; j--; } how[j] = d; who[j] = a; }
+    const D = crowd.data; crowd.n = n; for (let i = 0; i < n; i++) { const a = who[i], o = i*SPOTS*4, S = F.matrices(a), b = a.body?.J ? a.body : null, man = human(b), ids = b ? b.groundBones ??= man ? GROUNDED.map(q => b.index[q] ?? b.index.hips) : some(b, 7) : null, big = Math.min(.3, (a.r ?? .3)*.4); D[o] = a.p[0]; D[o+1] = a.p[1]+.35; D[o+2] = a.p[2]; D[o+3] = 1; for (let j = 0; j < 7; j++) { const t = o+4+j*4; if (b && ids.length) spot(S, b.J, ids[j%ids.length], D, t); else { D[t] = a.p[0]; D[t+1] = a.p[1]+(a.body ? .06 : .15+j*.1); D[t+2] = a.p[2]; } D[t+3] = b && !man ? big : (b || !a.body ? SIZE[j] : big*.6)*(a.scale ?? 1); } } };
   const own = { vp: null, bones: null, pal: null, glow: null, kinds: null, flash: 0, seams: 1, moving: 0, edge: 1 }, focus = [0, 0, 0], cast = { vp: null, bones: null };
   F.draw = (vp, actors) => {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); own.vp = vp; const t = F.stats; t.draws = t.tris = 0; const px = .5*W.G.canvas.height/Math.tan((W.cam.fov ?? 1)/2), e = W.cam.p; gather(vp, actors);
-    for (const a of actors) { if (a.hidden || !seen(vp, a.p[0], a.p[1]+(a.h ?? 1.8)*.5, a.p[2], 2.2)) continue; F.palette(a); own.bones = F.matrices(a); own.pal = a.pal; own.glow = a.glow; own.kinds = a.kinds; own.flash = a.flash ?? 0; own.seams = a.seams ?? 1;
+    for (const a of actors) { if (a.hidden || a.faded > .98 || !seen(vp, a.p[0], a.p[1]+(a.h ?? 1.8)*.5, a.p[2], reach(a))) continue; const m = F.meshOf(a); if (!m || m.count === 0) continue; F.palette(a); own.bones = F.matrices(a); own.pal = a.pal; own.glow = a.glow; own.kinds = a.kinds; own.flash = a.flash ?? 0; own.seams = a.seams ?? 1;
       const d = Math.max(.5, Math.hypot(a.p[0]-e[0], a.p[1]+1-e[1], a.p[2]-e[2])), k = a.swift*px/d; own.moving = k < .35 ? 0 : (FAST-1)*Math.min(1, (k-.35)/.9); own.edge = a === W.hero ? 1.25 : .75;
-      focus[0] = a.p[0]; focus[1] = a.p[1]+1; focus[2] = a.p[2]; G.use(prog, W.light.uniforms(focus)); G.set(prog, own); const m = F.meshOf(a); m.draw(); t.draws++; t.tris += m.count/3; } };
-  F.drawDepth = (vp, actors) => { cast.vp = vp; for (const a of actors) { if (a.hidden) continue; cast.bones = F.matrices(a); G.use(depth, cast); F.meshOf(a).draw(); } };
+      focus[0] = a.p[0]; focus[1] = a.p[1]+1; focus[2] = a.p[2]; G.use(prog, W.light.uniforms(focus)); G.set(prog, own); const thin = a.faded > .02; if (thin) { gl.enable(gl.SAMPLE_COVERAGE); gl.sampleCoverage(1-a.faded, false); } m.draw(); if (thin) gl.disable(gl.SAMPLE_COVERAGE); t.draws++; t.tris += m.count/3; } };
+  F.drawDepth = (vp, actors) => { cast.vp = vp; for (const a of actors) { if (a.hidden) continue; cast.bones = F.matrices(a); const m = F.meshOf(a); if (!m) continue; G.use(depth, cast); m.draw(); } };
   return F;
 }

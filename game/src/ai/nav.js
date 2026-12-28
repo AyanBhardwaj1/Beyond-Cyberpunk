@@ -1,7 +1,7 @@
 // Walking map for enemies and civilians, made from the collision boxes in W.city.solid.
 // Layered grid of .75 m cells (a cell can hold a canal bed, a street, a bridge and a roof). Built in tiles, a slice per frame, nearest first.
 // Three jobs share it: path() for one walker (A*, queued, sliced), flow (one field towards the hero, read by every fighter), line() for straight walks.
-const S = .75, T = 16, R = .42, STEP = .46, TALL = 1.68, DX = [1, 1, 0, -1, -1, -1, 0, 1], DZ = [0, 1, 1, 1, 0, -1, -1, -1], LEN = [1, 1.4142, 1, 1.4142, 1, 1.4142, 1, 1.4142].map(x => x*S);
+const S = .75, T = 16, R = .42, STEP = .46, TALL = 2.1, DX = [1, 1, 0, -1, -1, -1, 0, 1], DZ = [0, 1, 1, 1, 0, -1, -1, -1], LEN = [1, 1.4142, 1, 1.4142, 1, 1.4142, 1, 1.4142].map(x => x*S);
 const NOFLOOR = { water: 1, sign: 1, post: 1, rail: 1, canopy: 1, crate: 1 }, KIND = { street: 0, bridge: 0, building: 1, ledge: 2 };
 
 class Heap { // smallest key first, typed arrays, no allocation

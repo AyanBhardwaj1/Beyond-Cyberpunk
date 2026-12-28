@@ -21,7 +21,9 @@ export const T = {
     step: .48,         // kerbs and stairs up to this height are simply walked
   },
 
-  jump: {
+  jump: { keep: .4,      // seconds a press is remembered while a blow or a strike still holds him
+    leap: 14,      // metres of air under him that make it a real leap (event 'leap')
+   
     v: 9.7,            // take-off speed
     gUp: 20,           // gravity while rising with the button held
     gCut: 46,          // gravity while rising after the button was let go: a tap is a small hop
@@ -152,8 +154,9 @@ export const T = {
     flyHelp: 2.3, flyAfter: .38,                              // the same in flight, firmer, and from higher up (restFly) so the wings show
     out: 3.0, in: 17, feelIn: 9,                              // easing back out after an obstacle, pulling in, and drawing in before a corner
     radius: .24, min: .95,
+    bend0: .45, bend1: 1.25, swing: 4.5, follow: .45,         // sliding along a wall: from which angle (radians) the distance shrinks and where it is nearly nothing, how fast the boom may swing round a corner, how much the view turns after him
     dip: .030, dipMax: .55, spring: 95, damp: 13,             // landing dip
     shake: .062, shakeRoll: .030, decay: 1.9, freq: 17,
-    fight: 5.7, fightR: 13, fightPull: .22, fightPitch: -.24,
+    fight: 5.7, fightSide: .85, fightTurn: .5, fightR: 13, fightPull: .22, fightPitch: -.24,
   },
 };

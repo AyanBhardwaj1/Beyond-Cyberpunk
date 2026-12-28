@@ -1,4 +1,5 @@
 // Six changes to the rig, fitted by Bel, paid in cells. Each one changes what a thing he already does can be used for.
+// Behind them come the improvements the tools bring along: W.gear.upgrades and W.skiff.upgrades [{ id, tool, name, cost, line }], each for sale once its tool is his.
 const LIST = [
   { id: 'quiet', name: 'Quiet Hands', cost: 3, line: 'A silent takedown puts out the lamps around it for a while.' },
   { id: 'line', name: 'Long Line', cost: 3, line: 'The catch line reaches three times as far for somebody who is falling.' },
@@ -10,7 +11,8 @@ const LIST = [
 export function createRigWork(W, X) {
   const H = W.hero, R = {}, has = id => X.save.rig.includes(id), AMBER = [2.2, 1.05, .3], images = [], dark = []; let beats = 0, reach = 0, busy = false; const flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]);
   for (const u of LIST) X.S.upgrades.push({ ...u, have: false, can: false });
-  R.has = has; R.look = () => { for (const u of X.S.upgrades) { u.have = has(u.id); u.can = !u.have && X.save.cells >= u.cost; } reach ||= X.cast.reach; X.cast.reach = has('line') ? reach*3 : reach; };
+  const adopt = () => { for (let i = X.S.upgrades.length-1; i >= 0; i--) { const u = X.S.upgrades[i]; if (u.tool && !has(u.id) && !X.S.has(u.tool)) X.S.upgrades.splice(i, 1); } for (const u of [...(W.gear?.upgrades ?? []), ...(W.skiff?.upgrades ?? [])]) if (u?.id && !X.S.upgrades.some(q => q.id === u.id) && (has(u.id) || !u.tool || X.S.has(u.tool))) X.S.upgrades.push({ id: u.id, name: u.name, cost: u.cost, line: u.line, tool: u.tool, have: false, can: false }); };
+  R.has = has; R.look = () => { adopt(); for (const u of X.S.upgrades) { u.have = has(u.id); u.can = !u.have && X.save.cells >= u.cost; } reach ||= X.cast.reach; X.cast.reach = has('line') ? reach*3 : reach; };
   R.buy = id => { const u = X.S.upgrades.find(q => q.id === id); if (!u || u.have || X.save.cells < u.cost) return false; X.save.cells -= u.cost; X.save.rig.push(id); X.S.cells = X.save.cells; R.look(); X.write(); X.tell('upgrade', { entry: u }); X.changed(); return true; };
   R.clear = () => { for (const i of images) i.t = 0; for (const d of dark.splice(0)) for (const [l, c] of d.l) l.charge = c; };
   const next = (from, r, but) => { let best = null, bd = r; for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a === but || a.stun > 0 || Math.abs(a.p[1]-from[1]) > 2.5) continue; const d = flat(a.p, from)-(a.act?.move ? 4 : 0); if (d < bd) { bd = d; best = a; } } return best; };

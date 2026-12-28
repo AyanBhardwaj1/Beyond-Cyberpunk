@@ -17,7 +17,7 @@ for (const [s, k] of [['combat', 'hit'], ['combat', 'attack'], ['combat', 'threa
 if (T.real.ai) T.ok('W.beat has bpm, phase, count', W.beat && finite([W.beat.bpm, W.beat.phase, W.beat.count]), JSON.stringify(W.beat)); else T.todo('W.beat', 'stand-in ai');
 T.real.cast ? T.ok('the hero has a real body', true, `${W.figures.defs.halflight?.triangles ?? '?'} triangles`) : T.todo('the hero has a real body', 'capsule stand-in');
 // first frames
-game.step(1/60); game.render(); T.ok('no WebGL error on the title', W.G.gl.getError() === 0); await shot('title');
+game.step(1/60); game.render(); T.ok('no WebGL error on the title', W.G.gl.getError() === 0); await shot('title', { ui: true });
 T.play(); T.ok('play state after start', W.state === 'play', W.state); T.secs(1); T.ok('hero stands on the ground at spawn', H.grounded, `${at(H.p)} ${H.state}`); T.ok('hero does not drift with no input', Math.hypot(H.p[0]-C.spawn.p[0], H.p[2]-C.spawn.p[2]) < .5, at(H.p));
-await shot('spawn'); T.ok('no WebGL error in play', W.G.gl.getError() === 0);
+await shot('spawn', { ui: true }); T.ok('no WebGL error in play', W.G.gl.getError() === 0);
 return T.done();

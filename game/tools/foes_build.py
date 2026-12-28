@@ -2,7 +2,7 @@
 import sys, os, json, importlib, time
 import bpy  # noqa: F401  the module that brings mathutils
 D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D); import foes_kit as K, foes_marks
-OUT = os.path.join(D, '..', 'assets', 'foes'); os.makedirs(OUT, exist_ok=True); ALL = ['warden', 'mule', 'needle', 'cradle']
+OUT = os.path.join(D, '..', 'assets', 'foes'); os.makedirs(OUT, exist_ok=True); ALL = ['warden', 'mule', 'needle', 'stage', 'cradle']
 A = sys.argv[1:]; opt = {}; names = []
 while A:
     a = A.pop(0)

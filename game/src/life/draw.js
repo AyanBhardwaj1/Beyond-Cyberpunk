@@ -7,7 +7,7 @@
 import { LIGHT } from '../render/light.js';
 import { pack } from './mesh.js';
 import { DRESS } from './people.js';
-export const ANIM = { NONE: 0, BODY: 1, CLOTH: 2, WINGS: 3 }, GLOW = { HALO: 0, STREAK: 1, POOL: 2, BEAM: 3, SCREEN: 4, WAKE: 5 };
+export const ANIM = { NONE: 0, BODY: 1, CLOTH: 2, WINGS: 3, CAT: 4 }, GLOW = { HALO: 0, STREAK: 1, POOL: 2, BEAM: 3, SCREEN: 4, WAKE: 5, LANE: 6 };
 const I = 30, G_ = 12, MOST = 1500, MOSTG = 900;                              // numbers per instance and per glow, and how many of each a frame may hold
 const VS = `
 layout(location=0) in vec3 P;layout(location=1) in vec4 N;layout(location=2) in vec4 C;layout(location=3) in vec2 UV;
@@ -27,6 +27,8 @@ if(anim==1){                                                                 // 
  if(sit)p.y-=.42;else{p.y+=abs(c)*w*.045-.02*w;if(low)p.y-=.36;}p.x+=sin(clock*.7+i0.w*2.4)*.012*max(0.,p.y-.4)*(k==5?1.4:1.);}
 else if(anim==2){float t=clock*1.7+i0.w*30.,g=uv.y;p.z+=(sin(t+p.x*2.1+g*1.3)*.16+sin(t*2.3+p.x*4.7)*.06)*g;m.x+=cos(t+p.x*2.1)*.35*g;m=normalize(m);}
 else if(anim==3){int k=int(uv.x+.5);if(k>0){float a=sin(i4.x)*i4.y+i4.z,e=k==1?1.:-1.,x=abs(p.x),c=cos(a),s=sin(a);p=vec3(e*x*c,p.y+x*s,p.z-.12*x);m=vec3(-e*s,c,0.);}}
+else if(anim==4){int k=int(uv.x+.5);if(k>0&&k<5){float e=(k==1||k==4)?1.:-1.;turn(p,m,vec3(0.,uv.y,k<3?.13:-.13),sin(i4.x+(k<3?0.:.7))*e*i4.y);}else if(k==5){float t=max(0.,-p.z-.16);p.x+=sin(clock*2.1+i0.w*3.+t*7.)*t*.45;p.y+=sin(clock*1.3+i0.w)*t*.25;}p.y+=abs(cos(i4.x))*i4.y*.04;}
+if(mat==12){float b=i4.y,r=floor(p.y*7.),t=floor(clock*13.);float g=fract(sin(r*12.9+t*78.2+i0.w)*43758.5);p.x+=step(.72,g)*(g-.86)*4.*b;p.y*=1.-b*.25*step(.8,fract(t*.37));}
 vec3 q=p*i2.xyz;m=normalize(m/max(i2.xyz,vec3(1e-3)));wp=i0.xyz+rot(i1,q);n=rot(i1,m);ao=N.w;ta=ca*ca;tb=cb*cb;ta.a=ca.a;tb.a=cb.a;par=i4;sk=i5;lm=i6;ld=i7.xyz;seed=i0.w;power=i2.w;gl_Position=vp*vec4(wp,1.);}`;
 const FS = `${LIGHT}
 ${DRESS}
@@ -56,22 +58,26 @@ else if(mat==9){int k=int(uv.x+.5),w=int(col.g*5.+.5),n=int(seed+.5);vec3 a=w==0
  else{c=solidly(N,V,a,k==5?.32:.72,0.,k==5?wet:wet*.4);if(k==5)c+=a*lm.rgb*.22*max(dot(-N,ld),0.);}
  if(k==7&&w==2)c=vec3(.75,.90,1.)*2.2;}
 else if(mat==10){                                                            // lamps in rows: writing that runs past. uv: columns, rows. par.z: line of the text map
- vec2 g=uv*8.;float run=floor(clock*par.y);ivec2 s=textureSize(letters,0);int X=int(mod(floor(g.x)+run,float(s.x))),Y=int(par.z+.5)*8+7-int(clamp(floor(g.y),0.,7.));float on=texelFetch(letters,ivec2(X,Y),0).r;vec2 f=fract(g)-.5;float w=fwidth(g.x),dot_=mix(smoothstep(.46,.30,length(f)),.55,smoothstep(.35,.9,w));c=tb.rgb*(on*dot_*4.2+.02*dot_)*power+vec3(.004);}
+ vec2 g=uv*8.;float run=floor(clock*par.y);ivec2 s=textureSize(letters,0);int X=int(mod(floor(g.x)+floor(par.x)+run,float(s.x))),Y=int(par.z+.5)*8+7-int(clamp(floor(g.y),0.,7.));float on=texelFetch(letters,ivec2(X,Y),0).r;vec2 f=fract(g)-.5;float w=fwidth(g.x),dot_=mix(smoothstep(.46,.30,length(f)),.55,smoothstep(.35,.9,w));c=tb.rgb*(on*dot_*4.2+.02*dot_)*power+vec3(.004);}
+else if(mat==12){                                                            // a picture made of light: lines with gaps between, bright at its edges
+ float q=wp.y*15.-clock*.7,w=fwidth(q),k=w<.7?step(.42,fract(q)):step(.5,fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))));float fl=1.-par.y*.8*step(.55,h1(floor(clock*17.)+seed));if(k*power<.03)discard;float r=1.-abs(dot(N,V));c=(tb.rgb*(.16+.25*max(N.y,0.)+1.9*r*r)+vec3(.5)*pow(r,6.))*col*power*fl*1.5;}
+else if(mat==13)c=solidly(N,V,ta.rgb*col,.62,0.,wet*.35);
 else c=solidly(N,V,vec3(.012,.016,.018),.08,0.,0.)+col*power*.25;
 o=vec4(fogged(c,wp),1.);}`;
 const DEPTH = `layout(location=0) in vec3 P;layout(location=4) in vec4 i0;layout(location=5) in vec4 i1;layout(location=6) in vec4 i2;uniform mat4 vp;void main(){vec3 v=P*i2.xyz;gl_Position=vp*vec4(i0.xyz+v+2.*cross(i1.xyz,cross(i1.xyz,v)+i1.w*v),1.);}`;
 // light in the air. a: from, size. b: to, kind. c: colour, a number
-const GVS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;uniform mat4 vp;uniform vec3 eye,right,top;uniform float pix;out vec2 q;out vec3 wp;flat out vec4 k;flat out int kind;flat out float len;
-void main(){vec2 s=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));q=s*2.-1.;k=c;kind=int(b.w+.5);len=length(b.xyz-a.xyz);vec3 p;
+const GVS = `layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;uniform mat4 vp;uniform vec3 eye,right,top;uniform float pix;out vec2 q;out vec3 wp;flat out vec4 k;flat out int kind;flat out float len,tall;flat out vec3 way;
+void main(){vec2 s=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));q=s*2.-1.;k=c;kind=int(b.w+.5);way=b.xyz-a.xyz;len=length(way);way/=max(len,.001);tall=a.w;vec3 p;
 if(kind==0){float d=distance(a.xyz,eye),r=max(a.w,d*pix*1.6);k.rgb*=min(1.,a.w*a.w/(r*r)*1.5)*clamp(d/34.,.16,1.);p=a.xyz+(right*q.x+top*q.y)*r;p+=(eye-p)/max(d,.01)*min(a.w*.5,.3);}
 else if(kind==1){vec3 e=mix(a.xyz,b.xyz,s.x),d=normalize(b.xyz-a.xyz+1e-5);float D=distance(e,eye),r=max(a.w,D*pix*1.2);k.rgb*=min(1.,a.w/r*1.2);p=e+normalize(cross(d,eye-e)+1e-5)*q.y*r+d*q.x*r;}
 else if(kind==2){p=a.xyz+vec3(q.x,0.,q.y)*a.w;}
 else if(kind==3){vec3 e=mix(a.xyz,b.xyz,s.x),d=normalize(b.xyz-a.xyz);p=e+normalize(cross(d,eye-e)+1e-5)*q.y*mix(.25,a.w,s.x);}
 else if(kind==5){vec3 d=b.xyz-a.xyz,r=normalize(vec3(d.z,0.,-d.x));p=mix(a.xyz,b.xyz,s.x)+r*q.y*mix(a.w*.45,a.w*2.2,s.x);}
+else if(kind==6){vec3 e=mix(a.xyz,b.xyz,s.x);float D=distance(e,eye),r=max(a.w,D*pix*1.3);p=e+normalize(cross(way,eye-e)+1e-5)*q.y*r;}
 else{vec3 r=b.xyz-a.xyz;p=a.xyz+r*q.x+vec3(0.,1.,0.)*q.y*a.w;}
 wp=p;gl_Position=vp*vec4(p,1.);}`;
 const GFS = `${LIGHT}
-in vec2 q;in vec3 wp;flat in vec4 k;flat in int kind;flat in float len;uniform sampler2D letters;uniform float clock;out vec4 o;
+in vec2 q;in vec3 wp;flat in vec4 k;flat in int kind;flat in float len,tall;flat in vec3 way;uniform sampler2D letters;uniform float clock;out vec4 o;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
 void main(){float a=0.,v=0.;vec3 c=k.rgb;
@@ -80,9 +86,12 @@ else if(kind==1){float r=abs(q.y);v=pow(1.-r,2.)*smoothstep(-1.,1.,-q.x*k.a+(1.-
 else if(kind==2){float r=dot(q,q);if(r>1.)discard;v=pow(1.-r,2.);}
 else if(kind==3){float x=q.x*.5+.5,r=abs(q.y);v=pow(1.-r,1.6)*pow(1.-x,1.3)*(.7+.5*nz(wp.xz*.35+vec2(clock*.4,wp.y*.5)));}
 else if(kind==5){float x=q.x*.5+.5,arm=abs(abs(q.y)-mix(.55,.86,x)),f=nz(wp.xz*2.6+clock*.5)*nz(wp.xz*6.1-clock*.7)*2.2;v=(smoothstep(.20,.0,arm)*.9+smoothstep(.5,.0,abs(q.y))*.8*(1.-x))*f*pow(1.-x,1.4)*smoothstep(0.,.05,x);a=v*.25;}
+else if(kind==6){                                                            // a whole lane of traffic in one piece. It runs from a to b; k.a: metres along the lane where the piece starts. White coming, red going
+ float x=(k.a+(q.x*.5+.5)*len-clock*27.)/17.,i=floor(x),f=fract(x),w=fwidth(x),h=h2(vec2(i,floor(tall*91.))),g=f-.55-h*.35,car=step(.16,h)*(exp(g*5.5)*step(g,0.)*.8+exp(-g*g*900.)*1.6);
+ v=mix(car,.24,smoothstep(.25,.9,w))*pow(1.-abs(q.y),1.6);float t=smoothstep(-.12,.12,dot(way,normalize(eye-wp)));c*=mix(vec3(1.,.055,.03),vec3(.92,.88,.78),t);}
 else{                                                                        // a picture made of light. k.a: line of the text map, + .5 when it is failing
  float bad=step(.25,fract(k.a)),t=floor(clock*14.);vec2 u=q*.5+.5;float row=floor(u.y*26.);u.x+=bad*(h2(vec2(row,t))-.5)*.5*step(.72,h2(vec2(row*1.3,t+3.)));
- float cols=max(8.,floor(len*2./max(len*.0+.075,.01)));vec2 g=vec2(u.x*cols,u.y*12.-2.);int Y=int(floor(k.a))*8+7-int(clamp(floor(g.y),0.,7.));float in_=step(0.,g.y)*step(g.y,8.);float on=texelFetch(letters,ivec2(int(mod(g.x+floor(clock*5.),float(textureSize(letters,0).x))),Y),0).r*in_;
+ float cols=max(8.,floor(len*12./max(tall,.01)));vec2 g=vec2(u.x*cols,u.y*12.-2.);int Y=int(floor(k.a))*8+7-int(clamp(floor(g.y),0.,7.));float in_=step(0.,g.y)*step(g.y,8.);float on=texelFetch(letters,ivec2(int(mod(g.x+floor(clock*5.),float(textureSize(letters,0).x))),Y),0).r*in_;
  float scan=.72+.28*sin(wp.y*70.-clock*9.),edge=smoothstep(1.,.9,abs(q.x))*smoothstep(1.,.86,abs(q.y)),rim=smoothstep(.90,.97,max(abs(q.x),abs(q.y)))*edge*3.;v=(on*1.5+.10+rim*.5+.06*u.y)*scan*edge*(1.-bad*.55*step(.5,h2(vec2(t,7.))));c=mix(c,c.gbr,bad*.35);}
 c*=v*fogClear(wp);o=vec4(c,a*fogClear(wp));}`;
 export function createDraw(W, letters) {

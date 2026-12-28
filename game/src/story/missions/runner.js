@@ -1,6 +1,6 @@
 // 3. Light Feet. Somebody has taken the one thing Reid never listened to, and she knows the roofs better than he does.
 const at = (x, y, z) => [x, y, z], leap = (x, y, z) => Object.assign([x, y, z], { leap: true });
-const PERCH = [-60, 30.5, 50], ONE = [at(-34, 25, 50), at(-34, 25, 37), leap(-34, 22, 29.5), at(-33, 23.5, 15.6), leap(-33.5, 19, .2), at(-35, 18.5, -14.6), leap(-34, 18.5, -21.4), at(-31, 18.5, -30), at(-33, 19, -40.8)], TWO = [at(-33, 19, -41.2), leap(-33, 9.8, -60.5), at(-32, 10, -76.8), leap(-30, 0, -85.5), at(-20, 0, -89), at(-19.4, 0, -98)], QUAY = [-19.4, 0, -99];
+const PERCH = [-39.5, 31.8, 54.5], ONE = [at(-30, 31.8, 46), at(-33, 31.8, 42.6), leap(-33, 25.3, 31), at(-33.5, 25, 16.4), leap(-34, 22, .4), at(-39.5, 22, -6), at(-39.5, 22, -15.4), leap(-37, 20, -22.6), at(-32, 20.4, -30), at(-33, 20, -41)], TWO = [at(-33, 20, -41.4), leap(-33, 9.6, -61.5), at(-32, 10, -77), leap(-30, 0, -85.5), at(-20, 0, -89), at(-19.4, 0, -98)], QUAY = [-19.4, 0, -99];
 const tamsin = (M, p, yaw) => { const a = M.who('tamsin', () => { const b = M.foe('choir_blade', p, { hands: true, yaw, voice: 'Tamsin' }); b.hp = b.maxHp = 900; b.peace = true; return b; }); M.voice('Tamsin', a); if (!M.get('box') || M.get('box').gone) M.who('box', () => M.X.things.make('recorder', p)); M.X.things.ride(M.get('box'), a, [0, 1.16, -.25]); a.alert = 0; return a; };
 // the chase itself. She slows when he is far, runs when he is near, and slips the first hand laid on her
 const rest = (M, a, pts) => { const s = M.cast.live.get(a); return s?.how === 'course' && s.pts !== pts ? [...s.pts.slice(s.i), ...pts] : pts; }; // from wherever she is now, never from where the page says
@@ -18,15 +18,15 @@ function* chase(M, a, pts, slips, lines) {
 // knocked off the quay she comes back up by herself, in one long jump
 const ashore = (M, a) => { if (a.p[1] < QUAY[1]-1.6 && a.grounded && !a.act && M.cast.live.get(a)?.how !== 'course') M.cast.course(a, [leap(QUAY[0], QUAY[1], QUAY[2])], () => 6); }, dry = a => a.grounded && a.p[1] > QUAY[1]-1.6;
 export const runner = {
-  id: 'runner', name: 'Light Feet', line: "Something of Reid's is leaving over the roofs.", place: 'Dovetail', p: PERCH, r: 12, cells: 2, end: 'The recorder is back. So, a little, is Tamsin.', go: 'Dovetail. The roof over the locker.',
+  id: 'runner', spots: [...ONE, ...TWO, QUAY], name: 'Light Feet', line: "Something of Reid's is leaving over the roofs.", place: 'Dovetail', p: PERCH, r: 12, cells: 2, end: 'The recorder is back. So, a little, is Tamsin.', go: 'Dovetail. The roof over the locker.',
   call: ["Teo: Somebody's been in my locker. They left the sandwich.", 'Reid: What did they take?', 'Teo: Your recorder, Reid. The Tenfold one.', "Reid: Which way?"],
   after: ["Teo: It's back in the locker. I've put a second lock on. And a note.", 'Reid: What does the note say?', 'Teo: "Please."'],
   stages: [
-    { at: [-58, 30.5, 52, 1.7], lumen: 80, set(M, fresh) { const a = tamsin(M, ONE[0], -1.57); if (!fresh) M.cast.put(a, ONE[0], { yaw: -1.57 }); },
+    { at: [-40, 31.8, 54, 2.25], lumen: 80, set(M, fresh) { const a = tamsin(M, ONE[0], -1.57); if (!fresh) M.cast.put(a, ONE[0], { yaw: -1.57 }); },
       *run(M) {
         const { cast, H } = M, a = M.get('tamsin'); M.goal('The one with your recorder.', a.p); M.guard(() => { if (!cast.live.get(a)) M.attend(a); }); M.say(["Tamsin: You're him. Good. I thought it'd be somebody fast."], { after: .5 }); yield* M.until(() => M.dist(a.p, H.p) < 15, 4.2);
         M.goal('Catch her.', a.p); M.say(['Reid: That box is no use to you.', "Tamsin: It isn't for me."], { after: 1.2 }); const ok = yield* chase(M, a, ONE, 2, ['Tamsin: Ha. No.', "Tamsin: You're quicker than you look. You look awful."]); if (!ok && !M.X.radio.busy) M.say('Tamsin: Come on, then.'); } },
-    { at: [-36, 19, -34, 3.1], lumen: 85, set(M, fresh) { const a = tamsin(M, TWO[0], 3.1); if (!fresh || M.cast.live.get(a)?.how !== 'course') M.cast.put(a, TWO[0], { yaw: 3.1 }); },
+    { at: [-36, 20.6, -33, 3.1], lumen: 85, set(M, fresh) { const a = tamsin(M, TWO[0], 3.1); if (!fresh || M.cast.live.get(a)?.how !== 'course') M.cast.put(a, TWO[0], { yaw: 3.1 }); },
       *run(M) {
         const a = M.get('tamsin'); M.goal('Catch her.', a.p); M.say(["Teo: She's heading for the water. Everybody heads for the water.", "Tamsin: Is that your dispatcher? He sounds nice.", "Teo: I am nice. Tell her to stop."], { after: 1.5 });
         yield* chase(M, a, rest(M, a, TWO), 1, ['Tamsin: Get off!']); const { cast, H } = M, left = cast.live.get(a);

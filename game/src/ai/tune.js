@@ -19,6 +19,7 @@ export const SEE = {
   gain: 2.5, floor: .22,    // suspicion per second at full view, and the least once they see anything
   calm: .62, wary: 1.15,    // how fast suspicion grows when at ease, and after they have been stirred up
   hold: 1.1, fade: .13,     // seconds before suspicion starts to fade, and how fast
+  veil: .55, vague: .16, bump: .8,   // H.veil 0..1 (light bent round the suit): share of the sight range it takes, how much less a hunter makes of a glimpse, and the distance (metres) at which it hides nothing
   curious: .28, go: .52,    // suspicion that makes them stop and look, and walk over
 };
 export const HEAR = { range: 24, wall: .55, dark: 1.25, cap: .86 };           // metres at loudness 1; through walls; sharper in the dark; hearing alone never starts a fight

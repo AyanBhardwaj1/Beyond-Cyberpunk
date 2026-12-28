@@ -2,7 +2,7 @@
 //   n  id      kind of play                          tool earned at its end   machine
 //   1  first   a rescue in the air                   lure                     none
 //   2  court   stealth in a court without lights     snare                    none
-//   3  runner  a chase over the roofs                none                     none
+//   3  runner  a chase over the roofs                listener                 none
 //   4  beat    a fight only the beat can win         kite                     none
 //   5  pulse   tracing the pulse to its source       overdrive                warden: two, at the very end, come for the relay
 //   6  water   a search in the flooded arcades       prism                    warden, then one mule on the quay
@@ -19,4 +19,4 @@ import { water } from './missions/water.js';
 import { home } from './missions/home.js';
 export const MISSIONS = [first, court, runner, beat, pulse, water, home];
 // skiff (the Lark), heel, fade and shards belong to src/skiff and its neighbours; has(id) answers for them in the same way
-export const TOOLS = { skiff: 'court', heel: 'runner', fade: 'water', shards: 'home', lure: 'first', snare: 'court', kite: 'beat', overdrive: 'pulse', prism: 'water' };
+export const TOOLS = { skiff: 'court', heel: 'runner', fade: 'water', shards: 'home', lure: 'first', snare: 'court', listener: 'runner', kite: 'beat', overdrive: 'pulse', prism: 'water' };

@@ -61,8 +61,10 @@ def sella():
     # closed eye, lashes, brow, lips, the line of the jaw, an ear ring
     b.line(curve([(338, 296), (354, 306), (372, 306), (388, 296)], False), 3, w2=5); [b.line([(x, y), (x+dx, y+dy)], 3, w2=1.4) for x, y, dx, dy in ((358, 307, 3, 13), (368, 307, 7, 13), (378, 303, 11, 11), (387, 297, 13, 8))]
     b.line(curve([(328, 252), (350, 240), (378, 246)], False), 6, w2=2.4); b.line(curve([(424, 362), (404, 360), (386, 366)], False), 3, w2=1.6); b.line(curve([(300, 470), (282, 440), (262, 392)], False), 2.4, w2=1.2); b.oval(252, 418, 9, 13); b.oval(252, 418, 4, 7, 0)
-    for i in range(17):   # hair: strands that start at the brow, sweep over the skull and break into waves
-        t = i/16; x0, y0 = 352-150*t, 178-2*t+70*t*t; am = 16+30*t; p = [(x0, y0), (x0-70-40*t, y0-34+70*t), (150-60*t, 230+110*t), (96-60*t, 330+105*t), (110-74*t+am, 430+80*t), (56-50*t, 530+60*t), (88-70*t+am, 630+40*t), (30-50*t, 760+20*t)]; b.line(curve(p, False), 7.5-2*t, w2=2.2)
+    for i in range(19):   # hair: strands that leave the brow and the temple, sweep back over the skull and run out to the left as waves of the tide
+        t = i/18; p = [(360-112*t, 190+142*t**1.3), (318-92*t, 160+128*t), (246-60*t, 176+176*t), (178-34*t, 236+232*t)]; x = p[-1][0]-34
+        while x > -40: g = (170-x)/210; p.append((x, 268+300*t+90*g+(16+22*g)*math.sin(x*.036+t*2.6)+110*t*g)); x -= 22
+        b.line(curve(p, False), 6.5-1.5*t, w2=3.4)
     return a, b
 def moth():
     """a night moth over a cup that a thin moon is pouring into"""
@@ -85,16 +87,15 @@ def heron():
     a.line(curve([(376, 92), (322, 70), (258, 66), (214, 80)], False), 9, w2=1.5); a.line([(262, 440), (276, 520), (258, 590), (262, 742)], 11, w2=8); a.line([(262, 742), (330, 752)], 7, w2=3); a.line([(262, 742), (216, 750)], 6, w2=3); a.line([(300, 428), (352, 500), (416, 520), (392, 620), (420, 640)], 11, w2=5); a.line([(392, 620), (376, 650)], 5, w2=3); a.line([(392, 620), (400, 660)], 5, w2=3)
     for i in range(8): t = i/7; b.line(curve([(330-24*t, 350+10*t), (240-10*t, 380+12*t), (150-6*t, 410+16*t), (78+14*t, 474+6*t)], False), 5, w2=2)
     b.oval(372, 108, 7, 7); b.line(curve([(350, 180), (362, 230), (372, 290), (362, 350)], False), 4, w2=2); b.line([(420, 121), (486, 135)], 2.4); return a, b
-def hand():
-    """a hand that holds a lit filament between two fingers: the lamp repairers"""
-    a, b = Art(), Art()
-    a.fill(curve([(150, 768, 0), (158, 660), (140, 560), (150, 480), (196, 430), (226, 372), (244, 300), (262, 268), (286, 272), (292, 300), (284, 350), (280, 396), (302, 380), (330, 330), (352, 300), (376, 302), (382, 326), (368, 372), (346, 424), (376, 420), (404, 430), (406, 456), (380, 476), (392, 496), (386, 524), (362, 536), (366, 560), (350, 586), (324, 594), (318, 650), (330, 700), (336, 768, 0)]))
-    b.line(curve([(284, 396), (276, 430), (250, 462)], False), 5, w2=2); b.line(curve([(346, 424), (322, 452), (300, 470)], False), 5, w2=2); b.line(curve([(380, 476), (346, 484), (318, 500)], False), 4, w2=2); b.line(curve([(362, 536), (336, 536), (312, 546)], False), 4, w2=2)
-    b.line([(300, 262), (300, 196)], 5); b.line(curve([(300, 200), (262, 160), (262, 104), (300, 70), (338, 104), (338, 160), (300, 200)], False), 6); b.line(curve([(284, 190), (282, 140), (294, 116), (300, 146), (306, 116), (318, 140), (316, 190)], False), 5)
-    for i in range(9): t = math.radians(180+22.5*i); b.line([(300+math.cos(t)*72, 124+math.sin(t)*72), (300+math.cos(t)*104, 124+math.sin(t)*104)], 6, w2=3)
-    return a, b
+def eel():
+    """an eel winding up out of a bowl"""
+    a, b = Art(), Art(); n = 90; mid = []
+    for i in range(n+1): t = i/n; mid.append((256+math.sin(t*9.2+.4)*(150-70*t), 690-560*t))
+    w = lambda t: 66*min(1, .25+t*2.2)*(1-.32*max(0, t-.86)/.14); a.line(mid, 10); [a.oval(x, y, w(i/n)/2, w(i/n)/2) for i, (x, y) in enumerate(mid)]; hx, hy = mid[-1]
+    a.fill(curve([(hx-24, hy+20), (hx-20, hy-24), (hx+10, hy-54), (hx+58, hy-62), (hx+74, hy-50), (hx+48, hy-38), (hx+70, hy-26), (hx+44, hy-12), (hx+26, hy+20)])); a.fill([(96, 694), (416, 694), (384, 744), (330, 764), (182, 764), (128, 744)])
+    b.line([(p[0]+math.cos(i*.1)*0+w(i/n)*.30, p[1]) for i, p in enumerate(mid)], 3, w2=3); [b.line([(x-w(i/n)*.36, y+5), (x-w(i/n)*.05, y-5)], 3) for i, (x, y) in enumerate(mid) if i % 4 == 0]; b.oval(hx+14, hy-34, 7, 7); b.line([(116, 712), (396, 712)], 3); return a, b
 pics = {}
-for i, f in enumerate((sella, moth, heron, hand)):
+for i, f in enumerate((sella, moth, heron, eel)):
     for j, l in enumerate(f()): x, y = (i % 2*2+j)*PW, TOP+i//2*PH; sheet[y:y+PH, x:x+PW] = field(l.im, 20)
     pics[f.__name__] = i
 os.makedirs(OUT, exist_ok=True); Image.fromarray(sheet).convert('RGB').save(f'{OUT}/art.webp', quality=88, method=6)

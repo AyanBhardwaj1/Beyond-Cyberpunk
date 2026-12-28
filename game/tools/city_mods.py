@@ -191,12 +191,20 @@ def m_blade(m):
 @prop
 def m_pots(m):
     for x, k in ((-.34, 1), (.1, .8), (.42, 1.1)): m.cyl(x, 0, 0, .10*k, .24*k, .14*k, 8, T['trim'], (.70, .42, .30)); bush(m, x, .30*k, 0, .24*k, 5, int(x*100))
-def bush(m, x, y, z, r, n, seed, col=(.55, .80, .50)):
-    """a clump of crossed leaf cards bent outwards"""
-    R = np.random.RandomState(abs(seed)+3)
+def leaves(m, at, r, n, size, R, col, up=.35):
+    """single pointed leaves on a round crown, each folded along its middle; seen from outside only"""
+    at, r = np.array(at, float), np.array(r, float)
     for i in range(n):
-        a = i/n*2*math.pi+R.rand(); e = .25+R.rand()*.9; d = np.array((math.sin(a)*math.cos(e), math.sin(e), math.cos(a)*math.cos(e))); sd = np.array((math.cos(a), 0, -math.sin(a))); b = np.array((x, y-r*.35, z)); tip = b+d*r*1.7; w = sd*r*(.42+.3*R.rand()); mid = b+d*r*.95+np.array((0, r*.18, 0)); c = tuple(np.array(col)*(.7+.6*R.rand())); up = d*.6+np.array((0, .7, 0)); up /= np.linalg.norm(up)
-        for f in (1, -1): q = [b-w*.35, b+w*.35, mid+w, mid-w]; p = [mid-w, mid+w, tip+w*.25, tip-w*.25]; m.quad(*(q if f > 0 else q[::-1]), T['leaf'], c, 0, n=up*f if f > 0 else up*.6); m.quad(*(p if f > 0 else p[::-1]), T['leaf'], c, 0, n=up*f if f > 0 else up*.6)
+        d = R.randn(3); d[1] = abs(d[1])*1.1-.35; d /= np.linalg.norm(d); b = at+d*r*(.74+.30*R.rand()); g = R.randn(3)*.8+d*.55+np.array((0, -.35, 0)); g /= np.linalg.norm(g); nn = d+R.randn(3)*.38+np.array((0, up, 0)); nn -= g*(nn@g); nn /= max(1e-6, np.linalg.norm(nn)); s = np.cross(g, nn); L = size*(.75+.6*R.rand()); W = L*(.24+.10*R.rand())
+        c = tuple(np.array(col)*(.45+.75*R.rand())*(.55+.45*(d[1]+.5))); q = [b, b+g*L*.42+s*W-nn*L*.05, b+g*L, b+g*L*.42-s*W-nn*L*.05]; q = q if np.cross(q[1]-q[0], q[2]-q[0])@nn > 0 else q[::-1]; e = nn*.55+d*.6; m.quad(*[tuple(k) for k in q], T['leaf'], c, 0, n=e/np.linalg.norm(e))
+def clump(m, at, r, col, n=7, k=4):
+    """the dark inside of a crown: a lumpy ball that keeps the sky from showing between the leaves"""
+    at = np.array(at, float); r = np.array(r, float); P = lambda i, j: tuple(at+r*np.array((math.sin(i/n*6.2832)*math.sin(j/k*3.1416), math.cos(j/k*3.1416), math.cos(i/n*6.2832)*math.sin(j/k*3.1416)))*(1+.16*math.sin(i*2.4+j*1.7)*(0 < j < k)))
+    for i in range(n):
+        for j in range(k): a = (P(i, j+1), P(i+1, j+1), P(i+1, j), P(i, j)); c = np.mean([np.array(q) for q in a], 0)-at; m.quad(*a, T['leaf'], col, 0, n=c/max(1e-6, np.linalg.norm(c)))
+def bush(m, x, y, z, r, n, seed, col=(.55, .80, .50)):
+    """a small plant: a dark middle and a coat of pointed leaves"""
+    R = np.random.RandomState(abs(seed)+3); clump(m, (x, y+r*.25, z), (r*.72, r*.62, r*.72), tuple(np.array(col)*.30), 6, 3); leaves(m, (x, y+r*.25, z), (r*.95, r*.9, r*.95), n*9, r*.62, R, tuple(np.array(col)*.85))
 @prop
 def m_pipe(m): m.cyl(0, 0, 0, .07, 1, .07, 6, T['metal'], (.50, .52, .52), cap=''); [m.box(-.10, y, -.16, .10, y+.008, .09, T['metal'], IRON, 0, 'b') for y in (.05, .3, .55, .8)]
 @prop
@@ -209,9 +217,10 @@ def m_stringlamp(m): m.cyl(0, .02, 0, .22, .16, .05, 8, T['metal'], (.30, .42, .
 @prop
 def m_tram(m):
     for x in (-.3, .3): m.box(x-.05, -.55, -.12, x+.05, .06, .12, T['metal'], IRON)
-    m.box(-.55, -.62, -.55, .55, -.50, .55, T['metal'], IRON); m.box(-.55, -2.9, -.55, .55, -2.78, .55, T['metal'], IRON); m.cyl(0, -2.75, 0, .40, -.65, .40, 12, GLOWP, cap='', uv=True)
+    m.box(-.55, -.62, -.55, .55, -.50, .55, T['metal'], IRON); m.box(-.55, -2.9, -.55, .55, -2.78, .55, T['metal'], IRON); [m.quad(*[(x*ca+z*sa, y, -x*sa+z*ca) for x, y, z in ((-.42, -2.74, .44), (.42, -2.74, .44), (.42, -.66, .44), (-.42, -.66, .44))], GLOWP, uv=[(-.05, 0), (-.95, 0), (-.95, 1), (-.05, 1)]) for ca, sa in ((1, 0), (0, 1), (-1, 0), (0, -1))]
+    for y in (-2.86, -.62): m.box(-.60, y, -.60, .60, y+.10, .60, T['metal'], BRASS, 0, '')
     for x in (-.5, .5): [m.box(x-.035, -2.8, z-.035, x+.035, -.6, z+.035, T['metal'], DARK, 0, 'dt') for z in (-.5, .5)]
-    for y in (-2.2, -1.6, -1.1): m.box(-.52, y, -.52, .52, y+.04, .52, T['metal'], DARK, 0, 'td')
+    for y in (-2.28, -1.12): m.box(-.51, y, -.51, .51, y+.035, .51, T['metal'], DARK, 0, 'td')
 @prop
 def m_lamppost(m):
     I = T['metal']; m.cyl(0, 0, 0, .20, .28, .15, 8, I, IRON); m.cyl(0, .28, 0, .085, 4.0, .06, 8, I, IRON, cap=''); m.cyl(0, .9, 0, .11, 1.0, .11, 8, I, BRASS); m.cyl(0, 4.0, 0, .10, 4.1, .26, 8, I, IRON, cap='t'); m.cyl(0, 4.1, 0, .17, 4.56, .23, 8, GLOWP, cap='', uv=True); m.cyl(0, 4.56, 0, .32, 4.78, .05, 8, I, IRON, cap='td'); [m.box(x*.22-.012, 4.1, z*.22-.012, x*.22+.012, 4.58, z*.22+.012, I, DARK, 0, 'dt') for x, z in ((1, 0), (-1, 0), (0, 1), (0, -1))]
@@ -305,7 +314,7 @@ def m_treebed(m):
     m.box(-.5, 0, -.5, .5, 1, .5, T['cut'], (1, 1, 1), 0, 'dt'); m.box(-.53, .9, -.53, .53, 1.06, .53, T['trim'], (1.05, 1.03, 1), 0, 'dt'); m.quad((-.53, 1.06, .53), (.53, 1.06, .53), (.53, 1.06, -.53), (-.53, 1.06, -.53), T['leaf'], (.42, .5, .34)); sx, sy = 1/3.6, 1/.8; k = M()
     k.tube([(0, .8, 0), (.12, 1.8, .05), (-.05, 2.8, .12), (.1, 3.7, 0)], .15, 6, T['wood'], (.42, .34, .28)); R = np.random.RandomState(12)
     for a in range(5): t = a*1.26; k.tube([(.05, 2.6+a*.2, .05), (math.sin(t)*.9, 3.5+a*.15, math.cos(t)*.9), (math.sin(t)*1.6, 4.0+a*.12, math.cos(t)*1.6)], .06, 4, T['wood'], (.42, .34, .28))
-    for i in range(26): t, u = R.rand()*6.283, R.rand(); r = 1.9*math.sqrt(R.rand()); bush(k, math.sin(t)*r, 3.7+u*1.5-r*.25, math.cos(t)*r, .62, 6, i, (.50, .74, .46) if i % 4 else (.80, .62, .36))
+    for i, (cx, cy, cz, cr) in enumerate(((0, 4.9, 0, 1.15), (1.15, 4.25, .35, .95), (-.95, 4.35, .80, .95), (-.70, 4.15, -1.0, .90), (.65, 4.45, -1.05, .90), (.35, 4.05, 1.30, .80))): clump(k, (cx, cy, cz), (cr*.86, cr*.66, cr*.86), (.13, .20, .13)); leaves(k, (cx, cy, cz), (cr*1.05, cr*.86, cr*1.05), int(165*cr*cr)+30, .34, R, (.34, .55, .33) if i != 3 else (.52, .46, .24))
     o = len(m.v); m.v += [(v[0]*sx, v[1]*sy, v[2]*sx, *v[3:]) for v in k.v]; m.t += [(a+o, b+o, c+o) for a, b, c in k.t]
 @prop
 def m_bench(m): [m.box(-1, .40, z, 1, .46, z+.16, T['wood'], (.74, .60, .48)) for z in (-.28, -.08, .12)]; [m.box(x-.05, 0, -.25, x+.05, .40, .25, T['metal'], IRON, 0, 'dt') for x in (-.8, .8)]
@@ -391,7 +400,7 @@ def m_ticker(m): m.box(-.5, 0, 0, .5, 1, .9, T['metal'], BLACK, 0, 'bf'); m.rect
 @prop
 def m_charger(m):
     I = T['metal']; m.box(-.30, 0, -.22, .30, .08, .22, T['concrete'], (.7, .7, .7), 0, 'd'); m.box(-.20, .08, -.10, .20, 1.45, .10, I, BLACK, 0, 'dt'); m.quad((-.20, 1.45, .10), (.20, 1.45, .10), (.20, 1.62, -.10), (-.20, 1.62, -.10), I, STEEL); m.quad((.20, 1.45, -.10), (-.20, 1.45, -.10), (-.20, 1.62, -.10), (.20, 1.62, -.10), I, BLACK)
-    m.rect(-.13, 1.02, .13, 1.34, .105, GLOW, (.22, .22, .22)); m.rect(-.17, .14, -.14, .96, .105, GLOW, (.75, .75, .75)); m.tube([(.20, .95, 0), (.34, .8, .03), (.36, .4, .05), (.27, .22, .04), (.24, .5, .08), (.21, .62, .09)], .022, 5, I, (.05, .05, .055))
+    m.rect(-.155, 1.00, .155, 1.36, .103, I, (.04, .04, .045)); m.rect(-.13, 1.20, .13, 1.33, .106, TICK, (.8, .8, .8), uv=[(0, 0), (.25, 0), (.25, 1), (0, 1)]); [m.rect(-.13, 1.03+k*.05, -.13+.26*(.9, .55, .72)[k], 1.055+k*.05, .106, GLOW, (.34, .34, .34)) for k in range(3)]; m.rect(-.17, .14, -.14, .96, .105, GLOW, (.75, .75, .75)); m.quad((.17, .14, -.105), (.14, .14, -.105), (.14, 1.34, -.105), (.17, 1.34, -.105), GLOW, (.75, .75, .75)); m.tube([(.20, .95, 0), (.34, .8, .03), (.36, .4, .05), (.27, .22, .04), (.24, .5, .08), (.21, .62, .09)], .022, 5, I, (.05, .05, .055))
 @prop
 def m_dronepad(m):
     I = T['metal']; m.cyl(0, 0, 0, .56, .07, .56, 10, I, BLACK); [m.cyl(math.sin(a)*.42, .07, math.cos(a)*.42, .05, .085, .05, 4, GLOW, (.6, .6, .6)) for a in (0, 1.571, 3.142, 4.712)]; m.box(-.05, -.30, -.70, .05, .02, .2, I, STEEL)
@@ -430,7 +439,7 @@ def m_antenna_(m): m.cyl(0, 0, 0, .06, 1, .03, 3, T['metal'], IRON, cap=''); m.b
 @prop
 def m_treebed_(m):
     m.box(-.5, 0, -.5, .5, 1, .5, T['cut'], (1, 1, 1), 0, 'd'); k = M(); k.cyl(0, .8, 0, .16, 3.6, .1, 4, T['wood'], (.42, .34, .28), cap=''); R = np.random.RandomState(12)
-    for i in range(8): t, u = R.rand()*6.283, R.rand(); bush(k, math.sin(t)*1.1, 3.7+u*1.3, math.cos(t)*1.1, 1.0, 4, i, (.50, .74, .46))
+    for cx, cy, cz, cr in ((0, 4.8, 0, 1.25), (1.0, 4.3, .4, 1.0), (-.9, 4.3, .7, 1.0), (-.2, 4.2, -1.1, 1.05)): clump(k, (cx, cy, cz), (cr, cr*.8, cr), (.26, .42, .26), 6, 3)
     o = len(m.v); m.v += [(v[0]/3.6, v[1]/.8, v[2]/3.6, *v[3:]) for v in k.v]; m.t += [(a+o, b+o, c+o) for a, b, c in k.t]
 @prop
 def m_stall_(m): m.box(-1.6, 0, -.55, 1.6, .95, .55, T['wood'], (.70, .56, .44), 0, 'd'); m.quad((-1.8, 2.35, 1.3), (1.8, 2.35, 1.3), (1.8, 2.66, -1.1), (-1.8, 2.66, -1.1), T['cloth'], (1.3, 1.28, 1.2), 1); m.quad((1.8, 2.34, 1.3), (-1.8, 2.34, 1.3), (-1.8, 2.65, -1.1), (1.8, 2.65, -1.1), T['cloth'], (.8, .8, .8), 1); m.quad((-1.8, 2.10, 1.31), (1.8, 2.10, 1.31), (1.8, 2.36, 1.30), (-1.8, 2.36, 1.30), T['cloth'], (1.3, 1.28, 1.2), 1)
@@ -458,7 +467,7 @@ def library():
     out = {}
     for kind, D in (('panel', PANELS), ('prop', PROPS)):
         for name, f in D.items():
-            m = M(); f(m); V = np.array(m.v, float); F = np.array(m.t, int); k = np.array(SIZES.get(name.rstrip('_'), (1, 1, 1))) if kind == 'prop' else np.ones(3); S = V.copy(); S[:, :3] *= k; S[:, 3:6] /= k; S[:, 3:6] /= np.linalg.norm(S[:, 3:6], axis=1)[:, None]; ao = occlusion(S, F, kind == 'panel' or name.rstrip('_') in ('railing', 'awning', 'board', 'pipe', 'vending', 'door', 'bulkhead')); out[name] = dict(kind=kind, v=V, f=F, ao=ao)
+            m = M(); f(m); V = np.array(m.v, float); F = np.array(m.t, int); k = np.array(SIZES.get(name.rstrip('_'), (1, 1, 1))) if kind == 'prop' else np.ones(3); S = V.copy(); S[:, :3] *= k; S[:, 3:6] /= k; S[:, 3:6] /= np.linalg.norm(S[:, 3:6], axis=1)[:, None]; lf = V[:, 8] == T['leaf']; ao = np.ones(len(V)); ao[~lf] = occlusion(S[~lf], (np.cumsum(~lf)-1)[F[~lf[F[:, 0]]]], kind == 'panel' or name.rstrip('_') in ('railing', 'awning', 'board', 'pipe', 'vending', 'door', 'bulkhead')); out[name] = dict(kind=kind, v=V, f=F, ao=ao)
     return out
 if __name__ == '__main__':
     import time; t = time.time(); L = library(); print(round(time.time()-t, 1), 's', {k: len(v['f']) for k, v in L.items()})

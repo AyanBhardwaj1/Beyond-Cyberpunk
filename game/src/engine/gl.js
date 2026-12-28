@@ -64,9 +64,15 @@ export const FULL = `out vec2 uv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,g
 // ---- loading, with one shared progress count
 export function loader(onProgress = () => {}) {
   let got = 0, total = 0; const tick = n => { got += n; onProgress(got, total); };
-  const bytes = async (url, size) => { total += size; const r = await fetch(url); if (!r.ok) throw new Error(`Could not load ${url} (${r.status})`); if (!r.body) { const b = await r.arrayBuffer(); tick(size); return b; }
+  const early = new Map(), texts = new Map();
+  const read = async (url, size) => { total += size; const r = await fetch(url); if (!r.ok) throw new Error(`Could not load ${url} (${r.status})`); if (!r.body) { const b = await r.arrayBuffer(); tick(size); return b; }
     const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; tick(value.length); } const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out.buffer; };
-  return { bytes, json: async u => { const r = await fetch(u); if (!r.ok) throw new Error(`Could not load ${u} (${r.status})`); return r.json(); },
+  const bytes = (url, size) => { const p = early.get(url); if (!p) return read(url, size); early.delete(url); return p.catch(() => read(url, size)); };      // a file fetched ahead is handed out once
+  const json = async u => { if (!texts.has(u)) texts.set(u, fetch(u).then(r => { if (!r.ok) throw new Error(`Could not load ${u} (${r.status})`); return r.text(); })); try { return JSON.parse(await texts.get(u)); } catch (e) { texts.delete(u); throw e; } };
+  // fetch what a list names before anyone asks for it, so that people, city and machines arrive together. A list is a json with { file, bytes } entries, a { files: { name: bytes } } map, or bytes for the .bin of its own name
+  const ahead = async u => { const dir = u.slice(0, u.lastIndexOf('/')+1), want = (f, n) => { if (!early.has(dir+f)) { const p = read(dir+f, n); p.catch(() => {}); early.set(dir+f, p); } }, walk = o => { if (!o || typeof o !== 'object' || Array.isArray(o)) return; if (o.file && o.bytes) want(o.file, o.bytes); for (const k in o) k === 'files' ? Object.entries(o.files).forEach(([f, n]) => want(f, n)) : walk(o[k]); };
+    try { const j = await json(u); if (j.files && j.bytes) want(u.slice(dir.length).replace('.json', '.bin'), j.bytes); walk(j); } catch {} };
+  return { bytes, json, ahead, drop: () => { const l = [...early.keys()]; early.clear(); texts.clear(); return l; },
     image: async (u, size, opt) => createImageBitmap(new Blob([await bytes(u, size)]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...opt }),
     bin: async (u, size) => { const b = await bytes(u, size), [nv, ni, stride] = new Uint32Array(b, 0, 4); return { nv, stride, verts: new Uint8Array(b, 16, nv*stride), index: new Uint32Array(b.slice(16+nv*stride, 16+nv*stride+ni*4)) }; } };
 }

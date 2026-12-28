@@ -3,19 +3,30 @@ Every part is (name, sdf, box, step, material). Light lines and wing panels are 
 from hero_form import *
 from figure import orient
 SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE = range(7)
+# An athletic cut: broader lats, fuller shoulder caps, a tighter waist. The joints stay where they are.
+from scipy.interpolate import PchipInterpolator as _pch
+_Y = [.96, 1.04, 1.12, 1.20, 1.29, 1.38, 1.47, 1.55]; _SX = _pch(_Y, [1, .975, .925, .955, 1.025, 1.050, 1.030, 1]); _SZ = _pch(_Y, [1, .985, .955, .970, 1.005, 1.015, 1.010, 1])
+def cutfit(f):
+    def g(p): y = np.clip(p[..., 1], .96, 1.55); return f(np.stack([p[..., 0]/_SX(y), p[..., 1], (p[..., 2]+.015)/_SZ(y)-.015], -1))*.95
+    return g
+_arm, _DC = ARM, UA.at(.17, .034, 0); ARM = lambda p: _arm(p)-.0095*np.exp(-((p-_DC)**2).sum(-1)/.064**2)
 # The suit bridges the small hollows of the body: between the ribs, down the breastbone (so the light runs straight there) and at the waist. The slope from neck to shoulder is trimmed.
 FILL = union(cone((.129, 1.318, .030), (.108, 1.140, .050), .0245, .0260), ellipsoid((.070, 1.105, -.004), (.062, .130, .074)), ellipsoid((.084, 1.200, .040), (.044, .115, .036)), cone((.099, 1.060, .060), (.113, .995, .053), .0215, .0215), k=.03); STERN = union(cone((0, 1.530, .030), (0, 1.440, .071), .018), cone((0, 1.440, .071), (0, 1.310, .072), .018), k=.01)
 _bell = lambda p: (np.sqrt(p[..., 0]**2+(p[..., 2]+.026)**2)-np.interp(p[..., 1], [1.50, 1.54, 1.575, 1.605, 1.640, 1.70], [.8, .260, .135, .0850, .0660, .0600]))*.55
 SLAB = lambda p: p@V(.34, .12, .93)-.2885                       # planes the breast muscles flat, as broad plates rather than balls
-TRUNK_ = sm(both(sm(TORSO, FILL, .026), SLAB, .026), STERN, .020); TRUNK_ = both(sm(TRUNK_, ax(NECK()), .030), _bell, .012)
+TRUNK_ = sm(both(cutfit(sm(TORSO, FILL, .026)), SLAB, .026), STERN, .020); TRUNK_ = both(sm(TRUNK_, ax(NECK()), .030), _bell, .012)
 FORM = ax(sm(sm(TRUNK_, ARM, .024), sm(LEG, FOOT, .02), .030))
 G = lambda g: grow(FORM, g)
 def ahead(q):                                                 # 2D points (x, height) laid on his front
     z = np.full(len(q), .30)
     for _ in range(90): z -= np.maximum(FORM(np.stack([q[:, 0], q[:, 1], z], 1)), 1e-6)*.8
     return np.stack([q[:, 0], q[:, 1], z], 1)
+def on_front(d, p):                                           # of what lies inside an outline seen from the front, only the foremost skin: not the arm behind it
+    d = np.array(d, float); k = np.where(d < 0)[0]
+    if len(k): d[k] = np.maximum(d[k], ahead(np.stack([np.abs(p[k, 0]), p[k, 1]], 1))[:, 2]-.012-p[k, 2])
+    return d
 def front(pts, g, back=False, r=.0022, n=4):                   # raised panel: an outline seen from the front (|x|, y), laid on the body
-    q = poly(spline(pts, n)); reg = lambda p: q(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); side = (lambda p: p[..., 2]+.012) if back else (lambda p: .0-p[..., 2]); f = both(both(G(g), reg, r), side, .004); f.reg = lambda p: np.maximum(reg(p), side(p)); f.outline = None if back else (spline(pts, 8), ahead, g, FORM); return f
+    q = poly(spline(pts, n)); reg = lambda p: q(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); side = (lambda p: p[..., 2]+.012) if back else (lambda p: .0-p[..., 2]); f = both(both(G(g), reg, r), side, .004); f.reg = lambda p: np.maximum(reg(p), side(p)) if back else on_front(np.maximum(reg(p), side(p)), p); f.outline = None if back else (spline(pts, 8), ahead, g, FORM); return f
 def limb(B, frontdir, R, pts, g, base=None, r=.0022, n=4):
     F = Frame(B.a, B.b, frontdir, R); q = poly(spline(pts, n)); base = base or (ARM if B in (UA, FA) else sm(LEG, FOOT, .02)); f = both(grow(base, g), lambda p: q(F.uv(p)), r); f.reg = lambda p: np.maximum(q(F.uv(p)), np.abs(base(p))-.02); f.outline = (spline(pts, 8), lambda q: F.hit(q, base, .16), g, base); return f
 def bx(pts, m=.02, z=(-.24, .24)): P = np.array(pts); return ((-m-(P[:, 0].max() if P[:, 0].min() < -.01 else 0) if P[:, 0].min() < .001 else 0, P[:, 1].min()-m, z[0]), (P[:, 0].max()+m, P[:, 1].max()+m, z[1]))
@@ -23,7 +34,7 @@ def around(a, b, m=.09): a, b = np.minimum(a, b), np.maximum(a, b); return ((max
 TF = Frame((0, .9, -.015), (0, 1.5, -.015), (0, 0, 1), .11); tdeg = lambda q: [(np.radians(a)*.11, y-.9) for a, y in q]      # round the trunk: degrees from the front, height
 FORK = tdeg([(0, 1.322), (10, 1.300), (26, 1.252), (44, 1.205), (62, 1.160), (84, 1.118)])
 def off(P, d): P = np.array(P); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; return P+np.stack([-T[:, 1], T[:, 0]], 1)*d
-def trunk(pts, g, r=.0022, n=4): q = poly(spline(pts, n)); near = lambda p: np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235; reg = lambda p: np.maximum(q(TF.uv(p)), near(p)); f = both(G(g), reg, r); f.reg = reg; f.outline = (spline(pts, 8), lambda q: TF.hit(q, FORM, .235), g, FORM); return f
+def trunk(pts, g, r=.0022, n=4): q = poly(spline(pts, n)); near = lambda p: np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235; reg = lambda p: np.maximum(q(TF.uv(p)), near(p)); f = both(G(g), reg, r); f.reg = lambda p: np.maximum(reg(p), np.minimum(ax(TRUNK_)(p), LEG(np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)))-.010); f.outline = (spline(pts, 8), lambda q: TF.hit(q, FORM, .235), g, FORM); return f      # .reg: the skin under the plate, and not the inside of an arm that hangs near it
 COLLAR = lambda p: p[..., 1]-(1.600-.22*(p[..., 2]+.02))
 PARTS = [('suit', both(G(.0020), COLLAR, .003), ((-W[0]-.06, -.02, -.22), (W[0]+.06, 1.66, .22)), .0042, SUIT), ('gloves', grow(HAND, .0015), (W-V(.095, .155, .09), W+V(.095, .035, .12)), .0028, SUIT),
          ('collar', both(both(cone((0, 1.700, -.024), (0, 1.560, -.036), .0690, .0840), lambda p: COLLAR(p)-.022, .003), lambda p: -.018-COLLAR(p)-.10*np.abs(p[..., 0]), .003), ((-.12, 1.53, -.16), (.12, 1.68, .10)), .0030, PLATE)]
@@ -43,7 +54,7 @@ for i in range(3): tone(f'loin{i}', [(167, 1.196-.049*i, 1), (138, 1.170-.047*i)
 BELT = lambda p: np.interp(np.abs(np.degrees(np.arctan2(p[..., 0], p[..., 2]+.015))), [0, 12, 30, 60, 90, 130, 180], [.929, .937, .966, 1.000, 1.017, 1.015, 1.004])
 belt = lambda p: np.maximum(np.abs(p[..., 1]-BELT(p))-.0105, np.sqrt(p[..., 0]**2+p[..., 2]**2)-.235); PARTS.append(('midbelt', both(G(.0078), belt, .0022), ((-.21, .90, -.20), (.21, 1.05, .16)), .0030, GUN)); PARTS[-1][1].reg = belt
 tone('hip', [(37, .957, 1), (60, .982), (90, 1.000, 1), (121, 1.000, 1), (125, .952), (106, .902, 1), (80, .886, 1), (55, .912)], (-.20, .14)); tone('seat', [(171, .984, 1), (150, .996), (131, .998, 1), (131, .950), (140, .896, 1), (158, .872), (172, .900, 1)], BK)
-CUP = [(0, .9085), (.026, .9190), (.040, .9110), (.024, .8720), (.007, .8600)]; PARTS.append(('midcup', front(C2(*[(*q, 1) for q in CUP+[(-x, y) for x, y in CUP[:0:-1]]]), .0050), ((-.10, .84, -.02), (.10, .96, .14)), .0028, PLATE)); PARTS[-1][1].reg = (lambda q: lambda p: np.maximum(q(p[..., :2]), -p[..., 2]))(poly(CUP+[(-x, y) for x, y in CUP[:0:-1]]))
+CUP = [(0, .9085), (.026, .9190), (.040, .9110), (.024, .8940), (.007, .8960)]; PARTS.append(('midcup', front(C2(*[(*q, 1) for q in CUP+[(-x, y) for x, y in CUP[:0:-1]]]), .0050), ((-.10, .84, -.02), (.10, .96, .14)), .0028, PLATE)); PARTS[-1][1].reg = (lambda q: lambda p: np.maximum(q(p[..., :2]), -p[..., 2]))(poly(CUP+[(-x, y) for x, y in CUP[:0:-1]]))
 for i in range(9): add(f'spine{i}', [(.0, 1.500-.056*i), (.018, 1.494-.056*i), (.018, 1.454-.056*i), (.0, 1.448-.056*i)], .0085, True, GUN)
 def addl(name, B, d, R, pts, g, m=PLATE, base=None): PARTS.append((name, limb(B, d, R, pts, g, base), around(B.a, B.b, .12), .0034, m))
 addl('shoulder', UA, (1, 0, .15), .06, [(-.074, .016), (-.048, -.026), (0, -.045), (.048, -.026), (.074, .016), (.056, .074), (0, .116), (-.056, .074)], .0052)
@@ -56,6 +67,34 @@ addl('shin', SN, (.05, 0, 1), .05, [(-.050, .070), (0, .078), (.050, .070), (.06
 addl('calf', SN, (.05, 0, -1), .05, [(-.056, .074), (0, .058), (.056, .074), (.060, .180), (.030, .290), (0, .310), (-.030, .290), (-.060, .180)], .0050)
 LG = lambda g: grow(sm(LEG, FOOT, .02), g); bt = lambda p: p[..., 1]-(.150+.10*(p[..., 2]+.03)); fb = around(A, T, .10); fb = ((.02, -.02, -.16), (fb[1][0], .27, .24))
 PARTS += [('boot', both(both(LG(.0060), bt, .003), lambda p: .018-p[..., 1], .002), fb, .0036, PLATE), ('sole', both(LG(.0110), lambda p: p[..., 1]-.024, .003), fb, .0036, SOLE), ('toe', both(both(LG(.0095), lambda p: .150-p[..., 2]-.35*p[..., 1], .003), lambda p: .026-p[..., 1], .002), fb, .0034, GUN)]
+
+# ---- small hardware: vents at the ribs and the back, screws at the corners of the plates
+def vent(name, q, bars, z):                                    # a dark opening with three slats that lean with the plate
+    d = lambda q: [r for a, y in q for r in [tdeg([(a, y)])[0]]*2]; lo, hi = min(y for _, y in q)-.01, max(y for _, y in q)+.01
+    PARTS.append((name, trunk(d(q), .0060, .0010), ((.02, lo, z[0]), (.22, hi, z[1])), .0022, SOLE))
+    for i in range(3): (a, y), (b, w) = bars; y, w = y-.0138*i, w-.0138*i; PARTS.append((f'{name}slat{i}', trunk(d([(a, y), (b, w), (b, w-.0066), (a, y-.0066)]), .0088, .0012), ((.02, lo, z[0]), (.22, hi, z[1])), .0018, GUN))
+vent('ventrib', [(65, 1.2640), (86, 1.2260), (84.5, 1.1800), (66.5, 1.2130)], ((67.5, 1.2520), (83.5, 1.2225)), (-.12, .12)); vent('ventlat', [(119, 1.3200), (139, 1.3400), (139, 1.2960), (121, 1.2750)], ((121.5, 1.3135), (137, 1.3290)), (-.22, .02))
+def studs():                                                   # where the screws sit: points on the skin and the way out
+    F_ = lambda B, d, R: Frame(B.a, B.b, d, R); lg = sm(LEG, FOOT, .02); fr = np.array([(.110, 1.537), (.163, 1.474), (.163, 1.447), (.143, 1.393)]); tr = np.array(tdeg([(89, 1.348), (92, 1.152), (131, 1.502), (119, 1.458), (109, 1.370), (116, 1.250), (52, .962), (114, .988), (136, .985)]))
+    out = [(ahead(fr), FORM), (TF.hit(tr, FORM, .235), FORM), (F_(UA, (1, 0, .15), .06).hit(np.array([(0, -.030), (0, .098)]), ARM, .16), ARM), (F_(FA, (1, 0, .1), .045).hit(np.array([(.066, .064), (-.066, .064), (.066, .226), (-.066, .226)]), ARM, .16), ARM), (F_(TH, (.7, 0, 1), .08).hit(np.array([(.074, .078), (.066, .350), (-.112, .118)]), lg, .16), lg)]
+    return np.concatenate([P for P, _ in out]), np.concatenate([normals(f, P, .003) for P, f in out])
+SP, SQ = studs(); PARTS += [(f'screw{i}', cone(p+n*.004, p+n*.0066, .0034), (p-.012, p+.012), .0010, GUN) for i, (p, n) in enumerate(zip(SP, SQ))]
+# ---- boots: a plated heel and instep, an ankle joint and the slot of the heel jets. The split sole with its tread is built in hero_cast.py
+BT = sm(LEG, FOOT, .02); HEEL, INST = Frame((A[0], 0, A[2]), (A[0], .2, A[2]), (0, 0, -1), .04), Frame((A[0], .020, A[2]), (T[0], .020, T[2]), (0, 1, 0), .04)
+def foot_(name, F, pts, g, m, r=.0018, far=.12):
+    q = poly(spline(pts, 4)); f = both(grow(BT, g), lambda p: q(F.uv(p)), r); f.outline = (spline(pts, 8), lambda q: F.hit(q, BT, far), g, BT); PARTS.append((name, f, around(A, T, .09), .0030, m))
+dbl = lambda q: [r for a in q for r in (a, a)]
+foot_('heel', HEEL, dbl([(-.070, .030), (-.074, .062), (-.034, .088), (0, .122), (.034, .088), (.074, .062), (.070, .030)]), .0100, GUN)
+for i in range(4): a = .050+.0235*i; w = .046-.002*i; foot_(f'instep{i}', INST, dbl([(-w, a-.006), (0, a+.004), (w, a-.006), (w, a+.0135), (0, a+.0235), (-w, a+.0135)]), .0092, PLATE)
+foot_('jet', HEEL, dbl([(-.0105, .040), (-.0105, .092), (0, .104), (.0105, .092), (.0105, .040)]), .0118, SOLE, .0010)
+for i, s in enumerate((1, -1)): foot_(f'jetrail{i}', HEEL, dbl([(s*.0105, .036), (s*.0105, .093), (s*.0165, .086), (s*.0165, .036)]), .0142, GUN, .0010)
+# ---- gloves: a guard over the back of the hand, two plates to a finger, an emitter in the palm
+HM = np.stack([HB.f, HB.s, HB.z], 1); hw = lambda x, y, z: W+HM@V(x, y, z)
+def hand_(name, a, b, front, R, pts, g, m=PLATE, r=.0010): F = Frame(a, b, front, R); q = poly(spline(pts, 4)); f = both(grow(HAND, g), lambda p: q(F.uv(p)), r); f.outline = (spline(pts, 8), lambda q: F.hit(q, HAND, .045), g, HAND); PARTS.append((name, f, (np.minimum(a, b)-.03, np.maximum(a, b)+.03), .0016, m))
+hand_('handguard', hw(.002, -.004, 0), hw(.002, -.004, .1), HB.s, .03, dbl([(-.030, .026), (0, .018), (.030, .026), (.036, .062), (.018, .076), (0, .071), (-.018, .076), (-.036, .062)]), .0052, GUN)
+for i, (fx, ln) in enumerate(((.030, .92), (.010, 1), (-.010, .95), (-.028, .80))):
+    a, b, c = hw(fx, .008, .086), hw(fx*1.02, .004, .086+.034*ln), hw(fx*.98, -.022*ln, .086+.036*ln); L_ = .034*ln; hand_(f'finger{i}a', a, b, HB.s, .0105, dbl([(-.0085, -.004), (0, -.008), (.0085, -.004), (.0085, L_-.007), (-.0085, L_-.007)]), .0044); L_ = .026*ln; hand_(f'finger{i}b', b, c, HB.z, .0100, dbl([(-.0080, .001), (.0080, .001), (.0070, L_-.006), (-.0070, L_-.006)]), .0042)
+PALM = (hw(.002, -.050, .044), HB.s)                           # the emitter looks out of the palm: a point in front of it and the way in
 
 # ---- helmet, in head space
 def helmet():
