@@ -34,11 +34,11 @@ import { BONES, MOST, rows } from '../engine/bones.js';
 const KINDS = [['light', null], ['skin', /skin|lip|face/], ['hair', /hair|brow|lash|stubble/], ['eye', /eye|iris|pupil|sclera/], ['glass', /glass|visor/], ['metal', /metal|steel|chrome/], ['suit', /suit|panel|sole|shoe|rubber|boot/], ['gloss', /leather|porcelain|gloss|lacquer/], ['cloth', /cloth|wrap|stitch|top|bottom|accent|coat|scarf|knit/]];
 const ID = { plain: 0, skin: 1, cloth: 2, suit: 3, gloss: 4, metal: 5, glass: 6, hair: 7, eye: 8, light: 9, facet: 10, frost: 11 }, FAST = 1.006, CROWD = 6, SPOTS = 8, TALL = [330, 92, 32], SLOTS = 64, ROW = MOST*3;      // FAST, CROWD and SPOTS are shared with engine/post.js. SLOTS: rows of bones in one picture
 const kindOf = p => ID[p.kind] ?? ((p.emit ?? [0]).some(x => x > 0) ? 9 : ID[KINDS.find(([, re]) => re?.test(p.name ?? ''))?.[0]] ?? 0);
-// bones out of the texture. TWO: only the two that count most, for small figures
+// bones out of the texture. TWO: only the two that count most, for small figures. What is left out has to be shared among the others: places are counted from the middle of the ward, and a hundredth less of a bone is a metre and a half beside him at the canal
 const POSE = `uniform highp sampler2D bones;uniform int row;vec4 bone(uint b,int r){return texelFetch(bones,ivec2(int(b)*3+r,row),0);}
 mat4 pose(uvec4 b,vec4 k){vec4 x,y,z;
 #ifdef TWO
-float s=1./(k.x+k.y+1e-5);k.xy*=s;x=bone(b.x,0)*k.x;y=bone(b.x,1)*k.x;z=bone(b.x,2)*k.x;if(k.y>.02){x+=bone(b.y,0)*k.y;y+=bone(b.y,1)*k.y;z+=bone(b.y,2)*k.y;}
+k.xy=k.y<.02*k.x?vec2(1.,0.):k.xy/(k.x+k.y);x=bone(b.x,0)*k.x;y=bone(b.x,1)*k.x;z=bone(b.x,2)*k.x;if(k.y>0.){x+=bone(b.y,0)*k.y;y+=bone(b.y,1)*k.y;z+=bone(b.y,2)*k.y;}
 #else
 x=bone(b.x,0)*k.x;y=bone(b.x,1)*k.x;z=bone(b.x,2)*k.x;if(k.y>0.){x+=bone(b.y,0)*k.y;y+=bone(b.y,1)*k.y;z+=bone(b.y,2)*k.y;}if(k.z>0.){x+=bone(b.z,0)*k.z;y+=bone(b.z,1)*k.z;z+=bone(b.z,2)*k.z;}if(k.w>0.){x+=bone(b.w,0)*k.w;y+=bone(b.w,1)*k.w;z+=bone(b.w,2)*k.w;}
 #endif
