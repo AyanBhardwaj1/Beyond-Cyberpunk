@@ -23,7 +23,8 @@ const WEAR = {
 const AS = { child: 'child', small: 'small_child', old: 'elder' }, BODIES = ['average', 'average', 'slim', 'curvy', 'broad', 'heavy'], ROD = new Set(['umbrella', 'broom', 'ladle', 'torch', 'cane', 'sticks', 'sack', 'kiteling']);
 export const grips = thing => ROD.has(thing);
 export function createLooks(kit) {
-  const K = kit.colours ?? {}, names = Object.keys(kit.parts ?? {}), full = names.length > 0, by = {}; for (const s in ANY) by[s] = names.filter(n => ANY[s].test(n)); const L = { by };
+  const K = kit.colours ?? {}, names = Object.keys(kit.parts ?? {}), full = names.length > 0, by = {}; for (const s in ANY) { const l = names.filter(n => ANY[s].test(n)), age = n => kit.parts[n].age ?? '', real = new Set(l.filter(n => kit.parts[n].real).map(age)); by[s] = real.size ? l.filter(n => kit.parts[n].real || !real.has(age(n))) : l; }      // once the kit has realistic parts for a slot (and an age), the old ones there stay at home: nobody is half and half
+  const L = { by };
   const has = (slot, word) => by[slot].find(n => n.split('_').slice(1).join('_') === word || n.includes(word)), old = by.head.filter(n => kit.parts[n].age === 'old'), young = by.head.filter(n => kit.parts[n].age === 'child'), grown = by.head.filter(n => !old.includes(n) && !young.includes(n));
   L.make = (role, seed, over = {}) => {
     const r = rng(Math.imul(seed+1, 2654435761)>>>0), pick = l => l[Math.floor(r()*l.length)], W = WEAR[role] ?? WEAR.any; r(); let build = over.build ?? AS[role] ?? pick(BODIES); const kid = build === 'child' || build === 'small_child', shrink = kid && !kit.builds?.[build], size = (over.size ?? .955+r()*.09)*(shrink ? build === 'child' ? .74 : .60 : 1);

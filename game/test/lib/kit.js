@@ -37,7 +37,7 @@ export function kit(game, W, shot) {
   T.camYaw = camYaw; T.go = (yaw, power = 1) => { const a = wrap(yaw-camYaw()); game.move(-Math.sin(a)*power, Math.cos(a)*power); }; T.toward = (p, power) => T.go(Math.atan2(p[0]-H.p[0], p[2]-H.p[2]), power);
   // turning the camera as a mouse would: a wanted yaw and pitch, at most `rate` radians a second
   let aimer = null; T.aim = (yaw, pitch = null, rate = 5) => { aimer = yaw === null ? null : { yaw, pitch, rate }; };
-  const upd = W.input.update; W.input.update = dt => { upd(dt); if (aimer && W.input.enabled) { const lim = aimer.rate*dt, cl = x => Math.max(-lim, Math.min(lim, x)); W.input.look = [cl(-wrap(aimer.yaw-camYaw())), aimer.pitch === null ? 0 : cl(-(aimer.pitch-Math.asin(Math.max(-1, Math.min(1, W.cam.dir[1])))))]; } };
+  const upd = W.input.update; W.input.update = (dt, left) => { upd(dt, left); if (aimer && W.input.enabled) { const lim = aimer.rate*dt, cl = x => Math.max(-lim, Math.min(lim, x)); W.input.look = [cl(-wrap(aimer.yaw-camYaw())), aimer.pitch === null ? 0 : cl(-(aimer.pitch-Math.asin(Math.max(-1, Math.min(1, W.cam.dir[1])))))]; } };
   // real keys and real buttons, for anything the interface handles itself
   T.key = (code, key = code.replace(/^Key/, '').toLowerCase()) => { for (const t of ['keydown', 'keyup']) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(t, { code, key, bubbles: true, cancelable: true })); };
   T.button = text => { const b = [...document.querySelectorAll('button')].find(b => b.offsetParent !== null && (b.textContent ?? '').trim().toLowerCase().startsWith(text.toLowerCase())); b?.click(); return !!b; };

@@ -5,14 +5,20 @@
 //   yield* M.reach(p, r, {secs, late})  M.wait(secs)  M.until(fn, secs)  M.hear(lines)  M.catches(a)  (wider and slower after every miss)  M.setDown(a, p, r)  M.hold(p, text, secs, r)
 //   yield* M.beaten(list)  M.chase(a, ..)  M.found(p, r)  M.drained(block)       M.fail(text) goes back to the checkpoint; M.guard(fn) runs every frame
 import { clamp } from '../engine/math.js';
-const hyp = Math.hypot, dist = (a, b) => hyp(a[0]-b[0], a[1]-b[1], a[2]-b[2]), flat = (a, b) => hyp(a[0]-b[0], a[2]-b[2]);
+import { hyp } from './len.js';
+const dist = (a, b) => hyp(a[0]-b[0], a[1]-b[1], a[2]-b[2]), flat = (a, b) => hyp(a[0]-b[0], a[2]-b[2]);
 // catching somebody who falls: metres the line reaches farther in the air, at the first try, the second, the third and after that. With it time slows from farther away and for longer, and they fall slower and drift to him more
 const HELP = [1.2, 2.8, 5.5, 8];
 export function createRun(W, X) {
   const H = W.hero, { cast, radio } = X, R = { on: null, stage: 0, goal: null, busy: false, t: 0 }; let gen = null, scope = null, kept = [], lasts = [], data = {}, fresh = true, failed = '', fading = null, muteT = 0, far = 0, best = 1e9, missed = 0;
 
   // ---- moving him: a short blink of dark, borrowed from the hero's own way back from the water
-  R.place = (at, fly = 0) => { const M = H.move, s = M.safe, g = fly ? null : W.city.solid.ground(at[0], at[1]+1.2, at[2], 4); if (!fly) { s.p[0] = at[0]; s.p[1] = g ? g.p[1] : at[1]; s.p[2] = at[2]; } s.yaw = at[3] ?? H.yaw; M.toSafe(); H.act = null; H.stun = 0;
+  // A start in the air is for somebody who can glide. Whoever cannot begins on a roof below that line: flat, open sky, room to run the way he looks. As near and as high as it can be had, but no tower
+  const below = [0, 0, 0], ahead = [0, 0, 0], UP = [0, 1, 0]; function roof(at) { const { solid, bounds: B } = W.city, yaw = at[3] ?? H.yaw, s = Math.sin(yaw), c = Math.cos(yaw); let best = null, bs = -1e9; ahead[0] = s; ahead[2] = c;
+    for (let k = 0; k < 220; k++) { const r = Math.sqrt(k)*2.7, x = at[0]+Math.cos(k*2.4)*r, z = at[2]+Math.sin(k*2.4)*r; if (B && (x < B[0]+5 || x > B[2]-5 || z < B[1]+5 || z > B[3]-5)) continue; const g = solid.ground(x, at[1], z, at[1]+10); if (!g || g.box.moving || !(g.box.kind === 'building' || g.box.kind === 'street' || g.box.kind === 'bridge')) continue;
+      const y = g.p[1]; let flat = 0; for (let q = 0; q < 6; q++) { const h = solid.ground(x+Math.cos(q*1.047)*1.1, y+.5, z+Math.sin(q*1.047)*1.1, 1.2); if (h && Math.abs(h.p[1]-y) < .25) flat++; } if (flat < 6) continue; below[0] = x; below[1] = y+1.4; below[2] = z; if (solid.ray(below, UP, 40)) continue;
+      const way = solid.ray(below, ahead, 24)?.t ?? 24, v = way*.5-r*.35-Math.abs(y-32)*.45; if (v > bs) { bs = v; best = [x, y, z, yaw]; } } return best; }
+  R.place = (at, fly = 0) => { if (fly && H.suit?.glide === false) { const q = roof(at); if (q) { at = q; fly = 0; } } const M = H.move, s = M.safe, g = fly ? null : W.city.solid.ground(at[0], at[1]+1.2, at[2], 4); if (!fly) { s.p[0] = at[0]; s.p[1] = g ? g.p[1] : at[1]; s.p[2] = at[2]; } s.yaw = at[3] ?? H.yaw; M.toSafe(); H.act = null; H.stun = 0;
     if (fly) { const F = M.F, y = s.yaw; H.p[0] = at[0]; H.p[1] = at[1]; H.p[2] = at[2]; H.yaw = y; H.v[0] = Math.sin(y)*fly; H.v[1] = -.1*fly; H.v[2] = Math.cos(y)*fly; H.grounded = false; const wings = H.suit?.glide !== false; H.state = wings ? 'glide' : 'air'; H.gliding = wings; H.above = 40; M.S.t = 0; M.S.padGlide = false; M.S.flapWait = .2; F.heading = y; F.path = -.1; F.speed = fly; F.bank = 0; F.open = 1; F.stall = 0; if (wings) W.emit('glide', { on: true, p: H.p }); }
     H.cam.behind(); };
   R.blink = fn => { if (fading) return; fading = fn; H.move.wet = false; H.move.lost = H.tune.recover.time; };

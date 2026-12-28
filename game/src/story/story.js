@@ -13,13 +13,15 @@ import { createRadio } from './radio.js';
 import { createRun } from './run.js';
 import { createRigWork } from './rig.js';
 import { createLogs } from './logs.js';
+import { createRelight } from './relight.js';
 import { createEvents } from './events.js';
 import { createThings } from './things.js';
 import { MISSIONS as NIGHT, TOOLS } from './missions.js';
 import { PIECES } from './setpieces/setpieces.js';
 import { createSide } from './side/side.js';
 import { createFlood } from './flood.js';
-const KEY = 'beyond-halflight-story', flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]);
+import { hyp } from './len.js';
+const KEY = 'beyond-halflight-story', flat = (a, b) => hyp(a[0]-b[0], a[2]-b[2]);
 export function createStory(W) {
   // a mission that needs a machine the ward does not have is left out; one that is still being built only shows itself to its own test
   const MISSIONS = NIGHT.filter(m => (!m.needs || m.needs(W)) && (!m.wip || window.__wip || globalThis.process?.env?.WIP));
@@ -28,7 +30,7 @@ export function createStory(W) {
   X.save = save; X.missions = MISSIONS; let page = KEY; const write = () => { const t = JSON.stringify(save); if (t === wrote) return; wrote = t; try { localStorage.setItem(page, t); } catch {} };
   const S = { list: MISSIONS.map((m, i) => ({ id: m.id, n: i+1, name: m.name, line: m.line, place: m.place, p: m.p, state: 'locked' })), now: null, marks: [], logs: [], upgrades: [], cells: 0, saved: save.done.length > 0 || !!save.at, X };
   X.S = S; X.tell = (kind, d) => W.emit('story', { kind, ...d }); X.write = write;
-  X.radio = createRadio(W); X.cast = createCast(W, X); X.things = createThings(W, X); const run = X.run = createRun(W, X), rig = X.rig = createRigWork(W, X), logs = X.logs = createLogs(W, X), events = X.events = createEvents(W, X), side = X.side = createSide(W, X), flood = X.flood = createFlood(W);
+  X.radio = createRadio(W); X.cast = createCast(W, X); X.things = createThings(W, X); const run = X.run = createRun(W, X), rig = X.rig = createRigWork(W, X), logs = X.logs = createLogs(W, X), events = X.events = createEvents(W, X), side = X.side = createSide(W, X), flood = X.flood = createFlood(W), relight = X.relight = createRelight(W, X);
 
   const doneOf = id => save.done.includes(id), nextUp = () => MISSIONS.find(m => !doneOf(m.id)) ?? null;
   const goalMark = { id: 'goal', kind: 'goal', p: null, name: '' }, callMark = { id: 'call', kind: 'call', p: null, name: '' };
@@ -36,7 +38,7 @@ export function createStory(W) {
   X.pay = (n, why) => { save.cells += n; S.cells = save.cells; X.tell('cells', { n, total: save.cells, why }); rig.look(); write(); };
   X.opened = m => { save.at = m.id; save.stage = run.stage; call = hint = null; events.stop(); side.stop(); write(); if (run.stage === 0) X.tell('open', { name: m.name, line: m.line }); };
   X.kept = (m, stage) => { save.at = m.id; save.stage = stage; write(); };
-  X.finished = m => { const first = !doneOf(m.id); if (first) save.done.push(m.id); save.at = null; save.stage = 0; S.saved = true; write(); X.tell('done', { name: m.name, line: m.end ?? '', cells: first ? m.cells ?? 2 : 1 }); X.pay(first ? m.cells ?? 2 : 1, m.name); if (first) for (const id in TOOLS) if (TOOLS[id] === m.id) X.tell('gear', { id }); if (m.after) X.radio.say(m.after, { after: 1.2 }); rest = first ? m.rest ?? 9 : 6; X.changed(); };
+  X.finished = m => { const first = !doneOf(m.id); if (first) save.done.push(m.id); save.at = null; save.stage = 0; S.saved = true; write(); X.tell('done', { id: m.id, name: m.name, line: m.end ?? '', cells: first ? m.cells ?? 2 : 1 }); X.pay(first ? m.cells ?? 2 : 1, m.name); if (first) for (const id in TOOLS) if (TOOLS[id] === m.id) X.tell('gear', { id }); if (m.after) X.radio.say(m.after, { after: 1.2 }); rest = first ? m.rest ?? 9 : 6; X.changed(); };
 
   // ---- between missions: Teo calls, the place is marked, he goes when he likes
   function ring() { const m = nextUp(); if (!m) return free(); call = m; if (m.call && save.seen < MISSIONS.indexOf(m)+1) { X.radio.say(m.call); save.seen = MISSIONS.indexOf(m)+1; write(); } W.emit('objective', { text: m.go ?? m.place, state: 'start', p: m.p, id: 'call' }); X.tell('call', { name: m.name, p: m.p }); X.changed(); }
@@ -52,8 +54,8 @@ export function createStory(W) {
   }
   const unhint = secs => { if (!hint) return; hint = null; rest = secs; W.emit('objective', { state: 'done', id: 'call' }); X.changed(); };
   function roam(dt) {
-    if (hint && (look -= dt) < 0) { look = .5; const d = Math.hypot(hint.p[0]-H.p[0], (hint.p[1]-H.p[1])*.7, hint.p[2]-H.p[2]); away += .5; if (d < 16 || side.on || hint.over?.()) unhint(75); else if (away > 150) unhint(120); }
-    if (call) { const d = Math.hypot(call.p[0]-H.p[0], (call.p[1]-H.p[1])*.7, call.p[2]-H.p[2]); if (d < (call.r ?? 14) && H.hp > 0 && !events.on && !side.on && !W.world?.busy && W.folk?.busy !== 'talk' && W.ai.eyes.k < .99) { run.start(call, 0, false); return; } away += dt; if (away > 75 && d > 60 && !events.on && !side.on) { away = 0; W.ui?.hud?.recall?.(8); } }
+    if (hint && (look -= dt) < 0) { look = .5; const d = hyp(hint.p[0]-H.p[0], (hint.p[1]-H.p[1])*.7, hint.p[2]-H.p[2]); away += .5; if (d < 16 || side.on || hint.over?.()) unhint(75); else if (away > 150) unhint(120); }
+    if (call) { const d = hyp(call.p[0]-H.p[0], (call.p[1]-H.p[1])*.7, call.p[2]-H.p[2]); if (d < (call.r ?? 14) && H.hp > 0 && !events.on && !side.on && !W.world?.busy && W.folk?.busy !== 'talk' && W.ai.eyes.k < .99) { run.start(call, 0, false); return; } away += dt; if (away > 75 && d > 60 && !events.on && !side.on) { away = 0; W.ui?.hud?.recall?.(8); } }
     else if (!hint) { if (!X.radio.busy) rest -= dt; if (rest < 0 && !X.radio.busy && !events.on && !side.on && !W.world?.busy) { away = 0; ring(); } }
     if (!side.on) events.update(dt, call); if (!events.on && !run.on) side.update(dt, call);
   }
@@ -77,7 +79,7 @@ export function createStory(W) {
   S.buy = id => rig.buy(id); S.stop = () => { if (run.on) run.stop(); events.stop(); side.stop(); on = false; call = hint = null; X.radio.hush(); X.changed(); };
   W.on('start', () => { if (!window.__manual && !W.roam?.on) S.begin(); });
   Object.defineProperty(S, 'on', { get: () => on });
-  S.update = dt => { X.radio.update(dt); X.things.update(dt); rig.update(dt); if (on) { run.late(); if (run.on) run.update(dt); else roam(dt); logs.update(dt); } X.cast.update(dt); flood.update(dt); };
+  S.update = dt => { X.radio.update(dt); X.things.update(dt); rig.update(dt); if (on) { run.late(); if (run.on) run.update(dt); else roam(dt); logs.update(dt); } X.cast.update(dt); flood.update(dt); relight.update(dt); };
   // drawn with the lit things, when main.js asks for it
   S.draw = vp => flood.draw(vp);
   rig.look(); logs.look(); X.changed(); return S;

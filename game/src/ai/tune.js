@@ -30,5 +30,6 @@ export const PACE = { feint: .16, busy: .55, quiet: 1.9, dart: 2.5, darts: 6, tw
 export const LOSE = { light: 4.2, dark: 2.0 };                                 // seconds without seeing you before they give up the chase
 export const SEARCH = { time: 34, wary: 55 };                                  // seconds of searching, then seconds of staying wary
 export const COUNT = 28;                                                        // a calm gang counts itself every this many beats, and notices who is missing
+export const DOZE = { sleep: 1e9, wake: 54, minds: 3 };                          // metres from the hero beyond which a calm gang only stands there, and from which it lives again; how many people may think in one frame
 export const TORCH = { range: 15, angle: .34, lamp: 25, lampAngle: .24, on: .30, off: .55 };  // share of LIGHT.bright that turns torches on and off
 export const RELIGHT = { wait: 26, rate: .13 };                                 // seconds before a lantern starts on the lamps (a drained block stays dead for 28 s whatever anyone does), then charge per second it gives those around it

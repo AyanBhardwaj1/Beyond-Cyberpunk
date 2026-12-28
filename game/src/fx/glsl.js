@@ -1,5 +1,5 @@
 // Shader pieces shared by every effect. All effects are premultiplied: colour adds light, alpha hides what is behind.
-export const MAXF = 28;                        // lamps that light rain, spray and mist: 24 lamps and 4 flashes
+export const MAXF = 20;                        // lamps that light rain, spray and mist: 16 lamps and 4 flashes
 // How much of a thing reaches the eye through the haze. Cut out of the one shared formula, so effects never sit in front of the city's fog.
 import { FOG } from '../render/air.js';
 export const CLEAR = /float fogLay[^\n]*\n(?:[^\n]*\n)*?float fogClear[^\n]*\n/.exec(FOG)?.[0] ?? 'float fogClear(vec3 p){return exp(-distance(p,eye)*fogDen*.6);}\n';

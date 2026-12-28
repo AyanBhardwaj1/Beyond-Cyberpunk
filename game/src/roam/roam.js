@@ -18,7 +18,7 @@ const PAGE = 'beyond-roam-city', OWN = 'beyond-roam', DAY = 24*60, OFFER = [21, 
 // how busy the streets are at an hour, before the player's own setting
 const BUSY = [[0, .34], [3, .10], [5, .12], [7, .62], [8.5, .95], [11, .72], [13, .95], [15, .75], [18, 1], [20.5, .95], [22, .70], [24, .34]];
 export async function createRoam(W) {
-  const H = W.hero, hours = createHours(W), base = { hour: LATE ? 22.5 : 18.35, flow: false, pace: 1, weather: 'clear', traffic: .7, crowd: .7, crime: .6, off: [], foesOff: [], p: null, yaw: 0, stats: { won: 0, lost: 0, bosses: [] } };
+  const H = W.hero, hours = createHours(W), base = { hour: LATE ? 22.5 : NAMED.golden, flow: false, pace: 1, weather: 'clear', traffic: .7, crowd: .7, crime: .6, off: [], foesOff: [], p: null, yaw: 0, stats: { won: 0, lost: 0, bosses: [] } };
   let anyHour = false, own = { ...base, stats: { ...base.stats } }, sun = null, shown = own.hour, dirty = 0, sunk = 0, showed = '', night = null;
   const load = () => { try { const s = JSON.parse(localStorage.getItem(OWN)); if (s?.v === 1) return s; } catch {} return null; }, keep = () => { own.v = 1; try { localStorage.setItem(OWN, JSON.stringify(own)); } catch {} };
   const R = { ready: true, on: false, saved: !!load(), hours, own, hour: own.hour, clock: '18:21', sky: '', day: false, weather: own.weather, traffic: own.traffic, crowd: own.crowd, crime: own.crime, flow: false, pace: 1, fill: 1, lanes: 8, range: 90, spots: [], focus: null, notes: [], options: [], foes: [], kinds: [], stats: own.stats };
@@ -42,8 +42,9 @@ export async function createRoam(W) {
   R.setHour = h => { anyHour = true; R.set('time', h); shown = R.hour; look(-1); }; R.setWeather = w => { R.set('weather', w); look(-1); };
   R.call = (id, o) => D.start(id, { called: true, ...o }); R.calm = () => D.clear(); R.register = k => D.foes.add(k);
   // ---- the light of the hour
-  const look = real => {
-    const d = hours.apply(shown, R.weather, real); R.day = d.sun > 0; if (d.k > 0) { if (!sun) { try { sun = W.light.sun = createSun(W); } catch (e) { console.warn('no shadows of the sun:', e.message); sun = { update() {} }; } } sun.update(); }
+  // ten times a second is enough for a light that changes slowly, twice when the hour stands still; every frame only while he turns it. real < 0: at once
+  let skip = 0, last = -1, still = 0; const look = real => {
+    if (real >= 0) { skip += real; still = shown === last ? still+real : 0; if (skip < (still > 20 ? .5 : .1) && Math.abs(shown-last) < .01) return; real = Math.max(real, skip); } last = shown; skip = 0; const d = hours.apply(shown, R.weather, real); R.day = d.sun > 0; if (d.k > 0) { if (!sun) { try { sun = W.light.sun = createSun(W); } catch (e) { console.warn('no shadows of the sun:', e.message); sun = { update() {} }; } } sun.update(); }
     const h = shown, w = hours.wx; let i = 0; while (i < BUSY.length-2 && BUSY[i+1][0] <= h) i++; const t = clamp((h-BUSY[i][0])/(BUSY[i+1][0]-BUSY[i][0])), b = BUSY[i][1]+(BUSY[i+1][1]-BUSY[i][1])*t; R.fill = Math.max(.01, Math.min(1, R.crowd*1.4*b*(1-.45*w.rain)));
     R.lanes = Math.round(R.traffic*8*(.45+.55*b)); const r = W.life?.roads; if (r) r.run = R.halt || R.traffic < .04 ? 0 : .55+.6*R.traffic; if (W.life?.trams) W.life.trams.run = R.traffic < .04 ? 0 : 1; };
   // stealth: by day no street is dark, only roofed places and lee sides are a little easier
@@ -67,7 +68,7 @@ export async function createRoam(W) {
     if (known !== D.foes.list.length) who(); if (dirty > 0 && (dirty -= real) <= 0) keep(); if (!dt) return;
     // the sun fills the suit slowly: enough to fly by day, when the lamps give little to see by
     if (R.day && H.lumen < 70 && H.hp > 0 && !H.act) { if ((night ??= [0, 0, 0]) && W.frame%20 === 0) { const s = W.light.moonDir; night[0] = H.p[0]+s[0]*160; night[1] = H.p[1]+1.6+s[1]*160; night[2] = H.p[2]+s[2]*160; R.warm = W.light.clear?.([H.p[0], H.p[1]+1.6, H.p[2]], night) ?? true; } if (R.warm) H.lumen = Math.min(70, H.lumen+dt*2.2*hours.wx.sun); }
-    if (W.frame%900 === 0) { stay(); keep(); } D.update(dt); };
+    if (W.frame%3600 === 0) { stay(); keep(); } D.update(dt); };
   R.draw = (vp, r, t) => { if (R.on) D.draw?.(vp, r, t); }; R.glow = (vp, r, t) => { if (R.on) D.glow?.(vp, r, t); };
   if (globalThis.location && /[?&]roam\b/.test(location.search)) W.on('start', () => R.start());
   show(); return R;

@@ -19,7 +19,7 @@ export function createAnimate(X) {
     if (torch > .02) { H1[0] = (s*.40+o*.15)*k; H1[1] = y-.05*k+Math.sin(lp)*.30*k; H1[2] = (o*.40-s*.15)*k; R.hand('L', H1, OUT); R.ik('handL', torch); G1[0] = s; G1[1] = Math.tan(clamp(lp, -.9, .9)); G1[2] = o; R.grip('L', G1, torch); }
   };
   // turn the searchlight on its yoke so the drum faces the way the light goes
-  const B0 = [0, 0, 0], U0 = [0, 0, 0], F1 = [0, 0, 0], X0 = [0, 0, 0], X1 = [0, 0, 0], U1 = [0, 0, 0], M = new Float64Array(9), qa = new Float64Array(4), cross = (a, b, o) => { o[0] = a[1]*b[2]-a[2]*b[1]; o[1] = a[2]*b[0]-a[0]*b[2]; o[2] = a[0]*b[1]-a[1]*b[0]; }, unit = v => { const l = 1/(hypot(v[0], v[1], v[2]) || 1); v[0] *= l; v[1] *= l; v[2] *= l; return v; };
+  const B0 = [0, 0, 0], U0 = [0, 0, 0], F1 = [0, 0, 0], X0 = [0, 0, 0], X1 = [0, 0, 0], U1 = [0, 0, 0], M = new Float64Array(9), qa = new Float64Array(4), cross = (a, b, o) => { o[0] = a[1]*b[2]-a[2]*b[1]; o[1] = a[2]*b[0]-a[0]*b[2]; o[2] = a[0]*b[1]-a[1]*b[0]; }, unit = v => { const l = 1/(Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]) || 1); v[0] *= l; v[1] *= l; v[2] *= l; return v; };
   function aimLamp(a, b) {
     const S = b.def.sockets, i = b.index.lamp, p = b.index.pole; if (!S?.beam || i === undefined || p === undefined) return; b.evaluate(); const g = b.def.grip?.R ?? U1, q = b.wq, sn = Math.sin(a.yaw), cs = Math.cos(a.yaw), d = a.torch.d;
     for (let c = 0; c < 3; c++) { B0[c] = S.beam[1][c]-S.lamp[1][c]; U0[c] = g[c]; } unit(B0); cross(U0, B0, X0); unit(X0); cross(B0, X0, U0); F1[0] = d[0]*cs-d[2]*sn; F1[1] = d[1]; F1[2] = d[0]*sn+d[2]*cs; unit(F1); U1[0] = 0; U1[1] = 1; U1[2] = 0; cross(U1, F1, X1); unit(X1); cross(F1, X1, U1);
@@ -33,17 +33,17 @@ export function createAnimate(X) {
     phase(a, dt) { const m = a.m, sp = m.sp; m.gait = m.gait === 'run' ? sp > 2.5 ? 'run' : 'walk' : sp > 3.1 ? 'run' : 'walk'; if (sp > .05) a.phase = (a.phase+sp*dt/strideOf(m.gait, Math.max(sp, .3), a.body))%1; },
     // calm walkers fall into step with the pulse: a factor on the walking speed
     inStep(a) { return 1+.13*Math.sin((beat.phase-a.phase)*6.283); },
-    update(a, dt, far) {
-      const b = a.body, s = a.anim; if (!b) return; if (a.act) { s.owned = true; return; }
+    update(a, dt, d) {
+      const b = a.body, s = a.anim; if (!b) return; const far = d === undefined ? a.n.far : d; if (a.act) { s.owned = true; return; }
       if (s.owned) { s.owned = false; s.hold.copy(b.cur); s.fade = s.len = .30; s.fn = null; s.skip = 0; }
-      s.t += dt; s.acc = (s.acc ?? 0)+dt; if (--s.skip > 0) return; s.skip = far > 60 ? 6 : far > 32 ? 3 : far > 18 ? 2 : 1; const step = s.acc; s.acc = 0;
+      s.t += dt; s.acc = (s.acc ?? 0)+dt; if (--s.skip > 0 || W.last === false) return; s.skip = far > 45 ? 6 : far > 25 ? 3 : far > 18 ? 2 : 1; const step = s.acc; s.acc = 0;
       const n = a.n, m = a.m, civ = a.team === 'civ', sp = m.sp, fight = a.mode === 'fight', big = a.figure === 'choir_brute', cantor = a.figure === 'choir_lantern', off = civ || n.nerves > .4 || n.lost > 0; let fn, k = 1, t = off ? s.t+n.seed : (beat.count+beat.phase)*1.0134;
       if (m.hop > 0) fn = K.run; else if (sp > .22) { if (civ) fn = n.scared > 0 ? sp > 2.4 ? K.flee : K.wary : m.gait === 'run' ? K.run : K.stroll; else if (m.gait === 'run') fn = K.hunt; else fn = fight ? K.circle : a.mode !== 'calm' || n.wary > 0 || n.nerves > .3 || a.group?.wary > 0 ? K.wary : K.patrol; }
       else { fn = DO[n.doing] ?? K.idle; if (n.doing === 'talk') { k = n.talkK = damp(n.talkK ?? 0, n.talk, 5, step); if (!n.talk && n.seed > 50) fn = K.folded; } else if (n.doing === 'captive') k = n.grip ?? .5; else if (n.doing === 'thanks') t = n.doT ?? 0; if (n.startle > .35 && !fight && n.doing !== 'captive') { fn = K.startled; k = smooth(.2, .7, n.startle); } }
       if (fn !== s.fn) { if (s.fn) { s.hold.copy(b.cur); s.len = s.fade = n.startle > .5 ? .13 : fight ? .18 : .34; } s.fn = fn; }
       const f = n.flinch, g = n.startle, tw = n.seed > 50 ? 1 : -1; const ly = Math.min(1.2, Math.max(-1.2, n.lookYaw)), lp = n.lookPitch; V[1] = ly; V[2] = lp; const el = sp < .22 && (n.doing === 'kneel' || n.doing === 'captive' || n.doing === 'cower' || n.doing === 'sit') ? .45 : 1; ADD.head[1] = ly*.46*el; ADD.neck[1] = ly*.20*el; ADD.chest[1] = ly*.20*el+.16*f*tw; ADD.spine[1] = ly*.12*el; ADD.hips[1] = 0;
       ADD.head[0] = -lp*.46*el-.10*f; ADD.neck[0] = -lp*.26*el+.16*f; ADD.chest[0] = -lp*.18*el+.26*f-.10*g; ADD.spine[0] = -lp*.08*el+.20*f-.05*g; ADD.head[2] = .10*f*tw; ADD.chest[2] = .10*f*tw; const pulse = off ? 0 : beat.pulse; ADD.hips[2] = !civ && !fight && sp < .2 ? .022*Math.sin((beat.count+beat.phase)*Math.PI)*(1-n.nerves) : 0; arms.swing = .25*g+.2*f; arms.out = .12*g+.1*f; arms.bend = .55*g+.35*f;
-      V[0] = civ || cantor ? 0 : a.torch.on*(n.doing === 'kneel' ? .3 : .95); ctx.phase = a.phase; ctx.speed = Math.max(sp, .25); const l = hypot(m.fwd, m.side) || 1; ctx.move[0] = m.side/l; ctx.move[1] = m.fwd/l; if (!m.dirX && !m.dirZ) { m.dirX = ctx.move[0]; m.dirZ = ctx.move[1]; } m.dirX = damp(m.dirX, ctx.move[0], 10, step); m.dirZ = damp(m.dirZ, ctx.move[1], 10, step); ctx.move[0] = m.dirX; ctx.move[1] = m.dirZ;
+      V[0] = civ || cantor ? 0 : a.torch.on*(n.doing === 'kneel' ? .3 : .95); ctx.phase = a.phase; ctx.speed = Math.max(sp, .25); const l = Math.sqrt(m.fwd*m.fwd+m.side*m.side) || 1; ctx.move[0] = m.side/l; ctx.move[1] = m.fwd/l; if (!m.dirX && !m.dirZ) { m.dirX = ctx.move[0]; m.dirZ = ctx.move[1]; } m.dirX = damp(m.dirX, ctx.move[0], 10, step); m.dirZ = damp(m.dirZ, ctx.move[1], 10, step); ctx.move[0] = m.dirX; ctx.move[1] = m.dirZ;
       ctx.turn = clamp(m.turn/4, -1, 1); ctx.lean = clamp(m.turn*sp/22, -1, 1); ctx.k = k; ctx.beat = beat.phase; ctx.beats = beat.count+beat.phase; ctx.pulse = pulse; ctx.big = big; ctx.seed = n.seed; ctx.lamp = cantor; n.coil = damp(n.coil ?? 0, n.role === 'go' ? 1 : 0, 9, step); ctx.coil = n.coil; now = fn; const pose = b.pose(layer, t, ctx);
       if (s.fade > 0) { s.fade -= step; if (s.fade > 0) b.blend(s.hold, pose, smooth(0, 1, 1-s.fade/s.len)); }
       if (cantor && far < 45) aimLamp(a, b);

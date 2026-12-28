@@ -13,7 +13,7 @@ const DEAR = [.92, 1, 1.35, 1.9];                                               
 const ROOM = 11, SPARE = 9.5;                                                    // milliseconds: a start is good up to ROOM, because streets are heavier than the title. Tier 2 and more want SPARE
 export function createPace(W, canvas) {
   const S = W.stats, late = 1.17, fine = 1.06, log = [], read = new Uint8Array(4), clock = () => performance.now()/1000, born = clock();
-  let rungs = [], top = 0, at = 0, mood = null, held = null, stale = true, due = 0, frames = 0, why = '', trial = null, deafFor = 30, wait = 60, roof = 99, spared = false, found = null, wide = 0, ears = null;
+  let rungs = [], top = 0, at = 0, mood = null, held = null, stale = true, due = 0, frames = 0, far = 0, why = '', trial = null, deafFor = 30, wait = 60, roof = 99, spared = false, found = null, wide = 0, ears = null;
   const Q = new Float64Array(9), SUM = 0, WORK = 1, WORST = 2, REST = 3, GOOD = 4, DEAF = 5, ROSE = 6, FIXED = 7; Q[FIXED] = .2; Q[ROSE] = -1e9;      // decimals live here, because a decimal in a variable of its own becomes a new object with every change
   const clear = () => { frames = 0; Q[SUM] = Q[WORK] = Q[WORST] = 0; }, cost = r => r.w*r.h*DEAR[r.tier];
   // the window is asked only when it says that it has changed: asking in the middle of a frame makes the page lay itself out on the spot
@@ -37,8 +37,9 @@ export function createPace(W, canvas) {
   const P = { get rungs() { return rungs; }, get at() { return at; }, get limit() { return why; }, plan,
     size() { if (stale) { stale = false; if (!rungs.length || window.__manual) plan(); else due = performance.now()+250; } if (due && performance.now() > due) { due = 0; plan(); } if (W.settings.quality !== mood) plan(); },
     frame(gap, script) {
-      const ms = gap*1000; if (gap > .9 || document.hidden) { clear(); return; } if (rungs.length < 2) return; if (Q[REST] > 0) { Q[REST] -= ms; return; }
-      frames++; Q[SUM] += ms; Q[WORK] += S.step > 0 ? S.step*(S.steps || 1) : script; if (ms > Q[WORST]) Q[WORST] = ms; if (Q[SUM] > 400 && frames > 3) judge((S.beat || 1/60)*1000); },
+      const ms = gap*1000; far = gap > .9 ? far+1 : 0; if (far === 1 || document.hidden) { clear(); return; }      // one long wait is a tab that was away, two in a row are a machine in trouble
+      if (rungs.length < 2) return; if (Q[REST] > 0) { Q[REST] -= ms; return; }
+      frames++; Q[SUM] += ms; Q[WORK] += S.step > 0 ? S.step*(S.steps || 1) : script; if (ms > Q[WORST]) Q[WORST] = ms; if (Q[SUM] > 400 && frames > 3 || Q[SUM] > 1500 && frames > 1) judge((S.beat || 1/60)*1000); },
     async start(draw, paint) {
       hear(); stale = false; plan(); if (window.__manual || mood === 'sharp') return; const gl = W.G.gl, home = at, t0 = performance.now(), one = () => { const t = performance.now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, read); return performance.now()-t; };
       const time = (i, ms) => { go(i, 'measuring'); one(); const l = [], t = performance.now(); do l.push(one()); while (performance.now()-t < ms && l.length < 12); l.sort((a, b) => a-b); return l[l.length > 3 ? 1 : 0]; };

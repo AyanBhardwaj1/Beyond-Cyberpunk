@@ -31,6 +31,7 @@ import { createRibbons, createTrail, BRUSH as B } from './ribbons.js';
 import { createGlider } from './glider.js';
 import { createSoft } from './soft.js';
 import { createScreen } from './screen.js';
+import { createLow, STEP } from './low.js';
 import { createCraft } from './craft.js';
 import { createSmoke } from './smoke.js';
 import { createStrikes } from './strikes.js';
@@ -42,11 +43,11 @@ const AX = [1, 0, 0], AY = [0, 1, 0], BACK = [0, 0, -1], len3 = v => Math.sqrt(v
 export function createFx(W) { try { return build(W); } catch (e) { console.error('effects could not start:', e); return { off: true, rain: 0, wet: 0, sense: 0, update() {}, draw() {} }; } }
 function build(W) {
   const { G } = W, { gl } = G, common = { vp: null, eye: new Float32Array(3), camR: new Float32Array(3), camU: new Float32Array(3), camF: new Float32Array(3), amb: new Float32Array(3), camV: new Float32Array(3), T: 0, fogDen: .004, pix: .002, lp: null, lc: null };
-  const sky = createSky(W), lamps = createLamps(W), S = createSparks(W, common), R = createRibbons(W, common), weather = createWeather(W, sky, common), glider = createGlider(W, common, S), soft = createSoft(W, sky, common), screen = createScreen(W, common, soft.own.cloud), craft = createCraft(W, common, soft.own.cloud), U = screen.u; common.lp = lamps.P; common.lc = lamps.C; let smoke = null; try { smoke = createSmoke(W, common, soft); } catch (e) { console.error('the smoke could not start:', e); }
+  const sky = createSky(W), lamps = createLamps(W), S = createSparks(W, common), R = createRibbons(W, common), weather = createWeather(W, sky, common), glider = createGlider(W, common, S), soft = createSoft(W, sky, common), screen = createScreen(W, common, soft.own.cloud), craft = createCraft(W, common, soft.own.cloud), U = screen.u, low = createLow(W, common, U); common.lp = lamps.P; common.lc = lamps.C; let smoke = null; try { smoke = createSmoke(W, common, soft); } catch (e) { console.error('the smoke could not start:', e); }
   soft.own.wind = weather.own.wind; soft.own.res = U.res; soft.own.depthMap = U.depthMap; soft.own.nearFar = U.nearFar;
-  const seams = ['handL', 'handR', 'footL', 'footR', 'shoulderL', 'shoulderR'].map((n, i) => ({ n, t: createTrail(26), w: i > 3 ? .010 : .016, p: [0, 0, 0] })), tips = [0, 1, 2, 3].map(() => ({ t: createTrail(26), p: [0, 0, 0] })), limbs = new Map();
+  const seams = ['handL', 'handR', 'footL', 'footR', 'shoulderL', 'shoulderR'].map((n, i) => ({ n, t: createTrail(26), w: i > 3 ? .010 : .016, p: [0, 0, 0] })), tips = [0, 1, 2, 3].map(() => ({ t: createTrail(26), p: [0, 0, 0] })), edges = [0, 1].map(() => ({ t: createTrail(26), p: [0, 0, 0] })), limbs = new Map();
   const a0 = [0, 0, 0], a1 = [0, 0, 0], a2 = [0, 0, 0], prev = [0, 0, 0], drains = [], lines = [], jobs = []; for (let i = 0; i < 8; i++) { drains.push({ l: null, at: -9, k: 0, was: 1, seed: i*1.7 }); lines.push({ on: false, a: [0, 0, 0], b: [0, 0, 0], c: AMBER, w: .012 }); }
-  let now = 0, first = true, dashAt = -9, beatAt = -9, wet = 0, dive = 0, hurt = 0, low = 0, sense = 0, senseR = 0, auto = null, launchAt = -9, held = false, dim = 1;
+  let now = 0, first = true, dashAt = -9, beatAt = -9, wet = 0, dive = 0, hurt = 0, faint = 0, sense = 0, senseR = 0, auto = null, launchAt = -9, held = false, dim = 1;
   const H = () => W.hero, still = () => !!W.settings.reduceMotion, flash = (p, c, power, r = 7, life = .16) => W.light.flash({ p: [p[0], p[1], p[2]], color: c, power, r, life });
 
   // ---- building blocks. A cone of streaks: middle, direction, spread 0..1
@@ -106,7 +107,7 @@ function build(W) {
   on('floored', e => { const p = e.p ?? e.actor?.p; if (p) splash(p, clamp((e.speed ?? 4)/6, .6, 1.6)); });
   on('step', e => { if (!e.p) return; if (e.slide || e.skid) { F.spark('scrape', e.p, [-H().v[0], 2, -H().v[2]]); splash(e.p, .8); } else if ((e.loud ?? 0) > .45 && !e.hand && !e.line) { S.style(S.DROP, .6, .68, .72, .0065, 1.3, 11, .026, 1); const f = floorOf(e.p); if (Math.abs(e.p[1]-f) < .5) crown(5, [e.p[0], f, e.p[2]], .10, .6, 1.9, .5, 1.5, .2, .4, f); } });
   on('hurt', e => { hurt = Math.min(1, hurt+.35+(e.damage ?? 10)/40); }); on('beat', () => { beatAt = now; }); on('respawn', () => { hurt = 0; wet = 0; F.wave(H().p, 26, 22, [1, .5, .15], { width: 1.3, shape: 1 }); });
-  on('spotted', e => { const a = e.actor; if (!a) return; anchor(a, 'head', a0); S.face(KIND.star, a0[0], a0[1]+.05, a0[2], .25, .8, .30, CYAN[0]*3, CYAN[1]*3, CYAN[2]*3); });
+  on('spotted', e => { const a = e.actor; if (!a) return; anchor(a, 'head', a0); S.face(KIND.star, a0[0], a0[1]+.24, a0[2], .06, .24, .26, CYAN[0]*2.6, CYAN[1]*2.6, CYAN[2]*2.6); S.face(KIND.shell, a0[0], a0[1]+.24, a0[2], .28, .08, .22, CYAN[0]*1.2, CYAN[1]*1.2, CYAN[2]*1.2, 0, .03); });
 
   // ---- for machines and tools
   const none = {}, WARM = [1, .86, .62], paths = new Map(), floods = Array.from({ length: 4 }, () => ({ on: false, p: [0, 0, 0], d: [0, 0, 1], reach: 1, half: .2, c: WARM, k: 0 }));
@@ -141,7 +142,10 @@ function build(W) {
     for (let i = 0; i < 4; i++) { const q = L[i], p = q.p, o = q.q; anchor(a, q.n, p); const x = p[0]-o[0]-V[0]*dt, y = p[1]-o[1]-V[1]*dt, z = p[2]-o[2]-V[2]*dt, u = (Math.sqrt(x*x+y*y+z*z)/Math.max(dt, .001)-4)/6, e = u < 0 ? 0 : u > 1 ? 1 : u; B[7] = e*e*(3-2*e); q.t.push(p); q.t.draw(R, p); o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; } };
   const trails = dt => {
     const h = H(), sp = len3(h.v), dash = now-dashAt < .30 ? 1 : 0, up = now-launchAt < .5 ? .8 : 0, k = Math.max(smooth(9, 26, sp), dash*dim, up)*(h.hidden || W.state === 'title' ? 0 : 1-clamp((h.faded ?? 0)*1.6)), life = still() ? .16 : .30, long = clamp(sp*.075, .7, 2.3)*(still() ? .6 : 1)*(dash || up ? 1.6 : 1), open = glider.open;
-    B[0] = now; B[1] = life; B[3] = AMBER[0]*3.2; B[4] = AMBER[1]*3.2; B[5] = AMBER[2]*3.2; B[6] = 0; B[7] = k; B[8] = long; for (let i = 0; i < seams.length; i++) { const s = seams[i]; anchor(h, s.n, s.p); B[2] = s.w*(1+.5*dash); s.t.push(s.p); s.t.draw(R, s.p); }
+    B[0] = now; B[1] = life; B[3] = AMBER[0]*3.2; B[4] = AMBER[1]*3.2; B[5] = AMBER[2]*3.2; B[6] = 0; B[8] = long;
+    // a suit with something wide on its back can offer the two outer edges of it: suit.trail(0 left or 1 right, out) writes a place and returns true. They take over from the hands as long as it does
+    let wide = false; for (let i = 0; i < 2; i++) { const e = edges[i], on = k > .003 && h.suit?.trail?.(i, e.p) === true; if (on) wide = true; B[2] = .018; B[7] = on ? k : 0; e.t.push(e.p); e.t.draw(R, e.p); }
+    for (let i = 0; i < seams.length; i++) { const s = seams[i]; anchor(h, s.n, s.p); B[2] = s.w*(1+.5*dash); B[7] = wide && i < 2 ? 0 : k; s.t.push(s.p); s.t.draw(R, s.p); }
     const o = glider.own, rb = o.rb; B[1] = life*1.3; B[3] = 2.4; B[4] = 1.1; B[5] = .27; B[7] = open > .5 ? smooth(7, 24, sp) : 0; for (let i = 0; i < 4; i++) { const t = tips[i], p = t.p, q = (i < 2 ? 2 : 1)*3, x = i&1 ? -rb[q] : rb[q], y = rb[q+1], z = rb[q+2]; for (let j = 0; j < 3; j++) p[j] = o.C[j]+o.X[j]*x+o.Y[j]*y+o.Z[j]*z; B[2] = i < 2 ? .018 : .010; B[8] = long*(i < 2 ? 1.35 : .8); t.t.push(p); t.t.draw(R, p); }
     // limbs of anyone mid-attack leave a short arc
     if (limbs.size > W.actors.length+8) for (const id of limbs.keys()) if (!W.actors.some(a => a.id === id)) limbs.delete(id);
@@ -189,7 +193,7 @@ function build(W) {
     for (let i = 0; i < 3; i++) { o.X[i] = ax[i]; o.Y[i] = ay[i]; o.Z[i] = az[i]; } anchor(h, 'chest', a0); g.C[0] = a0[0]+s*.62; g.C[1] = a0[1]-.02; g.C[2] = a0[2]+c*.62; g.X[0] = c; g.X[1] = 0; g.X[2] = -s; g.Y[0] = 0; g.Y[1] = 1; g.Y[2] = 0; g.Z[0] = s; g.Z[1] = 0; g.Z[2] = c; };
 
   F.update = dt => {
-    const h = H(), c = W.cam; if (first) { first = false; prev[0] = c.p[0]; prev[1] = c.p[1]; prev[2] = c.p[2]; } if (!dt) return; now += dt; if (now > 1024) { now -= 1024; S.shift(1024); X.shift(1024); for (const s of [...seams, ...tips]) s.t.shift(1024); for (const L of limbs.values()) for (const q of L) q.t.shift(1024); dashAt -= 1024; beatAt -= 1024; launchAt -= 1024; for (const d of drains) d.at -= 1024; for (const q of paths.values()) q.t.shift(1024); }
+    const h = H(), c = W.cam; if (first) { first = false; prev[0] = c.p[0]; prev[1] = c.p[1]; prev[2] = c.p[2]; } if (!dt) return; now += dt; if (now > 1024) { now -= 1024; S.shift(1024); X.shift(1024); for (const s of [...seams, ...tips, ...edges]) s.t.shift(1024); for (const L of limbs.values()) for (const q of L) q.t.shift(1024); dashAt -= 1024; beatAt -= 1024; launchAt -= 1024; for (const d of drains) d.at -= 1024; for (const q of paths.values()) q.t.shift(1024); }
     S.now = common.T = now; const V = common.camV, jump = far2(c.p, prev) > 196; for (let i = 0; i < 3; i++) { const v = jump ? 0 : (c.p[i]-prev[i])/dt; V[i] = damp(V[i], v, 14, dt); prev[i] = c.p[i]; }
     lamps.update(dt); weather.own.rain = rainSet ?? clamp(.56+.20*Math.sin(now*.031+1)+.14*Math.sin(now*.083)); soaked = clamp(soaked+(weather.own.rain > .05 ? dt*.1 : -dt/80)); weather.own.dripping = soaked > .02; weather.update(); soft.update(); smoke?.update(); screen.update(dt); R.begin();
     if (h) { const sp = len3(h.v), playing = W.state === 'play'; anchor(h, 'chest', a2); S.own.pull[0] = a2[0]+h.v[0]*.03; S.own.pull[1] = a2[1]+h.v[1]*.03; S.own.pull[2] = a2[2]+h.v[2]*.03;
@@ -201,15 +205,22 @@ function build(W) {
       // water on the lens after a dive or a face full of rain
       if (sp > 24 && h.v[1] < -9) dive = Math.min(1, dive+dt*1.1); else if (dive > .05) { wet = Math.min(.85, Math.max(wet, dive*.85)); dive = Math.max(0, dive-dt*2); } wet = Math.max(wet-dt*.17, c.dir[1] > .35 ? .10 : 0); U.wetness = playing ? wet*Math.min(1, weather.own.rain*1.7) : 0;
       const fast = still() || !playing ? 0 : smooth(33, 62, sp); U.speed = damp(U.speed, fast, 5, dt); const vp = c.vp, x = c.p[0]+h.v[0], y = c.p[1]+h.v[1], z = c.p[2]+h.v[2], w = vp[3]*x+vp[7]*y+vp[11]*z+vp[15]; if (w > 1) { U.aim[0] = clamp((vp[0]*x+vp[4]*y+vp[8]*z+vp[12])/w, -.6, .6); U.aim[1] = clamp((vp[1]*x+vp[5]*y+vp[9]*z+vp[13])/w, -.6, .6); }
-      const f = clamp((h.hp ?? 100)/(h.maxHp ?? 100)); low = damp(low, W.state === 'dead' ? 1 : playing || W.state === 'pause' ? smooth(.42, .06, f) : 0, 3, dt); const hb = now*(1.1+low*.5)%1; U.low = low; U.beat = Math.exp(-hb*9)+.6*Math.exp(-Math.abs(hb-.24)*16); hurt = Math.max(0, hurt-dt*3.2); U.hurt = hurt*(still() ? .5 : 1);
+      const f = clamp((h.hp ?? 100)/(h.maxHp ?? 100)); faint = damp(faint, W.state === 'dead' ? 1 : playing || W.state === 'pause' ? smooth(.42, .06, f) : 0, 3, dt); const hb = now*(1.1+faint*.5)%1; U.low = faint; U.beat = Math.exp(-hb*9)+.6*Math.exp(-Math.abs(hb-.24)*16); hurt = Math.max(0, hurt-dt*3.2); U.hurt = hurt*(still() ? .5 : 1);
       const s = playing && W.input.down('sense') ? 1 : 0; if (s && sense < .05) senseR = 0; sense = damp(sense, s, s ? 7 : 6, dt); if (sense < .003) sense = 0; senseR = Math.min(90, senseR+dt*46); U.sense = sense; U.pulse = senseR; U.heart[0] = a2[0]; U.heart[1] = a2[1]; U.heart[2] = a2[2];
       if (sense) for (let i = 0; i < 24; i++) { const l = lamps.slot[i], o = i*4; if (!l || l.kind === 'window') { U.mk[o+3] = 0; continue; } U.mk[o] = l.p[0]; U.mk[o+1] = l.p[1]; U.mk[o+2] = l.p[2]; U.mk[o+3] = Math.max(.02, l.charge)*lamps.gain[i]; U.mc[o] = .25+l.color[0]*.9; U.mc[o+1] = .25+l.color[1]*.9; U.mc[o+2] = .25+l.color[2]*.9; }
-      const g = W.grade ??= {}; g.saturation = 1.08*(1-.45*low)*(1-.35*sense); g.vignette = .42+.20*low+.16*sense; }
+      const g = W.grade ??= {}; g.saturation = 1.08*(1-.45*faint)*(1-.35*sense); g.vignette = .42+.20*faint+.16*sense; }
     X.update(dt, now); lark(dt); cords(); torches(); weather.torches(soft.list, soft.beams); };
 
   const blend = () => { gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE); gl.depthMask(false); };
   F.draw = (vp, right, up) => { const c = W.cam, L = W.light, C = common; C.vp = vp; for (let i = 0; i < 3; i++) { C.eye[i] = c.p[i]; C.camR[i] = right[i]; C.camU[i] = up[i]; C.amb[i] = (L.skyCol?.[i] ?? .05)*1.3+(L.moonCol?.[i] ?? .2)*.10; } const l = len3(c.dir) || 1; for (let i = 0; i < 3; i++) C.camF[i] = c.dir[i]/l; C.fogDen = L.fogDen ?? .004; C.pix = 2*Math.tan(c.fov/2)/G.canvas.height;
     blend(); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); R.draw(); glider.draw(); craft.draw(); weather.draw(); S.draw(); gl.disable(gl.BLEND); gl.depthMask(true); };
-  F.after = c => { screen.begin(c); soft.own.inv = U.inv; blend(); gl.disable(gl.DEPTH_TEST); soft.plumes(); smoke?.draw(screen.target, W.post.scene.w, W.post.scene.h); soft.draw(screen.target, W.post.scene.w, W.post.scene.h); U.veil = smooth(0, 1, H()?.faded ?? 0); U.rain = weather.own.rain; if (U.veil) screen.veiled(H()); screen.field(); screen.ghosts(); screen.bent(); screen.front(); gl.disable(gl.BLEND); gl.depthMask(true); };
+  // The soft things in their small picture. render/haze.js calls soften() and lays the result over the city together with its own light: add rgb, multiply what is behind by a. t: a target of the same size
+  // with the distance in its alpha. Gives back null when nothing soft is in view. Whoever calls it is in charge of laying it over in this frame; without a caller, after() does it
+  let asked = false;
+  const small = (s, air) => { low.clear(); soft.mark(low); smoke?.mark(low); if (!low.any) return null; low.begin(s.w, s.h, air); soft.own.lowDepth = low.own.lowDepth; soft.plumes(); smoke?.draw(); low.shine(); soft.draw(); low.end(); return low.own.sum; };
+  F.soften = (c, t, w, h) => { const s = W.post.scene; asked = true; screen.begin(c); soft.own.inv = U.inv; gl.disable(gl.DEPTH_TEST); return small(s, t && w === Math.floor(s.w/STEP) && h === Math.floor(s.h/STEP) ? t.tex : null); };
+  // First everything that has a target of its own, then the big picture, opened once
+  F.after = c => { const s = W.post.scene; screen.begin(c); soft.own.inv = U.inv; U.veil = smooth(0, 1, H()?.faded ?? 0); U.rain = weather.own.rain; blend(); gl.disable(gl.DEPTH_TEST); screen.grab(U.veil > .02 ? H() : null);
+    if (!asked) small(s, null); screen.target(); if (!asked) low.lay(); asked = false; if (U.veil) screen.veiled(H()); screen.field(); screen.ghosts(); screen.bent(); screen.front(); gl.disable(gl.BLEND); gl.depthMask(true); };
   return F;
 }

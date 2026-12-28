@@ -16,7 +16,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
     const L = looks.make(d.role ?? 'any', seed, d.look ?? X.look?.(d.name) ?? {}), f = stage.make(L); f.hands = L.hands; f.seed = sin(seed*91.7)*.4999+.5; f.p[0] = d.p[0]; f.p[1] = d.p[1]; f.p[2] = d.p[2]; f.yaw = d.yaw ?? 0; f.fade = fresh ? 1 : 0; if (d.seat) f.play('sit');
     // every field a person will ever have, in one place and with its final kind (O: a decimal). V8 then needs only one shape for all of them
     const r = { id: ++serial, seed, name: d.name ?? null, role: d.role ?? 'any', wears: L.id, age: L.age, kid: null, parent: null, f, p: f.p, d, kind: d.kind ?? 'stay', place: d.place ?? null, home: d.p, face: f.yaw+O, acts: d.acts ?? null, act: null, actT: O, k: floor(rand()*7), group: d.group ?? null, seat: !!d.seat, still: !!(d.still || d.seat), spot: null, queue: null, path: null, pi: 0, v: O, gone: O, gait: 'walk', arrive: null, end: NaN, lane: (rand()-.5)*.7, off: [.1, .1], push: [.1, .1], slow: 1+O, roof: !!d.roof, carry: NOTHING(), body: null, tick: fresh ? O : rand()*.17, light: rand()*.6, re: null, scare: O, cool: rand()*6, lookAt: null, dead: false, bold: rand(), film: rand(), dread: rand(), seenHero: O, stay: O, thanks: O, bowT: O, back: O, pause: O, torch: false, torchIn: O, torchOff: O, talking: false, far: O, cam: O,
-      met: false, eager: O, leaveT: O, out: false, standT: 2+rand()*9, keeps: null, lastSpot: null, floor: d.p[1]+O, floorT: 0, best: -1e9+O, track: null, stuck: 0, leg: -1, wallX: O, wallZ: O, wallT: O, creep: O, stop: false, ang: (d.lead ?? 0)+O, mate: null, going: false, held: false, moving: false, toldAt: -999+O, saved: null, known: null };
+      met: false, eager: O, leaveT: O, out: false, standT: 2+rand()*9, keeps: null, lastSpot: null, floor: d.p[1]+O, floorT: 0, best: -1e9+O, track: null, stuck: 0, leg: -1, wallX: O, wallZ: O, wallT: O, flinch: O, creep: O, stop: false, ang: (d.lead ?? 0)+O, mate: null, going: false, held: false, moving: false, toldAt: -999+O, saved: null, known: null };
     r.off[0] = r.off[1] = r.push[0] = r.push[1] = 0;
     r.seat = !!d.seat; f.low = r.seat; if (r.group) r.group.members.push(r); list.push(r); V.stats.made++; return r;
   };
@@ -162,7 +162,14 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
     r.scare = 0; r.act = null; giveUp(r); if (r.kind === 'child') { r.going = null; return; } if (r.kind === 'leave') { r.leaveT = .1; return; } if (r.kind === 'walker') { release(r); onward(r); return; }
     const home = r.d.p, back = () => { r.p[0] = home[0]; r.p[1] = home[1]; r.p[2] = home[2]; r.seat = !!r.d.seat; r.still = !!(r.d.still || r.d.seat); r.f.low = r.seat; r.face = r.d.yaw ?? 0; r.home = home; r.roof = !!r.d.roof; r.path = null; r.act = null; r.actT = 0; if (r.kind === 'stay') next(r); }; if (r.d.high || flat(home, r.p) < .8 || !go(r, home, r.d.yaw ?? 0, back)) back();
   };
-  let flies = false;
+  let flies = false, fast = false;
+  // whoever sits cannot step aside. When the hero shoots past, faster than 4 m/s and closer than 1.2 m, they lean away from where he will be in a moment, and look after him
+  const pass = r => {
+    const p = r.p, f = r.f, vx = H.v[0], vz = H.v[2], rx = p[0]-H.p[0], rz = p[2]-H.p[2], up = H.p[1]-p[1]; if (up > 1.9 || up < -.8) return;
+    const vv = vx*vx+vz*vz, a = (rx*vx+rz*vz)/vv, t = a > .2 ? .2 : a < 0 ? 0 : a, x = rx-vx*t, z = rz-vz*t, d = Math.sqrt(x*x+z*z); if (d > 1.2) return;
+    const v = Math.sqrt(vv), over = d < .2, side = r.id%2 ? 1 : -1, nx = over ? vz/v*side : x/d, nz = over ? -vx/v*side : z/d, k = (.66-.26*d)*min(1, .55+v*.05), c = cos(f.yaw), s = sin(f.yaw), ahead = (nx*s+nz*c)*k;
+    f.toX = (nx*c-nz*s)*k; f.toZ = ahead < -.20 ? -.20 : ahead > .32 ? .32 : ahead; if (r.flinch <= 0) { f.over = true; if (!r.talking && (!r.re || r.re.wait > 0)) react(r, 'look', 1.5+rand()*1.2); if (rand() < .35) X.crowd('gasp', p); } r.flinch = .35;
+  };
   function notice(r) {
     const t = TICK[1], p = r.p, dx = H.p[0]-p[0], dy = H.p[1]-p[1], dz = H.p[2]-p[2], h = Math.sqrt(dx*dx+dz*dz), d = Math.sqrt(h*h+dy*dy); r.cool -= t; if (r.scare > 0) return;
     const F = X.fighters(); for (let i = 0; i < F.length; i++) { const a = F[i]; if (a.dead) continue; const x = a.p[0]-p[0], y = a.p[1]-p[1], z = a.p[2]-p[2]; if (x*x+z*z < 289 && y < 7 && y > -7) { scareTo(r, a.p, 8+rand()*7); return; } }
@@ -222,7 +229,8 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
   const turnTo = (r, least) => { const dt = TICK[0], a = atan2(H.p[0]-r.p[0], H.p[2]-r.p[2])-r.f.yaw, t = a-TAU*round(a/TAU), m = 2.6*dt; if (t > least || t < -least) r.f.yaw += t > m ? m : t < -m ? -m : t; };
   // eyes: the hero when he is worth it, else whoever they talk to. And which way they face while they stand
   const eyes = r => {
-    const f = r.f, looks = r.re !== null && r.re.wait <= 0, g = f.gaze; if (looks || r.talking) { f.gazing = true; g[0] = H.p[0]; g[1] = H.p[1]+1.5; g[2] = H.p[2]; } else if (r.lookAt) { const o = r.lookAt; f.gazing = true; g[0] = o.p[0]; g[1] = o.p[1]+(o === H ? 1.5 : (o.seat ? 1.15 : 1.55)*o.f.size); g[2] = o.p[2]; } else f.gazing = false;
+    if (r.still) { if (fast && r.far < 6 && r.scare <= 0 && !r.d.high) pass(r); if (r.flinch > 0) { r.flinch -= TICK[0]; if (r.flinch <= 0) r.f.toX = r.f.toZ = 0; } } else if (r.flinch > 0) { r.flinch = 0; r.f.toX = r.f.toZ = 0; }      // got up in the middle of it
+    const f = r.f, looks = r.re !== null && r.re.wait <= 0, g = f.gaze; if (looks || r.talking) { f.gazing = true; g[0] = H.p[0]; g[1] = H.p[1]+1.5; g[2] = H.p[2]; } else if (f.over && r.flinch <= 0) { f.over = false; f.gazing = false; } else if (r.lookAt) { const o = r.lookAt; f.gazing = true; g[0] = o.p[0]; g[1] = o.p[1]+(o === H ? 1.5 : (o.seat ? 1.15 : 1.55)*o.f.size); g[2] = o.p[2]; } else f.gazing = false;
     if (r.path || r.still || r.back > 0 || r.scare > 0 || r.kind === 'pair' || r.kind === 'kids' && !r.talking || r.kind === 'child' || r.bowT > 0 || r.thanks > 0) return;
     if (r.talking) { turnTo(r, .3); r.face = f.yaw; } else if (looks && r.far < 60) { turnTo(r, 1.1); r.face = f.yaw; } else if (r.kind === 'stay') { if (r.d.yaw !== undefined) r.face = r.d.yaw; } else if (r.spot) r.face = r.spot.yaw; else if (r.queue) r.face = r.queue.yaw;
   };
@@ -241,7 +249,7 @@ export function createLives(W, X) {      // X: { stage, looks, streets, active, 
     eyes(r); f.went = r.gone; stage.advance(f); f.wet += ((r.roof || f.hold.R === 'umbrella' ? .12 : 1)-f.wet)*min(1, dt*.35); r.light -= dt; if (r.light <= 0) relight(r);
   };
   V.update = dt => {
-    TICK[0] = dt; const x = H.p[0]-last[0], y = H.p[1]-last[1], z = H.p[2]-last[2]; last[0] = H.p[0]; last[1] = H.p[1]; last[2] = H.p[2]; if (x*x+y*y+z*z > 1600) fresh = 70; flies = !H.grounded && H.v[0]*H.v[0]+H.v[2]*H.v[2] > 36;
+    TICK[0] = dt; const x = H.p[0]-last[0], y = H.p[1]-last[1], z = H.p[2]-last[2]; last[0] = H.p[0]; last[1] = H.p[1]; last[2] = H.p[2]; if (x*x+y*y+z*z > 1600) fresh = 70; const vv = H.v[0]*H.v[0]+H.v[2]*H.v[2]; flies = !H.grounded && vv > 36; fast = vv > 16;
     X.near(H.p, LIVE, open, close); fill(); for (let i = 0; i < X.active.length; i++) run(X.active[i]); near = 0; TICK[2] = 0; for (let i = 0, m = list.length; i < m; i++) if (!list[i].dead) live(list[i]);
     for (let i = list.length-1; i >= 0; i--) if (list[i].dead) { list[i] = list[list.length-1]; list.pop(); } V.fear += (TICK[2]-V.fear)*min(1, dt*2); V.around = near; if (fresh) fresh--;
   };

@@ -1,15 +1,15 @@
 // One mind per Choir member, and what the gang does together when nobody is fighting: patrol, talk, count itself, search, huddle in the dark.
 // modes: calm -> curious -> search -> fight. actor.alert follows: calm under .3, curious under .5, search .55, fight 1 (combat allows takedowns under .6).
 import { clamp, wrap, damp } from '../engine/math.js';
-import { hypot, TYPE, SEE, LOSE, SEARCH, COUNT, TORCH, HEAR, RELIGHT } from './tune.js';
+import { hypot, TYPE, SEE, LOSE, SEARCH, COUNT, TORCH, HEAR, RELIGHT, DOZE } from './tune.js';
 export function createBrain(X) {
   const { W, nav, walk, senses, nerve, rand, say, mem } = X, city = W.city, solid = city.solid, q = [0, 0, 0], near = (a, p) => hypot(a.p[0]-p[0], a.p[2]-p[2]);
-  const B = { groups: [] }, scripted = a => a.scripted; let serial = 0;
+  const B = { groups: [] }, scripted = a => a.scripted, still = a => a.dead || (a.m.mode !== 1 && a.m.sp < .1), outside = a => { const c = W.cam, x = a.p[0]-c.p[0], z = a.p[2]-c.p[2]; return x*c.dir[0]+z*c.dir[2] < .2*Math.sqrt(x*x+z*z); }, awake = a => !a.dead && (a.scripted || a.mode !== 'calm' || a.act || !a.grounded || a.m.hop > 0); let serial = 0;
   B.group = opt => { const g = { id: ++serial, list: [], kind: 'patrol', home: [0, 0, 0], loop: null, li: 0, step: 1, pause: 0, activity: 'walk', speaker: 0, speakT: 0, count: COUNT, counting: -1, mode: 'calm', search: null, t: 0, huddle: 0, dark: false, asleep: false, invest: null, wary: 0, near: 1e9, ...opt }; B.groups.push(g); return g; };
   B.join = (a, g) => { a.group = g; g.list.push(a); };
   B.setup = a => { a.n = { got: new Int32Array(10), sus: 0, sees: 0, lastSense: -99, lookYaw: 0, lookPitch: 0, look: [0, 0, 0], lookT: 0, dark: 0, gone: false, light: .5, lightT: rand(), wary: 0, up: 0, flinch: 0, startle: 0, daze: 0, lost: 0, t: 0, ray: false, src: [0, 0, 0], doing: 'idle', wait: 0, goal: null, goT: 0, arrive: 2, role: '', roleT: 0, move: null, swing: 0, slot: 0, sr: 3, at: 0, ok: false, dt: 0, dir: false, feint: 0, found: false, missed: false, torchT: 0, nerves: 0, spark: 0, relight: null, rt: 0, seed: rand()*100, talk: 0, heardAt: -9, hurtSeen: 0, by: null, wall: null, spot: null, there: false, kneel: 0,
     // every field from the start, in one order for everybody: fields added later make V8 see different kinds of people, and then each number read or written here becomes garbage. (think stays undefined: ai.js asks for it)
-    speakT: 0, wet: 0, think: undefined, acc: 0, coil: 0, post: 0, bump: 0, scared: 0, doT: 0, plan: '', planT: 0, thank: false, scared0: 0, sat: false, stay: 0, inDark: false, gloom: 0, talkK: 0, pair: null, set: false, roam: false, roamT: .6 }; };
+    speakT: 0, wet: 0, think: rand()*.2+.001, far: .5, acc: 0, coil: 0, post: 0, bump: 0, scared: 0, doT: 0, plan: '', planT: 0, thank: false, scared0: 0, sat: false, stay: 0, inDark: false, gloom: 0, talkK: 0, pair: null, set: false, roam: false, roamT: .6, doze: false }; };
   const setMode = (a, m) => { if (a.mode === m) return; const was = a.mode, n = a.n; a.mode = m; n.t = 0; n.goal = null; n.wait = 0; n.kneel = 0; n.relight = null; a.channel = null; n.wall = n.spot = null; n.there = false; a.m.face = null; n.role = ''; n.doing = 'idle'; if (m === 'curious' || m === 'fight') walk.stop(a); if (was === 'fight') W.emit('lost', { actor: a }); if (m === 'fight') { n.startle = was === 'calm' ? 1 : .5; n.lost = .25+rand()*.3; n.swing = W.time-rand()*3; } };
   B.setMode = setMode;
   const remember = a => { const H = W.hero; for (let i = 0; i < 3; i++) { mem.p[i] = H.p[i]; mem.v[i] = H.v[i]; } mem.t = W.time; mem.high = H.p[1]-a.p[1] > 3; };
@@ -105,7 +105,10 @@ export function createBrain(X) {
   const next = g => { const n = g.loop.length; if (g.beat) { if (g.li+g.step < 0 || g.li+g.step >= n) g.step = -g.step; g.li = clamp(g.li+g.step, 0, n-1); } else g.li = (g.li+1)%n; };
   B.live = (g, dt) => {
     const list = g.list, H = W.hero; let d = 1e9, fighting = 0, alive = 0, dark = 0; for (const a of list) { if (a.dead) continue; alive++; d = Math.min(d, hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2])); if (a.mode === 'fight') fighting++; if (a.n.gone) dark++; } g.near = d; g.alive = alive;
-    const sleep = d > (g.asleep ? 118 : 132) && !fighting && !list.some(scripted); if (sleep !== g.asleep) { g.asleep = sleep; for (const a of list) { a.asleep = sleep; a.hidden = sleep; } } if (sleep || !alive) return; g.t += dt; if (g.wary > 0) g.wary -= dt;
+    const sleep = d > (g.asleep ? 118 : 132) && !fighting && !list.some(scripted); if (sleep !== g.asleep) { g.asleep = sleep; for (const a of list) { a.asleep = sleep; a.hidden = sleep; } } // far away and calm: they stand there and cost next to nothing. Nobody can see him from there (SEE.near+SEE.far), and nobody can tell from there that they do not walk
+    // They fall asleep only where nobody sees them stop: all of them out of the picture, or all of them standing at a halt anyway
+    const doze = d > (g.doze ? DOZE.wake : DOZE.sleep) && g.mode === 'calm' && !fighting && !g.huddle && !list.some(awake) && (g.doze || list.every(still) || list.every(outside)); if (doze !== g.doze) { g.doze = doze; for (const a of list) { a.n.doze = doze; if (doze) { if (!still(a)) a.n.doing = 'idle'; walk.stop(a); a.v[0] = a.v[2] = 0; a.m.face = null; } } }
+    if (sleep || !alive || doze) return; g.t += dt; if (g.wary > 0) g.wary -= dt;
     const was = g.dark; g.dark = dark*2 > alive; if (g.dark && !was) { g.huddle = 6+rand()*4; g.pause = 0; const v = list.find(a => !a.dead && a.mode !== 'fight'); if (v) say(v, 'dark', 2); } if (!g.dark) g.huddle = 0; else if (g.huddle > 0) g.huddle -= dt; else if (rand() < dt*.09) { const v = lead(g); if (v) say(v, 'nervous', 0); }
     if (g.kind === 'counting' || g.huddle > 0) return; const L = lead(g); if (!L) return;
     if (g.pause > 0) { g.pause -= dt; if ((g.speakT -= dt) < 0) { g.speakT = 1.8+rand()*2.2; g.speaker++; } if (g.pause <= 0) { for (const a of list) if (!a.dead && a.mode === 'calm') { a.n.wall = a.n.spot = null; a.n.there = false; a.m.face = null; a.n.doing = 'idle'; } next(g); } return; }

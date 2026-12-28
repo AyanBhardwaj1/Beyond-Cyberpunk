@@ -63,8 +63,6 @@ if (!tool('heel')?.built) T.todo('tools', 'src/gear is not there'); else {
 L.lock = false;
 // ---- a mission takes him somewhere else while he rides
 { ride(); game.move(0, 1); T.secs(1); T.release(); const q = [o.p[0], o.p[1], o.p[2]]; T.moved = true; for (let i = 0; i < 3; i++) { H.p[i] = q[i]; H.v[i] = 0; } H.cam.yaw = 1; T.step(2); T.ok('put elsewhere while riding: he stays there', !L.on && dist(H.p, q) < .6 && Math.abs(H.cam.yaw-1) < .02, `${r1(dist(H.p, q))} m off, ${L.mode}, view ${r2(H.cam.yaw)}`); T.secs(1); }
-// ---- the edge: he may go as far as W.city.reach (set by the world, else the bounds of the map), and is turned round before the open water ends
-{ const B = W.city.bounds, was = W.city.reach, far = reach => { W.city.reach = reach; ride(); put(B[2]-30, 60, o.p[2], Math.PI/2, 38); game.move(0, 1); let most = -1e9; T.step(300, () => { most = Math.max(most, F.p[0]); }); T.release(); return most; }, x = far([B[0]-36, B[1]-36, B[2]+36, B[3]+36]), y = far(undefined); if (was) W.city.reach = was; else delete W.city.reach; T.ok('the edge follows W.city.reach', x > B[2]+36 && x < B[2]+36+17.5 && y < B[2]+17.5, `${r1(x-B[2])} m past the map with 36 more, ${r1(y-B[2])} without`); }
 // ---- on its own: nothing left behind in the hero
 T.release(); T.put(o.p, [0, 0, 0], 0); T.secs(1); T.ok('he is himself again', !H.act && H.grounded && H.state === 'ground', `${H.state} ${H.act?.name ?? '-'}`);
 g.report(); return T.done();

@@ -72,6 +72,11 @@ export function createNav(solid, bounds) {
     if (stage[t] >= to) return; if (to > 1) { const x = t%TW, z = t/TW|0; for (let j = Math.max(0, z-1); j <= Math.min(TH-1, z+1); j++) for (let i = Math.max(0, x-1); i <= Math.min(TW-1, x+1); i++) advance(j*TW+i, to-1); }
     to === 1 ? raster(t) : to === 2 ? joinTile(t) : finish(t); stage[t] = to; if (to === 3) N.built++;
   }
+  // the same work in single pieces: does the first piece tile t still waits for, true when the tile is finished
+  function piece(t, to) {
+    if (stage[t] >= to) return true; if (to > 1) { const x = t%TW, z = t/TW|0; for (let j = Math.max(0, z-1); j <= Math.min(TH-1, z+1); j++) for (let i = Math.max(0, x-1); i <= Math.min(TW-1, x+1); i++) if (stage[j*TW+i] < to-1) { piece(j*TW+i, to-1); return false; } }
+    to === 1 ? raster(t) : to === 2 ? joinTile(t) : finish(t); stage[t] = to; if (to === 3) N.built++; return to === 3;
+  }
   const tileAt = (x, z) => { const i = Math.floor((x-x0)/S/T), j = Math.floor((z-z0)/S/T); return i < 0 || j < 0 || i >= TW || j >= TH ? -1 : j*TW+i; };
   N.has = p => { const t = tileAt(p[0], p[2]); return t < 0 || stage[t] === 3; };
   N.need = p => { const t = tileAt(p[0], p[2]); if (t >= 0) advance(t, 3); };
@@ -80,7 +85,7 @@ export function createNav(solid, bounds) {
   N.build = (ms, near) => {
     if (cursor >= order.length) { N.ready = true; return; }
     if (near && (!sorted || Math.hypot(near[0]-sorted[0], near[2]-sorted[1]) > 50)) { sorted = [near[0], near[2]]; const d = t => (x0+((t%TW)+.5)*T*S-near[0])**2+(z0+((t/TW|0)+.5)*T*S-near[2])**2; const rest = order.splice(cursor).map(t => [d(t), t]).sort((a, b) => a[0]-b[0]); for (const r of rest) order.push(r[1]); }
-    const t0 = performance.now(); do { advance(order[cursor++], 3); } while (cursor < order.length && performance.now()-t0 < ms);
+    const t0 = performance.now(); do { if (piece(order[cursor], 3)) cursor++; } while (cursor < order.length && performance.now()-t0 < ms);
   };
 
   // ---- lookups
@@ -107,15 +112,16 @@ export function createNav(solid, bounds) {
   N.path = (from, to, done, opt) => { const j = { from: [from[0], from[1], from[2]], to: [to[0], to[1], to[2]], done, opt, dead: false }; queue.push(j); return j; };
   N.pending = () => queue.length+(job ? 1 : 0);
   function begin() {
-    while (queue.length) { const j = queue.shift(); if (j.dead) continue; N.need(j.from); N.need(j.to); const a = N.node(j.from, 4, 1.6), b = N.node(j.to, 5, 3.4); if (a < 0 || b < 0 || (N.ready && !N.same(a, b))) { j.done(null); continue; } if (a === b || N.line(a, b)) { j.done([N.pos(b)]); continue; } arrays(); stamp++; heap.n = 0; g[a] = 0; came[a] = -1; mark[a] = stamp; heap.push(guess(a, b), a); job = j; j.a = a; j.b = b; j.near = a; j.nd = 1e9; j.steps = 0; return; }
+    while (queue.length) { const j = queue.shift(); if (j.dead) continue; N.need(j.from); N.need(j.to); const a = N.node(j.from, 4, 1.6), b = N.node(j.to, 5, 3.4); if (a < 0 || b < 0 || (N.ready && !N.same(a, b))) { j.done(null); return; } if (a === b || N.line(a, b)) { j.done([N.pos(b)]); return; } arrays(); stamp++; heap.n = 0; g[a] = 0; came[a] = -1; mark[a] = stamp; heap.push(guess(a, b), a); job = j; j.a = a; j.b = b; j.near = a; j.nd = 1e9; j.steps = 0; return; }
   }
   const relax = (u, v, c, b) => { if (mark[v] === stamp && g[v] <= c) return; mark[v] = stamp; g[v] = c; came[v] = u; heap.push(c+guess(v, b)*1.05, v); };
-  N.think = budget => { if (!job) begin(); while (job && budget > 0) { const j = job; let end = -1;
+  // call once a frame: works on one path and finishes at most one, the others wait their turn
+  N.think = budget => { if (!job) begin(); if (job) { const j = job; let end = -1;
     while (budget-- > 0) { if (!heap.n || j.steps++ > 9000) { end = j.near; break; } const u = heap.pop(); if (shut[u] === stamp) continue; shut[u] = stamp; if (u === j.b) { end = u; break; } const h = guess(u, j.b); if (h < j.nd) { j.nd = h; j.near = u; }
       let miss = 0; for (let d = 0; d < 8; d++) if (link[u*8+d] < 0) miss++; const w = 1+miss*.09, gu = g[u];
       for (let d = 0; d < 8; d++) { const v = link[u*8+d]; if (v >= 0) relax(u, v, gu+LEN[d]*w+Math.abs(Y[v]-Y[u])*.4, j.b); }
       const l = jumps.get(u); if (l && !j.opt?.noHop) for (const v of l) relax(u, v, gu+guess(u, v)*1.2+1.8, j.b); }
-    if (end < 0) return; job = null; if (!j.dead) { const pts = thread(end); j.done(pts.length ? pts : null, end === j.b); } begin(); } };
+    if (end < 0) return; job = null; if (!j.dead) { const pts = thread(end); j.done(pts.length ? pts : null, end === j.b); } } };
   function thread(end) { // pull the string tight, keeping hops
     const l = []; for (let n = end; n >= 0; n = came[n]) l.push(n); l.reverse(); const out = []; let a = l[0];
     for (let i = 1; i < l.length; i++) { if (N.isHop(l[i-1], l[i])) { if (l[i-1] !== a) out.push(N.pos(l[i-1])); const p = N.pos(l[i]); p.hop = true; out.push(p); a = l[i]; } else if (!N.line(a, l[i])) { out.push(N.pos(l[i-1])); a = l[i-1]; } }

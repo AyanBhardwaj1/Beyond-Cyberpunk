@@ -1,9 +1,10 @@
 // What happens by itself while he roams. Four kinds, never the same twice in a row, each played as a small generator like a mission stage:
 //   mugging (the Choir wants somebody's hand lamp)  faller (over a gutter)  thieves (a crew carrying a street's light away)  drone (a courier that lost its address)
 // Nothing here can be failed badly: what he misses ends some other way, and Teo says how.
+import { hyp } from './len.js';
 const FIRST = 26, LEAST = 48, MOST = 96, PAY = 1;
 export function createEvents(W, X) {
-  const H = W.hero, { cast, radio } = X, flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]), dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]), rand = () => W.ai.rand?.() ?? Math.random(), pick = l => l[Math.floor(rand()*l.length)], solid = W.city.solid;
+  const H = W.hero, { cast, radio } = X, flat = (a, b) => hyp(a[0]-b[0], a[2]-b[2]), dist = (a, b) => hyp(a[0]-b[0], a[1]-b[1], a[2]-b[2]), rand = () => W.ai.rand?.() ?? Math.random(), pick = l => l[Math.floor(rand()*l.length)], solid = W.city.solid;
   const mark = { id: 'event', kind: 'event', p: null, name: '' }, E = { on: null, wait: FIRST, last: '', count: 0 }, used = {}; let gen = null, off = [], mine = [], stops = null, calm = 0;
   const line = (key, all) => { const u = used[key] ??= []; if (u.length >= all.length) u.length = 0; const left = all.map((_, i) => i).filter(i => !u.includes(i)), i = pick(left); u.push(i); return all[i]; };      // every variant once before one comes back
   const track = a => { mine.push(a); return a; }, on = (n, f) => off.push(W.on(n, f)), show = (name, p) => { mark.name = name; mark.p = p; X.changed(); };
@@ -53,9 +54,9 @@ export function createEvents(W, X) {
       const next = () => { for (let k = 0; k < 16; k++) { const q = pick(stops), r = flat(q, d.p); if (r < 16 || r > 70 || q[1] > 16) continue; const g = [q[0], q[1]+8+rand()*13, q[2]]; if (solid.clear(d.p, g)) return g; } return [d.p[0], Math.min(70, d.p[1]+7), d.p[2]]; };
       const load = pick([['soup', "Teo: Courier drone, badly lost. It's got somebody's soup.", "Teo: Still warm. You'd be wasted on anything else."], ['ears', "Teo: There's a courier drone doing laps. It's been to the same door nine times and nobody hears it.", "Teo: Label says hearing aid. Well. That explains the door."], ['cake', "Teo: Drone's lost its address with a birthday cake on board. I can't see the candles from here.", 'Teo: Cake is level. I didn\'t expect that. Neither did the cake.'], ['cat', 'Teo: Runaway courier drone. The parcel is, and I\'m reading this off the form, "one cat, cross".', 'Teo: The cat says nothing. The cat will remember you.']].filter(l => l[0] !== used.load)); used.load = load[0]; radio.say(load[1]); goal('A runaway delivery drone.', d.p);
       const got = yield* until(() => {
-        const dt = W.dt, r = dist(d.p, H.p); if (!to || dist(d.p, to) < 3 || !solid.clear(d.p, to)) to = next(); tired = r < 30 ? tired+dt : Math.max(0, tired-dt*.3); const top = r < 32 ? Math.max(8.5, 19-tired*.55) : 9, x = to[0]-d.p[0], y = to[1]-d.p[1], z = to[2]-d.p[2], l = Math.hypot(x, y, z) || 1, k = Math.min(1, dt*2.1);
+        const dt = W.dt, r = dist(d.p, H.p); if (!to || dist(d.p, to) < 3 || !solid.clear(d.p, to)) to = next(); tired = r < 30 ? tired+dt : Math.max(0, tired-dt*.3); const top = r < 32 ? Math.max(8.5, 19-tired*.55) : 9, x = to[0]-d.p[0], y = to[1]-d.p[1], z = to[2]-d.p[2], l = hyp(x, y, z) || 1, k = Math.min(1, dt*2.1);
         v[0] += (x/l*top-v[0])*k; v[1] += (y/l*top+Math.sin(E.t*2.7)*1.4-v[1])*k; v[2] += (z/l*top-v[2])*k; for (let i = 0; i < 3; i++) d.p[i] += v[i]*dt; const g = solid.ground(d.p[0], d.p[1]+.5, d.p[2], 4); if (g && d.p[1] < g.p[1]+1.2) d.p[1] = g.p[1]+1.2; spin += dt; d.yaw = Math.atan2(v[0], v[2])+Math.sin(spin*1.9)*.35; blink -= dt; if (blink < 0) { blink = .8; W.light.flash({ p: [d.p[0], d.p[1]-.2, d.p[2]], color: [.3, .9, 1], r: 6, power: 7, life: .3 }); }
-        if (r > 190) return true; return dist([d.p[0], d.p[1], d.p[2]], [H.p[0], H.p[1]+.9, H.p[2]]) < 2.2+Math.hypot(...H.v)*.03; }, 95);
+        if (r > 190) return true; return dist([d.p[0], d.p[1], d.p[2]], [H.p[0], H.p[1]+.9, H.p[2]]) < 2.2+hyp(...H.v)*.03; }, 95);
       if (!got || dist(d.p, H.p) > 8) { over("Teo: The drone's gone over the river. Somebody else's soup now."); return true; }
       X.things.ride(d, H, [0, 1.75, .1]); W.combat.slowmo(.5, .3); W.fx?.spark?.('parry', d.p, [0, 1, 0]); paid(load[2]); yield* wait(2.6); X.things.drop(d); let t = 0; yield* until(() => { t += W.dt; d.p[1] += (3+t*5)*W.dt; d.p[0] += Math.sin(d.yaw)*t*4*W.dt; d.p[2] += Math.cos(d.yaw)*t*4*W.dt; return t > 3.5; }); return true;
     },

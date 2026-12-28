@@ -1,0 +1,14 @@
+// Lighter far versions of a few models that stand there hundreds of times or are dear, made from the full ones when the ward loads: a model falls into its loose parts, the biggest stay.
+// Lamps, signs and panes always stay. The light of the bake is kept, because it belongs to the place and not to the model.
+const KEEP = { arch: 72, pylon: 150, blade: 16, span: 84, glasshouse: 70, crate: 12 };
+export function lighten(C) {
+  const H = C.header, A = C.arrays; if (H.lightened) return; H.lightened = true; const V = A.kitV, T = A.kitT, F = new Float32Array(V.buffer, V.byteOffset, V.length >> 2), addV = [], addT = [], to = new Map(); let nv = V.length/32, nt = T.length;
+  for (const name in KEEP) { const near = H.kitNames.indexOf(name), base = H.kitNames.indexOf(name+'_'), id = base >= 0 ? base : near; if (id < 0) continue; const [v0, n, t0, m] = H.kit[id]; if (m <= KEEP[name]) continue;
+    // loose parts: triangles that share a point in space
+    const up = Array.from({ length: n }, (_, i) => i), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, seen = new Map(); for (let i = 0; i < n; i++) { const o = (v0+i)*8, k = `${Math.round(F[o]*500)},${Math.round(F[o+1]*500)},${Math.round(F[o+2]*500)},${name === 'treebed' ? 0 : V[(v0+i)*32+24]}`; if (seen.has(k)) up[find(i)] = find(seen.get(k)); else seen.set(k, i); }
+    for (let i = t0; i < t0+m*3; i += 3) { const a = find(T[i]); up[find(T[i+1])] = a; up[find(T[i+2])] = a; }
+    const parts = new Map(); for (let i = t0; i < t0+m*3; i += 3) { const k = find(T[i]); let p = parts.get(k); if (!p) parts.set(k, p = { t: [], area: 0, lit: false, first: i }); p.t.push(T[i], T[i+1], T[i+2]); const a = (v0+T[i])*8, b = (v0+T[i+1])*8, c = (v0+T[i+2])*8, x = F[b]-F[a], y = F[b+1]-F[a+1], z = F[b+2]-F[a+2], u = F[c]-F[a], v = F[c+1]-F[a+1], w = F[c+2]-F[a+2]; p.area += Math.hypot(y*w-z*v, z*u-x*w, x*v-y*u)/2; if (V[(v0+T[i])*32+24] >= 20) p.lit = true; }
+    const list = [...parts.values()].sort((a, b) => b.lit-a.lit || b.area-a.area), pick = []; let have = 0; for (const p of list) if (p.lit || have+p.t.length/3 <= KEEP[name]) { pick.push(p); have += p.t.length/3; }
+    pick.sort((a, b) => a.first-b.first); const map = new Map(), first = nv, start = nt; for (const p of pick) for (const i of p.t) { let q = map.get(i); if (q === undefined) { q = map.size; map.set(i, q); addV.push(v0+i); nv++; } addT.push(q); nt++; }
+    if (!have || H.kit.length > 254) continue; to.set(id, H.kit.length); H.kit.push([first, map.size, start, have, ...H.kit[id].slice(4)]); }
+  const v = new Uint8Array(V.length+addV.length*32), t = new Uint16Array(T.length+addT.length); v.set(V); t.set(T); addV.forEach((i, k) => v.set(V.subarray(i*32, i*32+32), V.length+k*32)); t.set(addT, T.length); A.kitV = v; A.kitT = t; for (let i = 3; i < A.propLook.length; i += 8) { const q = to.get(A.propLook[i]); if (q !== undefined) A.propLook[i] = q; } }

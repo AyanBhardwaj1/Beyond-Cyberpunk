@@ -27,6 +27,9 @@
     if (inst === 0 || n === 0) { if (P.cur) P.cur.empty = (P.cur.empty ?? 0)+1; }
     return P.dry ? undefined : o.apply(this, a); };
   wrap('drawArrays', draw('arrays')); wrap('drawElements', draw('elements')); wrap('drawArraysInstanced', draw('arraysI')); wrap('drawElementsInstanced', draw('elementsI'));
+  // many pieces in one call (WEBGL_multi_draw): one draw, all its triangles
+  wrap('getExtension', function (o, a) { const e = o.apply(this, a), gl = this; if (a[0] !== 'WEBGL_multi_draw' || !e || e.__counted) return e; e.__counted = true;
+    for (const [n, at, off] of [['multiDrawElementsWEBGL', 1, 2], ['multiDrawArraysWEBGL', 3, 4]]) { const f = e[n]; e[n] = function (...q) { const m = q[off === 2 ? 6 : 5]; let c = 0; for (let i = 0; i < m; i++) c += q[at][q[off]+i]; const tris = q[0] === 4 ? c/3 : 0; hit('draws'); hit('tris', tris); if (P.cur) { const k = P.names?.get(state(gl).prog) ?? 'other', b = P.cur.by[k] ??= { draws: 0, tris: 0, px: 0 }; b.draws++; b.tris += tris; } return P.dry ? undefined : f.apply(e, q); }; } return e; });
   wrap('drawRangeElements', function (o, a) { hit('draws'); hit('tris', a[3]/3); return P.dry ? undefined : o.apply(this, a); });
   before(['clear'], () => hit('clears')); before(['readPixels', 'getBufferSubData'], () => hit('reads')); before(['finish', 'flush', 'getError'], () => hit('finishes')); before(['getParameter', 'getUniformLocation', 'checkFramebufferStatus'], () => hit('reads'));
   wrap('blitFramebuffer', function (o, a) { hit('blits'); return P.dry ? undefined : o.apply(this, a); });
@@ -45,7 +48,9 @@
   before(['texImage2D'], function (a) { const img = a.length < 9; const [w, h] = img ? px(a[5]) : [a[3], a[4]], n = w*h*bpp(a[2]); note(this, a[0], a[1], n, w, h, 1); hit('allocs'); if (img || a[8]) { hit('texUploads'); hit('texUploadBytes', n); } });
   before(['texImage3D'], function (a) { const n = a[3]*a[4]*a[5]*bpp(a[2]); note(this, a[0], a[1], n, a[3], a[4], a[5]); hit('allocs'); if (a[9]) { hit('texUploads'); hit('texUploadBytes', n); } });
   before(['texStorage2D', 'texStorage3D'], function (a, name) { const d = name === 'texStorage3D' ? a[5] : 1, faces = a[0] === 0x8513 ? 6 : 1; let n = 0; for (let l = 0; l < a[1]; l++) n += Math.max(1, a[3]>>l)*Math.max(1, a[4]>>l)*d*(compressed[a[2]] ?? bpp(a[2]))*faces; note(this, a[0], 0, n, a[3], a[4], d); hit('allocs'); });
-  before(['texSubImage2D', 'texSubImage3D'], function (a, name) { hit('texUploads'); const last = a[a.length-1], n = name === 'texSubImage2D' ? (a.length >= 9 ? a[4]*a[5]*4 : px(a[6])[0]*px(a[6])[1]*4) : a[5]*a[6]*a[7]*4; hit('texUploadBytes', last?.byteLength && a.length >= 9 ? Math.min(n, last.byteLength) : n); });
+  // bytes of one texel as they are sent: a table of decimals has 16, not 4 (found by the folk desk)
+  const texel = (f, t) => ({ 6408: 4, 36249: 4, 6407: 3, 36248: 3, 33319: 2, 33320: 2 }[f] ?? 1)*({ 5126: 4, 5125: 4, 5124: 4, 5131: 2, 5123: 2, 5122: 2 }[t] ?? 1);
+  before(['texSubImage2D', 'texSubImage3D'], function (a, name) { hit('texUploads'); const last = a[a.length-1], n = name === 'texSubImage2D' ? (a.length >= 9 ? a[4]*a[5]*texel(a[6], a[7]) : px(a[6])[0]*px(a[6])[1]*4) : a[5]*a[6]*a[7]*texel(a[8], a[9]); hit('texUploadBytes', last?.byteLength && a.length >= 9 ? Math.min(n, last.byteLength) : n); });
   before(['compressedTexImage2D'], function (a) { note(this, a[0], a[1], size(a[6]), a[3], a[4], 1); hit('texUploads'); hit('texUploadBytes', size(a[6])); });
   before(['generateMipmap'], function (a) { const e = P.tex.get(curTex(this, a[0])); if (e) e.mips = true; hit('allocs'); });
   before(['renderbufferStorage'], function (a) { const s = state(this); if (s.rb) P.rb.set(s.rb, a[2]*a[3]*bpp(a[1])); hit('allocs'); });

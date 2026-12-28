@@ -1,0 +1,22 @@
+// No arm turns more than 50 degrees within one picture, and no leg more than 60, in any blow of the game: his own, those of every suit, of the Choir and of the crews, from both sides.
+// More than that reads as a glitch: the hand went straight past the shoulder and the whole arm flipped over. src/combat/limits.js prevents it; this proves it, on the real poser and at the real speed of every blow.
+// The turn of the whole body is taken out: in a spinning blow the arms are meant to go round with him.
+const { kit } = await import('/test/lib/kit.js'), T = kit(game, W, shot), C = W.combat, { createPoser, phaseOf } = await import('/src/combat/pose.js'), { Body } = await import('/src/body.js'), ARM = 50, LEG = 60;
+const group = {}, own = new Set(Object.keys(C.moves)); for (const n of own) group[n] = C.moves[n].by?.includes('halflight') ? 'his own blows' : n.startsWith('crew_') ? 'the crews' : 'the Choir';
+// every suit there is: its file is loaded, nothing is put on
+const { ROWS } = await import('/src/suits/list.js').then(m => ({ ROWS: m.ROWS ?? m.default ?? Object.values(m).find(Array.isArray) })); const first = W.suits?.now?.id; for (const r of ROWS) { const had = new Set(Object.keys(C.moves)); W.suits.set(r.id); for (let i = 0; i < 40 && !W.suits.kit(r.id)?.ready; i++) { T.step(1); await new Promise(f => setTimeout(f, 5)); } const k = W.suits.kit(r.id); T.note(`the suit ${r.id}`, k?.ready ? 'loaded' : 'not loaded'); for (const n in C.moves) if (!had.has(n) || C.moves[n].own === r.id) group[n] = r.id; } if (first) W.suits.set(first);
+const NEXT = { armL: 'foreL', foreL: 'handL', armR: 'foreR', foreR: 'handR', legL: 'shinL', shinL: 'footL', legR: 'shinR', shinR: 'footR', chest: 'head' };
+function limbs(W, only, mirror = false) {
+  const C = W.combat, defs = W.figures.defs, P = createPoser({ time: 0, figures: W.figures }, {}), B = new Body(defs.halflight), J = Object.keys(NEXT).filter(j => B.index[j] !== undefined), from = J.map(j => B.index[j]*3), to = J.map(j => B.index[NEXT[j]]*3), hL = B.index.legL*3, hR = B.index.legR*3, out = [];
+  const who = { id: 'x', figure: 'halflight', body: B, p: [0, 0, 0], v: [0, 0, 0], yaw: 0, act: null };
+  const look = (act, o) => { who.act = act; P.drive(who, 1/60); B.evaluate(); const w = B.wp, yaw = Math.atan2(w[hL+2]-w[hR+2], w[hL]-w[hR]), c = Math.cos(yaw), s = Math.sin(yaw); o.yaw = yaw; for (let i = 0; i < J.length; i++) { const x = w[to[i]]-w[from[i]], y = w[to[i]+1]-w[from[i]+1], z = w[to[i]+2]-w[from[i]+2], l = Math.sqrt(x*x+y*y+z*z) || 1; o[i*3] = (x*c+z*s)/l; o[i*3+1] = y/l; o[i*3+2] = (z*c-x*s)/l; } return o; };
+  for (const n in C.moves) { const m = C.moves[n], clip = m.clip ?? n; if (only && !only(n, m) || !C.clips[clip] || m.mirror || !(m.windup > 0) || !(m.active > 0)) continue;
+    const a = { move: m, name: n, clip, mirror, blend: 0, blendT: 9, wind: m.windup, left: m.windup, t: 0, near: undefined, hitAt: undefined }, fall = m.drop ? 14/60 : 0, hit = m.windup+fall, all = Math.round((hit+m.active+(m.recover ?? 0))*60); let prev = look(a, {}), top = 0, joint = '', at = 0, spin = 0, arm = 0, leg = 0;
+    for (let i = 1; i <= all; i++) { a.t = i/60; a.left = m.windup-a.t; if (m.drop) { a.left = .02; if (a.t >= m.windup) a.near = Math.max(0, hit-a.t); if (a.t >= hit) { a.hitAt ??= a.t; a.left = a.hitAt-a.t; } } const ph = phaseOf(a), q = look(a, {}); let y = Math.abs(q.yaw-prev.yaw); if (y > Math.PI) y = 2*Math.PI-y; spin = Math.max(spin, y*57.3);
+      for (let j = 0; j < J.length; j++) { const d = Math.acos(Math.min(1, Math.max(-1, q[j*3]*prev[j*3]+q[j*3+1]*prev[j*3+1]+q[j*3+2]*prev[j*3+2])))*57.3; if (d > top) { top = d; joint = J[j]; at = ph; } if (/arm|fore/.test(J[j])) arm = Math.max(arm, d); else if (/leg|shin/.test(J[j])) leg = Math.max(leg, d); } prev = q; }
+    out.push({ name: n, top, joint, at, spin, arm, leg }); }
+  return out.sort((x, y) => y.top-x.top);
+}
+const rows = [...limbs(W), ...limbs(W, null, true).map(q => ({ ...q, name: q.name+' from the other side' }))], by = {}; for (const q of rows) (by[group[q.name.split(' ')[0]] ?? 'others'] ??= []).push(q);
+const worst = (l, set) => l.reduce((a, q) => q[set] > a[set] ? q : a, l[0]); for (const g in by) { const a = worst(by[g], 'arm'), l = worst(by[g], 'leg'); T.ok(`${g}: no arm turns more than ${ARM} degrees in one picture, no leg more than ${LEG}`, a.arm <= ARM && l.leg <= LEG, `${by[g].length} blows, arm ${Math.round(a.arm)} in ${a.name}, leg ${Math.round(l.leg)} in ${l.name}`); }
+T.ok('blows looked at', rows.length > 100, rows.length); return T.done();

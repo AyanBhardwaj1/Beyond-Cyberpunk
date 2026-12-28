@@ -10,25 +10,25 @@ const KEYS = [
   { h: 0,    k: 0,   sun: [0, 0, 0],          sky: null,             zen: [.006, .012, .024], hor: [.030, .040, .056], fog: null,             den: .0042, glow: 1,   win: 1,   stars: 1,   exp: 1.50, sat: 1.08, bloom: .13, warm: 0 },
   { h: 4.8,  k: 0,   sun: [0, 0, 0],          sky: null,             zen: [.006, .012, .024], hor: [.030, .040, .056], fog: null,             den: .0042, glow: 1,   win: 1,   stars: 1,   exp: 1.50, sat: 1.08, bloom: .13, warm: 0 },
   { h: 5.7,  k: .45, sun: [0, 0, 0],          sky: [.055, .072, .115], zen: [.030, .052, .120], hor: [.200, .150, .170], fog: [.085, .080, .105], den: .0048, glow: .85, win: .75, stars: .45, exp: 1.50, sat: 1.08, bloom: .13, warm: .2 },
-  { h: 6.3,  k: .85, sun: [1.70, .74, .33],   sky: [.260, .290, .400], zen: [.085, .135, .260], hor: [.620, .390, .320], fog: [.260, .215, .215], den: .0050, glow: .35, win: .55, stars: .08, exp: 1.42, sat: 1.07, bloom: .14, warm: .8 },
-  { h: 7.4,  k: 1,   sun: [5.20, 3.30, 1.90], sky: [.460, .520, .620], zen: [.105, .195, .400], hor: [.620, .560, .520], fog: [.310, .310, .330], den: .0038, glow: .14, win: .25, stars: 0,   exp: 1.16, sat: 1.07, bloom: .11, warm: .5 },
+  { h: 6.3,  k: .85, sun: [2.00, .88, .40],   sky: [.190, .225, .360], zen: [.085, .135, .260], hor: [.620, .390, .320], fog: [.260, .215, .215], den: .0040, glow: .35, win: .55, stars: .08, exp: 1.42, sat: 1.07, bloom: .14, warm: .8 },
+  { h: 7.4,  k: 1,   sun: [5.60, 3.60, 2.05], sky: [.360, .420, .590], zen: [.105, .195, .400], hor: [.620, .560, .520], fog: [.310, .310, .330], den: .0032, glow: .14, win: .25, stars: 0,   exp: 1.16, sat: 1.07, bloom: .09, warm: .5 },
   { h: 9.5,  k: 1,   sun: [7.80, 6.50, 4.95], sky: [.660, .760, .890], zen: [.105, .225, .490], hor: [.500, .610, .720], fog: [.290, .350, .420], den: .0026, glow: .04, win: .10, stars: 0,   exp: 1.04, sat: 1.08, bloom: .08, warm: .15 },
   { h: 13,   k: 1,   sun: [8.80, 7.90, 6.60], sky: [.700, .800, .940], zen: [.095, .225, .520], hor: [.470, .610, .760], fog: [.280, .360, .450], den: .0022, glow: .025, win: .07, stars: 0,  exp: 1.00, sat: 1.08, bloom: .07, warm: 0 },
-  { h: 16.5, k: 1,   sun: [7.60, 5.70, 3.75], sky: [.640, .690, .770], zen: [.100, .210, .460], hor: [.590, .600, .610], fog: [.320, .335, .355], den: .0027, glow: .05, win: .12, stars: 0,   exp: 1.04, sat: 1.08, bloom: .09, warm: .35 },
-  { h: 18.4, k: 1,   sun: [5.00, 2.45, .98],  sky: [.520, .460, .500], zen: [.100, .155, .320], hor: [.950, .540, .280], fog: [.360, .255, .205], den: .0036, glow: .50, win: .42, stars: 0,   exp: 1.22, sat: 1.10, bloom: .14, warm: 1 },
-  { h: 19.2, k: .95, sun: [2.10, .66, .21],   sky: [.280, .260, .370], zen: [.068, .096, .235], hor: [.760, .320, .180], fog: [.235, .150, .160], den: .0042, glow: .60, win: .72, stars: .05, exp: 1.42, sat: 1.10, bloom: .15, warm: .8 },
+  { h: 16.2, k: 1,   sun: [7.60, 5.70, 3.75], sky: [.640, .690, .770], zen: [.100, .210, .460], hor: [.590, .600, .610], fog: [.320, .335, .355], den: .0027, glow: .05, win: .12, stars: 0,   exp: 1.04, sat: 1.08, bloom: .09, warm: .35 },
+  { h: 18,   k: 1,   sun: [6.00, 3.05, 1.22], sky: [.300, .335, .530], zen: [.100, .155, .320], hor: [.950, .540, .280], fog: [.340, .255, .220], den: .0030, glow: .45, win: .42, stars: 0,   exp: 1.22, sat: 1.10, bloom: .10, warm: 1 },
+  { h: 19.2, k: .95, sun: [2.50, .80, .26],   sky: [.190, .205, .370], zen: [.068, .096, .235], hor: [.760, .320, .180], fog: [.235, .150, .160], den: .0036, glow: .60, win: .72, stars: .05, exp: 1.42, sat: 1.10, bloom: .12, warm: .8 },
   { h: 19.9, k: .62, sun: [0, 0, 0],          sky: [.120, .150, .290], zen: [.038, .058, .160], hor: [.320, .160, .175], fog: [.105, .080, .115], den: .0044, glow: .75, win: .92, stars: .30, exp: 1.50, sat: 1.09, bloom: .15, warm: .3 },
   { h: 21,   k: 0,   sun: [0, 0, 0],          sky: null,             zen: [.006, .012, .024], hor: [.030, .040, .056], fog: null,             den: .0042, glow: 1,   win: 1,   stars: 1,   exp: 1.50, sat: 1.08, bloom: .13, warm: 0 },
   { h: 24,   k: 0,   sun: [0, 0, 0],          sky: null,             zen: [.006, .012, .024], hor: [.030, .040, .056], fog: null,             den: .0042, glow: 1,   win: 1,   stars: 1,   exp: 1.50, sat: 1.08, bloom: .13, warm: 0 }];
 // rain: W.fx.rain. open: how torn the cloud is (1 clear). wet: how wet the ground gets. sun, sky: what is left of them. grey: how much colour the sky loses. den: air, times. mist: street mist. glow: lamps come on in bad weather
 export const WEATHER = {
-  clear:    { rain: 0,   open: 1,   wet: .10, sun: 1,   sky: 1,   grey: 0,   den: 1,   mist: .12, glow: 0,   name: 'clear' },
+  clear:    { rain: 0,   open: 1,   wet: .10, sun: 1,   sky: 1,   grey: 0,   den: 1,   mist: 0,   glow: 0,   name: 'clear' },
   overcast: { rain: 0,   open: 0,   wet: .32, sun: .10, sky: .92, grey: .72, den: 1.5, mist: .30, glow: .08, name: 'overcast' },
   fog:      { rain: 0,   open: .1,  wet: .55, sun: .14, sky: .85, grey: .60, den: 6.5, mist: 1,   glow: .22, name: 'fog' },
   rain:     { rain: .6,  open: 0,   wet: 1,   sun: .05, sky: .70, grey: .82, den: 2.2, mist: .40, glow: .20, name: 'rain' },
   storm:    { rain: 1,   open: 0,   wet: 1,   sun: 0,   sky: .46, grey: .88, den: 3.0, mist: .55, glow: .34, name: 'storm' } };
-export const NAMED = { dawn: 6.4, day: 13, golden: 18.35, dusk: 19.75, night: 22.5 };
-const MOON = [-.4607, .6801, .5704], RISE = 6.05, SET = 19.55, HIGH = 1.02, TURN = -.62;             // the sun's way: when it rises and sets, how high at noon, how far the whole path is turned
+export const NAMED = { dawn: 6.4, day: 13, golden: 17.95, dusk: 19.75, night: 22.5 };
+const MOON = [-.4607, .6801, .5704], RISE = 6.05, SET = 19.55, HIGH = 1.02, TURN = -.35;             // the sun's way: when it rises and sets, how high at noon, how far the whole path is turned
 const ONE = ['k', 'den', 'glow', 'win', 'stars', 'exp', 'sat', 'bloom', 'warm'], TRI = ['sun', 'sky', 'zen', 'hor', 'fog'], WX = ['rain', 'open', 'wet', 'sun', 'sky', 'grey', 'den', 'mist', 'glow'];
 export function createHours(W) {
   const L = W.light, was = { skyGain: L.skyGain, moonGain: L.moonGain, moonDir: [...L.moonDir], moonCol: [...L.moonCol], fogCol: [...L.fogCol], fogDen: L.fogDen, wet: L.wet, skyTint: [1, 1, 1] };
@@ -54,10 +54,10 @@ export function createHours(W) {
       for (let c = 0; c < 3; c++) { D.zen[c] = N.zen[c]; D.hor[c] = N.hor[c]; L.fogCol[c] = N.fog[c]; L.skyTint[c] = k > 0 ? N.sky[c]/(o[c]*was.skyGain) : 1; }
       // the one hard light from far away: the sun while it is up, else the moon where the bake has it. In steps of half a degree, because each step draws the shadow maps again
       const up = sun > .02, s = up ? Math.round(((h-RISE)/(SET-RISE))*360) : -1; if (s !== step) { step = s; if (up) { const d = sunAt(RISE+(SET-RISE)*s/360); for (let c = 0; c < 3; c++) L.moonDir[c] = d[c]; } else for (let c = 0; c < 3; c++) L.moonDir[c] = was.moonDir[c]; }
-      const moon = up ? 0 : k > 0 ? clamp(1-k/.62)*(1-wx.grey*.6) : 1; L.moonGain = up ? 1 : was.moonGain; for (let c = 0; c < 3; c++) { L.moonCol[c] = up ? N.sun[c]*clamp((sun-.02)/.25) : was.moonCol[c]*moon; D.bounce[c] = k*(N.sun[c]*(.35+.65*L.moonDir[1])*.085*(up ? 1 : 0)+N.sky[c]*.30)*(c === 0 ? 1.06 : c === 1 ? 1 : .88); }
+      const moon = up ? 0 : k > 0 ? clamp(1-k/.62)*(1-wx.grey*.6) : 1; L.moonGain = up ? 1 : was.moonGain; for (let c = 0; c < 3; c++) { L.moonCol[c] = up ? N.sun[c]*clamp((sun-.02)/.25) : was.moonCol[c]*moon; D.bounce[c] = k*(mix(N.sun[c], sun, .55*now.warm)*(.20+.80*L.moonDir[1])*.085*(up ? 1 : 0)+N.sky[c]*.30)*(c === 0 ? 1.06 : c === 1 ? 1 : .88); }
       L.fogDen = now.den*(k > 0 ? mix(1, wx.den, 1) : wx.den); const wet = k > 0 ? mix(Math.max(wx.wet, .85), wx.wet, k) : Math.max(.85, wx.wet); soaked = dt < 0 || !dt ? wet : soaked+(wet-soaked)*(1-Math.exp(-dt/(wet > soaked ? 6 : 24))); L.wet = soaked;
       if (W.city.sky) { W.city.sky.open = wx.open; if (W.city.sky.haze) W.city.sky.haze.mist = W.world?.run ? Math.min(.1, wx.mist) : wx.mist*(1-.5*k*(1-Math.min(1, wx.mist))); } if (W.fx) W.fx.rain = wx.rain;
-      const g = grade; g.exposure = now.exp; g.saturation = now.sat*(1-.10*cloud); g.bloom = now.bloom; const M = g.meter, T = g.tint; M.mid = mix(NIGHT.mid, DAYT.mid, k); M.lo = mix(NIGHT.lo, DAYT.lo, k); M.hi = mix(NIGHT.hi, DAYT.hi, k); g.ao[0] = mix(NIGHT.ao[0], DAYT.ao[0], k); g.ao[1] = mix(NIGHT.ao[1], DAYT.ao[1], k);
+      const g = grade; g.exposure = now.exp; g.saturation = now.sat*(1-.10*cloud); g.bloom = now.bloom; const M = g.meter, T = g.tint; M.mid = mix(NIGHT.mid, DAYT.mid-.35*now.warm, k); M.lo = mix(NIGHT.lo, DAYT.lo, k); M.hi = mix(NIGHT.hi, DAYT.hi, k); g.ao[0] = mix(NIGHT.ao[0], DAYT.ao[0], k); g.ao[1] = mix(NIGHT.ao[1], DAYT.ao[1], k);
       for (let c = 0; c < 3; c++) { const v = now.warm*(1-cloud); T.dark[c] = mix(NIGHT.dark[c], DAYT.dark[c], k); T.light[c] = mix(NIGHT.light[c], DAYT.light[c]*(c === 0 ? 1+.03*v : c === 2 ? 1-.06*v : 1), k); T.lift[c] = mix(NIGHT.lift[c], DAYT.lift[c], k); } W.grade = g;
       return D; },
     // the story's night, exactly

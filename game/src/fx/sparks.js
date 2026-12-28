@@ -1,13 +1,13 @@
 // Two pools written once per particle and moved entirely in the vertex shader.
 // Sparks: streaks, chips, drops and embers. Shapes: flat figures such as rings, cracks and impact stars.
 import { COMMON, CRACK } from './glsl.js';
-function ring(G, vecs, cap) {          // fixed instance buffer; only what changed since the last frame is uploaded
+function ring(G, vecs, cap, corners = 4) {          // fixed instance buffer; only what changed since the last frame is uploaded
   const { gl } = G, W = vecs*4, data = new Float32Array(cap*W), vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   for (let i = 0; i < vecs; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, W*4, i*16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null);
   const R = { data, cap, W, head: 0, high: 0, fresh: 0, until: -1,
     take(end) { const o = R.head*W; R.head = (R.head+1)%cap; R.high = Math.max(R.high, R.head || cap); R.fresh = Math.min(cap, R.fresh+1); if (end > R.until) R.until = end; return o; },
     draw(now) { if (R.fresh) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); const a = R.head-R.fresh; if (a >= 0) gl.bufferSubData(gl.ARRAY_BUFFER, a*W*4, data, a*W, R.fresh*W); else { gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, R.head*W); gl.bufferSubData(gl.ARRAY_BUFFER, (cap+a)*W*4, data, (cap+a)*W, -a*W); } R.fresh = 0; }
-      if (now > R.until) { R.head = R.high = 0; return; } gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, R.high); },
+      if (now > R.until) { R.head = R.high = 0; return; } gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, corners, R.high); },
     shift(by) { for (let i = 3; i < data.length; i += W) data[i] -= by; R.until -= by; R.fresh = cap; } };
   return R;
 }
@@ -22,10 +22,11 @@ vec3 m=p;if(chip>.5){float a=E.y*20.+t*(9.+E.y*14.);vec3 X=normalize(vec3(cos(a)
 else if(E.x>0.){vec3 b=way(max(t-E.x,0.)),s=cross(b-p,p-eye);float l=length(b-p);s/=max(length(s),1e-5);if(l<w*2.){m+=(camR*q.x+camU*q.y)*w;}else m=mix(p,b,q.y*.5+.5)+s*w*q.x;}else m+=(camR*q.x+camU*q.y)*w;
 col=C.rgb*fade*k*clear(p)*smoothstep(.25,.9,d);if(E.z>0.)col*=mix(vec3(1.),lit(p,2.6),E.z);gl_Position=vp*vec4(m,1.);}`;
 const SPARK_FS = `in vec2 q;in vec3 col;flat in float chip;out vec4 o;void main(){float a;if(chip>.5){float d=1.-abs(q.x)-abs(q.y);if(d<0.)discard;a=.45+1.6*smoothstep(.22,.0,d);}else{float x=max(0.,1.-q.x*q.x),y=max(0.,1.-q.y*q.y);a=x*y*(1.+1.6*x*x*smoothstep(.4,-1.,q.y));}o=vec4(col*a,0.);}`;
+// Rings and shells are drawn as a hollow band of eight pieces, everything else as a square: a ring ten metres wide would else pay for the whole ground inside it.
 // A: centre, birth. B: first axis, life. C: second axis, kind. D: colour, seed. E: size at birth, size at death, thickness, -
 export const KIND = { star: 0, glass: 1, ring: 2, kite: 3, glow: 4, shell: 6 };
 const SHAPE_VS = `layout(location=0) in vec4 A;layout(location=1) in vec4 B;layout(location=2) in vec4 C;layout(location=3) in vec4 D;layout(location=4) in vec4 E;${COMMON}out vec2 q;flat out vec4 c,e;
-void main(){float t=T-A.w,u=t/B.w;gl_Position=vec4(2.,2.,2.,1.);if(t<0.||u>1.)return;float g=1.-pow(1.-u,3.);float s=mix(E.x,E.y,g);q=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);vec3 X=B.xyz,Y=C.xyz;
+void main(){float t=T-A.w,u=t/B.w;gl_Position=vec4(2.,2.,2.,1.);if(t<0.||u>1.)return;float g=1.-pow(1.-u,3.);float s=mix(E.x,E.y,g);if(C.w==2.||C.w==6.){float h=float(gl_VertexID>>1)*.785398+.3927;q=vec2(cos(h),sin(h))*((gl_VertexID&1)==0?(C.w==2.?.60:.78):1.104);}else{int v=min(gl_VertexID,3);q=vec2((v&1)*2-1,(v>>1)*2-1);}vec3 X=B.xyz,Y=C.xyz;
 if(C.w!=2.&&C.w!=3.){float a=D.w*6.2832,x=cos(a),y=sin(a);if(C.w==6.||C.w==1.&&E.z>=1.){x=1.;y=0.;}X=camR*x+camU*y;Y=camU*x-camR*y;}
 vec3 p=A.xyz+(X*q.x+Y*q.y)*s;c=vec4(D.rgb*clear(A.xyz)*smoothstep(.4,1.6,distance(A.xyz,eye)),D.w);e=vec4(C.w,u,E.z,s);gl_Position=vp*vec4(p,1.);gl_Position.z-=.0012*gl_Position.w*step(1.5,C.w)*step(C.w,3.5);}`;
 const SHAPE_FS = `${CRACK}in vec2 q;flat in vec4 c,e;out vec4 o;
@@ -40,16 +41,16 @@ else if(f==3.){float g=r*2.4-.5*u;m*=1.7*smoothstep(.12,.34,r)*(.12+.88*smoothst
 else if(f==4.){x=smoothstep(W,0.,abs(q.x+.13*jag(q.y*6.+9.,s)))*smoothstep(1.,.15,abs(q.y))*1.3;s=fract(s+.37*step(0.,q.x));p=vec2(abs(q.x)-.44,q.y)*1.35;}
 else if(f==5.){float R=1.-.62*(1.-pow(1.-u,2.5)),g=r*1.5+u*4.;m=smoothstep(R,R-.12,r);float w=(atan(q.y,q.x)+3.1416)*1.1141+u*3.+s*7.,i=mod(floor(w),7.),v=fract(w);x=smoothstep(W*1.3,0.,abs(r-R*(.46+.46*ch(i,s))-.05*v))*smoothstep(0.,.25,v)*smoothstep(1.,.6,v)*step(.25,ch(i+20.,s))*1.3;p=mat2(cos(g),sin(g),-sin(g),cos(g))*q*.9;m*=.55*smoothstep(.75,.2,r/R);}
 r=length(p);vec4 k=crack(p,s);float px=fwidth(length(q))*1.05,ray=smoothstep(max(.0075,px),0.,k.x)*step(r,k.w)*(1.-r/k.w*.85),web=smoothstep(max(.006,px),0.,k.y)*step(r,.8),grow=smoothstep(u*5.+.15,u*5.-.05,r),sheen=pow(ch(k.z,s),5.)*step(u*1.3,ch(k.z+3.,s))*(.3+.7*fract(k.x*9.+r));
-a=((ray*1.5+web*.75+sheen*.34)*max(0.,1.-r*.75)+exp(-r*r*150.)*1.6*(1.-u))*grow*m+x*1.1;a*=pow(1.-u,1.3);}
+a=((ray*1.2+web*.7+sheen*.55)*max(0.,1.-r*.75)+exp(-r*r*150.)*1.6*(1.-u))*grow*m+x*1.1;a*=pow(1.-u,1.3);}
 else if(K==2){float g=atan(q.y,q.x),n=.5+.5*sin(g*7.+c.w*30.)*sin(g*19.+c.w*11.),m=.5+.5*sin(g*83.+c.w*60.)*sin(g*131.-c.w*17.),w=max(e.z*(1.-u*.5),fwidth(r)*1.2),d=r-(.88-w);
-a=smoothstep(w,0.,abs(d))*(.16+1.1*n*n)+smoothstep(.13,0.,d)*step(0.,d)*m*m*n*.40+smoothstep(-.62,0.,d)*step(d,0.)*(pow(m*n,3.)*.55+.012);a*=pow(1.-u,1.7);}
+a=smoothstep(w,0.,abs(d))*(.16+1.1*n*n)+smoothstep(.13,0.,d)*step(0.,d)*m*m*n*.40+smoothstep(-.27,0.,d)*step(d,0.)*(pow(m*n,3.)*.55+.012);a*=pow(1.-u,1.7);}
 else if(K==3){float n=mix(1.,1.24,u),A=abs(q.x),B=abs(q.y),d=pow(pow(A,n)+pow(B,n),1./n)-(1.-e.z*1.5),w=max(e.z*(1.-u*.6),fwidth(d)*1.2),k=pow(max(A,B),4.);a=smoothstep(w,0.,abs(d))*(.05+1.1*k)+smoothstep(-.30,0.,d)*step(d,0.)*.07*k;a*=pow(1.-u,1.7);}
 else if(K==4){if(r>1.)discard;a=(pow(1.-r,3.2)*.7+exp(-r*r*40.)*.5)*pow(1.-u,1.5);}
 else{if(r>1.)discard;float g=atan(q.y,q.x),n=.5+.5*sin(g*5.+c.w*40.)*sin(g*13.+c.w*9.),w=max(e.z*(1.-u*.6),fwidth(r)*1.2),d=r-(1.-w*1.5);a=(smoothstep(w,0.,abs(d))*(.10+1.*n*n)+pow(r,14.)*.05*n)*smoothstep(1.,.985,r)*pow(1.-u,1.6);}
 o=vec4(c.rgb*a,hide);}`;
 
 export function createSparks(W, common) {
-  const { G } = W, P = G.program('sparks', SPARK_VS, SPARK_FS), Q = G.program('shapes', SHAPE_VS, SHAPE_FS), A = ring(G, 5, 3072), B = ring(G, 5, 96), own = { pull: new Float32Array(3) }, st = { r: 1, g: 1, b: 1, size: .01, mode: 0, drag: 1, grav: 9, streak: .02, lit: 0 };
+  const { G } = W, P = G.program('sparks', SPARK_VS, SPARK_FS), Q = G.program('shapes', SHAPE_VS, SHAPE_FS), A = ring(G, 5, 3072), B = ring(G, 5, 96, 18), own = { pull: new Float32Array(3) }, st = { r: 1, g: 1, b: 1, size: .01, mode: 0, drag: 1, grav: 9, streak: .02, lit: 0 };
   const S = { own, A, B, now: 0, seed: 0, STREAK: 0, HOME: 1, EMBER: 2, DROP: 3, CHIP: 4,
     // set the look of the sparks that follow, then emit as many as needed
     style(mode, r, g, b, size, drag, grav, streak, lit = 0) { st.mode = mode; st.r = r; st.g = g; st.b = b; st.size = size; st.drag = drag; st.grav = grav; st.streak = streak; st.lit = lit; return S; },
