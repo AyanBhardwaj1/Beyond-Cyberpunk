@@ -68,11 +68,12 @@ export function createUI(W) {
 
   // ---- what the next press would do, shown on the one it would be done to. The words stop once they are known
   const DO = { hush_back: 'Put to sleep', hush_drop: 'Drop on them', hush_hoist: 'Lift them away', pin: 'Pin them down', counter: 'Turn it on them' }, told = {}, spot = [0, 0, 0]; let kind = '';
-  function ask() { const q = W.combat?.prompt, a = q?.actor; if (!a || !DO[q.kind]) { kind = ''; return; } if (q.kind !== kind) { kind = q.kind; told[kind] = (told[kind] ?? 0)+1; } spot[0] = a.p[0]; spot[1] = a.p[1]+(a.h ?? 1.7)*(kind === 'pin' ? .45 : 1)+.42; spot[2] = a.p[2]; hud.ask(told[kind] > 5 ? keys.glyph('strike') : `${keys.glyph('strike')} ${DO[kind]}`, spot, 1, a); }
+  const said = { a: '', t: '', d: '', html: '' }, words2 = (a, t) => { const d = keys.device(); if (a !== said.a || t !== said.t || d !== said.d) { said.a = a; said.t = t; said.d = d; said.html = t ? `${keys.glyph(a, d)} ${t}` : keys.glyph(a, d); } return said.html; };
+  function ask() { const q = W.combat?.prompt, a = q?.actor; if (!a || !DO[q.kind]) { kind = ''; return; } if (q.kind !== kind) { kind = q.kind; told[kind] = (told[kind] ?? 0)+1; } spot[0] = a.p[0]; spot[1] = a.p[1]+(a.h ?? 1.7)*(kind === 'pin' ? .45 : 1)+.42; spot[2] = a.p[2]; hud.ask(words2('strike', told[kind] > 5 ? '' : DO[kind]), spot, 1, a); }
 
   // ---- while a menu is up the words wait under it. Changing their size shows a line at that size
-  const demo = Object.assign(document.createElement('div'), { className: 'subs demo', innerHTML: '<p><span><b>Teo</b>About this big. Can you read me from there?</span></p>' }); demo.setAttribute('aria-hidden', 'true'); root.append(demo); let muted = false, demoing = true;
-  function showSample(dt) { sample = Math.max(0, sample-dt); const m = front.mode !== 'off', d = sample > 0 && m; if (m !== muted) subs.classList.toggle('mute', muted = m); if (d) demo.dataset.size = W.settings.subtitles; if (d !== demoing) demo.style.display = (demoing = d) ? '' : 'none'; }
+  const demo = Object.assign(document.createElement('div'), { className: 'subs demo', innerHTML: '<p><span><b>Teo</b>About this big. Can you read me from there?</span></p>' }); demo.setAttribute('aria-hidden', 'true'); root.append(demo); let muted = false, demoing = true, picking = false;
+  function showSample(dt) { sample = Math.max(0, sample-dt); const m = front.mode !== 'off', d = sample > 0 && m; if (m !== muted) { muted = m; subs.classList.toggle('mute', muted || pick.on); } if (d) demo.dataset.size = W.settings.subtitles; if (d !== demoing) demo.style.display = (demoing = d) ? '' : 'none'; }
 
   // ---- the title camera: a slow turn between rooftops, looking across the ward
   let turn = 0, eye = null; const camera = (cam, secs) => { const dt = typeof cam === 'number' ? cam : secs ?? 1/60; if (W.state !== 'title' || !ready) { eye = null; return false; } const C = W.city, c = W.cam; if (!eye) eye = overlook(C); turn += dt*(W.settings.reduceMotion ? 0 : .012); const a = eye.yaw+Math.sin(turn)*.42, p = -.10+Math.sin(turn*.7)*.03; c.p = [eye.p[0]+Math.sin(turn*.6)*2.2, eye.p[1]+Math.sin(turn*.9)*.5, eye.p[2]+Math.cos(turn*.6)*2.2]; c.dir = [Math.sin(a)*Math.cos(p), Math.sin(p), Math.cos(a)*Math.cos(p)]; c.fov = .92; c.roll = 0; return true; };
@@ -84,13 +85,13 @@ export function createUI(W) {
 
   return { camera, front, hud, speed, radar, dials, hints, keys, store, words, progress: p => front.progress(p), loading: () => front.loading(), fail: e => front.fail(e),
     boss: d => hud.boss(d),
-    prompt(action, text, p) { hud.ask(`${keys.glyph(action)} ${text}`, p); },
+    prompt(action, text, p) { hud.ask(words2(action, text), p); },
     update(dt) { run(dt); speed.done(); } };
   function run(dt) {
       follow(); front.pad(dt); reach(dt); if (dials.on) { if (W.input.any('pause') || W.input.any('city')) dials.shut(); } else if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }
       else if (W.input.any('map') && (W.state === 'play' || W.state === 'pause') && !over) { pause(); front.night(); }
       waking(dt); dying(dt); const playing = W.state === 'play' && !(over && !back); if (front.mode === 'off') words.update(dt); showSample(dt);
-      pick.update(dt, playing && !over); subs.classList.toggle('mute', muted || pick.on); hud.box.classList.toggle('picking', pick.on); if (playing && !over && !dials.on) { if (W.roam?.on && W.input.hit('city')) { if (dials.open()) W.emit('dials'); } else if (W.input.hit('range')) { radar.range(); W.emit('range'); } } hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; if (dials.on) dials.update(dt, hud.fighting || !W.hero.grounded || !!W.skiff?.on); radar.update(dt, !over && !dials.on && !cards.reading && !hud.titled, hud.fighting); deal.update(dt, !!over || hud.titled); ask();
+      pick.update(dt, playing && !over); if (picking !== pick.on) { picking = pick.on; subs.classList.toggle('mute', muted || picking); hud.box.classList.toggle('picking', picking); } if (playing && !over && !dials.on) { if (W.roam?.on && W.input.hit('city')) { if (dials.open()) W.emit('dials'); } else if (W.input.hit('range')) { radar.range(); W.emit('range'); } } hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; if (dials.on) dials.update(dt, hud.fighting || !W.hero.grounded || !!W.skiff?.on); radar.update(dt, !over && !dials.on && !cards.reading && !hud.titled, hud.fighting); deal.update(dt, !!over || hud.titled); ask();
       cards.update(dt, hud.fighting); hud.titled = cards.titled; radio.update(dt, hud.fighting); if (cards.titled || cards.reading) { if (hints.now) hints.stop(); unnote(); } else if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked && !hud.fighting ? 'Click to steer with the pointer' : ''); } else if (!dials.on) hints.update(dt, pick.on || words.busy || !!W.story?.X?.radio?.busy);
       const H = W.hero; sawDown = (H.hp ?? 1) <= 0 && !over ? sawDown+dt : 0; if (sawDown > 1.2) W.emit('died');                // nobody called it, so we do
     }

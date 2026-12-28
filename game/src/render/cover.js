@@ -1,7 +1,8 @@
 // Shade from big things that are not in the bake: towers and sky roads built over the ward (src/heights). One small map of the whole ward, worked out once when they are known.
 // Red: how much of the sky is left. Green: whether the moon is, stored where its ray meets y = 0, so it is right at every height below the thing that blocks it.
 // Call W.light.cover(boxes) with boxes { c: [x, y, z] centre, h: [half sizes], yaw }. In a shader, cover(p) in LIGHT gives vec2(sky, moon).
-const N = 128, HALF = 320, S = 24;
+export const HALF = 320;
+const N = 128, S = 24;
 export const COVER = `uniform highp sampler2D coverMap;
 vec2 cover(vec3 p){vec2 m=p.xz-moonDir.xz/moonDir.y*p.y;return vec2(mix(textureLod(coverMap,p.xz/${2*HALF}.+.5,0.).r,1.,smoothstep(20.,110.,p.y)),textureLod(coverMap,m/${2*HALF}.+.5,0.).g);}`;
 export function createCover(G) {

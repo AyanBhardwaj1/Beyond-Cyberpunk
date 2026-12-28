@@ -5,10 +5,10 @@ const T = WORDS.actors;
 // a body that lies where it lies: the reaction is held at one moment of its clip
 const pose = (M, a, clip, ph) => { const C = M.W.combat; if (a.act?.name !== 'held' || a.act.mine !== clip) { a.stun = 0; const r = C.react(a, 'held', 1); r.clip = clip; r.mine = clip; C.pose.start(a, r, .16); } a.act.t = ph; a.v[0] = a.v[1] = a.v[2] = 0; };
 export const actors = {
-  id: 'actors', name: 'Not the face', wip: true, roam: true, p: Q.p, r: 80, wide: 30, need: ['home'], state: ['two', 'fights'],
+  id: 'actors', name: 'Not the face', wip: true, roam: true, p: Q.p, r: 80, wide: 30, need: ['home'], state: ['two', 'fights', 'told'],
   set(M) { if (!M.open) return; const [a, b] = M.two = [M.foe('choir_blade', [Q.p[0]-1.1, Q.p[1], Q.p[2]], { hands: true, yaw: Math.PI/2 }), M.foe('choir_blade', [Q.p[0]+1.1, Q.p[1], Q.p[2]], { hands: true, yaw: -Math.PI/2 })]; for (const q of M.two) q.peace = true; M.t1 = 0; },
   // they are rehearsing: a swing, a wrong step back, both look at each other
-  sign(M, dt, free) { const [a, b] = M.two; if (a.dead || b.dead) { M.again = true; return false; } M.cast.face(a, b.p); M.cast.face(b, a.p); M.t1 += dt; const k = Math.floor(M.t1/1.6)%4; M.cast.doing(a, k === 0 ? 'fight' : k === 3 ? 'talk' : 'idle', 1); M.cast.doing(b, k === 1 ? 'startled' : k === 2 ? 'talk' : 'idle', 1); return free && M.dist(Q.p, M.H.p) < 7.5; },
+  sign(M, dt, free) { const [a, b] = M.two; if (a.dead || b.dead) { M.again = true; return false; } M.cast.face(a, b.p); M.cast.face(b, a.p); M.t1 += dt; const k = Math.floor(M.t1/1.6)%4; M.cast.doing(a, k === 0 ? 'fight' : k === 3 ? 'talk' : 'idle', 1); M.cast.doing(b, k === 1 ? 'startled' : k === 2 ? 'talk' : 'idle', 1); const d = M.dist(Q.p, M.H.p); if (free && d >= 7.5 && M.hint(d, 72, T.hint)) return false; return free && d < 7.5; },
   *run(M) {
     const { H, W, cast } = M, two = M.two, [a, b] = two; M.voice('Choir', a); for (const q of two) cast.doing(q, 'idle'); let act = 0; M.guard(() => { if (act === 0) for (const q of two) if (!q.dead) M.attend(q); });
     let early = false; M.on('hit', e => { if (act === 0 && two.includes(e.to)) early = true; }); yield* M.hear(M.X.side.roam ? T.talk.map(l => l.replace('We heard the report. ', '')) : T.talk, { after: .2, or: () => early }); act = 1; const got = new Map(two.map(q => [q, 0])), flat = new Set();

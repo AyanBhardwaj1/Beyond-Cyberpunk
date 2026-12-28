@@ -9,13 +9,14 @@ const HALLA = { hair: [.20, .19, .18], top: [.28, .07, .05], bottom: [.06, .07, 
 const some = [[.33, .22, .10], [.10, .16, .12], [.20, .12, .22], [.38, .34, .28]];
 export const cell = {
   id: 'cell', name: 'One cell', wip: true, roam: true, p: BOX, r: 82, wide: 30, need: ['pulse', 'pulse'], state: ['a', 'b', 'lamp', 'pump', 'told', 'swing'],
+  spot: M => M.n ? LAMP : BOX,
   set(M) {
     const how = M.n ? M.sv.how : ''; M.item('cellbox', POST, BOX); M.lamp = M.item('lock', LIGHT, LAMP, 0, { power: how === 'lamp' ? 1 : 0 }); M.pump = M.item('pump', MOTOR, PUMP, 0, { power: how === 'pump' ? 1 : 0 }); M.told = false;
     if (M.n === 0) { M.a = M.civ([BOX[0]+1.5, 0, BOX[2]+.9], { yaw: -2.2, doing: 'folded', look: HALLA }); M.b = M.civ([BOX[0]-1.2, 0, BOX[2]+1.2], { yaw: 2.4, doing: 'talk', look: SORLEY }); return; }
     // the pump: he stands at the dark lamp and waves a torch at the boats, and somebody has brought soup.   the lamp: a cellar full of water, and six people on chairs under a light
     if (how === 'pump') { M.b = M.civ([LAMP[0]+.9, 0, LAMP[2]+.6], { yaw: -Math.PI/2, doing: 'raise', look: SORLEY }); M.a = M.civ([LAMP[0]+2.2, 0, LAMP[2]+.2], { yaw: -Math.PI/2, doing: 'lean', look: HALLA }); }
     else { M.b = M.civ([LAMP[0]+1.0, 0, LAMP[2]+1.6], { yaw: 1.2, doing: 'idle', look: SORLEY }); M.a = M.civ([LAMP[0]+2.6, 0, LAMP[2]-.2], { yaw: .3, doing: 'folded', look: HALLA }); some.forEach((top, i) => { const p = [LAMP[0]+1.6+i*1.15, 0, LAMP[2]-2.3+.25*(i%2)], yaw = .2-i*.2; M.item('chair', CHAIR, p, yaw, { reach: 70 }); M.civ([p[0], 0, p[2]+.1], { yaw, doing: i%2 ? 'sit' : 'huddle', look: { hair: [.05+i*.08, .04+i*.07, .03+i*.06], top, bottom: [.07, .06, .07], shoes: [.1, .09, .08], accent: [.3, .2, .1] } }); }); } },
-  sign(M, dt, free) { const d = M.dist(M.n ? M.b.p : BOX, M.H.p); if (free && !M.n && !M.told && M.t > 4 && d < 74) { M.told = true; M.say(T.hint); return false; } return free && d < 5 && M.H.grounded; },
+  sign(M, dt, free) { const d = M.dist(M.n ? M.b.p : BOX, M.H.p); if (free && d >= 5 && M.hint(d, 74, M.n ? T.again : T.hint)) return false; return free && d < 5 && M.H.grounded; },
   *run(M) {
     const { H, cast } = M, a = M.a, b = M.b; M.voice('Halla', a); M.voice('Sorley', b); M.guard(() => { M.attend(a); if (!M.n || M.sv.how !== 'pump') M.attend(b); }); if (M.n) { yield* M.hear(T.after[M.sv.how] ?? T.after.pump, { after: .4 }); return; }
     yield* M.hear(T.talk, { after: .3 }); cast.doing(b, 'folded'); M.goal('The pump, or the lamp.', [PUMP[0], 1.3, PUMP[2]]); M.second('The lamp', [LAMP[0], 3.4, LAMP[2]]); let how = '';

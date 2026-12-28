@@ -14,8 +14,6 @@ export function createChoir(W, C) {
   C.flying = [];      // things in the air that are aimed at somebody and are nobody themselves: { p, act: { move, target, left, met, dx, dz }, foe: { parried } }. Their owner moves them and takes them out
   C.soonest = (H, within) => { let best = null, l = within; for (let i = 0, k = W.actors.length, n = k+C.flying.length; i < n; i++) { const a = i < k ? W.actors[i] : C.flying[i-k], r = a.act; if (r?.move && r.target === H && !r.feint && !r.met && r.left < l && r.left > -r.move.active) { l = r.left; best = a; } } return best; };
 
-  // Which hand. They carry something in both, so every blow comes from either side; and two who do the same thing at the same time do it the other way round
-  let coin = 0; const handOf = (a, name, t) => { for (const b of W.actors) if (b !== a && b.act?.name === name && b.act.target === t && b.act.left > -.4) return !b.act.mirror; coin = (coin+.618034) % 1; return coin < .5; };
   C.attack = (a, name, o) => {
     const H = W.hero, m = MOVES[name], t = o?.target ?? H; if (m) { m.name ??= name; m.clip ??= name; } if (a === H) return C.start(name, o?.target ?? null);
     if (!m || !m.swing || !t || a.dead || a.act || a.stun > 0 || a.blind > 0 || a.grounded === false || t.hp <= 0 || !m.by.includes(a.figure)) return false;
@@ -23,7 +21,7 @@ export function createChoir(W, C) {
     let n = 1+(m.off ?? 0); while (C.beatIn(n) < m.windup && n < 12) n++;                       // the first beat far enough away
     for (let tries = 0; ; tries++) { const at = C.beatIn(n); let same = 0; for (let i = 0, k = W.actors.length, e = k+C.flying.length; i < e; i++) { const b = i < k ? W.actors[i] : C.flying[i-k], r = b.act; if (r?.move && r.target === t && !r.feint && r.left > 0 && Math.abs(r.left-at) < .22) same++; } if (same < 2) break; if (tries) return false; n++; }      // never more than two on one beat
     const left = C.beatIn(n), dx = (t.p[0]-a.p[0])/(d || 1), dz = (t.p[2]-a.p[2])/(d || 1);
-    a.lastMove = name; a.seams0 ??= a.seams ?? 1; a.act = { move: m, name, clip: m.clip, mirror: m.either ? handOf(a, name, t) : m.mirror ?? false, t: 0, wind: left, left, on: C.beat().count+n, target: t, dx, dz, free: false, feint: !!o?.feint, met: false, hit: false, blow: 0, swung: false, gravity: undefined, missed: false }; a.state = 'attack';
+    a.lastMove = name; a.seams0 ??= a.seams ?? 1; a.act = { move: m, name, clip: m.clip, mirror: m.mirror ?? false, t: 0, wind: left, left, on: C.beat().count+n, target: t, dx, dz, free: false, feint: !!o?.feint, met: false, hit: false, blow: 0, swung: false, gravity: undefined, missed: false }; a.state = 'attack';
     C.pose.start(a, a.act, .16); W.emit('tell', { from: a, to: t, t: left, parry: m.parry, move: name, feint: !!o?.feint }); return true;
   };
   const eye = [0, 0, 0], aim = [0, 0, 0], thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post';

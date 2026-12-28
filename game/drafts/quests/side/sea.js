@@ -18,6 +18,7 @@ function* stroll(M, pts, may, on) { const a = M.her, { cast } = M; let i = 0, go
 export const sea = {
   id: 'sea', name: 'To the sea', wip: true, need: ['nine', 'nine', 'nine', 'nine'], r: 90, wide: 45, state: ['her', 'told', 'stall', 'wall0', 'gate', 'net', 'scarf', 'k', 'k1', 'fall', 'lamps', 'leg'],
   p: M => LEGS[Math.min(M.n, 3)][M.n > 3 ? 2 : 0], offer: { lines: M => T[M.n+1]?.see, text: 'She is waiting for nobody in particular.' },
+  spot: M => M.her && !M.her.gone ? M.her.p : M.p,
   set(M) {
     const n = M.n; M.told = false; M.k = M.k1 = n > 2 ? 1.75 : 0; M.fall = n > 2 ? 1 : 0; if (n >= 2) { M.wall0 = M.item('seawall', WALL, [GX, 0, Z], 0, { reach: 200 }); M.gate = M.item('seagate', GATE, [GX-HALF, 0, Z], 0); M.net = M.item('seanet', NET, [GX, 0, Z], 0); pose(M); stand(M.W, true, n === 2); M.last(() => stand(M.W, false)); }
     const p = LEGS[Math.min(n, 3)][n > 3 ? 2 : 0]; M.her = she(M, p, n === 0 ? .6 : Math.PI); if (n > 1) M.scarf = M.item('scarf', SCARF, [...p], 0, { reach: 60 }); if (n > 3) M.cast.doing(M.her, 'sit'); if (n === 1) { M.stall = M.civ([33.6, 0, -132.6], { yaw: -.4, doing: 'shelter', look: { hair: [.36, .35, .34], top: [.13, .16, .20], bottom: [.08, .06, .05], shoes: [.06, .05, .05], accent: [.56, .15, .09] } }); M.lamps = M.W.city.lamps.filter(l => l.kind !== 'window' && LEGS[1].some((q, i) => i && M.flat(l.p, q) < 15)); } },

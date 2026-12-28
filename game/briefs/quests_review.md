@@ -10,7 +10,7 @@ Live: mission 4 (The Box Learns). Nothing else of mine. Set pieces and side stor
 | Follow My Feet, mission 3 | yes | to the end | suits, see below |
 | The Jib, mission 1 | yes | to the end | suits, see below |
 | Mission 4, newer version | yes | to the end | waits with the others |
-| 12 side stories | yes | mostly NOT. One run, ended 05:01: 3 visits passed (Good Night 1 and 2, Not the Face), 16 visits did not end within 100 s, in 10 of them the scripted player never found the beginning. One Cell, Two at Once and Potatoes have no result | not good enough yet, and suits |
+| 12 side stories | yes | mostly NOT. One run, ended 05:01: 3 visits passed (Good Night 1 and 2, Not the Face), 16 visits did not end within 100 s, in 10 of them the story never began. In 7 of those he was in the right place, but a trouble or a held post elsewhere kept the story from beginning (read from the log, `quests_next.md`). One Cell, Two at Once and Potatoes have no result | not good enough yet, and suits |
 
 **Suits.** The first suit is now Mantle, who only sinks when he glides, and Tideline cannot glide at all. The runs above were not checked for which suit they used. All five missions stay back until they pass in both (decision of the main session, 07:35). No new runs while the speed pause lasts.
 

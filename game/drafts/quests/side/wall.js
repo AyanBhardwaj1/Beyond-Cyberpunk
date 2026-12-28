@@ -3,16 +3,17 @@ import { WORDS } from './words.js';
 import { WALL as Q } from './spots.js';
 import { clamp, damp } from '../../engine/math.js';
 const T = WORDS.wall, LOW = 31, TOP = 40, o = 2-Q.ax, LEN = Q.len-3, AMBER = [3.0, 1.35, .36], CHALK = [.62, .60, .54], UP = 7.2;
-const put = (u, y, off = .07) => { const p = [0, y, 0]; p[Q.ax] = Q.from+1.5+u*LEN; p[o] = Q.c+Q.s*off; return p; }, along = p => (p[Q.ax]-Q.from-1.5)/LEN, away = p => (p[o]-Q.c)*Q.s, mid = put(.5, Q.y, 2);
+const put = (u, y, off = .07) => { const p = [0, y, 0]; p[Q.ax] = Q.from+1.5+u*LEN; p[o] = Q.c+Q.s*off; return p; }, along = p => (p[Q.ax]-Q.from-1.5)/LEN, away = p => (p[o]-Q.c)*Q.s, mid = put(.5, Q.y, 2), WHO = put(.42, Q.y, 1.0);
 // every stroke by hand: a little too long, a little crooked, always the same way
 const hash = n => { const x = Math.sin(n*127.1+3.7)*43758.5453; return x-Math.floor(x); }, row = (n, y, h, seed) => Array.from({ length: n }, (_, i) => { const u = (i+.5+(hash(seed+i)-.5)*.35)/n, lean = (hash(seed+i*3+9)-.5)*.16, k = h*(.85+hash(seed+i*7)*.3), a = put(u, y+(hash(seed+i*5)-.5)*.12), b = put(u+lean/LEN, y+k); return { u, a, b }; });
 const low = row(LOW, Q.y+1.0, .85, 1), top = row(TOP, Q.y+UP, 1.0, 200);
 const PEOPLE = [{ hair: [.02, .017, .015], top: [.11, .14, .055], bottom: [.05, .05, .06], shoes: [.1, .08, .06], accent: [.4, .33, .2] }, { hair: [.33, .31, .29], top: [.19, .055, .065], bottom: [.09, .08, .075], shoes: [.05, .05, .05], accent: [.3, .3, .3] }, { hair: [.15, .07, .02], top: [.06, .10, .17], bottom: [.13, .12, .10], shoes: [.2, .19, .17], accent: [.5, .3, .1] }];
 export const wall = {
-  id: 'wall', name: 'The wall', wip: true, p: mid, span: Q, r: 85, wide: 45, far: 260, need: ['court', 'water', 'nine'], state: ['a', 'b', 'lamp', 'who'],
+  id: 'wall', name: 'The wall', wip: true, p: mid, span: Q, r: 85, wide: 45, far: 260, need: ['court', 'water', 'nine'], state: ['a', 'b', 'lamp', 'who', 'told'],
+  spot: () => WHO,
   set(M) { M.a = new Float32Array(LOW); M.b = new Float32Array(TOP); M.wide = 0; const n = M.n, face = Math.atan2(o === 0 ? -Q.s : 0, o === 2 ? -Q.s : 0), out = face+Math.PI; if (n > 2) M.a.fill(1), M.b.fill(1); if (n === 2) M.b.fill(0);
     M.who = []; if (M.open || M.over) { M.who.push(M.civ(put(.42, Q.y, 1.0), { yaw: M.n ? out : face, doing: M.n ? 'folded' : 'kneel', look: PEOPLE[0] })); if (n) M.who.push(M.civ(put(.36, Q.y, 1.5), { yaw: face+.4, doing: 'talk', look: PEOPLE[1] })); if (n > 1) M.who.push(M.civ(put(.62, Q.y, 1.3), { yaw: face, doing: 'look', look: PEOPLE[2] })); M.lamp = M.thing('core', put(.44, Q.y, .7), { scale: .7 }); } },
-  sign(M, dt, free) { return free && M.dist(M.who[0].p, M.H.p) < 6.5 && M.H.state !== 'glide'; },
+  sign(M, dt, free) { const d = M.dist(M.who[0].p, M.H.p); if (free && d >= 6.5 && M.hint(d, 78, T[M.n+1].hint)) return false; return free && d < 6.5 && M.H.state !== 'glide'; },
   *run(M) {
     const { H } = M, a = M.who[0]; let speak = true; M.voice('Resident', a); M.cast.doing(a, 'idle'); M.guard(() => { if (speak || M.dist(a.p, H.p) < 7) M.attend(a); });
     const speed = () => Math.sqrt(H.v[0]*H.v[0]+H.v[2]*H.v[2]), beside = (r, y0, y1) => { const w = away(H.p); return w > -.5 && w < r && H.p[1] > y0 && H.p[1] < y1; }, tick = p => { M.light(p, 7, 14, [1, .62, .25], .25); M.sound('lamp', { p, gain: .25, rate: 1.1+Math.random()*.2 }); };

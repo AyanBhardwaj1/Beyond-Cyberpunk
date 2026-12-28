@@ -50,20 +50,15 @@ function apply(R, t, c) {
   R.fins(clamp(V[FIN]));
 }
 
-// How a body gives way: along the exact direction of the blow (gx to its left, gz forward), as far as its force, and first where it was hit.
-// To the head: the head goes, the chest follows two pictures later, then the hips. To the middle: it folds over the blow and the hips are pushed away. Low: the legs go and the rest tips towards the blow
-const HITS = { high: { turn: [7, 15, 16, 34], late: [.035, .028, .022, 0], push: .05, drop: 0 }, mid: { turn: [-14, -17, -12, -14], late: [0, .008, .016, .04], push: .15, drop: -.05 }, low: { turn: [-13, -4, 4, 8], late: [0, .02, .035, .05], push: .06, drop: -.10 } };
-const PEAK = .06, wave = t => t <= 0 ? 0 : t < PEAK ? (t /= PEAK)*t*(3-2*t) : Math.exp(-(t-PEAK)*4.8)*Math.cos(Math.min(3.14, (t-PEAK)*6.4));      // there in four pictures, upright again after a third of a second, with a small swing the other way
-const EASY = flatten(READY).o;
+// How a body gives: away from the exact direction of the blow (gx to its left, gz forward), and first where it was hit. Quick in, slow out, with a small swing back
+const HITS = { high: [6, 10, 20, 30, 0], mid: [18, 16, 6, -12, -.05], low: [24, 4, -4, -14, -.10] };      // hips, spine, chest, head in degrees; how far the hips drop
 function yieldTo(act) {
-  const h = HITS[act.place] ?? HITS.mid, F = act.force, t = act.t, w = act.twist*F*26*D; for (let j = 0; j < 3; j++) V[HIP+j] = EASY[HIP+j]+(V[HIP+j]-EASY[HIP+j])*(.45+.6*F);
-  for (let s = 0; s < 2; s++) { const i = HAND+s*HN; if (V[i] > .99) for (let j = 1; j < 4; j++) V[i+j] = EASY[i+j]+(V[i+j]-EASY[i+j])*(.5+.6*F); }      // a light touch does not throw the arms wide
-  for (let b = 0; b < 4; b++) { const k = F*wave(t-h.late[b])*h.turn[b]*D, i = ROT+b*3; V[i] += act.gz*k; V[i+2] -= act.gx*k; if (b === 1 || b === 2) V[i+1] += w*wave(t-h.late[b]); if (b === 3) V[i+1] -= w*1.3*wave(t-h.late[b]); }
-  const k = F*wave(t-h.late[0]); V[HIP] += act.gx*h.push*k; V[HIP+2] += act.gz*h.push*k; V[HIP+1] += h.drop*Math.max(0, k);
+  const h = HITS[act.place] ?? HITS.mid, t = act.t, k = act.force*(t < .05 ? t/.05 : Math.exp(-(t-.05)*6.5)*Math.cos((t-.05)*11))*D, mid = act.place === 'mid' && act.gz < 0 ? -1 : 1, f = act.gz*k, s = -act.gx*k, w = act.twist*k*14;
+  V[ROT] += f*h[0]*mid; V[ROT+2] += s*h[0]; V[ROT+3] += f*h[1]*mid; V[ROT+5] += s*h[1]; V[ROT+6] += f*h[2]; V[ROT+8] += s*h[2]; V[ROT+9] += f*h[3]; V[ROT+11] += s*h[3]; V[ROT+4] += w; V[ROT+7] += w; V[ROT+10] -= w*1.4; V[HIP+1] += h[4]*Math.max(0, k/D); V[HIP] += act.gx*.05*k/D; V[HIP+2] += act.gz*.05*k/D;
 }
 
 export function phaseOf(act) {
-  if (act.react) return clamp(act.t/act.secs); const m = act.move; if (act.hitAt === undefined && m.drop) return act.t < act.wind ? act.t/act.wind*.7 : Math.max(.7+.2*clamp((act.t-act.wind)/.11), .9+.0995*(1-clamp((act.near ?? 1)/.075))-(act.near < .075 ? 0 : .2*(1-clamp((act.t-act.wind)/.11))));      // out of the leap into the fall, and in its last pictures the arms are already on their way down
+  if (act.react) return clamp(act.t/act.secs); const m = act.move; if (act.hitAt === undefined && m.drop) return act.t < act.wind ? act.t/act.wind*.7 : .9;
   if (m.name === 'shield') return act.stop === undefined ? 1+Math.min(.99, act.t*2) : 2+clamp((act.t-act.stop)/m.recover); if (m.kind === 'guard') return act.t < m.active ? 1+act.t/m.active : 2+clamp((act.t-m.active)/m.recover);
   if (act.left > 0) { if (!m.swing) return clamp(1-act.left/act.wind, 0, .999); const rise = Math.min(.36, Math.max(.12, act.wind-m.swing-.04)); return act.left <= m.swing ? .8+.2*(1-act.left/m.swing) : act.t < rise ? .5*act.t/rise : .5+.3*clamp((act.t-rise)/Math.max(.01, act.wind-m.swing-rise)); }
   const s = -act.left; return s < m.active ? 1+s/m.active : 2+clamp((s-m.active)/m.recover);

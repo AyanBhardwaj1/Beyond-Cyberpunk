@@ -9,6 +9,7 @@ const CAT = B => { B.mat('dark'); B.box(0, .10, -.06, .095, .10, .13, { cut: .5 
 let hill = null; const lampsOf = M => hill ??= M.W.city.lamps.filter(l => M.flat(l.p, ROUND[2].p) < 58).sort((a, b) => (a.p[1]*2+Math.hypot(a.p[0]+20, a.p[2]-92))-(b.p[1]*2+Math.hypot(b.p[0]+20, b.p[2]-92)));
 export const cat = {
   id: 'cat', name: 'Overtime', wip: true, need: ['nine'], r: 175, wide: 420, state: ['crane', 'teo', 'told', 'puss', 'near', 'lit'], p: M => M.n ? HOME : MAST, offer: { lines: T.call, text: 'Not an emergency.' },
+  spot: M => !M.n && M.teo && !M.teo.gone ? M.teo.p : M.p,
   set(M) {
     M.told = M.near = false; if (M.n) { M.teo = M.civ([HOME[0]+1.6, 0, HOME[2]+.6], { yaw: -Math.PI/2, doing: 'lean', voice: 'Teo' }); M.puss = M.item('cat', CAT, CATS, -1.4, { reach: 60 }); return; }
     if (M.H.figure === 'halflight') M.H.bare?.load?.(); if (M.W.actors.some(a => a.figure === 'cradle') || !M.W.foes?.cradle) return; const c = M.crane = M.W.foes.cradle(MAST, { asleep: true, yaw: .6 }); if (!c) return; M.last(() => { c.stop(); }); M.teo = M.X.cast.civ([MAST[0]-1.25, c.top+.02, MAST[2]-1.25], { yaw: 2.4, doing: 'huddle', voice: 'Teo' }); M.keep(M.teo); M.teo.p[1] = c.top+.02; },

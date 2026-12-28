@@ -12,11 +12,13 @@ const below = (M, q, out = 3.2, side = 0) => { const p = [q.p[0]+q.n[0]*out-q.n[
 function crowd(M, q) { const c = below(M, q, 3.4); M.item('sheet', SHEET, c, yawOf(q), { reach: 90 }); M.help = HELP.map(([x, z, doing], i) => M.civ(M.stand([c[0]+x, c[1], c[2]+z]), { yaw: Math.atan2(-x, -z), doing, look: LOOKS[i] })); return c; }
 export const both = {
   id: 'both', name: 'Two at once', wip: true, roam: true, p: MID, r: 88, wide: 60, need: ['water', 'water'], state: ['two', 'help', 'told'],
+  // the second time: the hook by the door of the one he did not catch
+  spot: M => { if (!M.n) return MID; if (M.two && !M.two[0].gone) return M.two[0].p; const q = SPOTS.find(s => s.key !== M.sv.how) ?? SPOTS[1]; return q.door ??= below(M, q, 1.6, .9); },
   set(M) {
     if (M.n === 0) { M.two = SPOTS.map(q => { const a = M.civ(below(M, q), { look: q.look }); M.cast.hang(a, q.p, yawOf(q)+Math.PI); return a; }); return; }
     // the second time: the hook by the door, and one of them on watch, with the one he left hanging
     const q = SPOTS.find(s => s.key !== M.sv.how) ?? SPOTS[1], w = [q.p[0]+q.n[0]*.62, 0, q.p[2]+q.n[1]*.62], g = below(M, q, .9); w[1] = g[1]; M.item('hook', HOOK, w, yawOf(q), { reach: 90 }); M.two = [M.civ(below(M, q, 1.6, .9), { yaw: yawOf(q), doing: 'lean', look: q.look })]; M.help = [M.civ(below(M, q, 1.7, -1.1), { yaw: yawOf(q), doing: 'folded', look: LOOKS[0] })]; },
-  sign(M, dt, free) { if (M.n) return free && M.dist(M.two[0].p, M.H.p) < 6 && M.H.grounded; return free && M.t > 1.5 && M.flat(MID, M.H.p) < 74; },
+  sign(M, dt, free) { if (M.n) { const d = M.dist(M.two[0].p, M.H.p); if (free && d >= 6 && M.hint(d, 78, T.again)) return false; return free && d < 6 && M.H.grounded; } return free && M.t > 1.5 && M.flat(MID, M.H.p) < 74; },
   *run(M) {
     const { H, W, cast } = M; if (M.n) { const [a] = M.two, h = M.help[0], q = SPOTS.find(s => s.key !== M.sv.how) ?? SPOTS[1]; M.voice(q.who, a); M.voice('Neighbour', h); M.guard(() => { M.attend(a); M.attend(h); }); yield* M.hear(T.later.map(l => l.replace('{who}', q.who)), { after: .3 }); return; }
     for (const [i, q] of SPOTS.entries()) M.voice(q.who, M.two[i]); W.emit('noise', { p: M.two[0].p, loud: .5, kind: 'cry' }); M.goal('One of them.', [...M.two[0].p]); M.second('The other one.', [...M.two[1].p]); M.say(T.two); let t = 0, k = -1;

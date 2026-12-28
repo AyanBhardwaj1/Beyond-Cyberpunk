@@ -39,24 +39,21 @@ export function createFinish(W, C, P) {
     if (a.role === 'undertow') undertow(H, a, m, dt); else carousel(H, a, m, dt);
     if (-a.left > m.free) release(a); if (-a.left > m.active+m.recover) done(H); };
   const wrists = (H, t, r) => { t.p[0] = H.p[0]+Math.sin(H.yaw)*r; t.p[2] = H.p[2]+Math.cos(H.yaw)*r; };
-  // where they fly to: where the stick points, else at whoever stands furthest off. Writes a direction of length 1 to out
-  const outward = (H, t, out) => { const k = stick(dir); if (k > .4) { out[0] = dir[0]/k; out[2] = dir[2]/k; return true; } let best = null, far = 0;
-    for (const e of W.actors) if (e !== t && e.team === 'choir' && !e.dead && standing(e)) { const q = flat(e.p, H.p); if (q < 10 && q > far) { far = q; best = e; } } if (!best) return false; const x = best.p[0]-H.p[0], z = best.p[2]-H.p[2], l = len(x, z) || 1; out[0] = x/l; out[2] = z/l; return true; }, away = [0, 0, 1], TURNS = 11.4;
   function carousel(H, a, m, dt) {
     const t = a.target;
     if (a.left > 0) { const dx = t.p[0]-H.p[0], dz = t.p[2]-H.p[2], d = len(dx, dz) || 1, s = clamp((d-m.reach*.85)/Math.max(a.left, .014), -3, 26); a.dx = dx/d; a.dz = dz/d; H.v[0] = a.dx*s; H.v[2] = a.dz*s; H.yaw += wrap(Math.atan2(a.dx, a.dz)-H.yaw)*Math.min(1, dt*26); H.lookAt?.(t.p); return; }
     if (!a.struck) {
       if (t.dead || flat(t.p, H.p) > 2.4) { a.struck = a.gone = a.missed = true; a.left = -m.active; return; }
       a.struck = true; m.at?.(H, a, m); a.y = t.p[1]; a.th = H.yaw; a.way = P.chain.odd ? 1 : -1; C.react(t, 'swung', 9, a.dx, a.dz, 1); W.emit('hit', { from: H, to: t, damage: 0, kind: 'light', p: [t.p[0], t.p[1]+1.2, t.p[2]], dir: [a.dx, 0, a.dz], beat: false, move: m.name, out: false, numb: 0 }); W.freeze = Math.max(W.freeze, .05); }
-    damp(H, 10, dt); if (a.gone) { if (a.face !== undefined) H.yaw += wrap(a.face-H.yaw)*Math.min(1, dt*16); return; } const s = clamp(-a.left/m.active);
+    damp(H, 10, dt); if (a.gone) return; const s = clamp(-a.left/m.active);
     if (t.act?.name !== 'swung') { a.gone = true; return; }
-    a.yaw0 ??= H.yaw; a.bend ??= 0; if (s > .4 && outward(H, t, away)) { const need = wrap(Math.atan2(away[0], away[2])-a.yaw0-TURNS*a.way); a.bend += wrap(need-a.bend)*Math.min(1, dt*10); }      // from here on he knows where to: the turn grows or shrinks until it ends there
-    const was = a.th, turn = TURNS*(s*s*.45+s*.55), e0 = clamp((s-.4)/.6); a.th = H.yaw = wrap(a.yaw0)+turn*a.way+a.bend*e0*e0*(3-2*e0); a.dx = Math.sin(H.yaw); a.dz = Math.cos(H.yaw);      // a little under two turns, getting faster
+    const was = a.th, turn = 11.4*(s*s*.45+s*.55); a.th = H.yaw = wrap(a.yaw0 ??= H.yaw)+turn*a.way; a.dx = Math.sin(H.yaw); a.dz = Math.cos(H.yaw);      // a little under two turns, getting faster
     a3[0] = H.p[0]; a3[1] = H.p[1]+.9; a3[2] = H.p[2]; b3[0] = a.dx; b3[1] = 0; b3[2] = a.dz; const h = W.city.solid.ray(a3, b3, 2.2), r = h ? Math.max(.55, Math.min(1.25, h.t-.9)) : 1.25; a.r = a.r === undefined ? r : a.r+(r-a.r)*Math.min(1, dt*14); wrists(H, t, a.r); t.p[1] = a.y+.16*Math.sin(s*3.14); t.v[0] = t.v[1] = t.v[2] = 0; t.yaw = wrap(H.yaw+Math.PI); t.grounded = true;
     const step = Math.abs(a.th-was)+.35; for (const e of W.actors) { if (e.team !== 'choir' || e.dead || a.seen.includes(e) || Math.abs(e.p[1]-H.p[1]) > 1.6) continue; const x = e.p[0]-H.p[0], z = e.p[2]-H.p[2], d = len(x, z) || 1; if (d > m.sweep || (d > .9 && Math.abs(wrap(Math.atan2(x, z)-H.yaw)) > step)) continue; a.seen.push(e);
       const tx = a.dz*a.way, tz = -a.dx*a.way; if (C.strike(H, e, { move: 'carousel', damage: 16, push: 7, lift: 2.8, stun: 1.2, kind: 'heavy', effect: 'down', place: 'mid', quiet: a.seen.length > 3 }, x/d*.55+tx*.8, z/d*.55+tz*.8)) { C.count(H); m.hit?.(H, e, a, m); } }
-    if (s < 1) return; a.gone = true; let ux = a.dx, uz = a.dz; if (outward(H, t, away)) { ux = away[0]; uz = away[2]; } a.face = Math.atan2(ux, uz);
-    a.dx = ux; a.dz = uz; wrists(H, t, a.r); t.act = null; land(H, t, a, m, ux, uz); H.shake?.(.3, [ux, 0, uz]);
+    if (s < 1) return; a.gone = true; let ux = a.dx, uz = a.dz; const k = stick(dir); let best = null, far = 0; for (const e of W.actors) if (e !== t && e.team === 'choir' && !e.dead && standing(e)) { const q = flat(e.p, H.p); if (q < 10 && q > far) { far = q; best = e; } }      // let go: where the stick points, else at whoever stands furthest off
+    if (k > .4) { ux = dir[0]/k; uz = dir[2]/k; } else if (best) { ux = (best.p[0]-t.p[0]); uz = (best.p[2]-t.p[2]); const l = len(ux, uz) || 1; ux /= l; uz /= l; }
+    a.dx = ux; a.dz = uz; H.yaw = Math.atan2(ux, uz); wrists(H, t, .9); t.act = null; land(H, t, a, m, ux, uz); H.shake?.(.3, [ux, 0, uz]);
   }
   function undertow(H, a, m, dt) {
     damp(H, 12, dt); const s = -a.left, haul = .40; let n = 0;

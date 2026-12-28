@@ -44,7 +44,7 @@ export function createFlight(W) {
     let low = h < T.cushion ? (T.hover-h)*6 : -99;
     if (s > 3) { const g = floorAt(p[0]+v[0]/s*look, p[1]+2.3, p[2]+v[2]/s*look, 5.2); if (g) low = max(low, (T.hover-(p[1]+max(v[1], -6)*.0-g.p[1]))*(s*.30 > 3 ? 4.6 : 3.2)); }
     if (v[1] < low) v[1] += (low-v[1])*(1-exp(-13*dt)); if (h < T.hover*.7 && v[1] < 0) v[1] = damp(v[1], 0, 20, dt); return need; }
-  function edges(dt) { const b = W.city.reach ?? W.city.bounds, E = T.edge; if (b) for (let i = 0; i < 2; i++) { const j = i*2, lo = b[i], hi = b[i+2], out = p[j] > hi ? p[j]-hi : p[j] < lo ? p[j]-lo : 0, s = Math.sign(out), q = abs(out); if (q <= E.soft) continue; const k = clamp(1-(q-E.soft)/(E.hard-E.soft)); if (v[j]*s > 0) v[j] = s*min(v[j]*s, k*16); if (q > E.hard) p[j] -= s*(q-E.hard)*min(1, dt*6); const home = j ? (s > 0 ? Math.PI : 0) : -s*Math.PI/2, e = wrap(home-F.yaw); if (abs(e) > Math.PI/2) F.yaw = wrap(F.yaw+Math.sign(e)*(1-k)*2.6*dt); }
+  function edges(dt) { const b = W.city.bounds, E = T.edge; if (b) for (let i = 0; i < 2; i++) { const j = i*2, lo = b[i], hi = b[i+2], out = p[j] > hi ? p[j]-hi : p[j] < lo ? p[j]-lo : 0, s = Math.sign(out), q = abs(out); if (q <= E.soft) continue; const k = clamp(1-(q-E.soft)/(E.hard-E.soft)); if (v[j]*s > 0) v[j] = s*min(v[j]*s, k*16); if (q > E.hard) p[j] -= s*(q-E.hard)*min(1, dt*6); const home = j ? (s > 0 ? Math.PI : 0) : -s*Math.PI/2, e = wrap(home-F.yaw); if (abs(e) > Math.PI/2) F.yaw = wrap(F.yaw+Math.sign(e)*(1-k)*2.6*dt); }
     if (p[1] > E.top-12 && v[1] > 0) v[1] *= clamp((E.top-p[1])/12); }
 
   // a wall ahead that he is not already steering round: the craft leans away from it by itself, to the freer side. F.help 0..1 says how much, so the view can go along

@@ -41,12 +41,12 @@ vec3 shade(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal,float ao){retur
 // The cold edge on people: two lamps above and behind them as the camera sees it. In the open it is always there a little, like light from the towers; in the dark it is full, so a fight in a drained block can be read.
 // dark, lit: light on the person at which it is full and at rest; rest: how much is left in lit places under open sky; near, far: metres from the camera; fill: extra skylight in the dark
 export const EDGE = { dark: .02, lit: .07, rest: .2, power: 11, near: 15, far: 28, fill: 1.2 };
-const VIEW = 40, NEAR = 26, RAYS = 2;                                                       // people remembered at once, lamps weighed for each, sight lines tested per person per frame
+const VIEW = 40, NEAR = 26, RAYS = 2, FEW = 3;                                                       // people remembered at once, lamps weighed for each, sight lines tested per person per frame, lamps handed to a shader unless the setting is "Sharp"
 export function createLight(W) {
   // No helper below takes or gives back a decimal number, and none is kept in a `let` outside a function: V8 makes a small object for each one, which was several kB a frame. Decimals go through fixed arrays.
   // The same holds for reading decimals from objects of many different makes, such as the lamps and flashes that every module adds, so those are copied into tables.
   // F: the place being lit. K: a result of cover.js. B: x, y, z, time, moon, moon wanted, of each remembered person. T: x, y, z, reach, gain, colour of each lamp. Z: x, y, z, reach, colour times strength of the newest flashes
-  const over = createCover(W.G), f32 = n => new Float32Array(n), F = new Float64Array(3), K = new Float64Array(1), P = f32(MAXL*4), C = f32(MAXL*3), S = f32(SAMPLE), near = new Int32Array(NEAR), raw = new Float64Array(NEAR), Z = new Float64Array(4*7), eff = f32(NEAR), order = new Int32Array(NEAR), near8 = f32(8);
+  const over = createCover(W.G), f32 = n => new Float32Array(n), F = new Float64Array(3), K = new Float64Array(1), P = f32(MAXL*4), C = f32(MAXL*3), S = f32(SAMPLE), near = new Int32Array(NEAR), raw = new Float64Array(NEAR), Z = new Float64Array(4*7), eff = f32(NEAR), order = new Int32Array(NEAR), near8 = f32(8), M = new Float64Array(7);      // M: what the lamps left out add to the soft light: colour, direction, amount
   const U = { eye: null, skyGain: f32(3), dayK: f32(4), dayZen: f32(3), dayHor: f32(3), dayB: f32(3), sunMap: W.post.black, sunVP: new Float32Array(16), poolKnee: 0, rimCol: f32(3), fogDen: 0, wet: 1, time: 0, moonDir: null, moonCol: f32(3), skyCol: f32(3), groundCol: f32(3), skyLean: f32(3), lampSoft: f32(3), lampLean: f32(3), fogCol: null, moonSeen: 1, moonMap: W.post.black, moonVP: new Float32Array(16), moonAt: f32(4), coverMap: over.tex, lampP: P, lampC: C, lampN: 0, folk: f32(32), folkN: 0 };
   let views = null, probes = null, T = null, known = 0, wired = 0, checked = 0, n = 0, zf = -1, zn = 0;
   const setup = () => { probes = createProbes(W.city); known = W.city.solid.boxes.length; const c = wired = W.city.lamps.length; T = new Float64Array(c*8); for (const l of W.city.lamps) T.set([l.p[0], l.p[1], l.p[2], l.r, l.gain, l.color[0], l.color[1], l.color[2]], l.id*8); views = Array.from({ length: VIEW }, () => ({ B: new Float64Array([1e9, 0, 0, 0, 1, 1]), frame: -1e9, ask: 0, S: f32(SAMPLE), see: f32(c), to: f32(c), when: new Int32Array(c) })); };
@@ -58,7 +58,7 @@ export function createLight(W) {
   // The last stretch is skipped, because a lamp sits in or on its own housing
   const sight = (v, id, now, first) => { const h = first ? 0 : (v.ask++%3-1)*.6, o = id*8, R = probes.R, dx = T[o]-F[0], dy = T[o+1]-F[1]-h, dz = T[o+2]-F[2], k = Math.max(0, 1-.55/Math.max(Math.sqrt(dx*dx+dy*dy+dz*dz), .01)); R[0] = F[0]; R[1] = F[1]+h; R[2] = F[2]; R[3] = F[0]+dx*k; R[4] = F[1]+h+dy*k; R[5] = F[2]+dz*k; const a = probes.hit() ? 0 : 1; if (first) v.see[id] = v.to[id] = a; else v.to[id] += (a-v.to[id])*.4; v.when[id] = now; };
   // the eight people nearest the camera, for bodyShade
-  const crowd = () => { const c = W.cam.p, f = U.folk, d = near8, all = W.actors; let k = 0; for (let e = 0; e < all.length; e++) { const a = all[e]; if (a.hidden) continue; const p = a.p, x = p[0]-c[0], y = p[1]-c[1], z = p[2]-c[2], q = x*x+y*y+z*z; if (q > 6400) continue; let i = k; if (k < 8) k++; else { i = 0; for (let j = 1; j < 8; j++) if (d[j] > d[i]) i = j; if (d[i] <= q) continue; } d[i] = q; f[i*4] = p[0]; f[i*4+1] = p[1]; f[i*4+2] = p[2]; f[i*4+3] = (a.h ?? 1.8)*(a.crouch ? .7 : 1); } U.folkN = k; };
+  const crowd = () => { const c = W.cam.p, f = U.folk, d = near8, all = W.actors; const most = L.sharp ? 8 : 4; let k = 0; for (let e = 0; e < all.length; e++) { const a = all[e]; if (a.hidden) continue; const p = a.p, x = p[0]-c[0], y = p[1]-c[1], z = p[2]-c[2], q = x*x+y*y+z*z; if (q > 6400) continue; let i = k; if (k < most) k++; else { i = 0; for (let j = 1; j < most; j++) if (d[j] > d[i]) i = j; if (d[i] <= q) continue; } d[i] = q; f[i*4] = p[0]; f[i*4+1] = p[1]; f[i*4+2] = p[2]; f[i*4+3] = (a.h ?? 1.8)*(a.crouch ? .7 : 1); } U.folkN = k; };
   // the four newest flashes, once a frame
   const flares = () => { const all = L.flashes; zf = W.frame; zn = Math.min(4, all.length); for (let i = 0; i < zn; i++) { const f = all[all.length-1-i], p = f.p, c = f.color, k = (1-f.age/f.life)*f.power, o = i*7; Z[o] = p[0]; Z[o+1] = p[1]; Z[o+2] = p[2]; Z[o+3] = f.r; Z[o+4] = c[0]*k; Z[o+5] = c[1]*k; Z[o+6] = c[2]*k; } };
   // moonDir is the direction the bake uses (MOON in tools/city_scene.py): keep the two the same, or baked and live shadows disagree
@@ -69,7 +69,9 @@ export function createLight(W) {
     flash: f => { L.flashes.push({ life: .2, age: 0, r: 8, power: 1, color: [1, .6, .25], ...f }); },
     update: dt => { let k = 0; for (let i = 0; i < L.flashes.length; i++) { const f = L.flashes[i]; f.age += dt; if (f.age < f.life) L.flashes[k++] = f; } L.flashes.length = k; crowd(); },
     // towers and roads above the ward that are not in the bake shade it: boxes { c, h (half sizes), yaw }. About 0.35 s for 70 boxes, so call it once, while loading
-    cover: boxes => over.set(boxes, L.moonDir),
+    cover: boxes => { over.set(boxes, L.moonDir); L.covered++; }, covered: 0, coverMap: over.tex, moonBaked: [-.4607, .6801, .5704],
+    // the setting "Sharp" asks for the full light on everything; else each surface takes its strongest lamps only and has the rest in its soft light
+    get sharp() { return W.settings?.quality === 'sharp'; },
     // is there a clear line between two points, as far as light goes?
     clear: (a, b) => { if (!probes) setup(); const R = probes.R; R[0] = a[0]; R[1] = a[1]; R[2] = a[2]; R[3] = b[0]; R[4] = b[1]; R[5] = b[2]; return !probes.hit(); },
     // baked soft light at a point: fills out (a Float32Array of 13, see probes.js), or returns false when there is no bake
@@ -91,10 +93,11 @@ export function createLight(W) {
       }
       // weigh by what is seen, then keep the best. Each lamp fades towards the first one left out, so none pops in or out
       let c = 0; for (let i = 0; i < n; i++) { const s = v ? raw[i]*v.see[near[i]] : raw[i]; if (s < 1e-5) continue; let j = c++; while (j > 0 && eff[j-1] < s) { eff[j] = eff[j-1]; order[j] = order[j-1]; j--; } eff[j] = s; order[j] = i; }
-      if (zf !== W.frame || zn !== Math.min(4, L.flashes.length)) flares(); const fl = zn, room = MAXL-fl-(v ? 2 : 0), cut = c > room ? eff[room] : 0; let m = 0, on = 0;
-      for (let j = 0; j < c && j < room; j++) {
-        const id = near[order[j]], o = id*8, x = T[o]-F[0], y = T[o+1]-F[1], z = T[o+2]-F[2], q = x*x+y*y+z*z, r = T[o+3], k = raw[order[j]]*(q+4)*(v ? v.see[id] : 1)*Math.min(1, (eff[j]-cut)/(eff[j]*.3))*glow; if (k <= 0) continue;
-        if (v) { const w = Math.max(0, 1-q*q/(r*r*r*r)); on += (T[o+5]*.2+T[o+6]*.7+T[o+7]*.1)*k*w*w/(q+.6)/3.14; } P[m*4] = T[o]; P[m*4+1] = T[o+1]; P[m*4+2] = T[o+2]; P[m*4+3] = r; C[m*3] = T[o+5]*k; C[m*3+1] = T[o+6]*k; C[m*3+2] = T[o+7]*k; m++; }
+      if (zf !== W.frame || zn !== Math.min(4, L.flashes.length)) flares(); const few = !L.sharp, fl = few ? Math.min(2, zn) : zn, room = few ? FEW : MAXL-fl-(v ? 2 : 0), cut = c > room ? eff[room] : 0; let m = 0, on = 0; M.fill(0);
+      for (let j = 0; j < c && (j < room || few && v); j++) {
+        const id = near[order[j]], o = id*8, x = T[o]-F[0], y = T[o+1]-F[1], z = T[o+2]-F[2], q = x*x+y*y+z*z, r = T[o+3], all = raw[order[j]]*(q+4)*(v ? v.see[id] : 1)*glow, k = j < room ? all*Math.min(1, (eff[j]-cut)/(eff[j]*.3)) : 0;
+        if (v) { const w = Math.max(0, 1-q*q/(r*r*r*r)), e = w*w/(q+.6)/3.1416, g = (few ? all : k)*e; on += (T[o+5]*.2+T[o+6]*.7+T[o+7]*.1)*g; if (few && all > k) { const s = (all-k)*e, y = s*(T[o+5]*.25+T[o+6]*.6+T[o+7]*.15), h = y/Math.sqrt(q+.01); M[0] += T[o+5]*s; M[1] += T[o+6]*s; M[2] += T[o+7]*s; M[3] += x*h; M[4] += (T[o+1]-F[1])*h; M[5] += z*h; M[6] += y; } }
+        if (k <= 0) continue; P[m*4] = T[o]; P[m*4+1] = T[o+1]; P[m*4+2] = T[o+2]; P[m*4+3] = r; C[m*3] = T[o+5]*k; C[m*3+1] = T[o+6]*k; C[m*3+2] = T[o+7]*k; m++; }
       for (let i = 0; i < fl; i++, m++) { const o = i*7; P[m*4] = Z[o]; P[m*4+1] = Z[o+1]; P[m*4+2] = Z[o+2]; P[m*4+3] = Z[o+3]; C[m*3] = Z[o+4]; C[m*3+1] = Z[o+5]; C[m*3+2] = Z[o+6]; }
       const q = v && probes.ready ? v.S : null, a = L.skyCol, g = L.groundCol, b = L.moonCol; let more = 1;
       if (v) {
@@ -102,8 +105,9 @@ export function createLight(W) {
         // how lit is this person, how far from the camera, and so how strong an edge?
         const c = W.cam.p, x = F[0]-c[0], y = F[1]-c[1], z = F[2]-c[2], d = Math.sqrt(x*x+z*z+y*y), sum = .25*(on+(q ? L.skyGain*more*(q[0]*.2+q[1]*.7+q[2]*.1)+q[6]*.2+q[7]*.7+q[8]*.1 : 4*(a[0]*.2+a[1]*.7+a[2]*.1)))+.12*(b[0]*.2+b[1]*.7+b[2]*.1)*L.moonGain*v.B[4];
         const s = Math.min(1, Math.max(0, (sum-EDGE.dark)/(EDGE.lit-EDGE.dark))), t = Math.min(1, Math.max(0, (d-EDGE.near)/(EDGE.far-EDGE.near))), away = 1-t*t*(3-2*t), dim = 1-s*s*(3-2*s), rim = Math.max(dim, q ? EDGE.rest*Math.min(1, q[1]/.10) : EDGE.rest)*away*dark; more *= 1+dim*away*EDGE.fill*dark;
-        if (rim > .01) { const k = 1/Math.max(.2, Math.sqrt(x*x+z*z)), ax = x*k, az = z*k, h = L.rimCol; for (let i = -1; i < 2; i += 2, m++) { const e = EDGE.power*rim*(i < 0 ? 1 : .55); P[m*4] = F[0]+ax*1.7+az*1.5*i; P[m*4+1] = F[1]+2.9+i*.4; P[m*4+2] = F[2]+az*1.7-ax*1.5*i; P[m*4+3] = 7; C[m*3] = h[0]*e; C[m*3+1] = h[1]*e; C[m*3+2] = h[2]*e; } } }
+        if (rim > .01) { const k = 1/Math.max(.2, Math.sqrt(x*x+z*z)), ax = x*k, az = z*k, h = L.rimCol; for (let i = -1; i < (few ? 0 : 2); i += 2, m++) { const e = EDGE.power*rim*(i < 0 ? few ? 1.25 : 1 : .55); P[m*4] = F[0]+ax*1.7+az*1.5*i; P[m*4+1] = F[1]+2.9+i*.4; P[m*4+2] = F[2]+az*1.7-ax*1.5*i; P[m*4+3] = 7; C[m*3] = h[0]*e; C[m*3+1] = h[1]*e; C[m*3+2] = h[2]*e; } } }
       for (let i = 0; i < 3; i++) { U.moonCol[i] = b[i]*L.moonGain; U.skyCol[i] = q ? q[i]*more : a[i]*2.4; U.groundCol[i] = q ? q[i]*more : g[i]*2.4; U.skyLean[i] = q ? q[3+i] : 0; U.lampSoft[i] = q ? q[6+i]*glow : 0; U.lampLean[i] = q ? q[9+i] : 0; U.skyGain[i] = L.skyGain*L.skyTint[i]; U.rimCol[i] = L.rimCol[i]*dark; U.dayZen[i] = day.zen[i]; U.dayHor[i] = day.hor[i]; U.dayB[i] = day.bounce[i]; }
+      if (M[6] > 1e-6) { const y = U.lampSoft[0]*.25+U.lampSoft[1]*.6+U.lampSoft[2]*.15, s = 1/(y+M[6]); for (let i = 0; i < 3; i++) { U.lampSoft[i] += M[i]; U.lampLean[i] = (U.lampLean[i]*y+M[3+i]*.9)*s; } }
       U.dayK[0] = day.k; U.dayK[1] = glow; U.dayK[2] = day.win; U.dayK[3] = day.stars; if (L.sun) { U.sunMap = L.sun.map; U.sunVP = L.sun.vp; }
       U.poolKnee = L.pools; U.eye = W.cam.p; U.fogDen = L.fogDen; U.wet = L.wet; U.time = W.time; U.moonDir = L.moonDir; U.fogCol = L.fogCol; U.lampN = m; U.moonSeen = v ? v.B[4] : 1; const mu = W.city.sky?.moon?.uniforms; if (mu) { U.moonMap = mu.moonMap; U.moonVP = mu.moonVP; U.moonAt = mu.moonAt; } return U;
     } };

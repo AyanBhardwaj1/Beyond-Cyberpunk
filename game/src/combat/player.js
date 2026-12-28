@@ -27,7 +27,7 @@ export const TUNE = {
 };
 
 export function createPlayer(W, C) {
-  const chain = { n: 0, until: -9, freeAt: -9, target: null, odd: false }, buf = { strike: -9, parry: -9, burst: -9, use: -9, dash: -9, last: -9, good: false }, one = [0, 0, 0], two = [0, 0, 0], dir = [0, 0, 0]; let clock = 0, emptyGuard = -9, runs = 0, lent = false;
+  const chain = { n: 0, until: -9, freeAt: -9, target: null, odd: false }, buf = { strike: -9, parry: -9, burst: -9, use: -9, dash: -9, last: -9, good: false }, one = [0, 0, 0], two = [0, 0, 0], dir = [0, 0, 0]; let clock = 0, emptyGuard = -9, runs = 0;
   C.chain = chain; C.counter = { from: null, until: -9 }; C.flow = 0; C.charge = 0; C.tier = 0; C.flowAt = -9; C.good = false; C.shield = 0; C.crate = null; C.quietHow = null;
   const UPRIGHT = { hurt_front: 1, hurt_back: 1, hurt_left: 1, hurt_right: 1, falter: 1, parried: 1, dazzled: 1 }, flat = (a, b) => len(a[0]-b[0], a[2]-b[2]), aware = a => (a.alert ?? 1) >= .6 && !(a.blind > 0);
   const stick = o => { const I = W.input, x = I.move[0], z = I.move[1], d = W.cam.dir, l = len(d[0], d[2]) || 1, fx = d[0]/l, fz = d[2]/l; o[0] = fx*z-fz*x; o[2] = fz*z+fx*x; return len(x, z); };
@@ -239,7 +239,7 @@ export function createPlayer(W, C) {
     if (a.struck) { a.gravity = undefined; const s = a.t-a.hitAt; a.left = -s; damp(H, 14, dt); if (s > .12) { release(a); const k = stick(dir); if (k > .3) { const v = 8.5+Math.min(2.5, a.fall*.12); H.v[0] = dir[0]/k*v; H.v[2] = dir[2]/k*v; H.yaw = Math.atan2(dir[0], dir[2]); done(H); return; } } if (s > m.active+m.recover) done(H); return; }      // with the stick held he is running again after an eighth of a second
     a.gravity = 0; if (a.t < a.wind) { if (!a.off) { damp(H, 1, dt); H.v[1] = 1.4; } else H.v[1] -= 14*dt; a.left = Math.max(.03, a.wind-a.t); return; }
     if (t && !t.dead) { const x = t.p[0]+t.v[0]*.1-H.p[0], z = t.p[2]+t.v[2]*.1-H.p[2], d = len(x, z) || 1, left = Math.max(.03, (H.p[1]-t.p[1])/FALL), s = Math.min(40, Math.max(0, d-.7)/left); if (d > .2) { a.dx = x/d; a.dz = z/d; } H.v[0] = a.dx*s; H.v[2] = a.dz*s; H.lookAt?.(t.p); } else { H.v[0] = a.dx*a.keep; H.v[2] = a.dz*a.keep; }
-    H.yaw += wrap(Math.atan2(a.dx, a.dz)-H.yaw)*Math.min(1, dt*10); H.v[1] = -FALL; a.left = .02; const g = W.city.solid.ground(H.p[0], H.p[1]+.2, H.p[2], 6); a.near = g ? Math.max(0, H.p[1]-g.p[1])/FALL : 1;
+    H.yaw += wrap(Math.atan2(a.dx, a.dz)-H.yaw)*Math.min(1, dt*10); H.v[1] = -FALL; a.left = .02;
     if (H.grounded) { a.struck = true; m.at?.(H, a, m); a.hitAt = a.t; a.left = 0; H.v[1] = 0; const fall = a.fall = Math.max(0, a.y0-H.p[1]); wave(H, m, m.reach+Math.min(2.4, fall*.1), 1+Math.min(1, fall*.05)); W.emit('land', { p: H.p, speed: FALL, slam: true }); } else if (a.t > 7) done(H); };
   const quietly = (H, a, m, t, dt) => {
     const l = Math.max(a.left, .016), s = clamp(-a.left/m.active); H.yaw += wrap(Math.atan2(a.dx, a.dz)-H.yaw)*Math.min(1, dt*18);
@@ -263,9 +263,7 @@ export function createPlayer(W, C) {
   C.updatePlayer = (H, dt) => {
     if (C.crate || air.c) C.updateCrate(H, dt); clock += dt; C.clock = clock; const I = W.input; if (C.shield > 0 && H.act?.name !== 'shield') C.shield = Math.max(0, C.shield-dt*7); if (H.hp <= 0) return;
     if (I.hit('strike')) { const b = C.beat(), gap = 60/b.bpm; buf.good = Math.min(b.phase, 1-b.phase)*gap <= TUNE.beat && clock-buf.last > TUNE.mash; buf.strike = buf.last = clock; }
-    if (I.hit('parry')) buf.parry = clock; if (I.hit('burst')) buf.burst = clock; if (I.hit('use')) buf.use = clock; if (I.hit('dash') || I.hit('jump')) buf.dash = clock;
-    const q0 = H.act, was = lent; lent = !!q0 && (!!q0.ride || !!q0.gear || !!q0.skiff || q0.name === 'held'); if (lent || was) { buf.strike = buf.parry = buf.burst = buf.use = buf.dash = -9; return; }      // on a machine, in its hands, at a tool or at the helm the buttons mean something else: the press that throws the Warden must not start a blow as well. Nor in the picture in which he comes free: the others may have run before this one
-    X.keys(H);
+    if (I.hit('parry')) buf.parry = clock; if (I.hit('burst')) buf.burst = clock; if (I.hit('use')) buf.use = clock; if (I.hit('dash') || I.hit('jump')) buf.dash = clock; X.keys(H);
     if (C.flow && clock-C.flowAt > TUNE.flowFor) { C.flowAt = clock-TUNE.flowFor+.3; C.flow--; C.charge = Math.max(0, C.charge-1); C.tier = tier(); }
     if (H.act?.move) advance(H, dt); const a = H.act, open = !a || a.free;
     // A blow can be broken off at any moment but the one of contact, for a guard, a dodge or a jump. A throw that already has hold of someone cannot

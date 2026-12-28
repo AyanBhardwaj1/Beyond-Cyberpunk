@@ -1,7 +1,6 @@
 // Static collision for the city: yaw-rotated boxes in a hash grid. Metres, y up.
 // box: { c:[x,y,z] centre, h:[hx,hy,hz] half sizes, yaw, kind, block, id }. Moving ones also carry moving: true and vel: [vx,vy,vz] in m/s
 import { clamp } from './math.js';
-const POOL = [], LISTS = [], list = n => LISTS[n] ??= POOL.slice(0, n);      // see push: the contacts, and one list for every number of them
 const CELL = 12, NONE = Object.freeze([]), DOWN = [0, -1, 0], O = [.5, .5, .5], D = [.5, .5, .5], TO = new Float64Array(4), R = new Float64Array(1), key = (x, z) => (x+4096)*8192+(z+4096);
 const cells = b => [Math.floor((b.c[0]-b.ex)/CELL), Math.floor((b.c[0]+b.ex)/CELL), Math.floor((b.c[2]-b.ez)/CELL), Math.floor((b.c[2]+b.ez)/CELL)];
 // Every box has the same fields in the same order, whoever adds it. Boxes of different shapes are different kinds of object to V8, and every number read from them becomes garbage:
@@ -53,9 +52,9 @@ export class Solid {
   }
   // line of sight
   clear(a, b, skip) { const x = b[0]-a[0], y = b[1]-a[1], z = b[2]-a[2], l = Math.sqrt(x*x+y*y+z*z); if (l < 1e-4) return true; D[0] = x/l; D[1] = y/l; D[2] = z/l; return this.cast(a, D, l, skip) === null; }
-  // push a standing capsule (feet at p, radius r, height h) out of the world; returns contacts [{n,box,depth}]. The list and the contacts are used again by the next push: read them at once, copy what you keep
+  // push a standing capsule (feet at p, radius r, height h) out of the world; returns contacts [{n,box,depth}]
   push(p, r, h) {
-    let count = 0; const most = r*r*1.000001;                                             // NONE is one empty list for all: read it, do not add to it
+    let hits = NONE; const most = r*r*1.000001;                                             // NONE is one empty list for all: read it, do not add to it
     for (let it = 0; it < 3; it++) { let any = false; const s = ++this.stamp, x0 = Math.floor((p[0]-(r+.1))/CELL), x1 = Math.floor((p[0]+(r+.1))/CELL), z0 = Math.floor((p[2]-(r+.1))/CELL), z1 = Math.floor((p[2]+(r+.1))/CELL);
       for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const l = this.grid.get(key(i, j)); if (!l) continue; for (let g = 0; g < l.length; g++) { const b = l[g]; if (b.seen === s) continue; b.seen = s; if (b.off) continue;
         const c = b.c, e = b.h, lo = p[1]+r, hi = p[1]+h-r, by0 = c[1]-e[1], by1 = c[1]+e[1]; if (p[1] > by1 || p[1]+h < by0) continue;
@@ -64,9 +63,9 @@ export class Solid {
         if (d > r) continue;
         if (d > 1e-5) { nx /= d; ny /= d; nz /= d; depth = r-d; }
         else { const a = e[0]-Math.abs(lx), f = e[2]-Math.abs(lz), u = by1-p[1]; nx = ny = nz = 0; if (u < a && u < f) { ny = 1; depth = u; } else if (a < f) { nx = Math.sign(lx) || 1; depth = a+r; } else { nz = Math.sign(lz) || 1; depth = f+r; } }
-        if (depth < 1e-5) continue; const k = POOL[count] ??= { n: [.5, .5, .5], box: null, depth: .5 }, n = k.n; n[0] = nx*cos+nz*sin; n[1] = ny; n[2] = -nx*sin+nz*cos; k.box = b; k.depth = depth; p[0] += n[0]*depth; p[1] += n[1]*depth; p[2] += n[2]*depth; count++; any = true; } }
+        if (depth < 1e-5) continue; const n = [nx*cos+nz*sin, ny, -nx*sin+nz*cos]; p[0] += n[0]*depth; p[1] += n[1]*depth; p[2] += n[2]*depth; if (hits === NONE) hits = []; hits.push({ n, box: b, depth }); any = true; } }
       if (!any) break; }
-    return count ? list(count) : NONE;
+    return hits;
   }
   // where a round foot of radius r comes to rest near p, looking down by `down`: it rolls over edges, so stairs feel like a slope. { y, box } or null
   foot(p, r, down) { let y = -1e9, box = null; const s = ++this.stamp, x0 = Math.floor((p[0]-r)/CELL), x1 = Math.floor((p[0]+r)/CELL), z0 = Math.floor((p[2]-r)/CELL), z1 = Math.floor((p[2]+r)/CELL);
@@ -93,7 +92,7 @@ export function moveActor(solid, a, dt, o) { const step = o?.step ?? .45, gravit
     const y0 = a.p[1]; a.p[0] += a.v[0]*k; a.p[1] += a.v[1]*k; a.p[2] += a.v[2]*k;
     const hits = solid.push(C, a.r, a.h); for (let j = 0; j < hits.length; j++) { const c = hits[j], d = a.v[0]*c.n[0]+a.v[1]*c.n[1]+a.v[2]*c.n[2];
       if (c.n[1] > .6) { a.grounded = true; a.floor = c.box; } else if (c.n[1] < -.6) a.ceiling = true;
-      else { if (was && step && d < 0) { const top = c.box.c[1]+c.box.h[1]; if (top-y0 > 0 && top-y0 < step) { const f = solid.ground(a.p[0]-c.n[0]*(a.r+.06), top+.05, a.p[2]-c.n[2]*(a.r+.06), .2); if (f) { a.p[1] = top+.005; a.p[0] -= c.n[0]*.06; a.p[2] -= c.n[2]*.06; a.grounded = true; a.floor = c.box; continue; } } } a.wall = { n: [c.n[0], c.n[1], c.n[2]], box: c.box, depth: c.depth }; }
+      else { if (was && step && d < 0) { const top = c.box.c[1]+c.box.h[1]; if (top-y0 > 0 && top-y0 < step) { const f = solid.ground(a.p[0]-c.n[0]*(a.r+.06), top+.05, a.p[2]-c.n[2]*(a.r+.06), .2); if (f) { a.p[1] = top+.005; a.p[0] -= c.n[0]*.06; a.p[2] -= c.n[2]*.06; a.grounded = true; a.floor = c.box; continue; } } } a.wall = c; }
       if (d < 0) { a.v[0] -= c.n[0]*d; a.v[1] -= c.n[1]*d; a.v[2] -= c.n[2]*d; } }
   }
   if (was && step && walking) { if (a.v[1] > 0) a.v[1] = 0;                                 // sliding up over an edge is not a jump

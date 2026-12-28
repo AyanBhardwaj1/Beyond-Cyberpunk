@@ -4,10 +4,12 @@ The founder wants an abundance of suits: 20, diverse, really good, each with its
 
 **All twenty are ours.** No copy or near copy of any suit from a comic, film, show or game, also not with small changes: no bat, bird, spider, cat, crescent, letter or skull emblems, no upright ears, no scalloped cape, no red with green and yellow, no black with a red emblem, no all-white hooded cloak, no gold and red armour. Test for each: fill the outline black; if somebody could name a known hero, change shape and colour until they cannot.
 
+**Off, do not build or polish any more: 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 20 as they stand in this table.** Their new names, outlines, backs and moves are in `suits_new.md`, not yet released for building. 1 gets a new dark suit from the hero suit artist. Valid as written: 2, 3, 12, 14, 19.
+
 | # | Suit | Look (shape, colours) | Moves | Fights | Own ability |
 |---|---|---|---|---|---|
 | 1 | Blackline (id `halflight`) | amber light line, faceted light wings | full flight | balanced strings | light wings, drain |
-| 2 | Mantle | slate plates, brass edges, cape of five stiff overlapping panels | glide only, steepest dive | slow, heavy, breaks guards | dive slam, cape turns shots |
+| 2 | Mantle | slate plates, brass edges, cape of five stiff overlapping panels | launches, glides without a wing beat, steepest dive | slow, heavy, breaks guards | dive slam, cape turns shots |
 | 3 | Tideline | teal and white climber's kit, one shoulder guard with coiled light line | longest swings, wall double jump | fastest strings, two hooks on a line | pulls, trips, sweeps a group |
 | 4 | Ashen | layered ash-grey work coat, copper seams, square collar over a slotted copper plate | quiet, short coat glide | strikes from the dark | ember pins that ring and dazzle |
 | 5 | Ironwake | rust orange and gunmetal rescue frame, hydraulic arms, open cage over the shoulders | ground-shaking leaps, no glide | grabs, throws, lifts machines | tears cover loose and carries it as a ram |
@@ -51,5 +53,7 @@ The full contract is the header of `src/suits/suits.js`; this is the short way t
 - **Earning**: `earn: { count, to }` or `earn: { mission }`. Counted from the first day, also while all suits are open: perfect, beat, hush, rescued, line, wet, plunge, clean, perch, vent, run and post (each run and each post once).
 
 ## Tests
+- What a suit may cost in a frame: 0.3 ms of script and 1 kB of garbage. Many lines or panes: `parts/pen.js` (fill Q, then stroke or pane), never D.seg or D.tri in a loop.
+- Mantle and Tideline launch like the hero (held jump), because players start in Mantle and some places can only be reached that way. No wings of light in either.
 - `SUIT=mantle ONLY=change,move,blows,fight,sloppy node test/sim.mjs suits`: changing 200 times without leaks, movement in numbers, every own blow, garbage per frame, a fight against five for a good player, and three for one who parries every other blow.
 - `ONLY=lattice PART=cross,mission node test/sim.mjs suits_b`: a way across the ward and mission 1 from start to end.

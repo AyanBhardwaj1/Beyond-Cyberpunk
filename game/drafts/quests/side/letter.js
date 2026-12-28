@@ -15,11 +15,12 @@ function fly(M, dt) {
 const take = M => { const p = [...M.pg.p]; M.pg.it && (M.pg.it.hidden = true, M.pg.it.power = 0, M.pg.it.p[1] = -90, M.K.place(M.pg.it)); M.pg = null; M.light(p, 8, 20, [1, .8, .5], .3); M.sound('cloth', { p, gain: .7 }); M.W.fx?.spark?.('scrape', p, [0, -.4, 0]); };
 export const letter = {
   id: 'letter', name: 'Page two', wip: true, p: [-58, 20, 126], r: 105, wide: 70, need: ['court', 'runner'], state: ['pg', 'her', 'his', 'told', 'ladder'],
+  spot: M => M.n ? M.sv.how === 'dad' ? HER : HIS : M.pg ? M.pg.p : WAYS[0][0],
   set(M) {
     M.told = false; M.pg = null; const n = M.n, dad = M.sv.how === 'dad'; if (n === 0) { M.her = M.civ(HER, { yaw: .4, doing: 'look', look: EDDA }); M.his = M.civ(HIS, { yaw: Math.PI, doing: 'folded', look: CORIN }); if (M.open) sheet(M, 0); return; }
     // the second time they are at one place: he has come up a ladder, or she has gone to his door
     if (dad) { M.her = M.civ([HER[0]+.9, HER[1], HER[2]], { yaw: Math.PI/2, doing: M.over ? 'sit' : 'folded', look: EDDA }); M.his = M.civ([HER[0]+2.4, HER[1], HER[2]], { yaw: -Math.PI/2, doing: M.over ? 'sit' : 'idle', look: CORIN }); M.ladder = M.item('ladder', LADDER, [-24.75, HER[1]-2.2, HER[2]], Math.PI/2, { reach: 120 }); } else { M.her = M.civ([HIS[0]+.9, HIS[1], HIS[2]], { yaw: Math.PI, doing: 'sit', look: EDDA }); M.his = M.civ([HIS[0]-.3, HIS[1], HIS[2]], { yaw: Math.PI, doing: 'sit', look: CORIN }); } },
-  sign(M, dt, free) { if (M.n) { const a = M.her; return free && M.dist(a.p, M.H.p) < 7 && M.H.grounded; } if (!M.pg) return false; const got = fly(M, dt); if (free && !M.told && M.t > 4 && M.dist(M.pg.p, M.H.p) < 85) { M.told = true; M.say(T.hint); return false; } return free && got; },
+  sign(M, dt, free) { if (M.n) { const d = M.dist(M.her.p, M.H.p); if (free && d >= 7 && M.hint(d, 80, M.sv.how === 'dad' ? T.climbed : T.sat)) return false; return free && d < 7 && M.H.grounded; } if (!M.pg) return false; const got = fly(M, dt); if (free && !M.told && M.t > 4 && M.dist(M.pg.p, M.H.p) < 85) { M.told = true; M.say(T.hint); return false; } return free && got; },
   *run(M) {
     const { H, cast } = M, a = M.her, b = M.his; M.voice('Edda', a); M.voice('Corin', b);
     if (M.n) { const dad = M.sv.how === 'dad'; if (!dad) M.guard(() => { M.watch(b, a.p); }); yield* M.hear(dad ? T.ladder : T.step, { after: .5 }); if (dad) { cast.doing(a, 'sit'); cast.doing(b, 'sit'); } return; }
