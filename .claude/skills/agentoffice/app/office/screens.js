@@ -3,7 +3,8 @@ import { CAST } from './cast.js';
 import { buildOrg } from './org.js';
 import { deskOf, helpers, busy, pct, list as rows, summary, stateText } from './status.js';
 import { rng } from '../engine/math.js';
-const F = '"Figtree",system-ui,sans-serif', DISP = '"Big Shoulders Display","Arial Narrow",sans-serif';
+import { reel, viewAt } from './work.js';
+import { work, signature, wall, WALL, SANS as F, DISP } from './paint.js';
 const wrapText = (c, s, x, y, w, lh, max = 9) => { const words = String(s || '').split(/\s+/); let l = '', n = 0; for (const k of words) { if (c.measureText(l+k).width > w && l) { if (++n >= max) { c.fillText(l.trimEnd()+'…', x, y); return y+lh; } c.fillText(l, x, y); y += lh; l = ''; } l += k+' '; } c.fillText(l, x, y); return y+lh; };
 const PIC = {  // the moving picture on the main monitor, chosen by the desk record's `screen`
   blocks(c, w, h, t, col) { c.strokeStyle = col; const r = rng(4), a = t*.10; const P = (x, y, z) => { const X = x*Math.cos(a)-z*Math.sin(a), Z = x*Math.sin(a)+z*Math.cos(a)+9; return [w/2+X/Z*w*.9, h*.72-(y-1.4)/Z*w*.9]; }; for (let i = 0; i < 46; i++) { const x = (r()-.5)*9, z = (r()-.5)*9, s = .25+r()*.35, H = .4+r()**2*4.2; c.globalAlpha = .25+.6*r(); c.fillStyle = r() < .2 ? '#ffb05c' : col; const b = [[-s, -s], [s, -s], [s, s], [-s, s]]; for (let k = 0; k < 4; k++) { const n = b[(k+1)%4], m = b[k], q = [P(x+m[0], 0, z+m[1]), P(x+n[0], 0, z+n[1]), P(x+n[0], H, z+n[1]), P(x+m[0], H, z+m[1])]; c.beginPath(); q.forEach((p, j) => j ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.lineWidth = 1.2; c.stroke(); if (k === 0) { c.globalAlpha *= .3; c.fill(); c.globalAlpha /= .3; } } } c.globalAlpha = 1; },
@@ -15,12 +16,17 @@ const PIC = {  // the moving picture on the main monitor, chosen by the desk rec
   code(c, w, h, t, col) { const L = 23, n = Math.ceil(h/L)+1, off = t*16, top = Math.floor(off/L); c.fillStyle = '#0d181d'; c.fillRect(0, 40, 40, h); for (let i = 0; i < n; i++) { const r = rng((top+i)*131+7), y = 58+i*L-off%L; if (y < 44) continue; const ind = Math.floor(2+2*Math.sin((top+i)*.55)+r()*1.4); let x = 58+Math.max(0, ind)*22; c.globalAlpha = .35; c.fillStyle = '#5b717b'; c.fillRect(14, y, 14, 7); if (r() < .12) continue; const k = 2+Math.floor(r()*4); for (let j = 0; j < k; j++) { const q = 22+r()*88; if (x+q > w-20) break; c.globalAlpha = .9; c.fillStyle = r() < .22 ? col : r() < .3 ? '#9fd3c7' : r() < .3 ? '#e7d6b0' : '#6f8791'; c.fillRect(x, y, q, 9); x += q+10; } } c.globalAlpha = .5+.5*Math.sin(t*6); c.fillStyle = '#fff'; c.fillRect(58, h-22, 10, 14); c.globalAlpha = 1; },
   idle(c, w, h, t, col) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#13262e'); g.addColorStop(1, '#2c1d18'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let k = 0; k < 7; k++) { c.strokeStyle = col; c.globalAlpha = .30-.035*k; c.lineWidth = 2; c.beginPath(); c.arc(w/2, h*.80, 46+k*36+6*Math.sin(t*.5-k*.5), Math.PI, 0); c.stroke(); } c.globalAlpha = .9; c.fillStyle = col; c.beginPath(); c.arc(w/2, h*.80, 26, Math.PI, 0); c.fill(); c.globalAlpha = .5; c.fillRect(w*.18, h*.80, w*.64, 2); c.globalAlpha = 1; },
 };
-export function createScreens(G, meta, ids) {
-  const { gl } = G, list = [];
+const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+export function createScreens(G, meta, ids, pics) {
+  const { gl } = G, list = []; let hot = null;
   const make = (w, h, o) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const s = { cv, cx: cv.getContext('2d'), tex: G.tex(w, h, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, mips: true }), due: 0, tint: [1, 1, 1], gain: 1.15, ...o }; list.push(s); return s; };
   const upload = s => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.tex.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, s.cv); gl.generateMipmap(gl.TEXTURE_2D); };
-  for (const id of ids) meta.desks[id].screens.forEach((q, i, all) => { const a = q.yaw, ux = [Math.cos(a)*q.w/2, 0, -Math.sin(a)*q.w/2], h = Math.round(640*q.h/q.w); make(640, h, { id, kind: all.length === 1 ? 'both' : i ? 'status' : 'work', c: q.c, ux, uy: [0, q.h/2, 0], every: i || all.length === 1 ? .5 : .09 }); });
+  for (const id of ids) meta.desks[id].screens.forEach((q, i, all) => { const a = q.yaw, ux = [Math.cos(a)*q.w/2, 0, -Math.sin(a)*q.w/2], kind = all.length === 1 ? 'both' : i ? 'status' : 'work', w = kind === 'both' ? 1280 : 1024;       // drawn at 640 across, stored finer so it stays sharp when you stand close
+    make(w, Math.round(w*q.h/q.w), { id, kind, k: w/640, n: ids.indexOf(id), c: q.c, ux, uy: [0, q.h/2, 0], every: i ? .5 : .09, look: true }); });
   make(1400, 680, { kind: 'wall', c: [.112, 1.725, -12.1], ux: [0, 0, -1.71], uy: [0, .835, 0], every: 2, gain: 1.0 });
+  // the overview: everybody's screen at once, on the dark wall beside the company sign, in a thin dark case
+  const over = make(WALL.w, WALL.h, { kind: 'over', c: [.10, 1.985, -1.95], ux: [0, 0, -1.64], uy: [0, .9225, 0], every: .5, gain: 1.0, look: true });
+  for (const [c, ux, uy] of [[[.094, 1.985, -1.95], [0, 0, -1.675], [0, .9575, 0]], [[.05, 2.9425, -1.95], [0, 0, -1.675], [.046, 0, 0]], [[.05, 1.0275, -1.95], [0, 0, -1.675], [.046, 0, 0]], [[.05, 1.985, -.275], [.046, 0, 0], [0, .9575, 0]], [[.05, 1.985, -3.625], [.046, 0, 0], [0, .9575, 0]]]) make(8, 8, { kind: 'wire', c, ux, uy, every: 1e9, gain: .12 });
   make(1200, 360, { kind: 'sign', mask: true, c: [.075, 1.985, -5.6], ux: [0, 0, -1.6], uy: [0, .48, 0], every: 1e9, gain: 2.6, tint: [1, .74, .46] });
   // hanging sign over every desk: team in its colour, then the person. Two faces and two wires.
   for (const id of ids) { const { seat, yaw } = meta.desks[id], f = [-Math.sin(yaw), 0, -Math.cos(yaw)], r = [Math.cos(yaw), 0, -Math.sin(yaw)], at = (k, x, y) => [seat[0]+f[0]*k+r[0]*x, y, seat[2]+f[2]*k+r[2]*x], hw = .46, hh = .115;
@@ -32,13 +38,19 @@ export function createScreens(G, meta, ids) {
     c.fillStyle = '#e9f0ef'; c.font = `600 24px ${F}`; y = wrapText(c, a.task || 'Getting set up.', 24, y, w-48, 30, 2); c.fillStyle = '#22323a'; c.fillRect(24, y-10, w-48, 10); c.fillStyle = p.color; c.fillRect(24, y-10, (w-48)*pct(a)/100, 10); y += 30; c.font = `400 18px ${F}`;
     for (const l of rows(a.log).slice(-5).reverse()) { if (y > h-14) break; c.fillStyle = p.color; c.fillRect(24, y-11, 6, 6); c.fillStyle = '#b9c8cb'; y = wrapText(c, l.text, 42, y, w-66, 23, 2)+5; } };
   const picture = (id, st) => { const a = deskOf(st, id); return PIC[busy(a) ? (PIC[a.screen] && a.screen !== 'idle' ? a.screen : CAST[id].screen) : 'idle']; };
-  function draw(s, t, st) { const { cx: c, cv } = s, w = cv.width, h = cv.height; c.clearRect(0, 0, w, h); c.textAlign = 'left'; c.globalAlpha = 1;
+  // what a desk's main screen shows now: real work in turn, or the plain loop when nothing real was reported
+  const reelOf = (id, st) => { const a = deskOf(st, id); if (!a) return []; if (a.reel === undefined) a.reel = reel(a); return a.reel; };
+  const showing = (s, t, st) => { const a = deskOf(st, s.id); return viewAt(reelOf(s.id, st), t+s.n*7.3, calm || !busy(a)); };
+  function main(c, w, h, s, t, st, v) { const p = CAST[s.id], a = deskOf(st, s.id); if (v) { work(c, w, h, v, t, p.color, pics, calm || !busy(a)); return; }
+    picture(s.id, st)(c, w, h, t, p.color); if (a && s.kind === 'work') { c.fillStyle = 'rgba(10,18,22,.85)'; c.fillRect(0, 0, w, 40); c.fillStyle = p.color; c.font = `600 19px ${F}`; wrapText(c, a.role || a.title || a.agent || p.name, 18, 27, w-36, 24, 1); } }
+  function draw(s, t, st, v = null) { const { cx: c, cv, k = 1 } = s, w = cv.width/k, h = cv.height/k; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); c.textAlign = 'left'; c.globalAlpha = 1;
+    if (s.kind === 'over') { wall(c, st, ids, t, pics, (id, x, tw, th) => { const q = { id, kind: 'work', n: ids.indexOf(id) }; x.fillStyle = '#0a1216'; x.fillRect(0, 0, tw, th); main(x, tw, th, q, t, st, showing(q, t, st)); }, hot); return; }
     if (s.kind === 'sign') { c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `800 250px ${DISP}`; c.letterSpacing = '40px'; c.fillText('AGENT', w/2+20, 206); c.font = `600 92px ${DISP}`; c.letterSpacing = '66px'; c.fillText('OFFICE', w/2+33, 326); return; }
     if (s.kind === 'wire') { c.fillStyle = '#555'; c.fillRect(0, 0, w, h); return; }
     if (s.kind === 'plate') { const n = buildOrg(st, ids).N[s.id]; c.fillStyle = '#15110f'; c.fillRect(0, 0, w, h); c.fillStyle = n.teamColor; c.fillRect(0, 0, 14, h); c.font = `800 92px ${DISP}`; wrapText(c, n.team, 44, 92, w-70, 90, 1); c.fillStyle = '#efe6d8'; c.font = `500 40px ${F}`; wrapText(c, n.name, 46, 150, w-70, 44, 1); return; }
     c.fillStyle = '#0a1216'; c.fillRect(0, 0, w, h);
-    if (s.kind === 'both') { const m = Math.round(w*.40), p = CAST[s.id]; c.save(); c.beginPath(); c.rect(0, 0, m, h); c.clip(); picture(s.id, st)(c, m, h, t, p.color); c.restore(); c.fillStyle = '#0d181d'; c.fillRect(m, 0, w, h); c.save(); c.translate(m, 0); c.scale(.66, .66); status(c, (w-m)/.66, h/.66, s.id, st); c.restore(); }
-    else if (s.kind === 'work') { const p = CAST[s.id], a = deskOf(st, s.id); picture(s.id, st)(c, w, h, t, p.color); if (a) { c.fillStyle = 'rgba(10,18,22,.85)'; c.fillRect(0, 0, w, 40); c.fillStyle = p.color; c.font = `600 19px ${F}`; wrapText(c, a.role || a.title || a.agent || p.name, 18, 27, w-36, 24, 1); } }
+    if (s.kind === 'both') { const m = Math.round(w*(v ? .60 : .40)), z = v ? .75 : 1; c.save(); c.beginPath(); c.rect(0, 0, m, h); c.clip(); c.scale(z, z); main(c, m/z, h/z, s, t, st, v); c.restore(); c.fillStyle = '#0d181d'; c.fillRect(m, 0, w, h); c.save(); c.translate(m, 0); c.scale(.66, .66); status(c, (w-m)/.66, h/.66, s.id, st); c.restore(); }
+    else if (s.kind === 'work') main(c, w, h, s, t, st, v);
     else if (s.kind === 'status') status(c, w, h, s.id, st);
     else { const q = summary(st); c.fillStyle = '#fff'; c.font = `800 76px ${DISP}`; wrapText(c, q.projects.length ? q.projects.join(', ') : 'All quiet', 44, 92, 930, 80, 1); c.fillStyle = '#93a7ae'; c.font = `500 26px ${F}`; wrapText(c, st.office?.note || (q.agents ? 'Live from the desks' : 'No session is checked in'), 44, 134, 930, 30, 1);
       c.textAlign = 'right'; c.fillStyle = '#ffb469'; c.font = `800 92px ${DISP}`; c.fillText(String(q.agents), w-44, 98); c.fillStyle = '#93a7ae'; c.font = `500 24px ${F}`; c.fillText(`working${q.helpers ? `, ${q.helpers} ${q.helpers === 1 ? 'helper' : 'helpers'}` : ''}`, w-44, 134); c.textAlign = 'left';
@@ -48,6 +60,9 @@ export function createScreens(G, meta, ids) {
       let y = 160; c.strokeStyle = '#4a616b'; c.lineWidth = 3; const n = Math.max(1, cols.length), gap = 26, cw = (w-88-gap*(n-1))/n;
       if (solo) { card(org.roots[0], 44, y, w-88, 112, true); y += 112; if (cols.length) { c.beginPath(); c.moveTo(w/2, y); c.lineTo(w/2, y+14); c.moveTo(44+cw/2, y+14); c.lineTo(w-44-cw/2, y+14); cols.forEach((_, i) => { const x = 44+i*(cw+gap)+cw/2; c.moveTo(x, y+14); c.lineTo(x, y+28); }); c.stroke(); } y += 28; }
       cols.forEach((lead, i) => { const x = 44+i*(cw+gap), kids = flat(lead), H = h-24-y, lh = kids.length ? Math.min(136, H*.4) : 136; card(lead, x, y, cw, lh, true); if (!kids.length) return; const kh = Math.min(118, (H-lh)/kids.length-12); c.beginPath(); kids.forEach((k, q) => { const ky = y+lh+12+q*(kh+12); c.moveTo(x+12, y+lh); c.lineTo(x+12, ky+kh/2); c.lineTo(x+32, ky+kh/2); }); c.stroke(); kids.forEach((k, q) => card(k, x+32, y+lh+12+q*(kh+12), cw-32, kh, false)); }); } }
-  return { list, dirty() { list.forEach(s => { if (s.kind !== 'sign') s.due = 0; }); }, redraw(st) { list.forEach(s => { draw(s, 0, st); upload(s); }); },
-    update(t, eye, st) { let budget = 2; for (const s of list) { if (budget <= 0) break; const d = Math.hypot(s.c[0]-eye[0], s.c[2]-eye[2]); if (t < s.due) continue; s.due = t+s.every*(d < 4 ? 1 : d < 9 ? 3 : 8); draw(s, t, st); upload(s); budget--; } } };
+  const still = { status: 1, wall: 1, plate: 1, wire: 1 }, sig = (s, t, st, v) => v ? signature(v, t, pics, calm || !busy(deskOf(st, s.id)))+(s.kind === 'both' ? s.rev : '') : still[s.kind] ? 'still' : null;       // null: always moving
+  function paint(s, t, st) { const v = s.kind === 'work' || s.kind === 'both' ? showing(s, t, st) : null, k = sig(s, t, st, v); if (k !== null && k === s.sig) return false; s.sig = k; draw(s, t, st, v); upload(s); return true; }
+  let rev = 0; return { list, over, dirty() { rev++; list.forEach(s => { s.rev = rev; if (s.kind !== 'sign') { s.due = 0; s.sig = undefined; } }); }, redraw(st) { rev++; list.forEach(s => { s.rev = rev; s.sig = undefined; paint(s, 0, st); }); },
+    get hot() { return hot; }, set hot(v) { if (v !== hot) { hot = v; over.due = 0; } }, showing: (id, t, st) => showing(list.find(s => s.id === id && s.look), t, st),
+    update(t, eye, st) { let budget = 2; for (const s of list) { if (budget <= 0) break; const d = Math.hypot(s.c[0]-eye[0], s.c[2]-eye[2]); if (t < s.due) continue; s.due = t+s.every*(d < 4 ? 1 : d < 9 ? 3 : 8); if (paint(s, t, st)) budget--; } } };
 }

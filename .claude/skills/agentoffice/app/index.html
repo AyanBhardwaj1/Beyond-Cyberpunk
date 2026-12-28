@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Agent Office</title>
-<meta name="claude:search" content="Agent Office, a first-person walk through a sunset high-rise office where AI agents sit at desks and work. Walk up to anyone, read their screens and ask what they are doing and who they report to; an org chart shows leads, engineers and sub-agent helpers. A live 3D agent dashboard and status board for any project.">
+<meta name="claude:search" content="Agent Office, a first-person walk through a sunset high-rise office where AI agents sit at desks and work. Walk up to anyone, lean in to their monitor to see the code, pictures and test results they are working on, and ask what they are doing; one wall shows every screen at once; an org chart shows leads, engineers and sub-agent helpers. A live 3D agent dashboard and status board for any project.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="office/monitor.css">
 <style>
 :root{color-scheme:dark;--ink:#f6efe4;--dim:#c9bba8;--ground:#16100d;--sun:#ffb469;--c:#ffb469}
 *{box-sizing:border-box;min-width:0}
@@ -26,7 +27,8 @@ h1{margin:0;max-width:5ch;font:800 clamp(76px,min(15vw,25vh),204px)/.96 "Big Sho
 #top button{font-weight:600;color:var(--ink);text-shadow:inherit}#top button:hover{color:var(--sun)}
 #hint{left:50%;bottom:28px;transform:translateX(-50%);width:max-content;max-width:92vw;text-align:center;font-size:15px;color:var(--ink);background:rgba(20,12,8,.72);padding:10px 18px;border-radius:4px}
 #dot{left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:rgba(255,255,255,.75)}
-#prompt{left:50%;top:58%;transform:translateX(-50%);background:rgba(20,12,8,.78);padding:8px 18px 8px 10px;border-radius:4px;font-size:17px;display:flex;align-items:center;gap:12px;white-space:nowrap}
+#prompts{position:fixed;left:50%;top:64%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center}#prompts .hud{position:static}#prompts .hud:not(.on){display:none}
+#prompt,#look{background:rgba(20,12,8,.78);padding:8px 18px 8px 10px;border-radius:4px;font-size:17px;display:flex;align-items:center;gap:12px;white-space:nowrap}
 kbd{font:700 15px Figtree,sans-serif;background:var(--ink);color:#21120a;border-radius:4px;padding:3px 9px}
 #talk{left:0;right:0;bottom:0;padding:90px 16px clamp(16px,4vh,40px);background:linear-gradient(0deg,rgba(16,9,6,.93) 45%,rgba(16,9,6,0));transform:translateY(16px);transition:opacity .3s,transform .3s}
 #talk.on{transform:none}#talkbox{max-width:900px;margin:auto;position:relative}
@@ -36,7 +38,7 @@ kbd{font:700 15px Figtree,sans-serif;background:var(--ink);color:#21120a;border-
 #choices button{text-align:start;padding:8px 10px;border-radius:4px;display:flex;gap:12px;align-items:baseline;font-size:16px}
 #choices button:hover,#choices button:focus-visible{background:rgba(255,255,255,.10);outline:0}#choices .n{color:var(--c);font-weight:700}
 #more{position:absolute;right:0;bottom:6px;color:var(--dim);font-size:14px}#close{position:absolute;right:0;top:-8px;color:var(--dim);font-size:15px;padding:0 6px}
-#prompt small{display:block;font-size:14px;color:var(--dim);line-height:1.2}#prompt{text-align:start}
+#prompts small{display:block;font-size:14px;color:var(--dim);line-height:1.2}#prompt,#look{text-align:start}
 #roster{inset:0;background:rgba(18,11,8,.96);padding:18px clamp(14px,3vw,40px) 48px;overflow:auto}
 #roster h2{font:800 40px/1 "Big Shoulders Display","Arial Narrow",sans-serif;margin:6px 90px 4px 0}#roster>p{margin:0 0 16px;color:var(--dim)}
 #rclose{position:absolute;right:16px;top:14px;color:var(--dim)}#roster ul{list-style:none;margin:0;padding:0}
@@ -59,6 +61,7 @@ kbd{font:700 15px Figtree,sans-serif;background:var(--ink);color:#21120a;border-
 @media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr);padding:0 0 0 22px}.cols::before,.col::after{display:none}.boss{margin-left:0;max-width:none}.card.you{margin:0}.boss::before,.col::before{left:16px}.col{padding-top:22px}
 .col::before{left:-14px;top:0;height:50px;width:14px;border:solid var(--l);border-width:0 0 2px 2px}.col:not(:last-child)::after{content:"";display:block;left:-14px;right:auto;top:0;bottom:0;border:0;border-left:2px solid var(--l)}}
 #fail{position:fixed;inset:0;display:none;place-content:center;padding:24px;background:var(--ground);text-align:center}#fail p{max-width:52ch}
+.in.leaning .hud.show,.in.leaning .hud.on{opacity:0;pointer-events:none}
 @media(max-width:640px){#title p{font-size:16px}#fps{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -67,15 +70,18 @@ kbd{font:700 15px Figtree,sans-serif;background:var(--ink);color:#21120a;border-
 <canvas id="view" tabindex="-1" aria-label="First-person view of the office"></canvas>
 <main id="title">
   <h1>Agent Office</h1>
-  <p>Everyone who is working for you is in here. Walk up to a desk, look over a shoulder, ask how it is going.</p>
+  <p>Everyone who is working for you is in here. Walk up to a desk, look at the screen, ask how it is going.</p>
   <p id="sum"></p>
   <div id="load"><div><span id="bar"></span></div><span id="loadtext">Opening the office</span></div>
   <button id="enter" disabled>Walk in</button>
 </main>
-<div id="top" class="hud show"><span id="fps"></span><button id="mute">Sound on</button><button id="teambtn">Org chart</button></div>
+<div id="top" class="hud show"><span id="fps"></span><button id="mute">Sound on</button><button id="wallbtn">All screens</button><button id="teambtn">Org chart</button></div>
 <div id="dot" class="hud show"></div>
-<div id="hint" class="hud">Click to look around. WASD to walk, Shift to hurry, E to talk, O for the org chart.</div>
-<button id="prompt" class="hud"><kbd>E</kbd><span><span id="pdo">Talk to</span> <b id="pname"></b><small id="ptitle"></small></span></button>
+<div id="hint" class="hud">Click to look around. WASD to walk, Shift to hurry, E to talk, F to look at a screen, V for all screens, O for the org chart.</div>
+<div id="prompts"><button id="prompt" class="hud"><kbd>E</kbd><span><span id="pdo">Talk to</span> <b id="pname"></b><small id="ptitle"></small></span></button>
+<button id="look" class="hud"><kbd>F</kbd><span><span id="ldo">Look at the screen</span><small id="lwhat"></small></span></button></div>
+<section id="mon" role="dialog" hidden></section>
+<section id="wall" hidden aria-label="Everybody's screens"><div id="wallbox"></div><button id="wallback">Step back</button></section>
 <section id="talk" class="hud" aria-live="polite"><div id="talkbox"><span id="who"></span><span id="role"></span><button id="close">Leave</button><p id="line"></p><div id="choices"></div><span id="more" hidden>Space to continue</span></div></section>
 <aside id="roster" class="hud"><button id="rclose">Close</button><h2>Who runs what</h2><p id="live">Last saved report</p><div id="people"></div></aside>
 <div id="fail"><h2>The office could not open</h2><p id="why"></p></div>

@@ -6,6 +6,9 @@
   office.py log  <desk> TEXT [--progress N --state S --task --detail --next --blocker --screen --reports-to]
   office.py sub  <desk> NAME [--task TEXT] [--state S] [--remove]
   office.py done <desk> [TEXT] [--progress N]
+  office.py work <desk> [--live FILE] [--sub NAME] [--files F ...] [--pictures P[=CAPTION] ...] [--checks R[=NAME] ...] [--now TEXT]
+                        [--log TEXT] [--task --detail --next --progress --state --blocker] [--root DIR] [--since REF] [--json]
+                                                            show the real work on this desk's computer, and make the report ready to send
   office.py show [--json]
   office.py org                                             print who reports to whom
   office.py ops  [desk ...] [--versions '{"iris": 3}']      JSON for the database tool (db_write)
@@ -13,8 +16,11 @@
 
 The local file is .agentoffice/status.json in the project (override with --file or AGENTOFFICE_FILE).
 """
-import argparse, contextlib, datetime as dt, functools, http.server, json, os, re, sys, tempfile, time
+import argparse, contextlib, datetime as dt, functools, http.server, json, os, re, shutil, sys, tempfile, time
 from pathlib import Path
+sys.dont_write_bytecode = True
+import work
+from work import Bad
 
 DESKS = ['chief', 'iris', 'dex', 'noor', 'sol', 'juniper', 'pax']
 LEVELS = ['chief', 'lead', 'engineer']
@@ -26,8 +32,6 @@ SCREENS = ['blocks', 'path', 'pulse', 'radar', 'waves', 'chart', 'code']
 FREE_AFTER = 3*3600      # a desk nobody has written to for this long is free again
 KEEP_LOG = 12
 SECRET = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk|pk|rk)[-_](live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|\bxox[abprs]-[A-Za-z0-9-]{10,}|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.')
-
-class Bad(Exception): pass
 
 def now(): return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 def age(doc):
@@ -158,9 +162,10 @@ def cmd_seat(a, path):
         if old and old.get('agent') != agent:       # people who finished under the last person here move up a step, so they do not show under the new one
             for d in docs:
                 if d != desk and docs[d].get('reportsTo') == desk: docs[d]['reportsTo'] = old.get('reportsTo') or 'you'
-        at = now(); doc = {'id': desk, 'agent': agent, 'title': '', 'team': '', 'level': '', 'reportsTo': '', 'role': '', 'project': '', 'state': 'working', 'task': '', 'detail': '', 'progress': 0, 'blocker': '', 'next': '', 'log': [], 'subs': [], 'screen': 'code', 'updatedAt': at}
+        at = now(); kept = (old or {}).get('slots'); doc = {'id': desk, 'agent': agent, 'title': '', 'team': '', 'level': '', 'reportsTo': '', 'role': '', 'project': '', 'state': 'working', 'task': '', 'detail': '', 'progress': 0, 'blocker': '', 'next': '', 'log': [], 'subs': [], 'screen': 'code', 'updatedAt': at}
         place(docs, desk, doc, a); apply(doc, a)
         if a.say: doc['say'] = say(a.say)
+        if kept: doc['slots'] = kept         # the picture places in the database stay with the desk
         add_log(doc, f'Started: {doc["task"]}', at); docs[desk] = doc
         if a.project or a.note:
             o = docs.setdefault('office', {'id': 'office', 'project': '', 'note': ''})
@@ -196,6 +201,58 @@ def cmd_sub(a, path):
             if a.state: cur['state'] = a.state
         doc['updatedAt'] = now()
     print(f'{a.desk}: {name} {word}.')
+
+def read_live(files):
+    """Documents saved by db_get or db_list with as_file: one JSON object per line with id, data and version."""
+    docs, ver = {}, {}
+    for f in files or []:
+        for l in Path(f).read_text('utf-8').splitlines():
+            if not l.strip(): continue
+            try: d = json.loads(l)
+            except ValueError: raise Bad(f'{f} is not a file saved by db_get or db_list with as_file.')
+            if isinstance(d, dict) and d.get('id'): docs[d['id']] = d.get('data') or {}; ver[d['id']] = d.get('version')
+    return docs, ver
+SENT = ('role', 'task', 'detail', 'next', 'progress', 'state', 'blocker', 'screen', 'log', 'subs', 'work', 'slots', 'updatedAt')
+def cmd_work(a, path):
+    one_of(a.desk, DESKS, 'desk'); live, ver = read_live(a.live); root = Path(a.root).resolve() if a.root else path.parent.parent; cover = work.Cover(root)
+    if a.live and a.desk not in live: raise Bad(f'The saved file holds nothing for {a.desk}. Read agents/{a.desk} with db_get and as_file, or seat the desk first.')
+    if not root.is_dir(): raise Bad(f'There is no folder {root}.')
+    if not any((a.files, a.pictures, a.checks, a.now, a.log, a.task, a.detail, a.next, a.progress, a.state, a.blocker)): raise Bad('Nothing to report. Give at least one of --files, --pictures, --checks, --now or --log.')
+    for k in ('task', 'detail', 'next', 'blocker', 'log', 'now'):
+        if getattr(a, k): setattr(a, k, cover(getattr(a, k)))
+    def change(doc):
+        old = json.dumps(doc); at = now(); who = doc
+        if doc.get('state') == 'done' and not a.sub: raise Bad(f'{a.desk} is already closed. Seat an agent there first.')
+        if a.sub:
+            name = text(a.sub, 'Name'); subs = doc.setdefault('subs', []); who = next((s for s in subs if s.get('name') == name), None)
+            if not who:
+                if not a.task: raise Bad(f'{a.desk} has no sub-agent called {name}. Give --task to add it.')
+                who = {'name': name, 'task': '', 'state': 'working'}; subs.append(who)
+            if a.state == 'done': who.update(state='done', blocker='', next=''); a.state = None
+        apply(who, a)
+        if a.log: add_log(who, a.log, at)
+        doc, send = work.build(a.desk, doc, root, a.files or (), a.since, a.pictures or (), a.checks or (), a.now, a.sub and name, at, cover, {k: v for k, v in ver.items() if k.startswith(a.desk+'-')}); return json.loads(old), doc, send
+    if a.live: old, doc, send = change(live[a.desk])
+    else:
+        with editing(path) as data: old, doc, send = change(desk_doc(data, a.desk)); data['agents'][a.desk] = doc
+    if a.json: print(json.dumps(doc, indent=1, ensure_ascii=False)); return
+    base = path.parent; base.mkdir(parents=True, exist_ok=True)
+    if base.name == '.agentoffice' and not (base/'.gitignore').exists(): (base/'.gitignore').write_text('*\n')
+    out = base/'send'/'-'.join([a.desk]+([re.sub(r'\W+', '-', a.sub.lower())] if a.sub else [])); shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
+    def save(f, d): f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), 'utf-8'); return str(f)
+    entry = {'op': 'update', 'path': f'agents/{a.desk}', 'file_path': save(out/'desk.json', {k: doc[k] for k in SENT if k in doc and doc[k] != old.get(k)}), 'ifVersion': ver[a.desk]} if a.live else {'op': 'set', 'path': f'agents/{a.desk}', 'file_path': save(out/'desk.json', doc)}
+    files = [entry]
+    for src, (d, v) in send.items():
+        e = {'op': 'set', 'path': src, 'file_path': save(out/(src.split('/')[1]+'.json'), d)}
+        if v: e['ifVersion'] = v
+        files.append(e)
+        if not a.live: save(base/(src+'.json'), d)
+    w = next(s for s in doc['subs'] if s['name'] == ' '.join(a.sub.split()))['work'] if a.sub else doc['work']; say = lambda *x: print(*x, file=sys.stderr)
+    for c in w.get('code', []) if a.files else []: say(f'code      {c["file"]}, lines {c["from"]} to {c["from"]+len(c["lines"])-1}, {len(c["changed"])} of them changed')
+    for p in w.get('pictures', []) if a.pictures else []: say(f'picture   {p["caption"]} ({p["w"]} by {p["h"]}, {p["at"]})')
+    for c in w.get('checks', []) if a.checks else []: say(f'checks    {c["name"]}: {c["passed"]} passed, {c["failed"]} failed')
+    if cover.n: say(f'hidden    {cover.said()}')
+    say(f'\nReady. Send it with db_write_files, using this list as "files"{"" if a.live else " (add ifVersion where the online document already exists)"}:'); print(json.dumps(files, indent=1))
 
 def cmd_done(a, path):
     with editing(path) as data:
@@ -261,6 +318,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         body = json.dumps({'office': docs.get('office'), 'agents': docs}, ensure_ascii=False).encode()
         self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(body))); self.end_headers()
         if self.command == 'GET': self.wfile.write(body)
+    def translate_path(self, path):
+        m = re.fullmatch(r'/(pictures/[a-z]+-\d+\.json)', path.split('?')[0]); return str(self.status.parent/m[1]) if m else super().translate_path(path)
     def do_GET(self):
         if self.local(): self.serve_status() if self.path.split('?')[0].endswith('/status.json') else super().do_GET()
     def do_HEAD(self):
@@ -288,6 +347,9 @@ def main():
     for o in ('--role', '--project', '--note', '--say', '--level', '--reports-to', '--team', '--title'): q.add_argument(o)
     q = sp.add_parser('log', help='report a milestone'); q.add_argument('desk'); q.add_argument('text'); common(q); q.add_argument('--reports-to')
     q = sp.add_parser('sub', help='add, update or remove a sub-agent'); q.add_argument('desk'); q.add_argument('name'); q.add_argument('--task'); q.add_argument('--state'); q.add_argument('--remove', action='store_true')
+    q = sp.add_parser('work', help='show the real work on a desk'); q.add_argument('desk'); common(q); q.add_argument('--live', action='append', help='file saved by db_get or db_list with as_file'); q.add_argument('--json', action='store_true', help='print the whole document')
+    for o in ('--sub', '--root', '--since', '--now', '--log'): q.add_argument(o)
+    for o in ('--files', '--pictures', '--checks'): q.add_argument(o, nargs='+')
     q = sp.add_parser('done', help='close a desk'); q.add_argument('desk'); q.add_argument('text', nargs='?'); q.add_argument('--progress', help='where the work stopped, if it is not complete')
     q = sp.add_parser('show', help='print the office'); q.add_argument('--json', action='store_true')
     sp.add_parser('org', help='print who reports to whom')

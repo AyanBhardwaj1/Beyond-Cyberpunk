@@ -15,7 +15,7 @@ const LOOKS = {
   Teo: { skin: [.40, .215, .135], hair: [.03, .018, .012], top: [.500, .440, .330], bottom: [.120, .040, .075], shoes: [.26, .25, .23], accent: [.42, .16, .02] },
 };
 export function createCast(W, X) {
-  const live = new Map(), hyp = Math.hypot, a3 = [0, 0, 0], b3 = [0, 0, 0], C = { live, falling: null, carried: null, reach: 3.3, line: 0 }, solid = W.city.solid;
+  const live = new Map(), hyp = Math.hypot, a3 = [0, 0, 0], b3 = [0, 0, 0], C = { live, falling: null, carried: null, place: null, reach: 3.3, line: 0 }, solid = W.city.solid;
   const act = (a, clip, ph, blend = .22) => { let r = a.act; if (r?.name !== 'held' || r.mine !== clip) { a.stun = 0; r = W.combat.react(a, 'held', 1); r.clip = clip; r.mine = clip; W.combat.pose.start(a, r, blend); } r.t = ph; return r; };      // the pose stands still unless we move it: phase is written, not played
   const let1 = a => { if (a.act?.name === 'held') a.act = null; a.state = ''; a.stun = 0; a.v[0] = a.v[1] = a.v[2] = 0; const m = a.m; if (m) { m.node = -1; m.hop = 0; m.px = a.p[0]; m.pz = a.p[2]; m.sp = 0; } };
   const floor = (p, up = 1.2, down = 200) => solid.ground(p[0], p[1]+up, p[2], down);
@@ -70,7 +70,8 @@ export function createCast(W, X) {
         const tx = H.p[0]+s.sx+(sn*.55+cs*.34)*side, ty = H.p[1]-len+s.sy, tz = H.p[2]+s.sz+(cs*.55-sn*.34)*side, q = s.t < .3 ? clamp(s.t/.3)*.35+.12 : 1; a.p[0] += (tx-a.p[0])*q; a.p[1] += (ty-a.p[1])*q; a.p[2] += (tz-a.p[2])*q; a.v[0] = H.v[0]; a.v[1] = H.v[1]; a.v[2] = H.v[2]; a.yaw = wrap(a.yaw+wrap(H.yaw+(side > .5 ? Math.PI : 0)-a.yaw)*Math.min(1, dt*6)); a.grounded = false;
         const g = floor(a.p, 1.6, 1.6); if (g && a.p[1] < g.p[1]) a.p[1] = g.p[1]; act(a, side > .6 ? 'held' : 'hoisted', side > .6 ? .75 : .5+.5*Math.sin(s.t*1.7));
         if (len > .5 && W.fx?.line) { a3[0] = H.p[0]; a3[1] = H.p[1]+1.05; a3[2] = H.p[2]; for (const m of [-1, 1]) { b3[0] = a.p[0]+Math.cos(a.yaw)*.17*m; b3[1] = a.p[1]+(a.h ?? 1.7)*.80; b3[2] = a.p[2]-Math.sin(a.yaw)*.17*m; W.fx.line(a3, b3, AMBER, .018); } }
-        const slow = H.grounded && hyp(H.v[0], H.v[2]) < 4.5 && !H.act && H.floor?.kind !== 'water'; s.still = slow ? s.still+dt : 0; if (s.still > .22 && s.t > .5) { const f = [H.p[0]+sn*.8, H.p[1]+.02, H.p[2]+cs*.8], u = floor(f, .6, 1.4), ok = u && u.box.kind !== 'water' && Math.abs(u.p[1]-H.p[1]) < .7 && solid.clear([H.p[0], H.p[1]+1, H.p[2]], [f[0], f[1]+1, f[2]]); C.lay(a, ok ? [f[0], u.p[1]+.02, f[2]] : [H.p[0]+.02, H.p[1]+.02, H.p[2]], H.yaw+Math.PI); C.doing(a, 'huddle'); W.emit('setdown', { actor: a, p: a.p }); }
+        const slow = H.grounded && hyp(H.v[0], H.v[2]) < 4.5 && !H.act && H.floor?.kind !== 'water'; s.still = slow ? s.still+dt : 0; const w = C.place, home = !w || hyp(a.p[0]-w.p[0], a.p[2]-w.p[2]) < w.r && Math.abs(H.p[1]-w.p[1]) < 1.6; if (s.still > (home ? .22 : 2.4) && s.t > .5) {      // where the mission wants them: at once. On a roof on the way there: only when he really stays
+          const f = [H.p[0]+sn*.8, H.p[1]+.02, H.p[2]+cs*.8], u = floor(f, .6, 1.4), ok = u && u.box.kind !== 'water' && Math.abs(u.p[1]-H.p[1]) < .7 && solid.clear([H.p[0], H.p[1]+1, H.p[2]], [f[0], f[1]+1, f[2]]); C.lay(a, ok ? [f[0], u.p[1]+.02, f[2]] : [H.p[0]+.02, H.p[1]+.02, H.p[2]], H.yaw+Math.PI); C.doing(a, 'huddle'); W.emit('setdown', { actor: a, p: a.p }); }
       }
     }
   };
