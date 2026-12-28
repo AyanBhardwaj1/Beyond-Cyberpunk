@@ -4,9 +4,10 @@ import { v3, clamp, smooth, rng } from '../engine/math.js';
 // ---- the packed figure, see build/rig.py for the layout
 const ATTR = gl => [[0, 3, gl.UNSIGNED_SHORT, true, 0], [1, 1, gl.UNSIGNED_BYTE, true, 6], [2, 1, gl.BYTE, true, 7], [3, 2, gl.SHORT, true, 8], [4, 3, gl.BYTE, true, 12], [5, 1, gl.UNSIGNED_BYTE, true, 15], [6, 2, gl.UNSIGNED_SHORT, true, 16], [7, 3, gl.UNSIGNED_BYTE, false, 20, true], [8, 1, gl.UNSIGNED_BYTE, false, 23, true], [9, 3, gl.UNSIGNED_BYTE, true, 24], [10, 1, gl.UNSIGNED_BYTE, true, 27]];
 let pores = null, blank = null;
-export function personMesh(G, b, p) {
-  const { gl } = G, ix = p.wide === 0 ? new Uint16Array(b.index.buffer, b.index.byteOffset, p.tris*3) : b.index, M = G.mesh(b.verts, ix, 28, ATTR(gl)); pores = G.pores ??= poreTile(G); blank = G.blank ??= G.tex(1, 1, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, data: new Uint8Array([128, 128, 110, 255]) });
-  const c = p.palette[0], px = new Uint8Array(4).map((_, i) => i < 3 ? 255*c[i]**(1/2.2) : 255), m = { ...M, split: p.split, count: p.tris*3, type: p.wide === 0 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, wide: p.wide === 0 ? 2 : 4, col: G.tex(1, 1, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, data: px }), rel: blank };
+// far: simpler lists of triangles over the same corners, for whoever stands further away (assets/people/far.bin). p.far says where this person's lists begin and how long they are.
+export function personMesh(G, b, p, far = null) {
+  const { gl } = G, own = p.wide === 0 ? new Uint16Array(b.index.buffer, b.index.byteOffset, p.tris*3) : b.index, less = []; let ix = own; if (far && p.far && p.wide === 0) { const add = p.far.map(([at, n]) => new Uint16Array(far, at*2, n)); ix = new Uint16Array(own.length+add.reduce((n, a) => n+a.length, 0)); ix.set(own); let o = own.length; for (const a of add) { ix.set(a, o); less.push([o*2, a.length]); o += a.length; } } const M = G.mesh(b.verts, ix, 28, ATTR(gl)); pores = G.pores ??= poreTile(G); blank = G.blank ??= G.tex(1, 1, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, data: new Uint8Array([128, 128, 110, 255]) });
+  const c = p.palette[0], px = new Uint8Array(4).map((_, i) => i < 3 ? 255*c[i]**(1/2.2) : 255), m = { ...M, less, split: p.split, count: p.tris*3, type: p.wide === 0 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, wide: p.wide === 0 ? 2 : 4, col: G.tex(1, 1, { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, data: px }), rel: blank };
   // the skin's two pictures sit behind the triangles in the same file
   const wait = [], buf = b.verts.buffer, dv = new DataView(buf); let o = b.verts.byteOffset+b.verts.byteLength+b.index.byteLength;
   for (const k of ['col', 'rel']) { if (o+4 > buf.byteLength) break; const n = dv.getUint32(o, true); wait.push(createImageBitmap(new Blob([new Uint8Array(buf, o+4, n)], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).then(im => { const was = m[k]; m[k] = G.imageTex(im, { mips: true }); if (was !== blank) G.free(was); im.close(); })); o += 4+n+(-n&3); }
@@ -19,7 +20,8 @@ export function drawPeople(G, pr, persons, s) {
   const { gl } = G; gl.enable(gl.CULL_FACE);
   for (const p of persons) { if (!p.visible) continue; const c = p.c, m = c.mesh, near = v3.len(v3.sub(p.head, s.eye)); c.pal4 ??= new Float32Array(c.palette.flat());
     G.use(pr, { ...s, bones: p.bones, sh: c.sh, pal: c.pal4, lo: c.lo, hi: c.hi, org: c.org, hs: c.s, eyeC: c.eye, mouthP: c.mouth, hinge: c.hinge, lidMax: c.lid, face: [p.mouth, p.smile, p.wide, p.lids], gazeA: [p.eyeY ?? 0, p.eyeP ?? 0], fill: p.fill, close: smooth(3.2, 1.6, near), colT: m.col, relT: m.rel, poreT: pores, strand: 0 });
-    gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.split, m.type, 0);
+    const far = m.less?.length ? near > 12 ? m.less[1] : near > (p.farther ? 5 : 5.5) ? m.less[0] : null : null; p.farther = !!far; gl.bindVertexArray(m.vao); if (far) { gl.drawElements(gl.TRIANGLES, far[1], m.type, far[0]); continue; }
+    gl.drawElements(gl.TRIANGLES, m.split, m.type, 0);
     if (m.count > m.split) { gl.disable(gl.CULL_FACE); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); G.set(pr, { strand: 1 }); gl.drawElements(gl.TRIANGLES, m.count-m.split, m.type, m.split*m.wide); gl.colorMask(true, true, true, true); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.CULL_FACE); } }
   gl.disable(gl.CULL_FACE);
   // whoever is on their feet, or on a bench, darkens the floor right under the shoes, and a little around them unless the place draws its own shadows (plain)

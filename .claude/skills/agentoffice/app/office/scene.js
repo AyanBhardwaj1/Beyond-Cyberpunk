@@ -103,6 +103,8 @@ const CLOTH = [[1, 0], [9, .33], [14, .33], [4, .6], [5, .1]], TONES = [[.33, .0
 export function dressed(palette, shade, seed = 0) { if (!shade) return palette; const p = palette.map(c => [...c]), k = shade*3+seed; for (const [i, dark] of CLOTH) { const t = TONES[(k+i)%TONES.length], w = p[i][3]; p[i] = [...t.map(x => x*(1-dark*.75)), w]; } p[4] = [...[[.045, .06, .095], [.10, .085, .065], [.035, .035, .040], [.19, .16, .12]][k%4], p[4][3]]; const h = HAIRS[k%HAIRS.length]; if (palette[2][3] < .1) for (const i of [2, 12, 15]) p[i] = [...h, p[i][3]]; return p; }
 
 const TILE = [1, 2, 1, 2, 3, .5, .3, .5, 2.2], ENVC = [13.6, 1.75, -9.9], DOOR = [1.8, 3.4, 2.42, -.12, .25], GLASS = [[[12, 1.85, -15.04], [12, 0, 0], [0, 1.85, 0], [0, 0, 1]], [[24.04, 1.85, -7.5], [0, 0, 7.5], [0, 1.85, 0], [1, 0, 0]], [[2, 1.4, -9.2], [2, 0, 0], [0, 1.38, 0], [0, 0, 1]], [[5.4, 1.4, -13.1], [0, 0, 1.9], [0, 1.38, 0], [1, 0, 0]]];
+// Is any of this pane in the picture? Only a pane that lies wholly on the wrong side of one edge is not. The city costs more than the whole room, so it is not drawn behind a wall.
+const inView = (m, [c, ux, uy]) => { let out = 31; for (let i = 0; i < 4; i++) { const a = i&1 ? 1 : -1, b = i&2 ? 1 : -1, x = c[0]+ux[0]*a+uy[0]*b, y = c[1]+ux[1]*a+uy[1]*b, z = c[2]+ux[2]*a+uy[2]*b, X = m[0]*x+m[4]*y+m[8]*z+m[12], Y = m[1]*x+m[5]*y+m[9]*z+m[13], w = m[3]*x+m[7]*y+m[11]*z+m[15]; out &= (X < -w ? 1 : 0)|(X > w ? 2 : 0)|(Y < -w ? 4 : 0)|(Y > w ? 8 : 0)|(w <= 0 ? 16 : 0); } return !out; };
 const glow = style => [1, 3, 5].map(i => (parseInt((STYLES[style]?.accent ?? '#ffb469').slice(i, i+2), 16)/255)**1.6);
 const breath = () => new Promise(r => setTimeout(r, 0)), sigOf = f => [f.key, f.room, f.style, ...SLOTS.map(s => f.seats?.[s] ?? '')].join('|');
 
@@ -122,7 +124,7 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
     G.set(pr.stat, { lm: lm.floor, vlit: 0 }); M.floor.draw(); G.set(pr.stat, { lm: lm.room }); M.room.draw(); G.set(pr.stat, { vlit: 1 }); M.props.draw(); };
   const drawSky = (vp, eye, far) => { gl.depthFunc(gl.LEQUAL); gl.depthMask(false); G.use(pr.sky, { sky: far, ivp: m4.inv(vp), eye }); G.full(); gl.depthMask(true); gl.depthFunc(gl.LESS); };
   // the living city behind the glass, seen from this floor's height, with its lights and the weather
-  const look = { up: 0, panes: null }, outlook = (P, vp, eye, time, ph) => { clock = time; look.up = P.up; look.panes = P.room.panes; city.draw(vp, m4.inv(vp), eye, time, look); city.lights(vp, eye, time, ph, look); };
+  const look = { up: 0, panes: null }, outlook = (P, vp, eye, time, ph) => { clock = time; if (P.room.panes.length && !P.room.panes.some(q => inView(vp, q))) return; look.up = P.up; look.panes = P.room.panes; city.draw(vp, m4.inv(vp), eye, time, look); city.lights(vp, eye, time, ph, look); };
   // cabin and doors, in the same materials on every floor. env: the reflections of the room in front
   const cabinet = tables([], ''), drawLift = (vp, eye, env, refl = 1) => { G.use(pr.lift, { vp, eye, lo: liftM.bounds.lo, hi: liftM.bounds.hi, surf: G.surf, env, envB: cabin ?? none, mA: cabinet.mA, mB: cabinet.mB, envC: ENVC, lmax: 6, refl, vlit: 1, slide: S.lift.open*.80, pass: S.lift.pass ?? -1 }); liftMesh.draw(); };
   // ---- capture cube maps: one for reflections, a tiny one per desk for the light on each person
@@ -146,7 +148,7 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
     const [f, r, p, fi, ri] = await Promise.all([L.bin(dir+'floor.bin', k[0]), L.bin(dir+'room.bin', k[1]), L.bin(dir+'props.bin', k[2]), L.image(dir+'floor.webp', k[3]), L.image(dir+'room.webp', k[4])]); await breath();
     const M = { floor: stat(f), room: stat(meta.lift ? r : openWall(r, meta.bounds, DOOR)) }; await breath(); M.props = stat(p, true); await breath(); const lm = { floor: G.imageTex(fi, { mips: true }), room: G.imageTex(ri) }; fi.close(); ri.close();
     return { name, meta, M, lm, geo: () => Promise.all([L.bin(dir+'room.bin', 0), L.bin(dir+'props.bin', 0)]), glass: meta.glass ?? GLASS, panes: (meta.glass ?? GLASS).filter(([c]) => c[0] > 23.9 || c[2] < -14.9), free() { for (const m of Object.values(M)) m.free(); G.free(lm.floor); G.free(lm.room); } }; });
-  const model = look => once(meshes, look, async () => { const b = await L.bin(`${A}people/${look}.bin`, 1.4e6); await breath(); const m = personMesh(G, b, people.people[look]); await m.ready; return m; });
+  let farther; const model = look => once(meshes, look, async () => { farther ??= L.bytes(A+'people/far.bin', 314664).catch(() => null); const [b, far] = await Promise.all([L.bin(`${A}people/${look}.bin`, 1.4e6), farther]); await breath(); const m = personMesh(G, b, people.people[look], far); await m.ready; return m; });
   // Which model somebody gets: their own if it is there and nobody on the floor has it, otherwise a free one. It stays theirs.
   const wears = new Map();
   function looks(f) { const out = {}, used = new Set(), take = (id, l) => { out[id] = l; used.add(l); wears.set(id, l); }, own = id => CAST[id]?.look ?? id; for (const pass of [id => wears.get(id), own]) for (const id of f.ids) if (!out[id]) { const l = pass(id); if (people.people[l] && !used.has(l)) take(id, l); }
@@ -169,11 +171,10 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
   const count = () => { S.floors = [...own, ...plan.floors]; S.top = S.floors.at(-1)?.n ?? 1; }; count();
   const ready = f => { if (!f) return Promise.reject(new Error('There is no such floor.')); const sig = sigOf(f); let P = packs.find(p => p.sig === sig); if (!P) { P = { sig, floor: f, top: S.top, up: 0, looks: f.load ? {} : looks(f) }; packs.push(P); P.ready = build(P).then(() => { P.done = true; return P; }); P.ready.catch(() => { const i = packs.indexOf(P); if (i >= 0) packs.splice(i, 1); }); } else if (P.done && P.lit && !lights.has(P.lit)) P.ready = lightUp(P); P.used = ++turn; P.floor = f; return P.ready; };
   async function build(P) { const f = P.floor; if (f.load) { const [place] = await Promise.all([f.load(), shared]); P.place = place; P.env = place.env; Object.assign(P, tables(place.meta.materials ?? [], '')); return; }
-    // a room that does not load: the team sits in the studio, the places are the same
-    const [R, , ...ms] = await Promise.all([room(f.room).catch(e => { if (f.room === 'studio') throw e; return room('studio'); }), shared, ...Object.values(P.looks).map(model)]); P.room = R; P.mesh = Object.fromEntries(Object.values(P.looks).map((l, i) => [l, ms[i]])); Object.assign(P, tables(R.meta.materials, f.style)); await breath(); if (!cabin) cabin = capture([2.6, 1.25, 1.13], 128, false, (vp, eye) => drawLift(vp, eye, none, 0));
+    const [R, , ...ms] = await Promise.all([room(f.room), shared, ...Object.values(P.looks).map(model)]); P.room = R; P.mesh = Object.fromEntries(Object.values(P.looks).map((l, i) => [l, ms[i]])); Object.assign(P, tables(R.meta.materials, f.style)); await breath(); if (!cabin) cabin = capture([2.6, 1.25, 1.13], 128, false, (vp, eye) => drawLift(vp, eye, none, 0));
     await lightUp(P); }
   // the light and the reflections of this room in this style, seen from this height
-  async function lightUp(P) { const f = P.floor; P.up = city.up(f.n, P.top); P.light = await once(lights, P.lit = [P.room.name, f.style, f.n, P.top].join('|'), async () => { const far = outside(P); return { far, env: around(P, far), sh: {}, free() { G.free(this.env); G.free(this.far); } }; }); P.env = P.light.env; for (const s in f.seats) if (!P.light.sh[s]) { await breath(); P.light.sh[s] = probe(P, P.room.meta.desks[s]); } return P; }
+  async function lightUp(P) { const f = P.floor; P.up = city.up(f.n, P.top); P.light = await once(lights, P.lit = [f.room, f.style, f.n, P.top].join('|'), async () => { const far = outside(P); return { far, env: around(P, far), sh: {}, free() { G.free(this.env); G.free(this.far); } }; }); P.env = P.light.env; for (const s in f.seats) if (!P.light.sh[s]) { await breath(); P.light.sh[s] = probe(P, P.room.meta.desks[s]); } return P; }
   // From here on this is the floor you are on. S.meta, S.ids and S.cast stay the same objects, so whoever holds them sees the new floor.
   function set(P, same = false) { const f = P.floor, m = P.place?.meta ?? P.room.meta, { desks, collide } = S.meta, seats = f.seats ?? {}, old = S.now; if (old?.place && old !== P) old.place.leave?.();
     for (const k in desks) delete desks[k]; for (const k in S.meta) delete S.meta[k]; Object.assign(S.meta, m, { desks, collide, sign: signOf(f) }); collide.splice(0, collide.length, ...m.collide); for (const s in seats) desks[seats[s]] = m.desks[s]; S.ids.splice(0, S.ids.length, ...f.ids); for (const k in S.cast) delete S.cast[k];
@@ -181,7 +182,7 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
     Object.assign(S, { now: P, floor: f, place: P.place ?? null, M: P.room?.M ?? null, env: P.env }); P.used = ++turn; P.top = S.top; city.floor(f.n, S.top); tidy(); if (P.place && old !== P) P.place.enter?.(); heard.forEach(fn => fn(f, { same })); }
   // Gives back what neither this floor nor the one before needs
   function tidy() { const stay = packs.filter(p => p !== S.now && p.floor.key !== S.now.floor.key).sort((a, b) => b.used-a.used).slice(0, roomy() ? 1 : 0); for (const p of [...packs]) if (p !== S.now && !stay.includes(p) && p.done) { p.gone = true; packs.splice(packs.indexOf(p), 1); p.place?.free?.(); }
-    for (const [map, used] of [[rooms, p => p.floor.load ? [] : p.room ? [p.room.name] : [p.floor.room, 'studio']], [meshes, p => Object.values(p.looks)], [lights, p => p.lit ? [p.lit] : []]]) { const need = new Set(packs.flatMap(used)); for (const [k, v] of map) if (!need.has(k)) { map.delete(k); v.then(x => x.free(), () => {}); } } }
+    for (const [map, used] of [[rooms, p => p.floor.load ? [] : [p.floor.room]], [meshes, p => Object.values(p.looks)], [lights, p => p.lit ? [p.lit] : []]]) { const need = new Set(packs.flatMap(used)); for (const [k, v] of map) if (!need.has(k)) { map.delete(k); v.then(x => x.free(), () => {}); } } }
   const quad = () => { gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   // Lettering. paint: colour on a wall, which takes the light that is already there, so its tint is what the wall's colour is multiplied with
   const signs = vp => { for (const s of S.lift.signs) if (s.op && s.tex) { if (s.paint) gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); G.use(pr.screen, { vp, c: s.c, ux: s.ux, uy: s.uy, img: s.tex, gain: s.gain, mask: s.mask, op: s.op, tint: s.tint }); quad(); if (s.paint) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } };
@@ -191,11 +192,11 @@ export async function loadScene(G, L, base, { status = () => ({ agents: {} }), r
   return Object.assign(S, { packs, rooms, meshes, lights, drawLift: lift, light: ROOM, probeAt: (x, z) => S.now?.room ? probe(S.now, { seat: [x, 0, z] }) : null,
     draw({ vp, eye, time, persons, screens, bots, ph }) { const P = S.now, env = P.env; if (S.lift.only) { lift(vp, eye); return; } if (P.place) { P.place.draw({ vp, eye, time, persons, screens, bots, ph, extra: lift }); return; }
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); drawStatic(P, vp, eye, env, 1); drawLift(vp, eye, env);
-      for (const s of screens) if (!s.mask) { G.use(pr.screen, { vp, c: s.c, ux: s.ux, uy: s.uy, img: s.tex, gain: s.gain, mask: 0, tint: [1, 1, 1] }); quad(); }
+      for (const s of screens) if (!s.mask && s.on !== false) { G.use(pr.screen, { vp, c: s.c, ux: s.ux, uy: s.uy, img: s.tex, gain: s.gain, mask: 0, tint: [1, 1, 1] }); quad(); }
       drawPeople(G, pr.people, persons, { vp, eye, env, envC: ENVC });
       outlook(P, vp, eye, time, ph);
       gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); signs(vp);
-      for (const s of screens) if (s.mask) { G.use(pr.screen, { vp, c: s.c, ux: s.ux, uy: s.uy, img: s.tex, gain: s.gain, mask: 1, tint: s.tint }); quad(); }
+      for (const s of screens) if (s.mask && s.on !== false) { G.use(pr.screen, { vp, c: s.c, ux: s.ux, uy: s.uy, img: s.tex, gain: s.gain, mask: 1, tint: s.tint }); quad(); }
       G.use(pr.glass, { vp, eye, env, envC: ENVC }); for (const [c, ux, uy, nrm] of P.room.glass) { G.set(pr.glass, { c, ux, uy, nrm }); quad(); }
       // helpers, farthest first, then their name labels
       const bs = bots.filter(b => b.size > .01).map(b => [v3.len(v3.sub(b.p, eye)), b]).sort((a, b) => b[0]-a[0]);

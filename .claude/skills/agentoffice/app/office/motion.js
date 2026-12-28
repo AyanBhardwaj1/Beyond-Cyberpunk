@@ -101,11 +101,11 @@ export class Person {
     Object.assign(this, { chair: S(), chest: S(), headY: S(), headP: S(), lag: { chest: 0, head: 0, pitch: 0, chair: 0 }, gaze: [0, 0], lean: S(.04), roll: S(), tilt: S(), hr: S(), up: S(), frown: S(), nodS: S(), breathT: r()*9, clock: r()*50, rate: .92+r()*.18, breathRate: .23+r()*.06, slouch: r()*.05-.01, cant: (r()-.5)*.05 });
     this.hand = Object.fromEntries(['L', 'R'].map(s => { const sg = s === 'L' ? 1 : -1, h = HANDS.keys; return [s, { sg, x: X(sg, h.p), v: [0, 0, 0], to: X(sg, h.p), q: aim(X(sg, h.d), X(sg, h.u)), q1: aim(X(sg, h.d), X(sg, h.u)), curl: [0, 0, 0, 0, 0], pole: X(sg, POLE), frame: 'desk', under: 0, via: 0, keys: 1, shift: [0, 0, 0], goal: [0, 0, 0], hit: [9, 9, 9, 9, 9], add: [0, 0, 0] }]; }));
     this.foot = ['L', 'R'].map((s, k) => ({ sg: 1-2*k, at: null, from: null, k: 1, set: 'flat', heel: 0, head: 0 })); this.cup = { held: 0, on: false }; this.measure(); this.key = { next: r()*2, word: 0, left: 4, rest: 0 };
-    this.nextBlink = 1+r()*3; this.blinkT = undefined; this.spot = { kind: 'screen', next: 0, u: .2, v: .3, s: 0, p: null, g: [0, -.12] }; this.syl = { t: 0, d: .2, peak: .5, w: 0, quiet: 0 }; this.gest = { name: { L: 'lap', R: 'lap' }, next: 0, beat: S() }; this.noticed = 0; this.cool = 0; this.hand0 = 0;
+    this.nextBlink = 1+r()*3; this.blinkT = undefined; this.spot = { kind: 'screen', next: 0, u: .2, v: .3, s: 0, p: null }; this.syl = { t: 0, d: .2, peak: .5, w: 0, quiet: 0 }; this.gest = { name: { L: 'lap', R: 'lap' }, next: 0, beat: S() }; this.noticed = 0; this.cool = 0; this.hand0 = 0;
     this.headAt = { p: [0, 1.188, -.008], q: quat.id() }; this.act = { name: 'type', t: r()*4, d: 6+r()*10, r: r(), s: 'L' }; this.org = [...c.desk.seat]; this.rise = 0; this.trip = null; this.chat = 0; this.legs = 8+r()*35; this.join();
   }
   // Sit somebody down at another desk (one entry of `desks` in office.json), or take them out of the room.
-  place(desk) { this.c.desk = desk; this.home = desk.yaw+PI; this.yaw = this.home; for (const k of ['chair', 'chest', 'headY', 'headP']) this[k].v = 0; this.foot.forEach(f => { f.at = null; f.k = 1; }); this.cup.on = false; this.cup.held = 0; this.re = this.trip = null; this.org = [...desk.seat]; this.rise = this.chat = 0; this.focus = this.met = this.bench = false; this.bare = 0; this.spot.next = 0; this.spot.p = null; this.spot.g = [0, -.12]; this.spot.kind = ''; this.measure(); this.join(); this.begin('read'); return this; }
+  place(desk) { this.c.desk = desk; this.home = desk.yaw+PI; this.yaw = this.home; for (const k of ['chair', 'chest', 'headY', 'headP']) this[k].v = 0; this.foot.forEach(f => { f.at = null; f.k = 1; }); this.cup.on = false; this.cup.held = 0; this.re = this.trip = null; this.org = [...desk.seat]; this.rise = this.chat = 0; this.focus = this.met = this.bench = false; this.bare = 0; this.spot.next = 0; this.spot.p = this.spot.g = null; this.spot.kind = ''; this.measure(); this.join(); this.begin('read'); return this; }
   join() { const now = performance.now(); this.beat = now; TEAM = TEAM.filter(p => p !== this && now-p.beat < 2000); TEAM.push(this); }
   free() { TEAM = TEAM.filter(p => p !== this); for (const p of TEAM) { if (p.act.who === this) p.act.who = null; if (p.asked?.by === this) p.asked = null; } }
   measure() { const d = this.c.desk, scr = this.screens = d.screens ?? [], glass = scr.length === 1 && scr[0].w < .7; this.top = d.top ?? (glass ? .7556 : .7502); this.mouse = d.mouse ?? !glass; }        // the desk in the glass room is a little higher and has no mouse
@@ -142,10 +142,8 @@ export class Person {
   }
 
   // ---------------- one step of time
-  // seen = false: nobody has this person in the picture. Clock, plan, chair and way go on, but no hands, face or bones are worked out, and the first
-  // step in which they are seen again puts everything where it belongs at once. A step may be up to half a second long.
-  update(dt, _t, player, near, seen = true) {
-    this.beat = performance.now(); dt = min(dt, .5); if (seen && !this.visible && !this.focus && !this.re && (this.stale += dt) < .2) return; dt = max(dt, this.stale); this.stale = 0; this.step = dt;      // for a caller who does not say who is seen: five times a second is enough for whoever is not visible
+  update(dt, _t, player, near) {
+    this.beat = performance.now();     dt = min(dt, .5); if (!this.visible && !this.focus && !this.re && (this.stale += dt) < .2) return; dt = max(dt, this.stale); this.stale = 0; this.step = dt;      // nobody sees them: five times a second is enough
     const r = this.r, seat = this.org, st = this.status; let A = this.act; this.lastPlayer = player; this.rush = max(0, this.rush-dt); const fast = (PACE[this.pace] ?? PACE.normal).body*(this.rush > 0 ? 1.1 : 1); this.clock += dt*this.rate; this.cool -= dt; const t = this.clock, meet = this.focus || !!this.re?.face; if (this.doing !== this.did) { this.did = this.doing; const at = DOES[this.doing]; if (at && !at[A.name] && !/meet|sip/.test(A.name)) A.d = min(A.d, A.t+.8+r()*1.8); }
     // ---- the plan
     this.fast = fast; if (st !== this.was) { if (this.was && !meet && A.name !== 'sip') A.d = min(A.d, A.t+.6); this.was = st; }
@@ -153,39 +151,26 @@ export class Person {
     else if (this.met) { this.met = false; this.away = .25+r()*.3; if (this.trip) this.begin('out', 1e9); else this.begin(st === 'working' || st === 'reviewing' ? 'read' : 'back', 3+r()*2.5); this.bye = 1; }
     // ---- up and about. Only somebody who has nothing to do gets up, and whoever is wanted at the desk comes back
     this.legs -= dt; if (this.legs < 0 && !meet && !this.trip && !this.re) { this.legs = 4+r()*6; if ((st === 'free' || st === 'done') && !near && !/sip|stretch|rub|neck|mate/.test(A.name) && maybe(this, this.team(), player)) this.begin('out', 1e9); }
-    if (this.trip) { const d = this.c.desk.seat, call = player && !meet && far2(player[0]-d[0], player[2]-d[2]) < 1.9 && far2(player[0]-seat[0], player[2]-seat[2]) > 1.9; this.looked = call ? (this.looked ?? 0)+dt : 0; const n = Math.ceil(dt/.045), busy = st === 'working' || st === 'reviewing' || this.looked > 1.6, all = this.team(); for (let i = 0; i < n && this.trip; i++) step(this, dt/n, all, meet, player, busy); A = this.act; }
+    if (this.trip) { const d = this.c.desk.seat, call = player && !meet && far2(player[0]-d[0], player[2]-d[2]) < 1.9 && far2(player[0]-seat[0], player[2]-seat[2]) > 1.9; this.looked = call ? (this.looked ?? 0)+dt : 0; step(this, dt, this.team(), meet, player, st === 'working' || st === 'reviewing' || this.looked > 1.6); A = this.act; }
     A.t += dt; if (!meet && !this.trip && this.keep && this.cup.on) { this.keep = false; this.begin('sip'); this.act.t = this.act.d-3.4; } if (!meet && !this.trip && this.act.t > this.act.d && !(this.act.name === 'sip' && this.cup.on)) this.next(st);
     if (this.asked) { this.asked.in -= dt; if (this.asked.in < 0) { const by = this.asked.by; this.asked = null; if (!meet && !this.trip && !/sip|stretch/.test(this.act.name) && this.mates().includes(by)) { this.begin('mate', 2+r()*1.5); this.act.who = by; } } }
-    if (!seen) { this.blind = true; this.hand.L.far = this.hand.R.far = 0; } const D = this.plan(dt, t, st, player, near);
-    if (!seen) this.swivel(dt, D, meet, player); else {
-      if (this.blind) { this.blind = false; this.chest.x = this.headY.x = this.lag.chest = this.lag.head = this.chair.x; this.chest.v = this.headY.v = 0; for (let i = 0; i < 2; i++) { this.body(1e-3, t, st, D, meet, player, near, true); this.hand.L.el = this.hand.R.el = null; this.pose(t); } }
-      this.body(dt, t, st, D, meet, player, near, false); }
-    if (!this.trip?.feet) this.feet(dt); this.think = this.act.name === 'think' ? 1 : 0; this.turn = !meet && this.typing && !this.trip ? 0 : 1; this.chat = max(0, this.chat-dt); if (seen) this.pose(t);
-  }
-  // The chair, or whoever stands: which way the whole body faces
-  swivel(dt, D, meet, player) {
-    const L = this.lag, seat = this.org, ch = this.chair.x;
-    const free = this.offDesk(), you = meet ? ch+wrap(Math.atan2(player[0]-seat[0], player[2]-seat[2])-this.home-ch) : 0, wantChair = this.bench ? clamp(you, -.16, .16) : meet ? (abs(you-ch) < .22 && abs(L.chair-you) < .3 ? L.chair : you) : this.away > 0 ? L.chair : D.swivel+TAU*Math.round(ch/TAU); if (this.away > 0) this.away -= dt; const T = this.trip, go = T && T.turn !== null && T.turn !== undefined; if (go) { if (free > .5 || T.s > 0) L.chair = damp(L.chair, ch+wrap(T.turn-this.home-ch), T.feet ? 7 : 3, dt); } else if (!meet || free > .5) L.chair = damp(L.chair, T && !meet ? L.chair : wantChair, meet ? 4.5 : 2.6, dt);
-    spring(this.chair, L.chair, T?.feet ? 6 : meet ? 4.2 : 3.2, dt);
-  }
-  // Eyes, head, back, face and hands. snap: be there at once
-  body(real, t, st, D, meet, player, near, snap) {
-    const dt = snap ? 12 : real, r = this.r, F = FACE[st];
+    const D = this.plan(dt, t, st, player, near), F = FACE[st];
     // ---- the eyes lead, the head comes after them, then the shoulders, and the chair last
-    let [gy, gp] = this.look(real, t, st, D, player, near); const ch = this.chair.x; gy = ch+(meet ? wrap(gy-ch) : clamp(gy-ch, -2.2, 2.2)); const L = this.lag;
+    let [gy, gp] = this.look(dt, t, st, D, player, near); const ch = this.chair.x; gy = ch+(meet ? wrap(gy-ch) : clamp(gy-ch, -2.2, 2.2)); const L = this.lag;
     if (abs(gy-this.gaze[0])+abs(gp-this.gaze[1]) > .34 && r() < .55 && this.blinkT === undefined) this.blinkT = 0; this.gaze = [gy, gp];
-    if (!snap) this.swivel(real, D, meet, player); const side = gy-ch, turned = x => Math.sign(x)*max(abs(x)-.10, 0);
+    const free = this.offDesk(), you = meet ? ch+wrap(Math.atan2(player[0]-seat[0], player[2]-seat[2])-this.home-ch) : 0, wantChair = meet ? (abs(you-ch) < .22 && abs(L.chair-you) < .3 ? L.chair : you) : this.away > 0 ? L.chair : D.swivel+TAU*Math.round(ch/TAU); if (this.away > 0) this.away -= dt; const T = this.trip, go = T && T.turn !== null && T.turn !== undefined; if (go) { if (free > .5 || T.s > 0) L.chair = damp(L.chair, ch+wrap(T.turn-this.home-ch), T.feet ? 7 : 3, dt); } else if (!meet || free > .5) L.chair = damp(L.chair, T && !meet ? L.chair : wantChair, meet ? 4.5 : 2.6, dt);
+    spring(this.chair, L.chair, T?.feet ? 6 : meet ? 4.2 : 3.2, dt); const side = gy-ch, turned = x => Math.sign(x)*max(abs(x)-.10, 0);
     L.chest = damp(L.chest, ch+clamp(meet ? side : turned(side)*(this.re?.name === 'pat' ? .44 : .30)+D.twist, -.60, .60), meet ? 5 : 3.5, dt); spring(this.chest, L.chest, 6, dt);
     const hs = gy-this.chest.x, wantHead = this.chest.x+clamp(meet ? hs*.94 : turned(hs)*.86, -1.15, 1.15); L.head = damp(L.head, wantHead, meet ? 10 : 7, dt); spring(this.headY, L.head, meet ? 8 : 6.5, dt); L.pitch = damp(L.pitch, clamp(gp*.78+D.chin, -.62, .55), 7, dt); spring(this.headP, L.pitch, 7, dt);
     const ey = clamp(gy-this.headY.x, -.62, .62), ep = clamp(gp-this.headP.x, -.38, .34), jump = 1-Math.exp(-42*dt); this.eyeY += (ey-this.eyeY)*jump; this.eyeP += (ep-this.eyeP)*jump;
     // ---- back, breath, face
-    this.breathT += real*this.breathRate*(1+.25*this.talkK)*(D.breath ?? 1); const b = this.breathT%1; this.air = b < .4 ? smooth(0, .4, b) : 1-smooth(.4, .95, b); this.deep = damp(this.deep ?? 1, D.deep ?? 1, 2, dt);
+    this.breathT += dt*this.breathRate*(1+.25*this.talkK)*(D.breath ?? 1); const b = this.breathT%1; this.air = b < .4 ? smooth(0, .4, b) : 1-smooth(.4, .95, b); this.deep = damp(this.deep ?? 1, D.deep ?? 1, 2, dt);
     spring(this.lean, D.lean+this.slouch+F[4], 3.4, dt); spring(this.roll, D.roll+this.cant, 3, dt); spring(this.tilt, D.tilt, 3, dt); spring(this.hr, D.hroll, 4.5, dt);
     spring(this.up, F[1]+D.up+this.brow*.9+(this.accent ?? 0), 11, dt); spring(this.frown, clamp(F[2]*(meet ? .45 : 1)+D.frown, 0, 1), 6, dt); spring(this.nodS, D.nod, 13, dt); this.fill = damp(this.fill, meet ? .68 : .10, 3, dt);
-    const calm = this.c.calm ?? NONE; this.smile = damp(this.smile, clamp(F[0]-calm.smile*(F[0] > 0 ? 1 : .3)+D.smile+(near && !meet ? .14 : 0)+(meet ? .12 : 0), -.35, .85), 3.5, dt); this.speak(real, t);
-    this.nextBlink -= real; if (this.nextBlink < 0) { this.blinkT ??= 0; this.nextBlink = r() < .16 ? .25 : 1.6+r()*4.2+(this.act.name === 'read' ? 1.5 : 0); } if (this.blinkT !== undefined) { this.blinkT += real; const k = this.blinkT; this.blink = k < .07 ? smooth(0, .07, k) : 1-smooth(.09, .26, k); if (k > .26) { this.blinkT = undefined; this.blink = 0; } }
+    const calm = this.c.calm ?? NONE; this.smile = damp(this.smile, clamp(F[0]-calm.smile*(F[0] > 0 ? 1 : .3)+D.smile+(near && !meet ? .14 : 0)+(meet ? .12 : 0), -.35, .85), 3.5, dt); this.speak(dt, t);
+    this.nextBlink -= dt; if (this.nextBlink < 0) { this.blinkT ??= 0; this.nextBlink = r() < .16 ? .25 : 1.6+r()*4.2+(this.act.name === 'read' ? 1.5 : 0); } if (this.blinkT !== undefined) { this.blinkT += dt; const k = this.blinkT; this.blink = k < .07 ? smooth(0, .07, k) : 1-smooth(.09, .26, k); if (k > .26) { this.blinkT = undefined; this.blink = 0; } }
     this.lids = clamp(max(this.blink, D.shut)+max(0, -this.eyeP)*1.15-max(0, this.eyeP)*.25+.06-calm.lid+F[3]+.10*max(this.smile-.3, 0)-.05*max(this.up.x, 0), -.10, 1);
-    this.hands(real, D, snap);
+    this.hands(dt, D); if (!this.trip?.feet) this.feet(dt); this.think = this.act.name === 'think' ? 1 : 0; this.turn = !meet && this.typing && !this.trip ? 0 : 1; this.chat = max(0, this.chat-dt); this.pose(t);
   }
   team() { const now = performance.now(); return TEAM.filter(p => now-p.beat < 2000); }
   // The founder is on the way to this desk: come back to it. settle(from): somebody wants to talk now, and this person is not beside them
@@ -196,7 +181,7 @@ export class Person {
   recall() { recall(this); }
   settle(from) { const T = this.trip; if (T && far2(from[0]-this.org[0], from[2]-this.org[2]) > 3) { this.place(this.c.desk); this.legs = 60; } }
   // Are both hands clear of the desk, so that the chair can turn?
-  offDesk() { if (this.blind) return 1; let k = 1; for (const s of 'LR') { const h = this.hand[s]; if (h.frame !== 'desk') continue; k = min(k, h.x[2] < .22 ? 1 : 0); } if (this.cup.on && this.hand.L.frame === 'desk') k = 0; return k; }
+  offDesk() { let k = 1; for (const s of 'LR') { const h = this.hand[s]; if (h.frame !== 'desk') continue; k = min(k, h.x[2] < .22 ? 1 : 0); } if (this.cup.on && this.hand.L.frame === 'desk') k = 0; return k; }
 
   // ---------------- what each activity asks of the body right now
   plan(dt, t, st, player, near) {
@@ -223,7 +208,7 @@ export class Person {
         if (!this.talking && G.was) { G.next = min(G.next, .35); } G.was = this.talking; D.L = G.name.L; D.R = G.name.R; if (this.listen !== undefined) { this.listen += dt; D.nod += .11*bell(this.listen/.42)+.07*bell((this.listen-.45)/.4); if (this.listen > 1) this.listen = undefined; } break; }
     }
     if (this.re) this.answer(dt, D, A); if (this.cup.on && this.re?.name !== 'coffee' && (this.re || (A.name === 'meet' && this.keep))) { D.L = 'cupChest'; if (A.name === 'sip') A.t = min(A.t, A.d-1.9); }
-    if (this.trip) { manner(this, D, meet_(this) || (this.re && this.re.t > 0)); return D; } if (this.bench) { benched(this, D, meet_(this) || (this.re && this.re.t > 0)); return D; }
+    if (this.trip) { manner(this, D, meet_(this)); return D; } if (this.bench && !meet_(this)) { benched(this, D); return D; }
     if (this.cup.on && D.L === 'cupDesk' && abs(wrap(this.chair.x)) > .30) { D.L = 'cupChest'; A.t = min(A.t, A.d-1.9); }
     // hands wait in the lap until the chair faces the desk again
     if (A.name !== 'meet' && !this.re && abs(wrap(this.chair.x)) > .38) for (const s of 'LR') if (HANDS[D[s]]?.on || (D[s] === 'cupDesk' && !this.cup.on)) { D[s] = 'lap'; this.typing = false; if (A.name !== 'mate') D.lean = min(D.lean, .06); }
@@ -266,8 +251,8 @@ export class Person {
       if (K.left-- <= 0) { K.word++; K.left = 2+Math.floor(r()*7); const h = this.hand[r() < .7 ? 'R' : 'L']; h.hit[4] = 0; const stop = r(); K.next += stop < .13 ? .9+r()*2.4 : stop < .35 ? .3+r()*.4 : .12+r()*.1; continue; }
       K.side = r() < .66 ? (K.side === 'L' ? 'R' : 'L') : K.side ?? 'L'; const h = this.hand[K.side], f = +pick(r, { 0: 42, 1: 30, 2: 17, 3: 11 }), row = pick(r, { '-1': 22, 0: 50, 1: 28 }); if (h.hit[f] < .12) { K.next += .06; continue; } h.hit[f] = 0; h.goal = [h.sg*((r()-.55)*.03), 0, row*.017+(r()-.5)*.006]; K.next += (.095+r()*.085)*(K.word%5 ? 1 : 1.25); } }
 
-  hands(real, D, snap) {
-    this.strokes(real); const dt = snap ? 12 : real, d = this.chair.x-TAU*Math.round(this.chair.x/TAU), cd = cos(d), sd = sin(d), t = this.clock, G = this.gest; spring(G.beat, 0, 15, dt);
+  hands(dt, D) {
+    this.strokes(dt); const d = this.chair.x-TAU*Math.round(this.chair.x/TAU), cd = cos(d), sd = sin(d), t = this.clock, G = this.gest; spring(G.beat, 0, 15, dt);
     // the cup: on the desk, or in the left hand
     const C = this.cup, spot = [.335, this.top, .415]; C.held = damp(C.held, C.on ? 1 : 0, C.on ? 30 : 30, dt); if (!C.on && C.held < .02) C.held = 0;
     const cupAt = where => { if (where === 'cupDesk') return { foot: spot, up: [0, 1, 0], y: [.90, .06, .42], on: 'desk' }; if (where === 'cupKnee') return { foot: [.120, .705, .330], up: [-.05, 1, .02], y: [.90, .05, .42] }; if (where === 'cupFill') return { foot: [-.02, .565, .430], up: [0, 1, 0], y: [.93, .05, .36] }; if (where === 'cupChest') return { foot: [.115, .865, .225], up: [-.05, 1, -.04], y: [.93, .05, .36] };
@@ -282,12 +267,12 @@ export class Person {
       if (name === 'five') { const e = this.re.t, hit = bell((e-.62)/.46), back = bell((e-.92)/.5); p = v3.add(p, [0, .035*hit, .055*hit-.045*back]); }
       if (D.rub && P.on === 'head') p = v3.add(p, rot(this.headAt.q, [sg*.010*sin(t*7), .006*sin(t*3.5), 0]));
       // from below the desk to above it, or back: first away from the edge, then up or down, then forward
-      const under = P.under ? 1 : 0, out = this.bench || (this.trip && this.trip.s > 0); if (out || snap) { h.via = 0; h.under = under; } if (under === h.under && h.via === 1) h.via = 0; if (under !== h.under && !h.via) h.via = abs(d) > .7 || h.x[2] < .06 ? 2 : 1; if (abs(d) > .7 && h.via) { h.via = 0; h.under = under; }
+      const under = P.under ? 1 : 0, out = this.bench || (this.trip && this.trip.s > 0); if (out) { h.via = 0; h.under = under; } if (under === h.under && h.via === 1) h.via = 0; if (under !== h.under && !h.via) h.via = abs(d) > .7 || h.x[2] < .06 ? 2 : 1; if (abs(d) > .7 && h.via) { h.via = 0; h.under = under; }
       if (h.via === 1) { p = [clamp(h.x[0], -.26, .26), h.under ? .665 : max(h.x[1], this.top+.05), .085]; if (h.x[2] < .125) h.via = 2; } else if (h.via === 2) { const y = under ? .672 : this.top+.075; p = [lerp(h.x[0], p[0], .5), y, .095]; if (abs(h.x[1]-y) < .022) { h.via = 0; h.under = under; } }
       const far = h.far = v3.len(v3.sub(p, h.x)), w = (h.via ? 13 : P.on === 'head' || P.q ? 8.5 : this.focus ? 8 : 9)*(this.fast ?? 1)*(this.re ? 1.12 : 1); for (let i = 0; i < 3; i++) h.to[i] = damp(h.to[i], p[i], w*1.4, dt); spring3(h, h.to, w, dt); const kq = 1-Math.exp(-w*1.1*dt); h.q1 = quat.slerp(h.q1, qt, kq); h.q = quat.slerp(h.q, h.q1, kq); pole = X(sg, P.pole ?? POLE); for (let i = 0; i < 3; i++) h.pole[i] = damp(h.pole[i], pole[i], 6, dt); for (let i = 0; i < 5; i++) h.curl[i] = damp(h.curl[i], P.c[i]+(name === 'lap' || name === 'arm' ? .04*sin(t*.5+i+sg) : 0), 9, dt);
       // fast finger work sits on top, and only while the hand is really there
-      const keys = name === 'keys' && far < .03 && !this.re ? 1 : 0; h.keys = damp(h.keys, keys, keys ? 6 : 16, dt); for (let i = 0; i < 3; i++) h.shift[i] = damp(h.shift[i], this.typing ? h.goal[i] : 0, out ? 7 : 17, dt); h.press ??= [0, 0, 0, 0, 0]; for (let i = 0; i < 5; i++) { const u = h.hit[i] += real; h.press[i] = (u < .055 ? -.24*sin(u/.055*PI/2) : u < .095 ? lerp(-.24, .085, (u-.055)/.04) : u < .125 ? .085 : .085*(1-smooth(.125, .24, u)))*h.keys; }
-      if (name === 'mouse' && far < .02) { h.click = (h.click ?? 1)-real; if (h.click < 0) h.click = .5+this.r()*2.6; const c = h.click; h.press[0] = c < .12 ? .11*sin(c/.12*PI) : 0; h.press[1] = .10*max(0, sin(t*5.5))*smooth(.6, .9, sin(t*.8)); h.shift = [.006*sin(t*1.7)+.004*sin(t*4.1), 0, .005*sin(t*2.3+1)]; }
+      const keys = name === 'keys' && far < .03 && !this.re ? 1 : 0; h.keys = damp(h.keys, keys, keys ? 6 : 16, dt); for (let i = 0; i < 3; i++) h.shift[i] = damp(h.shift[i], this.typing ? h.goal[i] : 0, out ? 7 : 17, dt); h.press ??= [0, 0, 0, 0, 0]; for (let i = 0; i < 5; i++) { const u = h.hit[i] += dt; h.press[i] = (u < .055 ? -.24*sin(u/.055*PI/2) : u < .095 ? lerp(-.24, .085, (u-.055)/.04) : u < .125 ? .085 : .085*(1-smooth(.125, .24, u)))*h.keys; }
+      if (name === 'mouse' && far < .02) { h.click = (h.click ?? 1)-dt; if (h.click < 0) h.click = .5+this.r()*2.6; const c = h.click; h.press[0] = c < .12 ? .11*sin(c/.12*PI) : 0; h.press[1] = .10*max(0, sin(t*5.5))*smooth(.6, .9, sin(t*.8)); h.shift = [.006*sin(t*1.7)+.004*sin(t*4.1), 0, .005*sin(t*2.3+1)]; }
       if (name === 'clap') { const k = smooth(.45, .8, this.re.t); h.shift = [-sg*.031*k*cos((this.re.t-.6)*17), .006*k*sin((this.re.t-.6)*17), 0]; }
       if (name === 'side' && this.trip) h.shift = swing(this.trip, sg);
       if (D.drum && s === 'R') for (let i = 0; i < 4; i++) { const u = (t*2.1+i*.13)%1; h.press[i] = u < .30 && t*2.1%4 < 3 ? -.34*sin(u/.30*PI) : 0; }

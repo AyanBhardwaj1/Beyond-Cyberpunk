@@ -36,7 +36,7 @@ float w=aU.y<.5?i1.x*2.:aU.y<1.5?i1.y*2.:3.14159*(i1.x+i1.y);U=aN.y>.7?p.xz:vec2
 const FINE_VS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aU;layout(location=4) in vec4 aK;layout(location=5) in vec3 aC;layout(location=6) in vec4 aW;${OUTS}void main(){P=aP;N=aN;U=aU;K=aK;C=vec4(aC,0.);W=aW;put();}`;
 const SHADE_FS = `in vec3 P;void main(){}`;
 
-const FS = `${SKY}uniform vec3 eye;uniform vec4 WL,gA[3],gB[3],hill;uniform vec3 SEA;uniform sampler2D board,plan,shade;uniform mat4 SM;in vec3 P,N;in vec2 U;flat in vec4 K,C,W;out vec4 o;
+const FS = `${SKY}uniform vec3 eye;uniform vec4 WL,gA[3],gB[3];uniform vec3 SEA;uniform sampler2D board,plan,shade;uniform mat4 SM;in vec3 P,N;in vec2 U;flat in vec4 K,C,W;out vec4 o;
 float pulse(float x,float a,float b,float w){w=max(w,1e-3);vec2 e=vec2(x-w*.5,x+w*.5),f=floor(e)*(b-a)+clamp(fract(e)-a,0.,b-a);return (f.y-f.x)/w;}
 float sunny(vec3 p){vec3 q=(SM*vec4(p,1.)).xyz*.5+.5;if(SC.r<.004||any(greaterThan(abs(q-.5),vec3(.495))))return 1.;vec2 t=q.xy*vec2(textureSize(shade,0))-.5;ivec2 i=ivec2(floor(t));q.z-=.00055;if(lite>.5)return step(q.z,texelFetch(shade,i,0).r);vec2 f=t-vec2(i);
 vec4 d=step(q.z,vec4(texelFetch(shade,i,0).r,texelFetch(shade,i+ivec2(1,0),0).r,texelFetch(shade,i+ivec2(0,1),0).r,texelFetch(shade,i+ivec2(1,1),0).r));return mix(mix(d.x,d.y,f.x),mix(d.z,d.w,f.x),f.y);}
@@ -73,8 +73,6 @@ int gi=pl.b<.25?0:pl.b<.75?1:2;vec4 A=gA[gi],B=gB[gi];vec2 e=q-A.zw,g=vec2(A.x*e
 vec3 c;float gr=smoothstep(.35,.65,pl.g);if(pl.g<.5&&a.x<B.z)c=road(vec2(g.y,sg.x),B.z,int(floor(g.x/B.x+.5))*2+300+gi*999,w,to.y,L);else if(pl.g<.5&&a.y<B.w)c=road(vec2(g.x,sg.y),B.w,int(floor(g.y/B.y+.5))*2+301+gi*999,w,to.x,L);
 else{float tr=smoothstep(.50,.62,vn(q*.16+5.))*smoothstep(.30,.65,vn(q*.021));vec3 pv=mix(vec3(.17,.16,.15),vec3(.12,.12,.125),vn(floor(g/18.)*1.7)),gn=mix(vec3(.045,.085,.028),vec3(.10,.13,.05),vn(q*.012)*.8)*(.55+.9*vn(q*.35)*(1.-smoothstep(1.,5.,w))+.4*smoothstep(1.,5.,w));
 c=mix(pv,gn,max(tr*(1.-gr),gr));if(gr>.5&&w<4.)c=mix(c,vec3(.30,.27,.21),smoothstep(4.,1.5,w)*smoothstep(1.6+w,1.,abs(abs(sin(q.x*.013+2.*vn(q*.006))*60.-mod(q.y,120.)+60.)-0.))*.6);c=mix(c,vec3(.70),WX.z*.9);c*=L;float l=length(fract(q/19.)-.5)*19.;c+=vec3(1.,.62,.32)*WL.z*(.09*exp(-l*l/22.)+1.0*exp(-l*l/max(.12,w*w))*min(1.,.35/max(w,.35)))*(1.-.65*gr);}
-c=mix(c,vec3(.17,.165,.155)*L,smoothstep(14.,34.,w)*(1.-gr)*(1.-.9*WL.w));      // too far away for single streets
-float hi=smoothstep(110.,190.,P.y+30.*vn(q*.006));if(hi>0.){float k=vn(q*.0021)*.6+vn(q*.0093)*.4;c=mix(c,mix(hill.rgb*(.65+.8*k),vec3(.74,.78,.84),max(smoothstep(hill.w,hill.w*1.5,P.y+170.*(k-.5)),WX.z*.8))*L,hi);}
 if(wt>.0){float bw=smoothstep(.5-ew*2.-.02,.5,pl.r);c=mix(c,vec3(.24,.225,.20)*L,bw*(1.-wt)*.8);c=mix(c,sea(rd,w,sh,0.),wt);}return c;}
 
 void main(){vec3 n=normalize(N),r=P-eye;float D=length(r);vec3 rd=r/D;float y=P.y;int ty=int(K.x+.1);float seed=K.y,sh=sunny(P+n*(1.2+D*.0010));
@@ -103,7 +101,7 @@ vec3 tn=ty==0?mix(vec3(1.),C.rgb/max(max(C.r,max(C.g,C.b)),.01),.36)*clamp(.45+3
 vec3 rf=around(m)*tn;rf+=SC*min(14.*pow(max(dot(m,SD),0.),ty==0?300.:140.),6.)*sh*step(.0,m.y);
 vec3 gl=(ty==0?C.rgb*.55+.006:vec3(.030,.034,.038))*(amb+sun*.35)+rf*F;if(ty!=0)gl+=vec3(.20,.19,.17)*step(.62,pt)*(amb+sun*.6)*.55;
 // light behind the glass; where windows get smaller than a pixel, groups of them share one value
-float lit=K.z*WL.x,big=max(wu,wv)*1.3,lv=max(log2(max(big,1.)),0.),Lv=floor(lv),fo=hs(ivec3(ce.y,sd,12));{float q=hs(ivec3(sd,4,4));lit*=.48+.72*q*q;}float la=ty==4||ty==1?lit:fo<.08?min(lit*2.2,.80):fo>.66?lit*.10:lit;if(ty!=4){int g=ce.y/6,e=int(hs(ivec3(g,sd,14))*5.);if(hs(ivec3(ce.y-g*6<e?g:-g-1,sd,13))>.74)la*=.16;}vec3 li;
+float lit=K.z*WL.x,big=max(wu,wv)*1.3,lv=max(log2(max(big,1.)),0.),Lv=floor(lv),fo=hs(ivec3(ce.y,sd,12));{float q=hs(ivec3(sd,4,4));lit*=.48+.72*q*q;}float la=ty==4||ty==1?lit:fo<.08?min(lit*2.2,.80):fo>.66?lit*.10:lit;if(ty!=4&&hs(ivec3(ce.y/5,sd,13))>.74)la*=.16;vec3 li;
 if(lv<=0.){int gw=ty==0||ty==3?3:1;ivec3 k=ivec3(int(floor(float(ce.x)/float(gw))),ce.y,sd);float a=on(k,la);float th=hs(k+ivec3(5,0,0));vec3 tc=tint(mix(hs(ivec3(sd,2,2))*(ty==4||ty==1?.7:1.),th,.62))*(.22+.95*pow(hs(k+ivec3(6,0,0)),2.));if((ty==4||ty==1)&&hs(k+ivec3(8,0,0))>.975)tc=vec3(.40,.58,1.)*(.35+.4*vn(vec2(time*5.,float(ce.x))));
 float cl=(1.-smoothstep(.08,.22,max(wu,wv)))*(1.-lite);li=tc*.62;if(cl>0.){vec3 T=normalize(cross(vec3(0.,1.,0.),n));vec3 q=vec3(dot(rd,T),rd.y,-dot(rd,n));vec2 f=vec2((float(((ce.x%gw)+gw)%gw)+fract(cu))/float(gw),fract(cv));li=mix(li,room(f,q,vec2(W.x/nb*float(gw),fl),k,tc)*1.1,cl);}li*=a;}
 else{float f=fract(lv);vec3 s=vec3(0.);for(int i=0;i<2;i++){float z=exp2(Lv+float(i));ivec3 k=ivec3(floor(vec2(cu*.5,cv)/z),sd+50+int(Lv)+i);float h=hs(k);float kk=3./(1.+.95*(Lv+float(i))),v=min(lit*(kk+1.)*pow(max(h,1e-3),kk),1.6);s+=mix(tint(hs(ivec3(sd,2,2))*.8),tint(hs(k+ivec3(5,0,0))),.35)*v*.36*(i==0?1.-f:f);}li=s;}
@@ -161,7 +159,7 @@ export function createCity(G) {
 
   // ---- build one city from its description, in small steps: at every `yield` the page may do something else
   let W = null; const N = 16, SM = 2048;
-  const U = { ...light('golden', 'clear'), time: 0, lite: 0, up: 230, eye: [0, 0, 0], zk: [0, 0, 0, 0], SM: new Float32Array(16), hill: [0, 0, 0, 9e3], low: null, plan: null, board: null, shade: null, gA: new Float32Array(12), gB: new Float32Array(12) };
+  const U = { ...light('golden', 'clear'), time: 0, lite: 0, up: 230, eye: [0, 0, 0], zk: [0, 0, 0, 0], SM: new Float32Array(16), low: null, plan: null, board: null, shade: null, gA: new Float32Array(12), gB: new Float32Array(12) };
   const SHN = () => U.lite ? 1024 : SM; let shF = null;
   function shadeTarget() { if (shF && shF.w === SHN()) return shF; if (shF) { gl.deleteFramebuffer(shF.fbo); G.free(shF.tex); } const n = SHN(), tex = G.tex(n, n, { internal: gl.DEPTH_COMPONENT24, format: gl.DEPTH_COMPONENT, type: gl.UNSIGNED_INT, filter: gl.NEAREST }), fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex.tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); return shF = { fbo, tex, w: n }; }
 
@@ -290,7 +288,7 @@ export function createCity(G) {
     set(o = {}) { const was = `${now.city} ${now.time} ${now.weather}`; if (o.city && CITIES[o.city]) now.city = o.city; if (o.time && TIMES.some(t => t.id === o.time)) now.time = o.time; if (o.weather && WEATHERS.some(t => t.id === o.weather)) now.weather = o.weather; const change = was !== `${now.city} ${now.time} ${now.weather}` || !!o.again;
       if (!o.again && C.building && W?.id === now.city) { job++; C.building = null; C.ready = Promise.resolve(true); }        // back to the city that is still there: stop building the other one
       if (!o.again && (C.building ? C.building === now.city : W?.id === now.city)) { if (change && W) lit(); return change; }
-      const my = ++job, id = C.building = now.city, part = { parts: [] }, steps = build(id, part), end = w => { C.building = null; const old = W; W = w; drop(old); U.SEA = w.c.water ?? [.022, .046, .052]; U.hill = w.c.hill ?? [.070, .085, .045, 9e3]; U.plan = w.plan; U.low = w.lowT; U.gA = w.gA; U.gB = w.gB; C.stats = { instances: w.instances, corners: w.corners, lines: w.lines, trees: w.trees }; C.floor(...floorN); lit(); return true; };
+      const my = ++job, id = C.building = now.city, part = { parts: [] }, steps = build(id, part), end = w => { C.building = null; const old = W; W = w; drop(old); U.SEA = w.c.water ?? [.022, .046, .052]; U.plan = w.plan; U.low = w.lowT; U.gA = w.gA; U.gB = w.gB; C.stats = { instances: w.instances, corners: w.corners, lines: w.lines, trees: w.trees }; C.floor(...floorN); lit(); return true; };
       if (o.atonce) { let q; do q = steps.next(); while (!q.done); end(q.value); return true; }
       C.ready = (async () => { for (let last = performance.now();;) { const t = performance.now(), slice = Math.min(250, Math.max(7, (t-last)*(t-last > 60 ? 1 : .5))); let q; do q = steps.next(); while (!q.done && performance.now()-t < slice); last = performance.now(); if (my !== job) { drop(q.done ? q.value : part); return false; } if (q.done) return end(q.value); await new Promise(r => setTimeout(r, 0)); } })(); C.ready.catch(e => { if (!W || W.plan !== part.plan) drop(part); if (my === job) { C.building = null; if (W) now.city = W.id; } console.warn('The city could not be built:', e); }); return change; },
     // which floor the window belongs to: the higher, the more of the city lies below

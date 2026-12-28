@@ -90,7 +90,7 @@ function facades(T) {
   return { verts: new Float32Array(V), index: new Uint32Array(I) };
 }
 // ----------------------------------------------------------------
-export function createOutside(G, meta, trees, small = false) {
+export function createOutside(G, meta, trees, small = false, thin = trees) {
   const { gl } = G, F = gl.FLOAT, pr = { bake: G.program('skybake', FULL, BAKE_FS), sky: G.program('sky2', FULL, SKY_FS), face: G.program('face', FACE_VS, FACE_FS), tree: G.program('tree', TREE_VS, TREE_FS) }, bufs = [];
   const f = facades({ ...meta.tower, ground: meta.ground }), face = G.mesh(f.verts, f.index, 48, [[0, 3, F, false, 0], [1, 3, F, false, 12], [2, 2, F, false, 24], [3, 4, F, false, 32]]);
   const street = createStreet(G, AIR, { ground: meta.ground, small });
@@ -99,7 +99,7 @@ export function createOutside(G, meta, trees, small = false) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(sky.target, sky.tex); gl.texStorage2D(sky.target, 10, gl.RGBA16F, N, N); gl.texParameteri(sky.target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(sky.target, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, N, N);
   FACES.forEach(([fx, fy, fz], i) => { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X+i, sky.tex, 0); G.use(pr.bake, { fx, fy, fz }); G.full(); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo); gl.bindTexture(sky.target, sky.tex); gl.generateMipmap(sky.target);
   const side = (vao, data, attrs, stride) => { const b = gl.createBuffer(); bufs.push(b); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); for (const [l, n, o] of attrs) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, F, false, stride, o); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); return b; };
-  const woods = trees.map((m, k) => { const all = meta.trees.filter(t => t[3] === k).concat(extraTrees().filter((_, i) => i%3 === k)); side(m.vao, new Float32Array(all.flatMap(([x, z, s, , rot], i) => [x, z, s, i*1.7+k, rot, 0])), [[5, 4, 0], [6, 2, 16]], 24); return { m, n: all.length, b: meta.bounds[`tree${k}`] }; });
+  const woods = [0, 1].flatMap(far => (far ? thin : trees).map((m, k) => { const all = far ? extraTrees().filter((_, i) => i%3 === k) : meta.trees.filter(t => t[3] === k); side(m.vao, new Float32Array(all.flatMap(([x, z, s, , rot], i) => [x, z, s, i*1.7+k, rot, 0])), [[5, 4, 0], [6, 2, 16]], 24); return { m, n: all.length, b: meta.bounds[`tree${k}`] }; }));
   const S = { sky, env: sky, street, light: null, cloth: null,      // light: the baked light on the paving. cloth: what is on the flags
     drawSky(vp, eye) { gl.depthFunc(gl.LEQUAL); gl.depthMask(false); G.use(pr.sky, { sky, ivp: m4.inv(vp), eye }); G.full(); gl.depthMask(true); gl.depthFunc(gl.LESS); },
     drawFar(vp, eye, env = S.env) { G.use(pr.face, { vp, eye, env }); face.draw(); },
@@ -108,8 +108,14 @@ export function createOutside(G, meta, trees, small = false) {
       if (moving) street.draw(vp, eye, time, S.env, S.light, S.cloth); },
     // last of all, with blending on
     drawSoft: street.soft,
-    free() { street.free(); for (const m of [face, ...trees]) m.free?.(); bufs.forEach(b => gl.deleteBuffer(b)); G.free({ tex: sky.tex }); for (const p of Object.values(pr)) gl.deleteProgram(p.p); } };
+    free() { street.free(); for (const m of [face, ...trees, ...thin]) m.free?.(); bufs.forEach(b => gl.deleteBuffer(b)); G.free({ tex: sky.tex }); for (const p of Object.values(pr)) gl.deleteProgram(p.p); } };
   return S;
 }
 // the park at the corner towards the sun, and a few along the streets
+// A tree for the distance: one leaf in ten, three times as large, and only the thicker wood. b: the packed tree, leaf: number of the material of its leaves
+export function thinTree(b, { lo, hi }, leaf, every = 10, grow = 2.9) {
+  const S = b.stride, V = b.verts.slice(), dv = new DataView(V.buffer, V.byteOffset, V.byteLength), up = Uint32Array.from({ length: b.nv }, (_, i) => i), top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, ix = b.index; for (let t = 0; t < ix.length; t += 3) { up[top(ix[t+1])] = top(ix[t]); up[top(ix[t+2])] = top(ix[t]); }
+  const parts = new Map(); for (let i = 0; i < b.nv; i++) { const r = top(i); parts.get(r)?.push(i) ?? parts.set(r, [i]); } const keep = new Set(); let n = 0;
+  for (const [r, list] of parts) { const at = k => list.map(i => dv.getUint16(i*S+k*2, true)); if (dv.getUint16(r*S+6, true) !== leaf) { if (Math.max(...at(1))-Math.min(...at(1)) > 65535*.2) keep.add(r); continue; } if (n++%every) continue; keep.add(r); for (let k = 0; k < 3; k++) { const a = at(k), m = a.reduce((x, y) => x+y, 0)/a.length; list.forEach((i, j) => dv.setUint16(i*S+k*2, Math.min(65535, Math.max(0, Math.round(m+(a[j]-m)*grow))), true)); } }
+  const index = []; for (let t = 0; t < ix.length; t += 3) if (keep.has(top(ix[t]))) index.push(ix[t], ix[t+1], ix[t+2]); const now = new Map(), out = []; for (const i of index) if (!now.has(i)) { now.set(i, out.length); out.push(i); } const verts = new Uint8Array(out.length*S); out.forEach((i, j) => verts.set(V.subarray(i*S, i*S+S), j*S)); return { nv: out.length, stride: S, verts, index: Uint32Array.from(index, i => now.get(i)) }; }
 function extraTrees() { const r = rng(77), out = []; for (let i = 0; i < 34; i++) out.push([62+r()*64, -84-r()*70, .8+r()*.5, 0, r()*6.28]); for (let i = 0; i < 6; i++) out.push([60+i*12, -56.5, .9+r()*.2, 0, r()*6.28]); for (let i = 0; i < 5; i++) out.push([-50, -20+i*11-30, .9+r()*.2, 0, r()*6.28]); return out; }

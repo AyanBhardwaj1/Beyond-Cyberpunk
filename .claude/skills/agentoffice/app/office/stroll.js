@@ -91,9 +91,7 @@ function pair(p, T, dt) {
   T.say = (T.say ?? .5)-dt; if (T.say < 0) { const quiet = !T.hush && p.r() < .25; T.hush = quiet; T.say = quiet ? 1+p.r()*2 : 1.6+p.r()*3.4; if (!quiet) { T.mine = !T.mine; if (p.r() < .6) (T.mine ? q : p).listen = 0; } } Q.mine = !T.mine; Q.say = T.say; Q.hush = T.hush; p.chat = T.mine && !T.hush ? T.say : 0; q.chat = !T.mine && !T.hush ? T.say : 0;
 }
 // On a bench: hands in the lap, now and then forearms on the thighs, a sip if there is a cup
-const LAP = { keys: 'lap', rest: 'lap', mouse: 'lap', foldA: 'claspA', foldB: 'claspB', arm: 'lap' };
-export function benched(p, D, busy) {
-  if (busy) { D.L = LAP[D.L] ?? D.L; D.R = LAP[D.R] ?? D.R; D.swivel = D.tilt = 0; D.lean *= .5; if (p.cup.on && !/^cup/.test(D.L)) D.L = 'cupChest'; return; }
+export function benched(p, D) {
   const A = p.act, k = A.t, left = A.d-k, sip = p.cup.on && A.r < .55 && k > 2 && k < 4.4, bend = A.name === 'bend'; D.swivel = D.twist = 0; D.tilt = bend ? 0 : .045; D.lean = bend ? .40 : .03; D.L = 'claspA'; D.R = 'claspB'; D.eyes = 'room'; if (bend) { D.chin = -.10; if (k%8 < 3) D.eyes = 'low'; } else if (A.name === 'sky') { D.eyes = 'up'; D.deep = 1.5; D.smile = .10; }
   if (p.cup.on) { D.L = sip ? 'cupMouth' : bend ? 'cupKnee' : 'cupChest'; D.R = 'lap'; if (sip) { D.eyes = 'low'; D.tip = smooth(2.5, 2.9, k)*smooth(4.3, 4, k); D.chin = .14*D.tip; D.lean = .03; } }
 }

@@ -1,7 +1,7 @@
 // The arrival: the plaza in front of our tower and the lobby, floor 0. Shapes and light come from build/arrival_build.py; tower, city, cars and people far off from outside.js.
 import { m4, v3, clamp, damp, smooth } from '../engine/math.js';
 import { createPassers } from './passers.js';
-import { createOutside, AIR, ROOMS } from './outside.js';
+import { createOutside, thinTree, AIR, ROOMS } from './outside.js';
 import { surfaces, dressed } from './scene.js';
 import { Person, personMesh, peopleProgram, drawPeople } from './people.js';
 import { CAST } from './cast.js';
@@ -69,7 +69,7 @@ export async function loadArrival(G, L, base, app, { small = false } = {}) {
   const stat = (b, vlit) => G.mesh(b.verts, b.index, 20, [[0, 3, gl.UNSIGNED_SHORT, true, 0], [1, 1, gl.UNSIGNED_SHORT, false, 6, true], [2, 4, gl.BYTE, true, 8], [3, 2, gl.SHORT, false, 12], vlit ? [4, 4, gl.UNSIGNED_BYTE, true, 16] : [4, 2, gl.UNSIGNED_SHORT, true, 16]]);
   const M = { ground: stat(ground), hallfloor: stat(hallfloor), house: stat(house), things: stat(things, true) }, lm = Object.fromEntries([['ground', gi], ['hallfloor', fi], ['house', hi]].map(([k, i]) => { const t = G.imageTex(i, { mips: k !== 'house' }); i.close(); return [k, t]; }));
   const mA = new Float32Array(224), mB = new Float32Array(224); meta.materials.forEach((m, i) => { mA.set([...(m.name === 'paver' ? PAVER : m.color), m.rough], i*4); mB.set([m.metal, m.emit, m.tex, TILE[m.tex]], i*4); });
-  const out = createOutside(G, meta, [t0, t1, t2].map(b => stat(b, true)), small), box = cubeMesh(G);
+  const out = createOutside(G, meta, [t0, t1, t2].map(b => stat(b, true)), small, [t0, t1, t2].map((b, k) => stat(thinTree(b, meta.bounds[`tree${k}`], 20), true))), box = cubeMesh(G);
 
   // ---------------- reflections: the street from the plaza, the hall from its middle
   const FACES = [[[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [0, 0, 1]], [[0, -1, 0], [0, 0, -1]], [[0, 0, 1], [0, -1, 0]], [[0, 0, -1], [0, -1, 0]]];
@@ -140,7 +140,7 @@ export async function loadArrival(G, L, base, app, { small = false } = {}) {
     tap(eye, dirv) { const hits = [], D = meta.directory, k = (D.c[2]-eye[2])/dirv[2]; if (k > 0 && k < 26) { const u = -(eye[0]+dirv[0]*k-D.c[0])/D.w+.5, v = .5-(eye[1]+dirv[1]*k-D.c[1])/D.h, r = u > 0 && u < 1 && rows.find(q => v >= q.y0 && v < q.y1); if (r && r.n) hits.push({ kind: 'directory', d: k, do: () => app.room?.lift?.go(r.n) }); }
       if (host) { const h = host.head, to = v3.sub(h, eye), d = v3.dot(to, dirv); if (d > 0 && d < 16 && v3.len(v3.mad(to, dirv, -d)) < .34) hits.push({ kind: 'person', d, do: () => greet() }); } return hits.sort((a, b) => a.d-b.d)[0] ?? null; },
     status: write, async relight() {}, get host() { return host; }, get open() { return open; }, get lanes() { return lanes; }, greet, get greeted() { return greeted; }, clear,
-    enter() { here = true; greeted = 0; app.plaza = true; write(); document.body.append(up, box_); hiring ??= hire().catch(e => { hiring = null; console.warn('Nobody at the front desk:', e); }); hiring.then(() => gone.v || guests.start()); }, leave() { here = false; up.remove(); box_.remove(); box_.classList.remove('on'); up.classList.remove('on'); },
+    enter() { here = true; greeted = 0; app.plaza = true; write(); document.body.append(up, box_); hiring ??= hire().catch(e => { hiring = null; console.warn('Nobody at the front desk:', e); }); }, leave() { here = false; up.remove(); box_.remove(); box_.classList.remove('on'); up.classList.remove('on'); },
     free() { gone.v = true; S.leave(); out.free(); guests.free(); for (const m of [...Object.values(M), box]) m.free(); for (const t of [...Object.values(lm), env, city, sign.t, plate.t, cloth.t, dir.t]) G.free(t); host?.free?.(); host?.c.mesh.free?.(); for (const p of [...Object.values(pr), hostPr]) if (p) gl.deleteProgram(p.p); } };
   const quad = () => { gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }, P = meta.pool; S.tw = [meta.tower.x, meta.tower.z, meta.tower.half, meta.tower.base]; S.pc = [(P.lo[0]+P.hi[0])/2, P.y, (P.lo[1]+P.hi[1])/2]; S.pu = [(P.hi[0]-P.lo[0])/2, 0, 0]; S.pv = [0, 0, (P.hi[1]-P.lo[1])/2];
   return S;

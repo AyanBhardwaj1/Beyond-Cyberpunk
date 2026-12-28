@@ -117,7 +117,7 @@ export class Body {
     // ---------------- legs: the feet are where they are, the hips come down as far as the legs need
     let top = 9; for (const f of feet) { this.foot(f); const L = this.leg[f.s], hip = this.fk(L.i), R = (L.l1+L.l2)*(f.on ? .996 : .999), h = min(hypot(hip[0]-f.a[0], hip[2]-f.a[2]), R*.995), y = f.a[1]+sqrt(R*R-h*h); if (f.on) top = min(top, y-hip[1]); }
     this.drop = top < 0 ? min(this.drop*exp(-10*dt), top) : this.drop*exp(-10*dt); if (this.drop < -.0002) { root[1] += max(this.drop, -.30); this.spine(); }
-    for (const f of feet) { const L = this.leg[f.s], yw = f.yaw+wrap(this.yaw-f.yaw)*.45; this.fk(L.i); this.solve(L, f.a, V(sin(yw)+f.sg*.10*cos(yw), .05, cos(yw)-f.sg*.10*sin(yw)), .9995); keep(this.Q[L.k], f.q, 4); keep(this.T[B['toe'+f.s]], qx(f.th > 0 ? -f.th*(f.on ? .92 : .35) : 0), 4); this.fk(B['toe'+f.s]); }
+    for (const f of feet) { const L = this.leg[f.s], yw = lerp(f.yaw, this.yaw, .45); this.fk(L.i); this.solve(L, f.a, V(sin(yw)+f.sg*.10*cos(yw), .05, cos(yw)-f.sg*.10*sin(yw)), .9995); keep(this.Q[L.k], f.q, 4); keep(this.T[B['toe'+f.s]], qx(f.th > 0 ? -f.th*(f.on ? .92 : .35) : 0), 4); this.fk(B['toe'+f.s]); }
 
     // ---------------- arms
     this.frame(I); this.gesture(dt, I); for (let i = 0; i < 2; i++) this.reach(SIDES[i], 1-2*i, dt, I, v, amp, fast, lean);
