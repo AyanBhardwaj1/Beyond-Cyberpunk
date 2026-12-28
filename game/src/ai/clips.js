@@ -1,6 +1,6 @@
 // Movement clips for the Choir and the people of the ward, on the Body API. All are (R, t, c), see src/body.js.
 // c: phase, speed, move, turn, plus: k 0..1 (how strongly), beat 0..1 phase, pulse 1 on the beat, big (a brute), seed, side (1 or -1)
-import { idle, walk, run, crouchIdle, crouchWalk } from '../body.js';
+import { idle, walk, run, crouchIdle, crouchWalk, carry } from '../body.js';
 import { clamp, lerp, smooth } from '../engine/math.js';
 const { sin, cos, PI } = Math, bump = (x, a, b) => x <= a || x >= b ? 0 : sin((x-a)/(b-a)*PI);
 const both = (R, f) => { f('L', 1); f('R', -1); };
@@ -18,7 +18,7 @@ export function wary(R, t, c) {
 }
 // ---- fighting feet: the ready stance, bouncing on the beat, and the side step round the ring
 function readyHands(R, c) {
-  const k = R.dim.arm/.518, y = R.dim.shoulderY, p = c.pulse ?? 0, w = c.k ?? 1, g = c.coil ?? 0; if (c.lamp) { R.arm('R', .5, .30, .3, 1.15); R.ik('handR', 0); return; }
+  const k = R.dim.arm/.518, y = R.dim.shoulderY, p = c.pulse ?? 0, w = c.k ?? 1, g = c.coil ?? 0; if (c.lamp) { R.arm('L', .35+.1*p, .22, .2, .9); return; }
   if (c.big) { R.hand('L', [.34*k, y-.30*k-.02*p, .34*k], [.9, -.4, -.3]); R.hand('R', [(-.36-.10*g)*k, y+(-.36+.42*g)*k-.02*p, (.28-.34*g)*k], [-.9, -.4+.3*g, -.3]); } else { R.hand('L', [.17*k, y-.10*k-.015*p, .40*k], [.7, -1, -.1]); R.hand('R', [(-.15-.17*g)*k, y+(-.20+.06*g)*k-.015*p, (.26-.42*g)*k], [-.8, -.9+.9*g, -.2-.5*g]); }
   R.ik('handL', w); R.ik('handR', w);
 }
@@ -63,7 +63,7 @@ export function kneel(R, t, c) {  // beside a friend who is down, two fingers at
   const k = R.dim.scale, x = R.dim.footX, b = sin(t*1.3), a = R.dim.arm/.518; R.hips(0, -.46*k, -.05*k); R.rot('hips', .30, .10, 0); R.rot('spine', .28, 0, 0); R.rot('chest', .20+.02*b, -.06, 0); R.rot('neck', .06, 0, 0); R.rot('head', .10+.03*b, .05, 0); R.foot('L', [x*1.3, 0, .20*k], 0, .15); R.foot('R', [-x, 0, -.30*k], 1.15, -.10, [-.1, -.6, 1]); R.hand('R', [-.02*a, .20*k, .48*k], [-.8, .1, -.4]); R.arm('L', .55, .22, .3, .95);
 }
 export function raise(R, t, c) {  // the lantern lifts its light to wake a sign
-  stance(R, t*.4, { ...c, lamp: false, pulse: 0 }); const k = R.dim.arm/.518, y = R.dim.shoulderY, b = .012*sin(t*5); R.hand('L', [.16*k, y+.30*k+b, .34*k], [.9, -.4, -.2]); R.hand('R', [-.14*k, y+.16*k-b, .32*k], [-.9, -.5, -.2]); R.rot('spine', -.08, .04, 0); R.rot('chest', -.14, 0, 0); R.rot('neck', -.10, 0, 0); R.rot('head', -.22, 0, 0);
+  stance(R, t*.4, { ...c, lamp: false, pulse: 0 }); const k = R.dim.arm/.518, y = R.dim.shoulderY, b = .012*sin(t*5); R.hand('L', [.16*k, y+.30*k+b, .34*k], [.9, -.4, -.2]); carry(R, .26*k+b, .30); R.rot('spine', -.08, .04, 0); R.rot('chest', -.14, 0, 0); R.rot('neck', -.10, 0, 0); R.rot('head', -.22, 0, 0);
 }
 export function count(R, t, c) {  // counting someone in: the whole body keeps time, one hand conducts
   idle(R, t, c); const k = R.dim.scale, a = R.dim.arm/.518, y = R.dim.shoulderY, p = c.pulse ?? 0, s = sin((c.beats ?? 0)*PI), up = smooth(.45, 1, c.beat ?? 0); R.hips((.035*s)*k, (-.03-.030*p)*k, 0); R.rot('hips', .03, .05*s, -.06*s); R.rot('spine', .04+.03*p, 0, .04*s); R.rot('chest', .02+.04*p, -.04*s, .04*s); R.rot('head', .10*p-.02, 0, .08*s);

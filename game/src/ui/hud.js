@@ -59,7 +59,7 @@ export function createHud(W, root) {
 
   // ---- one line of objective with its place and its clock if it has them, one hint, one prompt in the world
   const goalText = $('.goal span'), goalBar = $('.goal i'), goalTime = $('.goal b'), placeText = $('.place b'), hintText = $('.hint span'), hintBar = $('.hint u'), P = { text: '', left: 0, over: true, where: null, show: 0, clock: 0, secs: -1, far: -1, hint: '', askKey: '', askLeft: 0, at: null }; let fight = false, grow = 1, done = 0, tick = 0, wantHint = false;
-  function drawPlace(H, dt) { const q = P.where; P.show -= dt; if (!q || (P.show <= 0 && place.v === 0)) return void place.to(0, dt); const d = Math.hypot(q[0]-H.p[0], q[1]-H.p[1], q[2]-H.p[2]), on = P.show > 0 && d > 9, front = spot(q[0], q[1]+3, q[2]); let x = S.x, y = S.y; if (!front) { x = w-x; y = h*.6; }
+  function drawPlace(H, dt) { const q = P.where; P.show -= dt; if (!q || (P.show <= 0 && place.v === 0)) return void place.to(0, dt); const d = Math.hypot(q[0]-H.p[0], q[1]-H.p[1], q[2]-H.p[2]), on = P.show > 0 && d > 9 && (!fight || P.clock > 0), front = spot(q[0], q[1]+3, q[2]); let x = S.x, y = S.y; if (!front) { x = w-x; y = h*.6; }
     const m = 46; if (!front && x > m && x < w-m) x = x < w/2 ? m : w-m; if (!place.to(on ? 1 : 0, dt)) return; place.el.style.transform = `translate3d(${clamp(x, m, w-m).toFixed(1)}px,${clamp(y, 96, h-150).toFixed(1)}px,0)`; const r = Math.round(d); if (r !== P.far) { P.far = r; placeText.textContent = r+' m'; } }
   const U = {
     box, spot, S, basis, get goal() { return P.over ? '' : P.text; }, get fighting() { return fight; },

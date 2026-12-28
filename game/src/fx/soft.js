@@ -27,9 +27,9 @@ void main(){vec2 uv=gl_FragCoord.xy*res;vec3 rd=normalize(wp-eye);float far=metr
 float dv=dot(rd,b.xyz),cv=dot(co,b.xyz),A=dv*dv-ct*ct,B=2.*(dv*cv-dot(rd,co)*ct*ct),D=cv*cv-dot(co,co)*ct*ct,q=B*B-4.*A*D;if(q<0.||abs(A)<1e-6)discard;q=sqrt(q);float r0=(-B-q)/(2.*A),r1=(-B+q)/(2.*A),lo=min(r0,r1),hi=max(r0,r1),t0,t1;
 if(A>0.){if(dv>0.){t0=hi;t1=1e4;}else{t0=-1e4;t1=lo;}}else{t0=lo;t1=hi;if(cv+dv*(lo+hi)*.5<0.)discard;}
 t0=max(t0,0.);if(abs(dv)>1e-3){float e=(a.w-cv)/dv;if(dv>0.)t1=min(t1,e);else t0=max(t0,e);}float t2=min(t1,far),sum=0.;
-if(t2>t0){float st=(t2-t0)/7.;for(int i=0;i<7;i++){vec3 p=eye+rd*(t0+st*(float(i)+.5));vec3 r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);float n=texture(cloud,p.xz*.11+vec2(p.y*.09+T*.02,-T*.015)).x;sum+=pow(max(0.,1.-g),1.5)*(.35+1.3*n)/(1.+z*z*.055)*smoothstep(a.w,a.w*.55,z);}sum*=min(st,.8);}
-vec3 col=c.rgb*sum*.30*(1.+1.6*pow(max(0.,dot(rd,-b.xyz)),6.));float pool=0.;col/=1.+dot(col,vec3(.5,.9,.2));
-if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,rd)>0.)n=-n;pool=c.g*smoothstep(1.,.45,g)*(.55+.45*smoothstep(.75,.6,g))*(.12+max(0.,-dot(n,normalize(r))))*2.6/(1.+z*z*.10)*smoothstep(a.w,a.w*.6,z);pool/=1.+pool*.38;}}
+if(t2>t0){float st=(t2-t0)/7.;for(int i=0;i<7;i++){vec3 p=eye+rd*(t0+st*(float(i)+.5));vec3 r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);float n=texture(cloud,p.xz*.11+vec2(p.y*.09+T*.02,-T*.015)).x;sum+=pow(max(0.,1.-g),2.4)*(.15+1.7*n)/(1.+z*z*.055)*smoothstep(a.w,a.w*.55,z);}sum*=min(st,.8);}
+vec3 col=c.rgb*sum*.060*(1.+1.6*pow(max(0.,dot(rd,-b.xyz)),6.));float pool=0.;col/=1.+3.*dot(col,vec3(.3,.5,.2));
+if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,rd)>0.)n=-n;pool=c.g*smoothstep(1.,.62,g)*(.6+.4*smoothstep(.6,.2,g))*(.12+max(0.,-dot(n,normalize(r))))*2.6/(1.+z*z*.10)*smoothstep(a.w,a.w*.6,z);pool/=1.+pool*.38;}}
 // the pool multiplies what is already there (o.a is the blend factor), so a lit body keeps its edges, colours and seams
 col+=vec3(.020,.032,.036)*pool;o=vec4(col*exp(-distance(eye,wp)*fogDen*.5),1.+pool*.95);}`;
 export function createSoft(W, sky, common) {
@@ -39,7 +39,7 @@ export function createSoft(W, sky, common) {
   const src = [], r = rng(5), vents = W.city.points?.vents; if (vents?.length) for (const v of vents) { const p = v.p ?? v; src.push([p[0], p[1], p[2], 0, .55+r()*.5, 3+r()*2.6, r(), 1.1]); } else W.city.lamps.forEach((l, i) => { if (l.kind !== 'lamp' || i%3) return; const x = l.p[0]+1.6, z = l.p[2]+.8, g = solid.ground(x, l.p[1], z, 20); if (g) src.push([x, g.p[1], z, 0, .5+r()*.45, 2.8+r()*2.2, r(), 1]); });
   for (const b of solid.boxes) if (b.kind === 'water' && !b.off) { const L = Math.max(...[b.h[0], b.h[2]]), u = b.h[0] > b.h[2] ? 0 : 1, k = Math.max(1, Math.min(14, Math.round(L/6))); for (let i = 0; i < k; i++) { const s = ((i+.3+r()*.4)/k*2-1)*L, e = (r()-.5)*.8*(u ? b.h[0] : b.h[2]), lx = u ? e : s, lz = u ? s : e; src.push([b.c[0]+lx*b.cos+lz*b.sin, b.c[1]+b.h[1]+.1, b.c[2]-lx*b.sin+lz*b.cos, 1, 5+r()*4, 1.5+r()*1.3, r(), .8]); } }
   const order = new Int32Array(SOFT), dist = new Float32Array(SOFT), own = { wind: null, cloud, res: null, depthMap: null, nearFar: null, inv: null };
-  return { own, sources: src.length, get count() { return n; }, get beams() { return m; },
+  return { own, sources: src.length, get count() { return n; }, get beams() { return m; }, list: beams,
     update() { if (tick++%12) return; const c = W.cam.p; n = 0; for (let i = 0; i < src.length; i++) { const s = src[i], q = (s[0]-c[0])**2+(s[1]-c[1])**2+(s[2]-c[2])**2; if (q > 5200) continue; let j = n < SOFT ? n++ : q < dist[SOFT-1] ? SOFT-1 : -1; if (j < 0) continue; while (j > 0 && dist[j-1] > q) { dist[j] = dist[j-1]; order[j] = order[j-1]; j--; } dist[j] = q; order[j] = i; }
       for (let i = 0; i < n; i++) { const s = src[order[i]], fade = i > SOFT-6 ? (SOFT-i)/6 : 1; for (let k = 0; k < 8; k++) data[i*8+k] = s[k]; data[i*8+7] = s[7]*fade*Math.min(1, (5200-dist[i])/1600); } gl.bindBuffer(gl.ARRAY_BUFFER, SV.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); },
     clearBeams() { m = 0; },

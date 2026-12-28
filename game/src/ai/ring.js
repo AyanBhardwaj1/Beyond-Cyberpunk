@@ -5,7 +5,8 @@ export function createRing(X) {
   const { W, nav, walk, rand, nerve, say, mem } = X, beat = nerve.beat, out = [0, 0, 0], c = [0, 0, 0], q = [0, 0, 0], OPT = { feint: true };
   const F = X.fight = { list: [], t: 0, last: -9, spin: 1, falls: 0, centre: c, hero: -1, tick: 0, flying: false };
   F.refresh = () => { let n = 0; for (const a of X.choir) if (a.mode === 'fight' && !a.dead && !a.asleep) F.list[n++] = a; F.list.length = n; };
-  const reach = a => TYPE[a.figure].ring+(F.list.length > 5 ? .5 : 0), dist = (a, H) => Math.hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]), out1 = a => a.act || a.n.lost > 0;
+  const reach = a => F.list.length < 2 && a.figure === 'choir_lantern' ? 3.1 : TYPE[a.figure].ring+(F.list.length > 5 ? .5 : 0),      // a lantern left alone has nobody to call: it stands and fights
+    dist = (a, H) => Math.hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]), out1 = a => a.act || a.n.lost > 0;
   F.place = turn => {   // deal out the places: keep everybody in the order they already stand in, so nobody crosses
     const H = W.hero, L = F.list, h = F.hero = nav.node(c, 4, 60); const n = L.length; for (const a of L) a.n.at = Math.atan2(a.p[0]-c[0], a.p[2]-c[2]);
     // whoever is attacking keeps a place too, so the ring does not close up behind them
@@ -45,7 +46,7 @@ export function createRing(X) {
     // to the place in the ring, round the circle and never through the middle. The steps come on the beat
     const arc = clamp(wrap(n.slot-Math.atan2(-dx, -dz)), -1.1, 1.1)*d, rad = n.sr*(n.role === 'back' ? 1.15 : 1)-d, gap = Math.hypot(arc, rad), hs = Math.hypot(H.v[0], H.v[2]), with_ = eyes && hs > .8 && !F.flying && H.grounded !== false ? 1 : 0; if (!with_ && Math.abs(arc) < .3 && Math.abs(rad) < .35) { walk.drive(a, 0, 0); return; }
     const vt = clamp(arc*1.8, -1, 1), vr = clamp(rad*1.6, -1, 1), l = Math.max(1, Math.hypot(vt, vr)), s = (gap > 2.6 ? t.run*.8 : (gap > .9 ? t.walk*1.7 : t.walk*1.05)*(1+(with_ ? .3 : .75)*(beat.pulse-.35))+with_*1.2)/l; let x = (-uz*vt-ux*vr)*s, z = (ux*vt-uz*vr)*s;
-    if (with_) { x += H.v[0]; z += H.v[2]; const v = Math.hypot(x, z), top = t.run*1.12; if (v > top) { x *= top/v; z *= top/v; } } walk.drive(a, x, z);      // the whole ring travels with the hero
+    const push = -(H.v[0]*ux+H.v[2]*uz), give = with_ && push > 0 ? push*.72 : 0; if (with_) { x += H.v[0]+ux*give; z += H.v[2]+uz*give; const v = Math.hypot(x, z), top = t.run*1.12; if (v > top) { x *= top/v; z *= top/v; } } const out_ = -(x*ux+z*uz), cap = t.walk*1.25; if (out_ > cap && d > 1.6) { x += ux*(out_-cap); z += uz*(out_-cap); } walk.drive(a, x, z);      // the whole ring travels with the hero, but gives ground slowly to whoever he walks up to
   };
   return F;
 }

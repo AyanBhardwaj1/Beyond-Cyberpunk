@@ -7,7 +7,7 @@ const { sin, cos, PI } = Math, TAU = PI*2, HP = PI/2, hyp = Math.hypot;
 // seconds to blend into each clip
 const EASE = { ground: .16, crouch: .18, slide: .10, dash: .06, air: .13, dive: .20, glide: .24, tether: .16, run: .10, up: .10, cling: .12, hang: .12, climb: .08, mantle: .07, vault: .06, perch: .20, topple: .12, roll: .05, slam: .05, heavy: .06, skid: .08, stun: .10 };
 export function createPose(W, H, M) {
-  const S = M.S, F = M.F, C = { phase: 0, key: '', t: 0, tilt: 0, bank: 0, side: 1, lean: 0, acc: 0, turn: 0, lookY: 0, lookX: 0, dip: 0, dipV: 0, idle: 0, speed: 0, fin: 0, finV: 0, still: 0, hx: 0, hz: 0, reach: [0, 0], swingX: 0, swingZ: 0, arm: 0, load: 1, dash: 0 };
+  const S = M.S, F = M.F, C = { phase: 0, key: '', t: 0, tilt: 0, bank: 0, side: 1, lean: 0, acc: 0, turn: 0, lookY: 0, lookX: 0, dip: 0, dipV: 0, idle: 0, speed: 0, fin: 0, finV: 0, still: 0, hx: 0, hz: 0, reach: [0, 0], swingX: 0, swingZ: 0, arm: 0, load: 1, dash: 0, kick: 0, kickSide: 1 };
   let B = null, snap = null, mixT = 1, mixFor = .1, acted = false, lastV = 0, lastState = '', R = null; const ctx = { phase: 0, speed: 0, lean: 0, turn: 0, guard: 0 }, q4 = [0, 0, 0, 1], hp = [0, 0, 0], pl = [0, 0, 0], loc = [0, 0, 0];
   // ---------------------------------------------------------------- small tools
   const body = (x, y, z) => { const dx = x-H.p[0], dz = z-H.p[2], c = cos(H.yaw), s = sin(H.yaw); loc[0] = dx*c-dz*s; loc[1] = y-H.p[1]; loc[2] = dx*s+dz*c; return loc; };      // world point to body space
@@ -49,6 +49,9 @@ export function createPose(W, H, M) {
     const leg = (side, sw, bd, k) => r.leg(side, lerp(lerp(lerp(sw, -.12+.10*k, a), -.10+flutter(w, k*3, .04), f), 1.05+.12*k, hang), .07+.16*f+.05*hang, 0, lerp(lerp(lerp(bd, .12+.16*k, a), .62+flutter(w, k*5, .05), f), 1.75, hang)); leg(A, lA, bA, 0); leg(Z, lZ, bZ, 1);
     const arm = (side, sw, ot, bd, k) => r.arm(side, lerp(lerp(lerp(sw, -.42, a), .10, f), -.25, hang), lerp(lerp(lerp(ot, .20, a), 1.22+flutter(w, k*2, .06), f), .70, hang), lerp(.2, -.4, hang), lerp(lerp(lerp(bd, .16, a), .72, f), .55, hang)); arm(A, lerp(lerp(-.70, -.10, u), .10, g), lerp(lerp(.40, .95, u), .72, g), lerp(.75, .60, u), 1); arm(Z, lerp(lerp(1.15, .35, u), .25, g), lerp(lerp(.22, .85, u), .66, g), lerp(1.05, .60, u), 2);
     fins(.16*a+.20*f+.42*hang+.12*g*(1-n*.3)+flutter(w, 1, .02)*(a+f), .5); reachSkim(1); };
+  // off a wall: the leg that pushed trails back at it, the other knee drives up, chest opens away from it
+  W.on('jump', e => { if (!e.wall) { C.kick = 0; return; } const y = S.turnTo, d = e.n[0]*Math.cos(y)-e.n[1]*Math.sin(y); C.kick = .42; C.kickSide = d > 0 ? -1 : 1; });
+  const cKick = (r, t) => { const u = clamp(t/.42), k = 1-.45*smooth(.45, 1, u), s = C.kickSide, A = s > 0 ? 'L' : 'R', Z = s > 0 ? 'R' : 'L'; hipsAt(0, -.05, 0); torso(.30*k, -.42*s*k, -.34*s*k); r.rot('spine', .10, -.10*s*k, -.10*s*k); r.rot('chest', -.04, .30*s*k, -.06*s*k); r.rot('neck', -.10); r.rot('head', -.10, .16*s*k, .22*s*k); r.leg(A, -.62*k, .46*k, 0, .14+.5*(1-k)); r.leg(Z, 1.45*k, .16, 0, 1.75*k); r.arm(A, .95*k, .55, 0, .85); r.arm(Z, -.75*k, .95*k, 0, .40); fins(.34*k, .6); };
   const cDive = (r, t) => { const w = t+C.seed, k = smooth(20, 60, H.speed); hipsAt(0, -.05, 0); torso(C.tilt, 0, C.bank); r.rot('spine', -.04); r.rot('chest', -.08); r.rot('neck', -.24); r.rot('head', -.36+flutter(w, 1, .02*k)); r.leg('L', -.06, .03, 0, .12+flutter(w, 2, .03*k)); r.leg('R', -.10, .03, 0, .26+flutter(w, 5, .03*k)); r.arm('L', -.30, .16, .3, .14+flutter(w, 3, .03*k)); r.arm('R', -.30, .16, .3, .14+flutter(w, 4, .03*k)); fins(.02+.02*k+flutter(w, 6, .015*k), .2); };
   // on the wing: he lies along the path, banks with his whole back and trims with his legs
   const cGlide = (r, t) => { const w = t+C.seed, b = C.bank, L = C.load, stall = C.stallK, fl = C.flare, pull = clamp((L-1)*.28, -.25, .5), k = smooth(14, 44, H.speed), beat = S.beat > 0 ? sin((1-S.beat/.35)*PI) : 0, turn = clamp(b/1.18, -1, 1);
@@ -79,10 +82,10 @@ export function createPose(W, H, M) {
   // ---------------------------------------------------------------- choosing and blending
   const legs = w => { const s = C.speed, wr = smooth(2.2, 4.4, s), wi = 1-smooth(.05, .9, s); if (H.crouch) { const a = B.pose(wSneak, C.t0, ctx); if (wi <= 0) return a; const b = B.pose(wCrouch, C.t0, ctx); return wi >= 1 ? b : B.blend(a, b, wi); }
     let p = null; if (wr < 1) p = B.pose(wWalk, C.t0, ctx); if (wr > 0) { const q = B.pose(wRun, C.t0, ctx); p = p ? B.blend(p, q, wr) : q; } if (wi > 0) { const q = B.pose(wIdle, C.t0, ctx); p = wi >= 1 ? q : B.blend(p, q, wi); } return p; };
-  const CLIP = { slide: cSlide, dash: cDash, skid: cSkid, roll: cRoll, slam: cSlam, heavy: cHeavy, air: cAir, dive: cDive, glide: cGlide, tether: cTether, run: cWall, up: cUp, cling: cCling, hang: cHang, climb: cClimb, mantle: cMantle, vault: cVault, perch: cPerch, stun: cStun };
+  const CLIP = { slide: cSlide, dash: cDash, skid: cSkid, roll: cRoll, slam: cSlam, heavy: cHeavy, air: cAir, dive: cDive, glide: cGlide, tether: cTether, run: cWall, up: cUp, cling: cCling, hang: cHang, climb: cClimb, mantle: cMantle, vault: cVault, perch: cPerch, stun: cStun, kick: cKick };
   const pick = () => { if (H.stun > 0) return 'stun'; switch (H.state) {
     case 'ground': return S.land === 'roll' && S.landT < .42 ? 'roll' : S.land === 'slam' && S.landT < .46 ? 'slam' : S.land === 'heavy' && S.landT < .55 && (S.lock > 0 || C.speed < 2) ? 'heavy' : S.skid > 0 ? 'skid' : H.crouch ? 'crouch' : 'ground';
-    case 'air': return H.diving || (S.dive && H.v[1] < -4 && H.above > 1.5) ? 'dive' : 'air'; case 'glide': return S.dive ? 'dive' : 'glide'; case 'wall': return S.wallUp ? (S.t < .62 && S.vy > 2 ? 'up' : 'cling') : 'run';
+    case 'air': return H.diving || (S.dive && H.v[1] < -4 && H.above > 1.5) ? 'dive' : C.kick > 0 ? 'kick' : 'air'; case 'glide': return S.dive ? 'dive' : 'glide'; case 'wall': return S.wallUp ? (S.t < .62 && S.vy > 2 ? 'up' : 'cling') : 'run';
     case 'ledge': return !S.kin ? 'hang' : S.kin.kind; default: return H.state; } };
 
   const A = { C }; let cell = 0;
@@ -107,7 +110,7 @@ export function createPose(W, H, M) {
     C.shim = (C.shim ?? 0)+(H.shimmy ?? 0)*dt*2.1; if (S.tether) { C.lastLine = S.tether; const k = S.tether, d = body(k.o[0], k.o[1], k.o[2]), dx = d[0], dy = d[1]-1.3, dz = d[2], l = hyp(dx, dy, dz) || 1; C.swingX = damp(C.swingX, Math.atan2(dz, Math.max(.2*l, dy)), 9, dt); C.swingZ = damp(C.swingZ, -Math.atan2(dx, Math.max(.2*l, dy)), 9, dt); C.along = damp(C.along ?? 0, v[0]*sin(H.yaw)+v[2]*cos(H.yaw)-v[1]*.2, 5, dt); } else { C.swingX = damp(C.swingX, 0, 9, dt); C.swingZ = damp(C.swingZ, 0, 9, dt); }
     if (st === 'wall') { const n = S.wallN; C.wallOn = (n[0]*cos(H.yaw)-n[1]*sin(H.yaw)) < 0 ? 1 : -1; }
     // ---- clip
-    let key = pick(); if (key === 'perch' && st === 'ledge') key = 'perch'; if (key !== C.key || acted) { snap.copy(B.cur); mixT = 0; mixFor = acted ? .18 : (EASE[key] ?? .14); if (C.key === 'glide' && key === 'air') mixFor = .22; if (!(C.key === 'perch' && key === 'perch')) C.t = 0; if (key === 'air' || key === 'glide') C.seed = Math.random()*50; C.key = key; acted = false; } C.t += dt; lastState = st;
+    if (C.kick > 0) C.kick -= dt; let key = pick(); if (key === 'perch' && st === 'ledge') key = 'perch'; if (key !== C.key || acted) { snap.copy(B.cur); mixT = 0; mixFor = acted ? .18 : (EASE[key] ?? .14); if (C.key === 'glide' && key === 'air') mixFor = .22; if (!(C.key === 'perch' && key === 'perch')) C.t = 0; if (key === 'air' || key === 'glide') C.seed = Math.random()*50; C.key = key; acted = false; } C.t += dt; lastState = st;
     let p = key === 'ground' || key === 'crouch' ? legs() : B.pose(CLIP[key] ?? cAir, C.t, ctx);
     if (key === 'run') { sole(p, 'L', 0, 1.15*C.wallOn); sole(p, 'R', 0, 1.15*C.wallOn); }
     if (mixT < 1) { mixT += dt/mixFor; if (mixT < 1) { const e = mixT*mixT*(3-2*mixT); p = B.blend(snap, p, e); } } B.use(p);

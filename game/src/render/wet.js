@@ -52,7 +52,7 @@ export function createWet(W, C, air, LIGHT) {
   // the signs, as upright rectangles, for reflections of what is off the picture
   const signs = []; { const boards = C.solid.boxes.filter(b => b.kind === 'sign'), used = new Set(); for (const l of C.lamps) { if (l.kind !== 'sign') continue; let best = null, q = 4; for (const b of boards) { const d = (b.c[0]-l.p[0])**2+(b.c[1]-l.p[1])**2+(b.c[2]-l.p[2])**2; if (d < q) { q = d; best = b; } } if (!best || used.has(best)) continue; used.add(best); const wide = best.h[0] >= best.h[2]; signs.push({ l, c: best.c, rx: wide ? best.cos : best.sin, rz: wide ? -best.sin : best.cos, hw: Math.max(best.h[0], best.h[2]), hh: best.h[1], see: 1, to: 1 }); } }
   const sgC = new Float32Array(NS*4), sgR = new Float32Array(NS*4), sgE = new Float32Array(NS*3), pick = new Array(NS).fill(null), score = new Float32Array(NS), from = [0, 0, 0], to = [0, 0, 0]; let turn = 0, a = null, b = null, W0 = 0, H0 = 0;
-  const own = { scene: null, depthMap: null, ripple: air.ripple, inv: null, full: new Float32Array(2), sgC, sgR, sgE, sgN: 0, open: .5, src: null, px: new Float32Array(2) };
+  const own = { scene: null, depthMap: null, ripple: air.ripple, full: new Float32Array(2), sgC, sgR, sgE, sgN: 0, open: .5, src: null, px: new Float32Array(2) };
   return { uniforms: { ripple: air.ripple, rainy: .6 }, signs, off: false,
     // choose the signs that matter most near the camera; two sight lines a frame keep out those behind walls
     update(cam) {

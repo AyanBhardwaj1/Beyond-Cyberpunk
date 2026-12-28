@@ -4,7 +4,7 @@
 import { Solid } from '../engine/solid.js';
 import { events } from '../engine/events.js';
 import { createSound } from './sound.js';
-const SR = 48000, HOP = 768, DT = HOP/SR;
+const SR = 48000; let HOP = 768, DT = HOP/SR;
 let bank = null;
 
 // ---- a street, a roof, a tunnel and a canal, 30 signs, five Choir, and a pulse like the real one
@@ -20,7 +20,7 @@ export function toyWorld() {
   return W;
 }
 // run(t, W, S) is called every step before the sound updates
-export async function render(secs, run, { seed = 1, setup, live } = {}) {
+export async function render(secs, run, { seed = 1, setup, live, hop = 768 } = {}) { HOP = hop; DT = HOP/SR;
   const ctx = new OfflineAudioContext(2, Math.ceil(secs*SR/128)*128, SR), W = toyWorld(); W.soundSeed = seed; setup?.(W); const S = createSound(W); bank ??= await S.load(); S.begin(ctx, bank); S.music.log = []; const nodes = [], err = []; let n = 0;
   const step = () => { const t = n*DT; W.step(DT); run?.(t, W, S); S.update(DT); if (n % 63 === 0) nodes.push(S.mix.live); live?.(t, W, S); if (S.music.level.drums > .5) err.push(Math.abs(S.music.err)); n++; const next = n*HOP/SR; if (next < secs-.02) ctx.suspend(next).then(() => { step(); ctx.resume(); }); };
   step(); const buf = await ctx.startRendering(); await new Promise(r => setTimeout(r, 60)); return { L: buf.getChannelData(0), R: buf.getChannelData(1), secs, S, W, nodes, err, broken: S.broken || S.failed || null };
@@ -60,7 +60,7 @@ export async function prove(note = () => {}, long = 300) {
   { const o = await render(40, (t, W) => { const H = W.hero; W.fly = true; H.grounded = false; H.gliding = t > 5 && t < 30; H.state = H.gliding ? 'glide' : 'air'; H.v = [0, 6*Math.sin(t*.7), 20+14*Math.sin(t*.5)]; H.p[0] = 0; if (H.p[2] > 130) H.p[2] = -130; H.p[1] = 14; if (once(t, 33)) { W.state = 'pause'; } if (once(t, 36)) W.state = 'play'; }, { setup: W => { W.fx.rain = 0; } }); const c = clicks(o, 30, 2e-4, 1.5); check('no clicks in loops, pads, horns, pause and return', c.length === 0, c.length ? c.slice(0, 8).join(' ') : 'none'); }
   { const a = await render(6, (t, W) => {}, { setup: W => { W.settings.effects = 0; W.hero.dead = false; } }); check('starts from silence', peakOf(a, 0, .01) < .002, dB(peakOf(a, 0, .01))+' dBFS in the first 10 ms'); }
   // five minutes of everything, over and over
-  if (long) { const S = SCENES, seq = [S.street, S.flight, S.dark, S.fight], total = seq.reduce((a, s) => a+s.secs, 0); const o = await render(long, (t, W, Q) => { let u = t % total, i = 0; while (u >= seq[i].secs) u -= seq[i++].secs; if (i !== W.sceneNow) { W.sceneNow = i; W.actors.length = 1; W.combat.list.length = 0; Object.assign(W.hero, { p: [0, .02, 0], v: [0, 0, 0], state: 'ground', grounded: true, gliding: false, hp: 100, crouch: false, stealth: 0, draining: false }); W.city.blocks[0].power = 1; W.fly = false; W.slow = 1; W.slowT = 0; W.want = 72; for (const l of W.city.lamps) l.charge = l.power = 1; seq[i].setup?.(W); } seq[i].run(u, W, Q); });
+  if (long) { const S = SCENES, seq = [S.street, S.flight, S.dark, S.fight], total = seq.reduce((a, s) => a+s.secs, 0); const o = await render(long, (t, W, Q) => { let u = t % total, i = 0; while (u >= seq[i].secs) u -= seq[i++].secs; if (i !== W.sceneNow) { W.sceneNow = i; W.actors.length = 1; W.combat.list.length = 0; Object.assign(W.hero, { p: [0, .02, 0], v: [0, 0, 0], state: 'ground', grounded: true, gliding: false, hp: 100, crouch: false, stealth: 0, draining: false }); W.city.blocks[0].power = 1; W.fly = false; W.slow = 1; W.slowT = 0; W.want = 72; for (const l of W.city.lamps) l.charge = l.power = 1; seq[i].setup?.(W); } seq[i].run(u, W, Q); }, { hop: 1536 });
     const m = o.nodes, fifth = m.length/5 | 0, tops = [0, 1, 2, 3, 4].map(i => Math.max(...m.slice(i*fifth, (i+1)*fifth))), keys = new Set(o.S.music.log.map(n => n[5])).size, bars = new Map(); for (const n of o.S.music.log) { if (n[0] === 'pad' || n[1].startsWith('shake')) continue; const k = bars.get(n[5]) ?? ''; bars.set(n[5], k+n[1]+n[3]+';'); } const seen = new Map(); let twins = 0; for (const v of bars.values()) { if (seen.has(v) && v) twins++; seen.set(v, 1); }
     R.long = { fixedNodes: o.S.mix.fixed, passingNodesByMinute: tops, atEnd: m[m.length-1], made: o.S.mix.made, keyChanges: o.S.music.keys, bars: bars.size, repeatedBars: twins, ...loudness(o), peak: dB(peakOf(o)), last: o.S.world.last }; check('passing nodes do not pile up over '+long+' s', tops[4] <= Math.max(tops[0], tops[1], tops[2])*1.35 && !o.broken, tops.join(' / ')+' live at most, '+o.S.mix.made+' made, '+m[m.length-1]+' at the end'); check('the music does not loop', twins/bars.size < .12, `${twins} of ${bars.size} bars repeat an earlier one, ${o.S.music.keys} key changes`); }
   return { ok, bad, R };

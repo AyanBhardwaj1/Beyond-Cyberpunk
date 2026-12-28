@@ -18,7 +18,7 @@ events(W);
 async function boot() {
   const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; W.post = createPost(G);
   { const d = Math.min(devicePixelRatio || 1, 2); W.stats.scale = Math.min(1, Math.sqrt(1.5e6/(innerWidth*innerHeight*d*d))); }      // start near the pixel budget, then adapt
-  W.input = createInput(canvas, { onClick: () => W.emit('click'), onLock: l => W.emit('lock', l) }); W.ui = createUI(W); W.light = createLight(W);
+  W.input = createInput(canvas, { onClick: () => W.emit('click'), playing: () => W.state === 'play', onLock: l => W.emit('lock', l) }); W.ui = createUI(W); W.light = createLight(W);
   W.figures = await createFigures(W, load); W.city = await createCity(W, load); W.fx = await createFx(W, load); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); W.emit('ready');
   if (!window.__manual) requestAnimationFrame(tick);
 }

@@ -16,7 +16,7 @@ DA, DF, HY = bend()
 import hero_suit as hs
 from rig import *
 SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE, LINE = range(8)
-PALETTE = [mat('midnight suit', (.013, .017, .031), .52, .15), mat('panel', (.018, .024, .044), .33, .45), mat('gunmetal', (.115, .125, .150), .30, .92), mat('solar seam', (1, .42, .08), .4, 0, (7.0, 2.35, .30)),
+PALETTE = [mat('midnight suit', (.024, .030, .052), .50, .20), mat('panel', (.062, .078, .130), .36, .55), mat('gunmetal', (.21, .23, .28), .30, .90), mat('solar seam', (1, .42, .08), .4, 0, (7.0, 2.35, .30)),
            mat('black glass', (.004, .005, .008), .07), mat('skin', (.56, .335, .235), .5), mat('sole', (.012, .012, .015), .88), mat('helmet line', (1, .62, .25), .3, 0, (11., 5.2, 1.25))]
 J = skeleton((0, 1.005, -.008), (0, 1.120, -.018), (0, 1.270, -.028), (0, 1.585, -.040), (0, 1.672, -.014), hf.S, hf.E, hf.W, hf.H, hf.K, hf.A, hf.T)
 
@@ -31,7 +31,7 @@ def fins(F):
         def blade(q, out=out, loc=loc): u = loc(q); return both(lambda _: out(u[..., :2]), lambda _: np.abs(u[..., 2])+.30*np.abs(u[..., 0])-.0046, .0012)(u)
         c = p+d*L/2; h = np.abs(d)*L/2+np.abs(x)*.02+.014; F.add(f'fin{i+1}', blade, GUN if i == 1 else PLATE, (c-h, c+h), .0022, 170, {f'finL{i+1}': 1}, mirror=True)
         F.add(f'knuckle{i+1}', cone(p-z*.010, p+z*.008, .0125), GUN, (p-.03, p+.03), .003, 90, {f'finL{i+1}': 1}, mirror=True)
-        s = np.linspace(.05, L-.03, 8); n = z if z[2] < 0 else -z; F.ribbon(p+d*s[:, None]+n*.0046, np.tile(n, (8, 1)), np.linspace(.0052, .0022, 8), .0010, GLOW, {f'finL{i+1}': 1}, mirror=True, name='finlight')
+        s = np.linspace(.05, L-.03, 8); n = z if z[2] < 0 else -z; i == 1 and F.ribbon(p+d*s[:, None]+n*.0046, np.tile(n, (8, 1)), np.linspace(.0062, .0026, 8), .0010, GLOW, {f'finL{i+1}': 1}, mirror=True, name='finlight')
     W_ = union(*[cone((s*.010, q[0][1]-.01, -.160), (s*q[0][0], q[0][1], q[0][2]+.010), .0165, .0130) for s in (1, -1) for q in RIB], rbox((0, 1.440, -.148), (.030, .088, .034), .014), k=.012)
     F.add('hub', W_, PLATE, ((-.09, 1.32, -.21), (.09, 1.55, -.09)), .0032, 700, {'chest': 1}, hide=[hs.G(.001)])
 
@@ -46,7 +46,7 @@ def lay(F, lines, m, w, lift=.0009, h=.0012):
             for k in (-.5, -.25, 0, .25, .5): o = P[i]+S_[i]*ww[i]*k+N[i]*.022; r = T.ray_cast(Vector(o), Vector(-N[i]), .04)[3]; up[i] = max(up[i], .022-r if r is not None else -.004)
         q = np.pad(up, 1, mode='edge'); up = np.maximum(up, .5*(q[:-2]+q[2:])); q = np.pad(up, 1, mode='edge'); up = np.maximum(up, (q[:-2]+q[1:-1]+q[2:])/3); F.ribbon(P+N*(up+lift)[:, None], N, wd, h, m, w, name='line')
 
-BUDGET = dict(chest=620, abs0=150, abs1=150, abs2=150, low=200, hip=230, back=620, backlow=260, shoulder=420, upper=260, gaunt=520, ridge=130, thigh=520, thigh2=130, knee=240, shin=460, shin2=130, calf=360, boot=900, sole=420, toe=300, collar=520)
+BUDGET = dict(chest=620, ribs=420, midabs=900, back=620, backlow=260, shoulder=420, upper=260, gaunt=520, ridge=130, thigh=520, thigh2=130, knee=240, shin=460, shin2=130, calf=360, boot=900, sole=420, toe=300, collar=520)
 def boot_w(F, v): t = S(v[:, 2]-.35*(v[:, 1]-.03)-hf.A[2], .085, .140); W = F.body_w(v); a = W[:, F.B['footL']].copy(); W[:, F.B['footL']] = a*(1-t); W[:, F.B['toeL']] = a*t; return W
 def build(quick=False):
     F = Figure('halflight', J, PALETTE, props=[(f'fin{s}{i+1}', 'chest', tuple(RIB[i][0]*V(1 if s == 'L' else -1, 1, 1))) for s in 'LR' for i in range(3)], arm_div=[(1.62, .150), (1.56, .172), (1.50, .180), (1.42, .190), (1.32, .240), (1.12, .31), (.78, .38), (0, .46)], groin=(.885, .165, .125))
@@ -55,7 +55,8 @@ def build(quick=False):
     plates = [q for q in hs.PARTS if q[0] not in ('suit', 'gloves')];
     for n, f, box, st, m in plates:
         leg = n in ('boot', 'sole', 'toe'); F.add(n, f, m, box, max(st, .0036) if quick else st*.85, tris(n), (lambda v: boot_w(F, v)) if leg else bw, mirror=n in hs.MIRROR, hide=[] if n == 'sole' else [suit])
-    for k, (f, m) in hs.HELMET.items(): h = lambda p, f=f: f(p-hf.HO); F.add('h_'+k, h, m, (hf.HO+V(*hs.HBOX[0]), hf.HO+V(*hs.HBOX[1])), .0030 if quick else .0022, dict(shell=2600, visor=500, cheek=420)[k], 'head', hide=[])
+    for k in ('bare', 'visor', 'cheek'): f, m = hs.HELMET[k]; F.add('h_'+k, lambda p, f=f: f(p-hf.HO), m, (hf.HO+V(-.12, -.14, -.14), hf.HO+V(.12, .15, .14)), .0030 if quick else .0020, dict(bare=2300, visor=500, cheek=420)[k], 'head')
+    for s in (1, -1): v, t, n = hs.fin_mesh(9, s); F.put(v+hf.HO, t, n, PLATE, 'head', name='helmfin'); P, n, w = hs.fin_line(); F.ribbon((P+hf.HO)*V(s, 1, 1), n*V(s, 1, 1), w, .0010, LINE, 'head', name='line')
     fins(F)
     F.add('glove', grow(hf.HAND, .0015), SUIT, (hf.W-V(.06, .14, .07), hf.W+V(.12, .05, .10)), .0028, 1500, {'handL': 1}, mirror=True, hard=False)
     cover = [lambda v, f=f: f.reg(np.abs(v[:, :1])*V(1, 0, 0)+v*V(0, 1, 1)) for n0, f, *_ in plates if hasattr(f, 'reg')]

@@ -43,7 +43,7 @@ export function createBrain(X) {
   // ---- light: torches out when the street goes dark
   B.lights = (a, dt) => {
     const n = a.n, t = a.torch, cantor = a.figure === 'choir_lantern'; if ((n.lightT -= dt) < 0) { n.lightT = .45+rand()*.25; q[0] = a.p[0]; q[1] = a.p[1]+1.2; q[2] = a.p[2]; n.light = city.lightAt(q); const b = city.blockAt(a.p), pw = b ? b.power : 1, out = n.light < (n.dark > .5 ? TORCH.off : TORCH.on)*senses.bright || pw < (n.dark > .5 ? .4 : .2); n.gone = pw < (n.gone ? .4 : .2); if (out && n.dark < .5) { n.dark = 1; n.torchT = .35+rand()*.7; n.startle = Math.max(n.startle, pw < .2 ? .7 : .2); } else if (!out && n.dark > .5) { n.dark = 0; n.torchT = .8+rand(); } }
-    if (n.torchT > 0) n.torchT -= dt; const want = cantor || (n.dark > .5 ? n.torchT <= 0 : n.torchT > 0 && t.on > .5) ? 1 : 0; t.on = a.dead ? 0 : damp(t.on, a.act || a.blind > 0 ? want*.5 : want, want > t.on ? 16 : 6, dt); n.nerves = damp(n.nerves, n.gone ? 1 : n.dark > .5 ? .22 : 0, n.gone ? 3 : .8, dt);
+    if (n.torchT > 0) n.torchT -= dt; const want = cantor || !TYPE[a.figure].bare && (n.dark > .5 ? n.torchT <= 0 : n.torchT > 0 && t.on > .5) ? 1 : 0; t.on = a.dead ? 0 : damp(t.on, a.act || a.blind > 0 ? want*.5 : want, want > t.on ? 16 : 6, dt); n.nerves = damp(n.nerves, n.gone ? 1 : n.dark > .5 ? .22 : 0, n.gone ? 3 : .8, dt);
     if (t.on < .02 && !want) { t.on = 0; return; } const jit = n.nerves*.03, s = W.time*7+n.seed, yaw = a.yaw+n.lookYaw+Math.sin(s)*jit, pitch = n.lookPitch-(n.lookT > 0 ? 0 : .16)+Math.sin(s*1.7)*jit, c = Math.cos(pitch); t.d[0] = Math.sin(yaw)*c; t.d[1] = Math.sin(pitch); t.d[2] = Math.cos(yaw)*c;
   };
 

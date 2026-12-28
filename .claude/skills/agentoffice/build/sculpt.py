@@ -3,11 +3,11 @@ import numpy as np
 from skimage import measure
 from figure import V, length
 
-def band_mesh(f, lo, hi, h, up=4, lip=1.6):
+def band_mesh(f, lo, hi, h, up=4, lip=1.25):
     """Marching cubes at step h, sampling f only close to the surface, so fine steps stay cheap."""
     lo, hi = V(*lo), V(*hi); H = h*up; n = np.ceil((hi-lo)/H).astype(int)+1; ax = [lo[i]+np.arange(n[i])*H for i in range(3)]; C = np.empty(n, np.float32); Y, Z = np.meshgrid(ax[1], ax[2], indexing='ij')
     for i, x in enumerate(ax[0]): C[i] = f(np.stack([np.full_like(Y, x), Y, Z], -1))
-    vol = np.repeat(np.repeat(np.repeat(C, up, 0), up, 1), up, 2)[:(n[0]-1)*up+1, :(n[1]-1)*up+1, :(n[2]-1)*up+1].copy(); near = np.abs(C) < H*1.75*lip; near = np.repeat(np.repeat(np.repeat(near, up, 0), up, 1), up, 2)[:vol.shape[0], :vol.shape[1], :vol.shape[2]]
+    ii = [np.minimum((np.arange((k-1)*up+1)+up//2)//up, k-1) for k in n]; g = np.ix_(*ii); vol = C[g]; near = (np.abs(C) < H*lip)[g]
     idx = np.argwhere(near)
     for i in range(0, len(idx), 400000): q = idx[i:i+400000]; vol[q[:, 0], q[:, 1], q[:, 2]] = f(lo+q*h)
     v, t, *_ = measure.marching_cubes(vol, 0, spacing=(h,)*3); return v+lo, t[:, ::-1]

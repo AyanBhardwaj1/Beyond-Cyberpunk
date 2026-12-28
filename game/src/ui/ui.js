@@ -35,20 +35,22 @@ export function createUI(W) {
   const away = () => { if (!test && W.state === 'play') pause(); }; addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 
   // ---- title, play, pause
-  function go() { const first = !begun, again = W.state === 'pause'; begun = true; W.state = 'play'; W.input.enabled = true; take(); reach(1); W.emit(first ? 'start' : 'resume'); if (first) radio.moment('start'); if (again) hud.recall(3); follow(); }
+  function go() { const first = !begun, again = W.state === 'pause'; if (!again) { wake = .001; shutters(1, 1); } begun = true; W.state = 'play'; W.input.enabled = true; take(); reach(1); W.emit(first ? 'start' : 'resume'); if (first) radio.moment('start'); if (again) hud.recall(3); follow(); }
   function pause() { if (W.state !== 'play') return; if (over) { leaveSoon = true; return; } W.state = 'pause'; tries = 0; W.emit('pause'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} follow(); }
   function leave() { W.state = 'title'; rows.forEach(quiet); hints.stop(); hud.clear(); follow(); }
   let sample = 0; const front = createFront(W, root, keys, store, { go, leave, closed: () => { sample = 0; }, changed: k => { if (k === 'subtitles') sample = 4; } });
   W.on('ready', () => { ready = true; if (W.state === 'title') front.set('title', { begun }); });
   // somebody else may change W.state (a test, a scene): the screen follows whatever it says
-  function follow() { const s = W.state; if (s === was && (front.mode !== 'load' || !ready)) return; if (s === 'title' && over) { over = 0; shutters(0); } was = s; if (s === 'play') { front.set('off'); W.input.enabled = true; } else if (s === 'pause') { W.input.enabled = false; front.set('pause', { note: hud.goal, begun }); } else if (s === 'title') { W.input.enabled = true; front.set('title', { begun }); } else if (s === 'dead') { front.set('off'); if (!over) fall(); } }
+  function follow() { const s = W.state; if (s === was && (front.mode !== 'load' || !ready)) return; if (s === 'title') { over = wake = 0; shutters(0); } was = s; if (s === 'play') { front.set('off'); W.input.enabled = true; } else if (s === 'pause') { W.input.enabled = false; front.set('pause', { note: hud.goal, begun }); } else if (s === 'title') { W.input.enabled = true; front.set('title', { begun }); } else if (s === 'dead') { front.set('off'); if (!over) fall(); } }
 
   // ---- when he falls: the light closes to a line, Teo says one thing, and he is back
-  const [L, R, slit] = shut.children; let back = 0, shown = '';
+  const [L, R, slit] = shut.children; let back = 0, wake = 0, shown = '';
   function shutters(k, beam = 0) { const key = k+'/'+beam; if (key === shown) return; shown = key; shut.style.visibility = k > 0 ? 'visible' : 'hidden'; if (W.settings.reduceMotion) { L.style.transform = R.style.transform = 'none'; shut.style.opacity = k; slit.style.opacity = 0; return; } shut.style.opacity = 1; L.style.transform = `translateX(${((k-1)*101).toFixed(2)}%)`; R.style.transform = `translateX(${((1-k)*101).toFixed(2)}%)`; slit.style.opacity = beam.toFixed(2); slit.style.transform = `scaleY(${clamp(beam).toFixed(3)})`; }
   function fall() { if (over) return; over = .001; back = 0; rows.forEach(quiet); hints.stop(); radio.forget(); }
   W.on('died', fall); W.on('respawn', () => { if (over && !back) back = over; });
-  function dying(dt) { if (!over) return; const t0 = over; over += dt;
+  // the title gives way to the dark, and the light opens on him
+  function waking(dt) { if (!wake || over) return; wake += dt; const k = 1-smooth(.4, 1.35, wake); shutters(k, 1-smooth(.35, .8, wake)); if (k <= 0) wake = 0; }
+  function dying(dt) { if (!over) return; wake = 0; const t0 = over; over += dt;
     if (!back && over < CLOSE) return shutters(smooth(0, CLOSE, over)**1.4, smooth(.55, 1, over/CLOSE));
     if (t0 < CLOSE && over >= CLOSE) { if (W.state === 'play' && !back) { W.state = 'dead'; follow(); } hud.clear(); const text = radio.returned(); W.emit('say', { who: 'Teo', text, secs: 2+text.length*.05 }); }
     if (!back && over < LAST) return shutters(1, 1-smooth(CLOSE+.25, CLOSE+1.1, over));
@@ -75,9 +77,9 @@ export function createUI(W) {
     prompt(action, text, p) { hud.ask(`${keys.glyph(action)} ${text}`, p); },
     update(dt) {
       follow(); front.pad(dt); reach(dt); if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }
-      dying(dt); const playing = W.state === 'play' && !(over && !back); if (front.mode === 'off') for (const r of rows) { if (r.left > -1 && (r.left -= dt) <= 0) quiet(r); } showSample(dt);
+      waking(dt); dying(dt); const playing = W.state === 'play' && !(over && !back); if (front.mode === 'off') for (const r of rows) { if (r.left > -1 && (r.left -= dt) <= 0) quiet(r); } showSample(dt);
       hud.update(dt, playing || (over && over < CLOSE)); if (!playing) return; ask();
-      if (W.input.hit('map')) hud.recall(); radio.update(dt, hud.fighting); if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked ? 'Click to look around with the pointer. The arrow keys work too' : ''); } else hints.update(dt);
+      if (W.input.hit('map')) hud.recall(); radio.update(dt, hud.fighting); if (note > 0) { note -= dt; hud.hint(note > 0 && !W.input.locked ? 'Click to look around with the pointer. The arrow keys work too' : '', hud.fighting); } else hints.update(dt);
       const H = W.hero; sawDown = (H.hp ?? 1) <= 0 && !over ? sawDown+dt : 0; if (sawDown > 1.2) W.emit('died');                // nobody called it, so we do
     } };
 }

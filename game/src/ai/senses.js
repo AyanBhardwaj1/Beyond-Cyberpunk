@@ -7,12 +7,13 @@ export function createSenses(W) {
   const S = { black, bright, light: 0, exposure: 0, torchlit: 0, torches: [], best: 0,
     // how easy the hero is to see right now, 0..1; called ten times a second
     measure(H, dt) {
-      q[0] = H.p[0]; q[1] = H.p[1]+1; q[2] = H.p[2]; const l = W.city.lightAt(q); S.light += (l-S.light)*Math.min(1, dt*7); let t = 0; for (const c of S.torches) { if (c.on < .3) continue; const k = S.inBeam(c, q); if (k > .05 && solid.clear(c.p, q, thin)) t = Math.max(t, k*c.on); }
+      q[0] = H.p[0]; q[1] = H.p[1]+1; q[2] = H.p[2]; const l = W.city.lightAt(q); S.light += (l-S.light)*Math.min(1, dt*7); let t = 0; const still = SEE.beam+(1-SEE.beam)*clamp((Math.hypot(H.v[0], H.v[1], H.v[2])-.4)/2.2); for (const c of S.torches) { if (c.on < .3) continue; let k = S.inBeam(c, q); if (k > .05 && still < 1) k *= Math.max(still*(H.crouch ? .6 : 1), smooth(SEE.touch+1.6, SEE.touch, Math.hypot(c.p[0]-q[0], c.p[2]-q[2])));      // a torch finds movement. Hold still and it slides over you, unless it is right on top of you
+        if (k > .05 && solid.clear(c.p, q, thin)) t = Math.max(t, k*c.on); }
       S.torchlit = t; const seenIn = Math.max(smooth(black, bright, S.light), t*.95), sp = H.speed ?? Math.hypot(H.v[0], H.v[1], H.v[2]), move = SEE.still+(1-SEE.still)*clamp(sp/5)+.25*clamp((sp-7)/12);
       S.exposure = clamp((SEE.dark+(1-SEE.dark)*seenIn)*(H.crouch ? SEE.crouch : 1)*move*(H.gliding ? SEE.glide : 1)); return S.exposure;
     },
     inBeam(c, p) { const x = p[0]-c.p[0], y = p[1]-c.p[1], z = p[2]-c.p[2], d = Math.hypot(x, y, z); if (d > c.range) return 0; const k = (x*c.d[0]+y*c.d[1]+z*c.d[2])/(d || 1), a = Math.acos(clamp(k, -1, 1)); return smooth(c.angle*1.15, c.angle*.55, a)*smooth(c.range, c.range*.5, d); },
-    range: x => SEE.near+SEE.far*x,
+    range: x => SEE.near*(.5+.5*smooth(.02, .2, x))+SEE.far*x,
     // how well actor a sees the hero, 0..1. Costs one or two rays, so it is called a few times a second
     see(a, H) {
       const t = TYPE[a.figure], n = a.n; if (a.blind > 0) return 0; eye[0] = a.p[0]; eye[1] = a.p[1]+a.h*.92; eye[2] = a.p[2]; const x = H.p[0]-eye[0], y = H.p[1]+(H.crouch ? .6 : 1.15)-eye[1], z = H.p[2]-eye[2], f = Math.hypot(x, z), d = Math.hypot(f, y);

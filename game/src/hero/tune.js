@@ -144,9 +144,9 @@ export const T = {
     fov: 1.02, fovFast: 1.34, fast0: 10, fast1: 48,           // view widens between these speeds
     ahead: .11, aheadMax: 3.4,                                // looks ahead of travel
     roll: .30, rollWall: .13, rollRun: .035,
-    pitchMin: -1.32, pitchMax: 1.12, rest: -.13,
+    pitchMin: -1.32, pitchMax: 1.12, rest: -.13, restFly: -.27,
     turnHelp: 1.15, helpAfter: .9,                            // slow turn towards travel when the mouse is still
-    flyHelp: 2.3, flyAfter: .38,                              // the same in flight, firmer
+    flyHelp: 2.3, flyAfter: .38,                              // the same in flight, firmer, and from higher up (restFly) so the wings show
     out: 3.0, in: 17, feelIn: 9,                              // easing back out after an obstacle, pulling in, and drawing in before a corner
     radius: .24, min: .95,
     dip: .030, dipMax: .55, spring: 95, damp: 13,             // landing dip

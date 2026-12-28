@@ -8,7 +8,7 @@ import { createWorld } from './world.js';
 import { createRig } from './rig.js';
 import { createFight } from './fight.js';
 import { NAMES, make } from './bank.js';
-const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost'];
+const RATE = 48000, LIVE = ['step', 'jump', 'launch', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hurt', 'died', 'respawn', 'empty', 'objective', 'rescued', 'taken', 'hit', 'swing', 'swish', 'tell', 'parry', 'blocked', 'evade', 'burst', 'shield', 'quake', 'slammed', 'floored', 'caught', 'pinned', 'takedown', 'down', 'spotted', 'lost'];
 
 // the bank is computed once, in a worker if the page allows one, otherwise in small helpings here
 function fill() {
@@ -36,14 +36,14 @@ export function createSound(W) {
   S.ui = kind => { if (!S.on) return; const K = mus.K; if (kind === 'ok' || kind === 'accept') { M.shot('feltMid', { gain: .32, rate: K.hz(K.near(69))/220, bus: 'over', wet: 0, dur: .5 }); M.shot('feltMid', { gain: .24, rate: K.hz(K.near(76))/220, at: ctx.currentTime+.06, bus: 'over', wet: 0, dur: .6 }); } else if (kind === 'back') M.shot('feltMid', { gain: .3, rate: K.hz(K.near(57))/220, bus: 'over', wet: 0, dur: .4 }); else M.shot('tick', { gain: .22, bus: 'over', wet: 0 }); };
   // ---- where the listener is, and what kind of moment this is
   function listen(dt) { const c = W.cam, H = W.hero, E = M.ear, l = Math.hypot(c.dir[0], c.dir[2]) || 1, inPlay = H?.p && W.state !== 'title', k = inPlay ? .7 : 0; for (let i = 0; i < 3; i++) E.p[i] = c.p[i]+((inPlay ? H.p[i]+(i === 1 ? 1.5 : 0) : c.p[i])-c.p[i])*k; E.fwd[0] = c.dir[0]/l; E.fwd[2] = c.dir[2]/l; E.right[0] = -E.fwd[2]; E.right[2] = E.fwd[0]; }
-  let scan = 0, foughtAt = -99, wasFight = false, downs0 = 0, spotAt = 0; const byDist = (a, b) => a._ad-b._ad;
+  let scan = 0, foughtAt = -99, wasFight = false, downs0 = 0, spotAt = 0; const near = [];
   function judge(dt) {
     const H = W.hero, t = ctx.currentTime; G.playing = W.state === 'play'; const v = H?.v ?? [0, 0, 0]; G.speed = G.playing ? Math.hypot(v[0], v[1], v[2]) : 0;
-    if ((scan -= dt) <= 0 && H?.p) { scan = .1; G.near.length = 0; let foes = 0, close = 0; for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.hidden || (a.hp !== undefined && a.hp <= 0)) continue; const d = Math.hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]); if (d > 60) continue; a._ad = d; if (d < 45) close++; if ((a.alert ?? 0) > .75) foes++; if (d < 50) { G.near.push(a); } } G.near.sort(byDist); if (G.near.length > 3) G.near.length = 3; G.foes = foes; G.close = close; if (foes) foughtAt = t;
+    if ((scan -= dt) <= 0 && H?.p) { scan = .1; G.near.length = 0; let foes = 0, close = 0; for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.hidden || (a.hp !== undefined && a.hp <= 0)) continue; const d = Math.hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]); if (d > 60) continue; if (d < 45) close++; if ((a.alert ?? 0) > .75) foes++; if (d < 50) { let i = G.near.length; while (i > 0 && near[i-1] > d) { near[i] = near[i-1]; G.near[i] = G.near[i-1]; i--; } near[i] = d; G.near[i] = a; } } if (G.near.length > 3) G.near.length = 3; G.foes = foes; G.close = close; if (foes) foughtAt = t;
       const b = W.city.blockAt?.(H.p), out = b && b.power < .22 && Math.hypot(b.c[0]-H.p[0], b.c[2]-H.p[2]) < (b.r ?? 30)*1.3; G.dark = out ? 1-b.power*3 : 0; }
     const recent = t-fight.last < 2.6, live = !G.dead && (G.foes > 0 || t-foughtAt < 1.6 || (recent && G.close > 0)); G.fight = G.playing ? damp(G.fight, live ? 1 : 0, live ? 9 : 2.2, dt) : G.fight; if (live && !wasFight) { wasFight = true; downs0 = fight.downs; spotAt = t; } else if (!live && wasFight) { wasFight = false; if (!G.dead && fight.downs > downs0 && G.foes === 0) mus.cadence(); }
     const bpm = W.beat?.bpm ?? 100; G.heat = clamp(.18+G.foes*.11+(bpm-90)/130+(H?.hp < (H?.maxHp ?? 100)*.35 ? .15 : 0)+Math.min(.2, (t-spotAt)*.01)); const st = H?.stealth ?? 0, hide = G.playing && st > .55 && (G.close > 0 || G.dark > .5 || H.crouch) && !live; G.hidden = damp(G.hidden, hide ? 1 : 0, hide ? 1.4 : 1, dt);
-    const air = H && !H.grounded && H.state !== 'perch' && H.state !== 'ledge', fast = G.playing && air ? smooth(11, 24, G.speed) : 0; G.fly = damp(G.fly, fast, fast > G.fly ? .9 : .28, dt); G.world = damp(G.world, G.dead ? .25 : 1, 3, dt); G.quiet = !!G.dead;
+    const air = H && !H.grounded && H.state !== 'perch' && H.state !== 'ledge', fast = G.playing && air ? smooth(11, 24, G.speed) : 0; G.fly = damp(G.fly, fast, fast > G.fly ? .9 : .28, dt); G.world = damp(G.world, G.dead ? .25 : 1, 3, dt); if (G.dead && G.playing && H?.hp > 0 && (G.back = (G.back ?? 0)+dt) > .6) G.dead = false; else if (!G.dead) G.back = 0; G.quiet = !!G.dead;
   }
   function tone(held) {                                        // the last word: blackout, death, slow motion and wounds all close the top of the mix
     const t = ctx.currentTime, H = W.hero; if (held) { M.sink(20000, 1, .1); M.hollow(650, .12); return; } const slow = (W.slow ?? 1) < .75 && G.playing, hurt = H?.maxHp && H.hp < H.maxHp*.3 && !G.dead;

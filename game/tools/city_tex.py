@@ -57,7 +57,8 @@ def surface(name):
     if name == 'cloth':
         weave = np.sin(X*2*np.pi*96)*np.sin(Y*2*np.pi*96); fold = noise(1.6, 1, 8, 95, (.3, 1)); stripe = ss(.46, .5, np.abs((X*4) % 1-.5)*2)*.0+((X*4).astype(int) % 2); v = np.where(stripe > .5, .60, .40)+.04*n1+.02*weave; return g(v), fold*.7+weave*.03, .90+.0*v
     if name == 'leaf':
-        d1, d2, i1 = cells(13, 101); a1, b1, i2 = cells(21, 102); h = (1-d1*13)*1.8+(1-a1*21)*1.2*i2; v = .22+.30*np.clip(1-d1*11, 0, 1)*(.5+i1)+.10*i2-.12*ss(.02, .0, d2-d1); return np.stack([v*(.62+.3*i1), v*(.98), v*(.50+.1*i2)], -1), h*1.4, .55+.2*i1
+        d1, d2, i1 = cells(9, 101); a1, b1, i2 = cells(17, 102); c1, e1, i3 = cells(29, 103); top = i1 > .45; h = np.where(top, 2.2-d1*9*2.0, 0)+(1-a1*17)*1.3*i2+(1-c1*29)*.5; v = .05+.17*np.clip(1-a1*13, 0, 1)*(.4+.8*i2)+.10*np.clip(1-c1*22, 0, 1)*i3+np.where(top, .12*np.clip(1-d1*8, 0, 1), 0)
+        return np.stack([v*(.55+.25*i2), v*(.95+.1*i3), v*(.42+.12*i1)], -1), h*1.3, .50+.25*i2
     if name == 'trim': d, idv = courses(2, 3, 0, 0, .5, 37); j = ss(.0015, .006, d); pit = ss(.5, 1, n2*.6+fine*.6); h = j*.6-pit*.35+n1*.1; v = .54+.05*(idv-.5)+.05*n1+.03*fine-.10*ss(.2, 1, noise(1.0, 2, 80, 72, (.1, 1))); return g(v*(.55+.45*j), (1, .98, .94)), h, .70+.10*fine
     if name == 'bed': d1, d2, i1 = cells(11, 111); e = ss(.004, .022, d2-d1); h = e*2.6+(i1-.5)*.8; v = (.28+.2*(i1-.5)+.05*n1)*(.35+.65*e); return g(v, (.9, 1.0, .92)), h, .6+0*v
     if name == 'panel': d, idv = courses(4, 4, 0, 0, 0, 43); j = ss(.0009, .0034, d); brushed = noise(.4, 20, 256, 97, (.06, 1)); h = j*.55+(idv-.5)*.10+n1*.05; v = .48+.05*(idv-.5)+.03*n1+.02*brushed; return g(v*(.45+.55*j), (.98, 1, 1.02)), h, .36+.05*brushed+.10*(idv-.5)+.2*(1-j)

@@ -1,19 +1,21 @@
 // Keyboard, mouse or trackpad, and gamepad turned into named actions.
 // input.down('jump') held, input.hit('jump') pressed this frame, input.up('jump') released this frame,
+// The mouse steers through pointer lock. Where a page refuses that, clicks still act, moving the mouse turns the view, and holding it near an edge keeps turning (input.refused).
 // input.move [x, z] (-1..1, z forward), input.look [dx, dy] radians this frame.
 export const KEYS = { jump: ['Space'], dash: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC', 'ControlLeft'], strike: ['KeyJ', 'Mouse0'], burst: ['KeyK', 'Mouse2'], parry: ['KeyL', 'KeyF'], use: ['KeyE'], tether: ['KeyQ'], drain: ['KeyR'], sense: ['KeyV'], map: ['KeyM', 'Tab'], pause: ['Escape', 'KeyP'], lock: ['KeyT'] };
 const PAD = { jump: 0, dash: 1, strike: 2, burst: 3, parry: 4, tether: 5, crouch: 10, drain: 6, glide: 7, use: 13, sense: 12, lock: 11, map: 8, pause: 9 };
 export function createInput(canvas, opt = {}) {
-  const raw = new Set(), act = new Set(), prev = new Set(), taps = new Set(); let mx = 0, my = 0; const I = { move: [0, 0], look: [0, 0], sensitivity: opt.sensitivity ?? .0024, invertY: false, locked: false, virtual: new Set(), virtualMove: null, pad: false, enabled: true };
+  const raw = new Set(), act = new Set(), prev = new Set(), taps = new Set(); let mx = 0, my = 0, px = 0, py = 0; const I = { move: [0, 0], look: [0, 0], sensitivity: opt.sensitivity ?? .0024, invertY: false, locked: false, refused: false, virtual: new Set(), virtualMove: null, pad: false, enabled: true };
   const press = c => { raw.add(c); taps.add(c); };
   addEventListener('keydown', e => { if (e.repeat) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) && I.enabled) e.preventDefault(); press(e.code); I.pad = false; });
   addEventListener('keyup', e => raw.delete(e.code)); addEventListener('blur', () => raw.clear());
-  canvas.addEventListener('mousedown', e => { if (I.locked) press('Mouse'+e.button); else opt.onClick?.(); }); addEventListener('mouseup', e => raw.delete('Mouse'+e.button)); canvas.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('mousemove', e => { if (I.locked) { mx += e.movementX; my += e.movementY; } });
-  document.addEventListener('pointerlockchange', () => { I.locked = document.pointerLockElement === canvas; opt.onLock?.(I.locked); });
+  canvas.addEventListener('mousedown', e => { const play = opt.playing?.() ?? false; if (I.locked || play) press('Mouse'+e.button); if (!I.locked) opt.onClick?.(); }); addEventListener('mouseup', e => raw.delete('Mouse'+e.button)); canvas.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('mousemove', e => { if (I.locked || (I.refused && opt.playing?.())) { mx += e.movementX; my += e.movementY; } px = e.clientX/innerWidth*2-1; py = e.clientY/innerHeight*2-1; });
+  document.addEventListener('mouseleave', () => { px = py = 0; }); document.addEventListener('pointerlockerror', () => { if (!I.locked) I.refused = true; });
+  document.addEventListener('pointerlockchange', () => { I.locked = document.pointerLockElement === canvas; if (I.locked) I.refused = false; opt.onLock?.(I.locked); });
   I.lock = () => { try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch {} }); } catch { try { canvas.requestPointerLock(); } catch {} } };
   I.update = dt => {
-    prev.clear(); act.forEach(a => prev.add(a)); act.clear(); let x = 0, z = 0, lx = mx*I.sensitivity, ly = my*I.sensitivity; mx = my = 0; const on = c => raw.has(c) || taps.has(c);
+    prev.clear(); act.forEach(a => prev.add(a)); act.clear(); let x = 0, z = 0, lx = mx*I.sensitivity, ly = my*I.sensitivity; mx = my = 0; if (I.refused && !I.locked) { const e = v => Math.sign(v)*Math.max(0, Math.abs(v)-.72)/.28; lx += e(px)*2.4*dt; ly += e(py)*1.4*dt; } const on = c => raw.has(c) || taps.has(c);
     if (on('KeyD')) x++; if (on('KeyA')) x--; if (on('KeyW')) z++; if (on('KeyS')) z--; if (on('ArrowLeft')) lx -= 2.2*dt; if (on('ArrowRight')) lx += 2.2*dt; if (on('ArrowUp')) ly -= 1.6*dt; if (on('ArrowDown')) ly += 1.6*dt;
     for (const a in KEYS) if (KEYS[a].some(on)) act.add(a); I.virtual.forEach(a => act.add(a)); taps.clear();
     const g = navigator.getGamepads?.().find?.(p => p && p.mapping === 'standard'); if (g) { const d = v => Math.abs(v) < .14 ? 0 : (v-Math.sign(v)*.14)/.86; const gx = d(g.axes[0]), gz = -d(g.axes[1]), rx = d(g.axes[2]), ry = d(g.axes[3]); if (gx || gz) { x = gx; z = gz; I.pad = true; } lx += rx*Math.abs(rx)*3.4*dt; ly += ry*Math.abs(ry)*2.4*dt; for (const a in PAD) if (g.buttons[PAD[a]]?.pressed) { act.add(a); I.pad = true; } }

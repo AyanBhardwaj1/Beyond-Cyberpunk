@@ -68,7 +68,7 @@ def decimate(v, t, target, regions=None):
     lab, want = regions
     for k, n in enumerate(want):
         inside = np.round(lab(v)).astype(int) == k; have = inside[t].all(1).sum(); v, t = _decimate(v, t, len(t)-have+min(n, have), inside)
-    L = np.round(lab(v)).astype(int)[t]; edge = (L != L[:, :1]).any(1); m = np.zeros(len(v), bool); m[t[edge]] = True; have = m[t].all(1).sum(); return _decimate(v, t, len(t)-int(have*.84), m)      # the fine triangles left along the borders
+    return _decimate(v, t, int(sum(want)*1.1))      # one pass over everything clears the fine triangles left along the borders
 def _decimate(v, t, target, only=None):
     if len(t) <= target: return v, t
     import bpy

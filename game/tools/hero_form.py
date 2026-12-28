@@ -60,35 +60,95 @@ def foot():
 TORSO, ARM, LEG, HAND, FOOT = torso(), arm(), leg(), hand(), foot()
 BODY = ax(sm(sm(sm(TORSO, ax(NECK()), .030), ARM, .024), sm(LEG, FOOT, .02), .030))
 
-# ---- head. Eye line is y = 0 here; HEAD places it.
+# ---- head. Eye line is y = 0 here; HO places it on the neck.
+from scipy import ndimage
+from scipy.interpolate import PchipInterpolator, CubicSpline
 HO = V(0, 1.735, .012)
-def head():
-    """Facial thirds near 31 / 30 / 39 percent, eyes one eye-width apart, cheeks wider than the jaw, a long square chin."""
-    X = ax; f = union(ellipsoid((0, .034, -.014), (.0745, .086, .0980)), ellipsoid((0, -.026, .0290), (.0600, .080, .0560)), k=.035)
-    f = sm(f, X(union(cone((.0610, -.012, -.008), (.0500, -.0640, .0060), .0095, .0105), cone((.0500, -.0640, .0060), (.0180, -.1045, .0640), .0105, .0110), k=.012)), .032)
-    f = sm(f, X(union(ellipsoid((.0070, -.1040, .0745), (.0160, .0125, .0115)), ellipsoid((0, -.0960, .0725), (.0220, .0180, .0150)), k=.016)), .018)
-    f = sm(f, X(union(ellipsoid((.0470, -.0250, .0590), (.0165, .0095, .0155), (0, .6, -.25)), cone((.0530, -.0220, .0510), (.0655, -.0100, .0060), .0070, .0055), k=.014)), .030)
-    f = sm(f, X(union(cone((0, .0185, .0838), (.0330, .0215, .0785), .0082, .0080), cone((.0330, .0215, .0785), (.0560, .0125, .0560), .0080, .0070), k=.010)), .022)
-    f = sm(f, X(ellipsoid((.0430, -.0520, .0420), (.0200, .0300, .0260))), .030); f = cut(f, X(ellipsoid((.0890, .0230, .0400), (.0150, .0250, .0300))), .030)
-    f = cut(f, X(ellipsoid((.0315, -.0020, .0915), (.0185, .0100, .0130), (0, .28, 0))), .016); f = sm(f, ellipsoid((0, -.0640, .0690), (.0310, .0250, .0225)), .024)
-    nose = union(cone((0, .0120, .0835), (0, -.0120, .0925), .0060, .0064), cone((0, -.0120, .0925), (0, -.0290, .0995), .0064, .0066), ellipsoid((0, -.0315, .1002), (.0088, .0070, .0076)), X(ellipsoid((.0108, -.0345, .0900), (.0055, .0060, .0088), (0, .35, 0))), cone((0, -.0375, .0985), (0, -.0420, .0890), .0038, .0046), k=.0100)
-    f = sm(f, nose, .014); f = cut(f, X(ellipsoid((.0060, -.0412, .0930), (.0029, .0034, .0050), (.35, .2, 0))), .0030); f = cut(f, cone((0, -.0455, .0935), (0, -.0540, .0945), .0018, .0024), .0060)
-    up = X(union(cone((.0040, -.0596, .0920), (.0130, -.0612, .0892), .0046, .0042), cone((.0130, -.0612, .0892), (.0250, -.0660, .0785), .0042, .0018), k=.003)); lo = X(union(cone((0, -.0722, .0902), (.0110, -.0714, .0880), .0064, .0058), cone((.0110, -.0714, .0880), (.0235, -.0670, .0790), .0058, .0018), k=.003))
-    f = sm(f, up, .0060); f = sm(f, lo, .0060); f = cut(f, X(union(cone((0, -.0658, .0985), (.0120, -.0654, .0952), .0010), cone((.0120, -.0654, .0952), (.0245, -.0668, .0830), .0010, .0004), k=.001)), .0030)
-    f = cut(f, X(cone((.0190, -.0400, .0900), (.0310, -.0600, .0780), .0006, .0004)), .0080); f = cut(f, ellipsoid((0, -.0850, .0905), (.0160, .0050, .0055)), .0130)
-    f = sm(f, X(lids()), .0060); f = cut(f, X(aperture()), .0010)
-    return sm(f, X(ear()), .0050)
-EYE = V(.0315, -.0015, .0705)
-def aperture():                                                # almond opening between the lids
-    def f(p):
-        x = (p[..., 0]-EYE[0])/.0138; y = p[..., 1]-EYE[1]-.0012*x; up = .0043*(1-np.abs(x)**2.4)+.0002; dn = -.0042*(1-np.abs(x)**2.0)-.0002; d = np.maximum(y-up, dn-y); return np.maximum(np.maximum(d, (np.abs(x)-1)*.0138), EYE[2]+.002-p[..., 2])
-    return f
-def lids(): return union(both(sphere(EYE, .0148), lambda p: EYE[2]-.004-p[..., 2], .002), cone(EYE+V(-.0120, .0062, .0080), EYE+V(.0020, .0095, .0098), .0021, .0024), cone(EYE+V(.0020, .0095, .0098), EYE+V(.0145, .0055, .0040), .0024, .0020), k=.0030)
+def near(f, c, r):                                              # only work out f close to c: far away a plain distance is enough
+    c = V(*c)
+    def g(p):
+        P = p.reshape(-1, 3); d = length(P-c)-r; m = d < 0; o = np.maximum(d, 0)+.012
+        if m.any(): o[m] = f(P[m])
+        return o.reshape(p.shape[:-1])
+    return g
+# ---- the face as landmarks: (x, y, z) in mm, one half. Eye line y = 0. A smooth surface is fitted through them.
+LM = """
+0 114.5 -14  0 110 20  0 101 40  0 89 56  0 75 70.5  0 60 80  0 45 86  0 30 88.5  0 18 89.5  0 10 86
+0 108 -46  0 93 -78  0 68 -100  0 40 -111  0 15 -111  0 -10 -104  0 -35 -90  0 -58 -78  0 -90 -72
+0 5 85  0 -5 89.4  0 -14 94.6  0 -23 99.8  0 -31 103.5  0 -46 90  0 -54 89.5  0 -61 90  0 -67.5 88.5  0 -76 87.5  0 -85 84  0 -94 86.5  0 -103 88  0 -111 84.5  0 -117 75  0 -117 60  0 -114 40  0 -112 24
+5 -5 86.5  5.5 -14 91.5  6.5 -23 96  11.5 -5 74.5  12.8 -14 78.5  14.5 -23 81.5  10 -33 93  17.2 -36 83.5  9 -45 88  18 -44 85  9 4 79
+10 17 89.2  22 18 86.6  34 20 81  44 18 72.5  51 11 62  53.5 3 55
+12 35 87.5  25 35 85.5  38 36 78.5  50 36 66  60 34 47  25 52 80.5  42 52 69  56 50 48  25 68 69.5  42 66 58  30 88 44  52 78 28
+19 10 81  28 11 80.5  38 10.8 75.5  46 7.5 66
+18 -1 67  24 1 64  32 0 62.5  40 0 61.5  46 1 59.5
+22 -9 71  30 -10 69  40 -9.5 65.5  48 -7 60.5
+21 -16 76.5  32 -17 74  43 -17 68.5  52 -13 58.5
+60 6 41  65 8 26  69 8 8  71 4 -12
+24 -27 78.5  35 -27 75.5  46 -25 68.5  56 -20 55  64 -16 37  68.5 -14 18  70 -13 0
+27 -38 79.5  37 -40 73.5  47 -40 63.5  56 -38 49  63 -36 28  66 -34 8
+12 -54 88.5  22 -54 84  33 -54 75.5  44 -55 63  53 -55 45  59.5 -54 22  62 -52 3
+13 -62 88.5  21 -65 84  28 -68 77.5  36 -68 71.5  46 -70 57  54 -70 36  60 -67 13  60 -65 -4
+14 -76 85  12 -86 82.5  24 -86 76.5  34 -86 68  45 -86 53  53 -81 32  57.5 -75.5 12
+11 -103 87.5  20 -103 84  28 -101 75.5  37 -97.5 61  46 -92 43  11 -112 84  21 -112 78  30 -108.5 66.5  39 -102.5 50  47.5 -93.5 30  54 -84.5 11  56.5 -76 -4
+10 -117 72  20 -115.5 64  30 -109 50  40 -99 32  46 -90 14  12 -114 45  25 -108 32  35 -100 16
+60 -40 -14  62 -28 -32  54 -55 -20  50 -45 -52  30 -48 -78  50 -90 -30  40 -110 -40
+66 -18 -34  71 2 -45  72 25 -48  56 -16 -74  60 12 -80  62 40 -74  38 -12 -93  34 20 -103  34 48 -100  54 66 -72  32 82 -82
+73.5 45 -22  71 42 4  67 40 28  69 68 -26  63 69 6  57 91 -28  52 89 4  33 106.5 -24  29 105 8  31 104.5 -44  72 22 -10
+"""
+P_ = np.array(LM.split(), float).reshape(-1, 3); C0 = V(0, -4, -8)
+def fit(P=P_, lam=2e-4, nth=361, nph=720):
+    M = P[P[:, 0] > 0]*V(-1, 1, 1); Q = np.concatenate([P, M])-C0; r = length(Q); d = Q/r[:, None]
+    K = lambda a, b: np.maximum(((a[:, None]-b[None])**2).sum(-1), 1e-12)**1.5 if len(a) <= 5000 else np.concatenate([K(a[i:i+5000], b) for i in range(0, len(a), 5000)])
+    n = len(d); B = np.concatenate([np.ones((n, 1)), d], 1); A = np.block([[K(d, d)+lam*np.eye(n), B], [B.T, np.zeros((4, 4))]]); w = np.linalg.solve(A, np.concatenate([r, np.zeros(4)]))
+    th = np.linspace(0, np.pi, nth); ph = np.linspace(-np.pi, np.pi, nph, endpoint=False); T, H = np.meshgrid(th, ph, indexing='ij'); D = np.stack([np.sin(T)*np.sin(H), np.cos(T), np.sin(T)*np.cos(H)], -1).reshape(-1, 3)
+    R = (K(D, d)@w[:n]+np.concatenate([np.ones((len(D), 1)), D], 1)@w[n:]).reshape(nth, nph); gt = np.gradient(R, th, axis=0); gp = np.gradient(np.pad(R, ((0, 0), (1, 1)), 'wrap'), 2*np.pi/nph, axis=1)[:, 1:-1]/np.maximum(np.sin(T), .05); s = 1/np.sqrt(1+(gt/R)**2+(gp/R)**2)
+    return np.pad(R, ((0, 0), (8, 8)), 'wrap')*1e-3, np.pad(s, ((0, 0), (8, 8)), 'wrap')
+class _Fit: RC = SM = None
+def _maps():                                                   # fitted on first use (two seconds), then kept for the next run
+    import os, hashlib
+    d = os.environ.get('HERO_CACHE') or '/tmp'; c = '%s/face_%s.npz' % (d, hashlib.md5(LM.encode()).hexdigest()[:10])
+    try: z = np.load(c); R, S_ = z['a'], z['b']
+    except Exception:
+        R, S_ = fit()
+        try: np.savez(f'{c}.{os.getpid()}.npz', a=R, b=S_); os.replace(f'{c}.{os.getpid()}.npz', c)
+        except OSError: pass
+    _Fit.RC, _Fit.SM = ndimage.spline_filter(R, order=3, mode='nearest'), S_
+NT, NP = 361, 720
+def base(p):                                                   # the head without lips, lids, nose tip and ears
+    if _Fit.RC is None: _maps()
+    q = p-C0*1e-3; r = np.maximum(length(q), 1e-6); th = np.arccos(np.clip(q[..., 1]/r, -1, 1))/np.pi*(NT-1); ph = (np.arctan2(q[..., 0], q[..., 2])+np.pi)/(2*np.pi)*NP+8; c = np.stack([th.ravel(), ph.ravel()])
+    R = ndimage.map_coordinates(_Fit.RC, c, order=3, mode='nearest', prefilter=False).reshape(r.shape); s = ndimage.map_coordinates(_Fit.SM, c, order=1, mode='nearest').reshape(r.shape); return (r-R)*s
+# ---- lips: raised between a border line and the parting line
+cs = lambda x, y: CubicSpline(np.array(x)*1e-3, np.array(y)*1e-3, bc_type=((1, 0.), (2, 0.)))
+MID = cs([0, 4, 9, 16, 22, 26.5], [-68.0, -67.5, -67.0, -67.3, -67.9, -68.0]); TOP = cs([0, 2.5, 6, 11, 18, 23, 26.5], [-60.0, -59.4, -58.2, -59.5, -62.6, -65.4, -67.4]); BOT = cs([0, 7, 13, 19, 23.5, 26.5], [-79.4, -79.0, -77.4, -74.4, -71.2, -68.6])
+UPR = PchipInterpolator([-1, 0, .05, .16, .36, .62, .86, 1.0, 1.12, 1.5, 9], [.1, .1, .55, 1.4, 2.3, 2.3, 1.55, 1.0, .50, 0, 0]); LWR = PchipInterpolator([-1, 0, .05, .15, .36, .62, .84, 1.0, 1.2, 1.7, 9], [.1, .1, .9, 2.2, 3.7, 3.7, 2.4, 1.1, .1, 0, 0])
+def lipco(p):
+    x = np.minimum(np.abs(p[..., 0]), .0275); y = p[..., 1]; m = MID(np.minimum(x, .0265)); u = (y-m)/np.maximum(TOP(np.minimum(x, .0265))-m, .0012); l = (m-y)/np.maximum(m-BOT(np.minimum(x, .0265)), .0012); return np.abs(p[..., 0]), y-m, u, l
+def lips(p):
+    x, dy, u, l = lipco(p); e = np.clip((.0272-x)/.0215, 0, 1); a = e*e*(3-2*e)*.55+.45*e; h = np.where(dy > 0, UPR(np.clip(u, 0, 8)), LWR(np.clip(l, 0, 8)))*1e-3*a-.0021*np.exp(-(dy/.00075)**2)*np.sqrt(e); w = np.clip((p[..., 2]-.055)/.01, 0, 1); return h*w*np.clip((.0285-x)/.0025, 0, 1)-.0007*np.exp(-((x-.0272)**2+dy**2)/.0032**2)
+# ---- eyes
+EYE = V(.0318, .0000, .0572); ER = .0121
+UPL = CubicSpline(np.array([-15.4, -13.2, -8, -1.5, 5, 10, 15.6])*1e-3, np.array([-1.8, .6, 3.4, 4.7, 4.5, 3.3, 1.0])*1e-3); LOL = CubicSpline(np.array([-15.4, -13.2, -7, 0, 6, 11, 15.6])*1e-3, np.array([-1.8, -2.7, -4.2, -5.1, -4.7, -2.7, 1.0])*1e-3)
+def aperture(p):
+    x, y = p[..., 0]-EYE[0], p[..., 1]-EYE[1]; xc = np.clip(x, -.0154, .0156); d = np.maximum(y-UPL(xc), LOL(xc)-y)*.9; d = np.maximum(d, np.maximum(x-.0156, -.0154-x)); return np.maximum(np.maximum(d, (ER-.0007)-length(p-EYE)), EYE[2]+.0030-.36*x-p[..., 2])
+def lids(p): q = (p-EYE)/V(1.16, 1.0, 1.0); return np.maximum(length(q)-(ER+.0017), EYE[2]-p[..., 2])
+def crease(p):                                                 # fold above the upper lid, soft line below the lower one
+    x, y = p[..., 0]-EYE[0], p[..., 1]-EYE[1]; xc = np.clip(x, -.016, .018); w = np.clip((.020-np.abs(x-.001))/.007, 0, 1)*np.clip((p[..., 2]-.045)/.008, 0, 1); a = .0092-22*(xc+.001)**2-.02*xc; return w*(.0009*np.exp(-((y-a)/.0011)**2)-.0006*np.exp(-((y-a-.0028)/.0018)**2)+.0002*np.exp(-((y+.0098+.10*xc-14*xc**2)/.0016)**2))
+# ---- nose tip, wings, nostrils
+def nose(f):
+    f = sm(f, ellipsoid((0, -.0318, .0998), (.0072, .0074, .0082)), .0120); f = sm(f, ax(ellipsoid((.0108, -.0362, .0885), (.0048, .0062, .0100), (.10, .42, -.10))), .0060); f = sm(f, cone((0, -.0385, .1005), (0, -.0440, .0905), .0036, .0046), .0060)
+    f = cut(f, ax(ellipsoid((.0066, -.0440, .0935), (.0028, .0040, .0056), (.45, .45, 0))), .0022); return f
+# ---- ear, in its own frame: x out, y up, z forward
 def ear():
-    M = rot_m((-.16, .26, -.02)); c = V(.0755, .0000, -.0160); L = lambda f: (lambda p: f((p-c)@M))
-    out = [(.004, -.030, .004), (.006, -.020, -.006), (.0075, -.002, -.0155), (.0080, .016, -.0165), (.0070, .028, -.0070), (.0040, .0290, .0060), (.0005, .020, .0125)]
-    rim = union(*[cone(a, b, .0036, .0036) for a, b in zip(out[:-1], out[1:])], k=.003); inn = union(cone((.0030, .016, -.006), (.0035, .001, -.0085), .0032), cone((.0035, .001, -.0085), (.0010, -.013, -.0010), .0032, .0030), k=.003)
-    return L(union(cut(ellipsoid((0, 0, -.002), (.0060, .0300, .0155)), ellipsoid((.0085, .000, .001), (.0070, .0180, .0095)), .003), rim, inn, ellipsoid((.0010, -.0280, .0030), (.0045, .0085, .0060)), ellipsoid((-.001, -.004, .0125), (.0040, .0065, .0035)), k=.0040))
+    mm = lambda q: [(a*1e-3, b*1e-3, -c*1e-3) for a, b, c in q]; tube_ = lambda pts, r, n=5: (lambda P: union(*[cone(a, b, ra, rb) for a, b, ra, rb in zip(P[:-1], P[1:], np.linspace(r[0], r[1], len(P))[:-1], np.linspace(r[0], r[1], len(P))[1:])], k=.0012))(spline(mm(pts), n, False))
+    helix = tube_([(1.0, 2, -1), (2.0, 5, -7), (3.0, 11, -10.5), (4.2, 20, -9.5), (6.2, 28, -4), (8.2, 31, 4), (10.0, 28, 11.5), (11.2, 19, 16.0), (11.0, 8, 16.6), (9.6, -4, 14.0), (7.6, -14, 10.2), (5.8, -21, 7.0)], (.0019, .0021)); anti = tube_([(5.0, -13, 2.5), (7.6, -7, 8.0), (8.6, 2, 10.2), (8.2, 11, 8.6), (6.8, 19, 4.0)], (.0020, .0018)); inf = tube_([(8.0, 9, 8.6), (5.6, 13, 2.0), (3.4, 13.5, -4)], (.0018, .0014), 4)
+    out = poly(spline(np.array([(-10, 10), (-9, 21), (-3.5, 29), (4, 31.5), (12, 28.5), (16.5, 19), (17, 8), (14.2, -5), (10.2, -15), (7.5, -23), (3, -30), (-3, -31), (-7, -25), (-8, -14), (-8, -4)])*1e-3, 5))
+    def sheet(p): b, y = -p[..., 2], p[..., 1]; mid = .0030+.42*b+3.0*np.maximum(b-.004, 0)**2*-1+.004*np.exp(-((y+.026)/.009)**2)*0; bowl = -.0052*np.exp(-(((b+.000)/.0078)**2+((y+.002)/.0098)**2)); d = np.abs(p[..., 0]-mid-bowl)-.0013; o = out(np.stack([b, y], -1)); return np.maximum(d, o)*.85
+    lobe = ellipsoid((.0045, -.0245, -.0010), (.0030, .0075, .0072), (0, .35, 0)); trag = ellipsoid((.0042, -.0030, .0085), (.0026, .0052, .0040), (0, -.5, 0)); at = ellipsoid((.0052, -.0130, -.0020), (.0026, .0030, .0034))
+    f = union(sheet, helix, anti, inf, k=.0016); f = union(f, lobe, trag, at, k=.0035); M = rot_m((-.20, .0, .02)); c = V(.0690, -.0105, -.0135); return near(lambda p: f((p-c)@M/.94)*.94, c+V(.006, 0, -.002), .044)
+EAR = ear()
+def head():
+    f = lambda p: base(p)-lips(p); f = nose(f); g = lambda p: smin(f(p), lids(p), .0022+.0045*np.clip((EYE[1]-p[..., 1])/.006, 0, 1))+crease(p); g2 = lambda p: np.where(p[..., 2] > .040, g(p), f(p)); h = cut(g2, aperture, .0009); h = sm(h, EAR, .0045); return ax(h)
 HEADF = head(); HEAD = lambda p: HEADF(p-HO)
 
 if __name__ == '__main__':

@@ -1,30 +1,70 @@
-// Shared lighting. Every surface shader includes LIGHT and calls shade(); W.light.uniforms(focus) supplies the values.
+// Shared lighting. Every surface shader includes LIGHT and calls shade(); W.light.uniforms(focus) supplies the values for something at `focus`.
+// Soft light comes from the baked probes (probes.js), hard light from the nearest lamps that can really see the focus.
+// Moon shadows and layered fog are written in moon.js and air.js and joined in here, so one include gives a shader everything.
+import { createProbes, SAMPLE } from './probes.js';
+import { MOON } from './moon.js';
+import { FOG } from './air.js';
 export const MAXL = 16;
 export const LIGHT = `
-uniform vec3 eye,moonDir,moonCol,skyCol,groundCol,fogCol;uniform float fogDen,wet,time;uniform vec4 lampP[${MAXL}];uniform vec3 lampC[${MAXL}];uniform int lampN;
+uniform vec3 eye,moonDir,moonCol,skyCol,groundCol,skyLean,lampSoft,lampLean,fogCol;uniform float fogDen,wet,time,moonSeen;uniform vec4 lampP[${MAXL}];uniform vec3 lampC[${MAXL}];uniform int lampN;
+${MOON}${FOG}
 float D_(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(3.1416*d*d+1e-5);}
 float V_(float nl,float nv,float a){float k=a*.5+.06;return .25/((nl*(1.-k)+k)*(nv*(1.-k)+k));}
-vec3 brdf(vec3 n,vec3 v,vec3 l,vec3 alb,float rough,float metal){float nl=max(dot(n,l),0.);if(nl<=0.)return vec3(0.);vec3 h=normalize(v+l);float nv=max(dot(n,v),.02),nh=max(dot(n,h),0.),vh=max(dot(v,h),0.),a=max(rough*rough,.02);vec3 f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-vh,5.);return (alb*(1.-metal)*(1.-F)/3.1416+F*D_(nh,a)*V_(nl,nv,a))*nl;}
-vec3 ambient(vec3 n){return mix(groundCol,skyCol,n.y*.5+.5);}
-vec3 lamps(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal){vec3 c=vec3(0.);for(int i=0;i<lampN;i++){vec3 d=lampP[i].xyz-p;float r=lampP[i].w,q=dot(d,d),w=clamp(1.-q*q/(r*r*r*r),0.,1.);if(w<=0.)continue;c+=brdf(n,v,d*inversesqrt(q),alb,rough,metal)*lampC[i]*w*w/(q+.6);}return c;}
-vec3 shade(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal,float ao){vec3 a=ambient(n);return alb*(1.-metal*.7)*a*ao+brdf(n,v,moonDir,alb,rough,metal)*moonCol+lamps(p,n,v,alb,rough,metal)+a*ao*.35*pow(1.-max(dot(n,v),0.),4.)*(1.-rough);}
-vec3 fogged(vec3 c,vec3 p){float d=distance(p,eye),f=1.-exp(-d*fogDen*mix(1.,.35,smoothstep(0.,120.,p.y)));return mix(c,fogCol,f);}
+// wide: how large the lamp looks from here, so a sign leaves a broad gleam and not a pinprick
+vec3 brdfW(vec3 n,vec3 v,vec3 l,vec3 alb,float rough,float metal,float wide){float nl=max(dot(n,l),0.);if(nl<=0.)return vec3(0.);vec3 h=normalize(v+l);float nv=max(dot(n,v),.02),nh=max(dot(n,h),0.),vh=max(dot(v,h),0.),b=max(rough*rough,.02),a=min(b+wide,1.);vec3 f0=mix(vec3(.04),alb,metal),F=f0+(1.-f0)*pow(1.-vh,5.);return (alb*(1.-metal)*(1.-F)/3.1416+F*D_(nh,a)*(b/a)*V_(nl,nv,a))*nl;}
+vec3 brdf(vec3 n,vec3 v,vec3 l,vec3 alb,float rough,float metal){return brdfW(n,v,l,alb,rough,metal,0.);}
+// soft light on a surface that faces n: a colour and the way it leans (length 0: from everywhere, 1: from one side). The same curves as the props in draw.js
+vec3 ambient(vec3 n){float k=length(skyLean),j=length(lampLean),w=.5+.5*dot(n,skyLean)/max(k,1e-4);return mix(groundCol,skyCol,n.y*.5+.5)*((1.-k)*.25+k*w*w*.9)+lampSoft*((1.-j)*.25+j*max(dot(n,lampLean)/max(j,1e-4)*.86+.14,0.));}
+// what a surface mirrors of its surroundings, already blurred by how rough it is
+vec3 glossy(vec3 n,vec3 v,vec3 alb,float rough,float metal){float nv=max(dot(n,v),0.);vec4 r=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;return ambient(reflect(-v,n))*(mix(vec3(.04),alb,metal)*(r.z-1.04*a)+r.w+1.04*a);}
+vec3 lamps(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal){vec3 c=vec3(0.);for(int i=0;i<lampN;i++){vec3 d=lampP[i].xyz-p;float r=lampP[i].w,q=dot(d,d),w=clamp(1.-q*q/(r*r*r*r),0.,1.);if(w<=0.)continue;float s=inversesqrt(q);c+=brdfW(n,v,d*s,alb,rough,metal,min(.12*s,.4))*lampC[i]*w*w/(q+.6);}return c;}
+// moonlight at a point: the live shadow map near the hero, what this person was found to see farther out
+float moonAtPoint(vec3 p,vec3 n){return moonAt.w>0.?mix(moonSeen,moonlit(p,n),moonNear(p)):moonSeen;}
+vec3 shade(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal,float ao){return (alb*(1.-metal)*ambient(n)+glossy(n,v,alb,rough,metal))*ao+brdf(n,v,moonDir,alb,rough,metal)*moonCol*moonAtPoint(p,n)+lamps(p,n,v,alb,rough,metal);}
 `;
+const VIEW = 40, NEAR = 26, RAYS = 2;                                                       // people remembered at once, lamps weighed for each, sight lines tested per person per frame
 export function createLight(W) {
-  const P = new Float32Array(MAXL*4), C = new Float32Array(MAXL*3);
-  const score = new Float32Array(MAXL), U = { lampP: P, lampC: C, lampN: 0 }; let n = 0, fx = 0, fy = 0, fz = 0;
-  // keep the MAXL best: fill first, then replace the weakest
-  const put = (s, p, r, c, k) => { let i = n; if (n < MAXL) n++; else { i = 0; for (let j = 1; j < MAXL; j++) if (score[j] < score[i]) i = j; if (score[i] >= s) return; } score[i] = s; P[i*4] = p[0]; P[i*4+1] = p[1]; P[i*4+2] = p[2]; P[i*4+3] = r; C[i*3] = c[0]*k; C[i*3+1] = c[1]*k; C[i*3+2] = c[2]*k; };
-  const consider = l => { if (l.power <= .01) return; const x = l.p[0]-fx, y = l.p[1]-fy, z = l.p[2]-fz, k = l.power*l.gain; put(k/(x*x+y*y+z*z+4), l.p, l.r, l.color, k); };
-  // short-lived lights (sparks, dashes, muzzle light): W.light.flash({p, color, r, power, life})
-  const L = { flashes: [], moonDir: [-.42, .80, .43], moonCol: [.16, .24, .34], skyCol: [.030, .055, .085], groundCol: [.022, .020, .026], fogCol: [.020, .040, .058], fogDen: .0042, wet: 1,
+  const f32 = n => new Float32Array(n), P = f32(MAXL*4), C = f32(MAXL*3), S = f32(SAMPLE), near = new Array(NEAR).fill(null), raw = f32(NEAR), eff = f32(NEAR), order = new Int32Array(NEAR);
+  const U = { eye: null, fogDen: 0, wet: 1, time: 0, moonDir: null, moonCol: f32(3), skyCol: f32(3), groundCol: f32(3), skyLean: f32(3), lampSoft: f32(3), lampLean: f32(3), fogCol: null, moonSeen: 1, moonMap: W.post.black, moonVP: new Float32Array(16), moonAt: f32(4), lampP: P, lampC: C, lampN: 0 };
+  let views = null, probes = null, n = 0, fx = 0, fy = 0, fz = 0;
+  const setup = () => { probes = createProbes(W.city); const c = W.city.lamps.length; views = Array.from({ length: VIEW }, () => ({ x: 1e9, y: 0, z: 0, frame: -1e9, t: 0, moon: 1, moonTo: 1, S: f32(SAMPLE), see: f32(c), to: new Uint8Array(c), when: new Int32Array(c) })); };
+  // the strongest lamps around the focus, best first
+  const consider = l => { if (l.power <= .01) return; const x = l.p[0]-fx, y = l.p[1]-fy, z = l.p[2]-fz, q = x*x+y*y+z*z; if (q > l.r*l.r) return; const s = l.power*l.gain/(q+4); if (n === NEAR && s <= raw[NEAR-1]) return; let i = n < NEAR ? n++ : NEAR-1; while (i > 0 && raw[i-1] < s) { raw[i] = raw[i-1]; near[i] = near[i-1]; i--; } raw[i] = s; near[i] = l; };
+  // whose light is this? The view that was nearest a moment ago, else the one unused for longest
+  const viewAt = () => { let best = null, bd = 9, old = views[0]; for (let i = 0; i < VIEW; i++) { const v = views[i]; if (v.frame < old.frame) old = v; if (v.frame < W.frame-30) continue; const x = v.x-fx, y = v.y-fy, z = v.z-fz, d = x*x+y*y+z*z; if (d < bd) { bd = d; best = v; } } if (best) return best; old.when.fill(-1e6); old.frame = -1e9; return old; };
+  // can the focus see this lamp? The last stretch is skipped, because a lamp sits in or on its own housing
+  const sight = (v, l, now) => { const dx = l.p[0]-fx, dy = l.p[1]-fy, dz = l.p[2]-fz, k = Math.max(0, 1-.55/Math.max(Math.sqrt(dx*dx+dy*dy+dz*dz), .01)); v.to[l.id] = probes.blocked(fx, fy, fz, fx+dx*k, fy+dy*k, fz+dz*k) ? 0 : 1; v.when[l.id] = now; };
+  const put = (i, p, r, c, k) => { P[i*4] = p[0]; P[i*4+1] = p[1]; P[i*4+2] = p[2]; P[i*4+3] = r; C[i*3] = c[0]*k; C[i*3+1] = c[1]*k; C[i*3+2] = c[2]*k; };
+  // moonDir is the direction the bake uses (MOON in tools/city_scene.py): keep the two the same, or baked and live shadows disagree
+  const L = { flashes: [], moonDir: [-.4607, .6801, .5704], moonCol: [.20, .30, .42], skyCol: [.030, .055, .085], groundCol: [.022, .020, .026], fogCol: [.020, .040, .058], fogDen: .0042, wet: 1,
+    // short-lived lights (sparks, dashes, muzzle light): W.light.flash({p, color, r, power, life})
     flash: f => { L.flashes.push({ life: .2, age: 0, r: 8, power: 1, color: [1, .6, .25], ...f }); },
-    update: dt => { for (const f of L.flashes) f.age += dt; L.flashes = L.flashes.filter(f => f.age < f.life); },
-    // the lamps that matter most around a point. Fixed arrays, nothing is allocated here: this runs once per actor per frame
-    uniforms(focus) {
-      n = 0; fx = focus[0]; fy = focus[1]; fz = focus[2]; W.city.eachLamp(focus, 34, consider);
-      for (let i = 0; i < L.flashes.length; i++) { const f = L.flashes[i], k = (1-f.age/f.life)*f.power, x = f.p[0]-fx, y = f.p[1]-fy, z = f.p[2]-fz; put(k*20/(x*x+y*y+z*z+4), f.p, f.r, f.color, k); }
-      U.eye = W.cam.p; U.fogDen = L.fogDen; U.wet = L.wet; U.time = W.time; U.moonDir = L.moonDir; U.moonCol = L.moonCol; U.skyCol = L.skyCol; U.groundCol = L.groundCol; U.fogCol = L.fogCol; U.lampN = n; return U;
+    update: dt => { let k = 0; for (let i = 0; i < L.flashes.length; i++) { const f = L.flashes[i]; f.age += dt; if (f.age < f.life) L.flashes[k++] = f; } L.flashes.length = k; },
+    // is there a clear line between two points, as far as light goes?
+    clear: (a, b) => { if (!probes) setup(); return !probes.blocked(a[0], a[1], a[2], b[0], b[1], b[2]); },
+    // baked soft light at a point: fills out (a Float32Array of 13, see probes.js), or returns false when there is no bake
+    sample: (p, out) => { if (!probes) setup(); return probes.sample(p[0], p[1], p[2], out, false); },
+    // the light for one person or thing at `focus` (chest height). world = true is for the city itself: plain nearest lamps, no sight lines, no probes.
+    // Fixed arrays, nothing is allocated here: this runs once per actor per frame
+    uniforms(focus, world = focus === W.hero?.p || focus === W.cam.p) {
+      if (!views) setup(); fx = focus[0]; fy = focus[1]; fz = focus[2]; n = 0; W.city.eachLamp(focus, 34, consider); let v = null; const now = W.frame;
+      if (!world) {
+        v = viewAt(); const fresh = v.frame < now-30, x = v.x-fx, y = v.y-fy, z = v.z-fz, far = fresh || x*x+y*y+z*z > 2, first = v.frame !== now, e = fresh ? 1 : 1-Math.exp(-Math.min(.1, Math.max(0, W.time-v.t))*9); v.x = fx; v.y = fy; v.z = fz;
+        // test the sight lines that were tested longest ago, and at once any lamp that is new here
+        if (first && !fresh) for (let r = 0; r < RAYS; r++) { let o = -1, w = now-3; for (let i = 0; i < n; i++) if (v.when[near[i].id] < w) { w = v.when[near[i].id]; o = i; } if (o >= 0 && w > now-240) sight(v, near[o], now); }
+        for (let i = 0; i < n; i++) { const id = near[i].id; if (v.when[id] <= now-240) { sight(v, near[i], now); v.see[id] = v.to[id]; } else v.see[id] += (v.to[id]-v.see[id])*e; }
+        if (first) {
+          if (fresh || (now&3) === 0) { const m = L.moonDir, h = fresh ? 0 : ((now>>2)%3-1)*.7, o = probes.blocked(fx, fy+h, fz, fx+m[0]*300, fy+h+m[1]*300, fz+m[2]*300) ? 0 : 1; if (fresh) v.moon = v.moonTo = o; else v.moonTo += (o-v.moonTo)*.45; }
+          v.moon += (v.moonTo-v.moon)*e; if (probes.sample(fx, fy, fz, S)) { const a = far ? 1 : e; for (let i = 0; i < SAMPLE; i++) v.S[i] += (S[i]-v.S[i])*a; } }
+        v.frame = now; v.t = W.time;
+      }
+      // weigh by what is seen, then keep the best. Each lamp fades towards the first one left out, so none pops in or out
+      let c = 0; for (let i = 0; i < n; i++) { const s = raw[i]*(v ? v.see[near[i].id] : 1); if (s < 1e-5) continue; let j = c++; while (j > 0 && eff[j-1] < s) { eff[j] = eff[j-1]; order[j] = order[j-1]; j--; } eff[j] = s; order[j] = i; }
+      const fl = Math.min(4, L.flashes.length), room = MAXL-fl, cut = c > room ? eff[room] : 0; let m = 0;
+      for (let j = 0; j < c && j < room; j++) { const l = near[order[j]], k = l.power*l.gain*(v ? v.see[l.id] : 1)*Math.min(1, (eff[j]-cut)/(eff[j]*.3)); if (k > 0) put(m++, l.p, l.r, l.color, k); }
+      for (let i = 0; i < fl; i++) { const f = L.flashes[L.flashes.length-1-i]; put(m++, f.p, f.r, f.color, (1-f.age/f.life)*f.power); }
+      const q = v && probes.ready ? v.S : null; for (let i = 0; i < 3; i++) { U.moonCol[i] = L.moonCol[i]; U.skyCol[i] = q ? q[i] : L.skyCol[i]*4; U.groundCol[i] = q ? q[i] : L.groundCol[i]*4; U.skyLean[i] = q ? q[3+i] : 0; U.lampSoft[i] = q ? q[6+i] : 0; U.lampLean[i] = q ? q[9+i] : 0; }
+      U.eye = W.cam.p; U.fogDen = L.fogDen; U.wet = L.wet; U.time = W.time; U.moonDir = L.moonDir; U.fogCol = L.fogCol; U.lampN = m; U.moonSeen = v ? v.moon : 1; const mu = W.city.sky?.moon?.uniforms; if (mu) { U.moonMap = mu.moonMap; U.moonVP = mu.moonVP; U.moonAt = mu.moonAt; } return U;
     } };
   return L;
 }
