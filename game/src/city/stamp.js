@@ -1,7 +1,7 @@
 // Turns the packed district (instances) into vertices. One vertex is 32 bytes:
 // position 3f | normal xyz + openness, 4 x i8 | uv, 2 x i16 | light map uv, 2 x u16 | colour rgb + material, 4 x u8 | owner, light: 2 x u16
 // owner: lamp id + 1 for glowing parts, block id for windows. light: chart id, or row id when the material has its top bit set.
-export const PANE = 20, BLADE = 21, BOARD = 22, GLOW = 23, SHOP = 24, GLOWP = 25, WALL = 15, TILES = 5, BED = 12, ROWLIT = 128;
+export const PANE = 20, BLADE = 21, BOARD = 22, GLOW = 23, SHOP = 24, GLOWP = 25, WALL = 15, TILES = 5, BED = 12, WOOD = 8+128, ROWLIT = 128;
 export class Stamp {
   constructor(verts = 60000, idx = 120000) { this.f = new Float32Array(verts*8); this.bind(); this.ix = [new Uint32Array(idx), new Uint32Array(idx >> 1)]; this.reset(); }
   bind() { const b = this.f.buffer; this.i8 = new Int8Array(b); this.u8 = new Uint8Array(b); this.i16 = new Int16Array(b); this.u16 = new Uint16Array(b); }
@@ -24,7 +24,7 @@ export function createStamper(C) {
     for (let i = v0; i < v0+nv; i++) {
       const f = i*8, o = i*32, px = kitF[f]*sx, py = kitF[f+1]*sy, pz = kitF[f+2]*sz; let nx = kitI[o+12]*ix, ny = kitI[o+13]*iy, nz = kitI[o+14]*iz; const l = 1/(Math.hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l;
       let mat = kitB[o+24], u = kitF[f+4], v = kitF[f+5], r, g, b, own = 0, us = 32767; const t = kitB[o+28];
-      if (mat === PANE || mat === SHOP) { r = seed; g = kitB[o+15]; b = art; own = owner.block; us = 8191; }
+      if (mat === PANE || mat === SHOP) { r = seed; g = kitB[o+15]*.97; b = art; own = owner.block; us = 8191; }
       else if (mat >= BLADE) { r = tr; g = tg; b = tb; own = owner.lamp+1; if (mat === BLADE) { u = ((art%12)*170+4+u*162)/2048; v = ((art/12|0)*680+4+(1-v)*672)/2048; } else if (mat === BOARD) { u = ((art%4)*512+3+u*506)/2048; v = (1360+(art/4|0)*114+3+(1-v)*108)/2048; } else if (mat === GLOW) { r = cl(kitB[o+25]*tr/127); g = cl(kitB[o+26]*tg/127); b = cl(kitB[o+27]*tb/127); } }
       else { if (mat === WALL) mat = wallMat; const q = t ? (chart >= 0 ? 1 : .63)/127 : 2; r = cl(kitB[o+25]*(t ? tr*q : q)); g = cl(kitB[o+26]*(t ? tg*q : q)); b = cl(kitB[o+27]*(t ? tb*q : q)); if (!t) { r = cl(r*.63); g = cl(g*.63); b = cl(b*.63); } }
       let lu = 0, lv = 0, light = chart; if (chart >= 0) { const a = Math.min(mw, Math.max(0, (fu+px)*ku)), d = Math.min(mh, Math.max(0, (fv+py)*kv)); lu = (ox+a)*LU; lv = (oy+d)*LV; } else { mat += ROWLIT; light = row+(rows > 1 ? Math.min(rows-1, Math.max(0, Math.round((kitF[f]*.999+.5)*(rows-1)))) : 0); }
@@ -48,7 +48,7 @@ export function createStamper(C) {
   // a bar: a box lit by rows along its longest side. Roof courses get a slope, big stone trims get a cap
   function bar(i, near) {
     const q = i*4, B = C.solid.boxes[A.bar[q]], base = A.bar[q+1], n = A.bar[q+2], ax = A.bar[q+3], L = i*8, mat = A.barLook[L]+ROWLIT, side = A.barLook[L+1], course = A.barLook[L+2], r = A.barLook[L+4], g = A.barLook[L+5], b = A.barLook[L+6], [hx, hy, hz] = B.h, two = side !== 255, c = B.cos, s = B.sin;
-    const P = (x, y, z, nx, ny, nz, u, v, ao) => { const e = ax === 0 ? x/hx : ax === 1 ? y/hy : z/hz, k = Math.min(n, Math.max(0, Math.round((e*.5+.5)*n))), w = side === 0 ? x > 0 : z > 0, row = base+(two ? k*2+(w ? 1 : 0) : k); S.vert(B.c[0]+x*c+z*s, B.c[1]+y, B.c[2]-x*s+z*c, nx*c+nz*s, ny, -nx*s+nz*c, ao, u, v, 256, 0, 0, r, g, b, mat, 0, row); };
+    const P = (x, y, z, nx, ny, nz, u, v, ao, M = mat, R = r, GG = g, BB = b) => { const e = ax === 0 ? x/hx : ax === 1 ? y/hy : z/hz, k = Math.min(n, Math.max(0, Math.round((e*.5+.5)*n))), w = side === 0 ? x > 0 : z > 0, row = base+(two ? k*2+(w ? 1 : 0) : k); S.vert(B.c[0]+x*c+z*s, B.c[1]+y, B.c[2]-x*s+z*c, nx*c+nz*s, ny, -nx*s+nz*c, ao, u, v, 256, 0, 0, R, GG, BB, M, 0, row); };
     // one face of a sub-box, cut along the long axis
     const box = (x0, y0, z0, x1, y1, z1, skipBottom) => { const lo = [x0, y0, z0], hi = [x1, y1, z1], seg = near ? n : Math.max(1, n >> 2);
       for (let f = 0; f < 6; f++) { const a = f >> 1, sg = f&1 ? -1 : 1; if (f === 3 && skipBottom) continue; const N = [0, 0, 0]; N[a] = sg; let u = (a+1)%3, v = (a+2)%3; const m = ax === u || ax === v ? seg : 1; if (ax === v) { const t = u; u = v; v = t; }
@@ -57,6 +57,7 @@ export function createStamper(C) {
           for (const [e, d] of cs) { const p = [0, 0, 0]; p[a] = sg > 0 ? hi[a] : lo[a]; p[u] = e; p[v] = d; P(p[0], p[1], p[2], N[0], N[1], N[2], p[0], p[2], f === 3 ? .55 : 1); } S.quad(st); } } };
     if (course) { const d = Math.min(1.35, hz), yo = hy-.17, yi = hy+.06, m = near ? n : Math.max(1, n >> 2), sl = .985, sn = .17;
       for (const e of [1, -1]) for (let k = 0; k < m; k++) { S.room(8, 4); const a = -hx+2*hx*k/m, t = -hx+2*hx*(k+1)/m, x0 = e > 0 ? a : t, x1 = e > 0 ? t : a; let st = S.n; P(x0, yo, e*hz, 0, sl, e*sn, x0, 0, .85); P(x1, yo, e*hz, 0, sl, e*sn, x1, 0, .85); P(x1, yi, e*(hz-d), 0, sl, e*sn, x1, d, .62); P(x0, yi, e*(hz-d), 0, sl, e*sn, x0, d, .62); S.quad(st); st = S.n; P(x0, -hy, e*hz, 0, 0, e, x0, -.3, .5); P(x1, -hy, e*hz, 0, 0, e, x1, -.3, .5); P(x1, yo, e*hz, 0, 0, e, x1, 0, 1); P(x0, yo, e*hz, 0, 0, e, x0, 0, 1); S.quad(st); }
+      { const w = Math.min(hx, hz) > .4 ? 1 : 0; for (let k = 0; w && k < m; k++) { S.room(4, 2); const a = -hx+2*hx*k/m, t = -hx+2*hx*(k+1)/m, st = S.n; for (const [x, z] of [[a, -hz], [t, -hz], [t, hz], [a, hz]]) P(x, -hy, z, 0, -1, 0, x, z, .5, WOOD, 118, 92, 70); S.quad(st); } }
       for (const e of [1, -1]) { S.room(4, 2); const st = S.n; P(e*hx, -hy, e*hz, e, 0, 0, hz, 0, .8); P(e*hx, -hy, -e*hz, e, 0, 0, -hz, 0, .8); P(e*hx, yo, -e*hz, e, 0, 0, -hz, .3, 1); P(e*hx, yo, e*hz, e, 0, 0, hz, .3, 1); S.quad(st); } return; }
     if (near && B.kind === 'ledge' && hy > .33 && (mat&127) === 11 && Math.min(hx, hz) > .13) { const i = Math.min(.07, Math.min(hx, hz)*.3), ix = hx > hz ? 0 : i, iz = hx > hz ? i : 0, cap = Math.min(.17, hy*.4); box(-hx+ix, -hy, -hz+iz, hx-ix, hy-cap, hz-iz, 0); box(-hx, hy-cap, -hz, hx, hy, hz, 0); if (hy > .5) box(-hx+ix*.4, -hy+.28, -hz+iz*.4, hx-ix*.4, -hy+.42, hz-iz*.4, 0); return; }
     box(-hx, -hy, -hz, hx, hy, hz, B.kind === 'street');

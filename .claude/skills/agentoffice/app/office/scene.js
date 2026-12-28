@@ -3,6 +3,7 @@ import { FULL } from '../engine/gl.js';
 import { m4, v3 } from '../engine/math.js';
 import { BOT_VS, BOT_FS } from './bots.js';
 import { CAST, ORDER } from './cast.js';
+import { personMesh, peopleProgram, drawPeople } from './people.js';
 
 const ROOM = `const vec3 RMIN=vec3(0.,0.,-15.),RMAX=vec3(24.,3.7,0.);const vec3 SUN=normalize(vec3(.80,.27,-.55));const vec3 SUNC=vec3(1.,.60,.30)*2.39;
 vec3 boxed(vec3 p,vec3 r,vec3 c){vec3 q=clamp(p,RMIN+.02,RMAX-.02);vec3 a=(RMAX-q)/r,b=(RMIN-q)/r,m=max(a,b);float d=min(m.x,min(m.y,m.z));return q+r*d-c;}
@@ -45,33 +46,6 @@ void main(){vec3 v=normalize(eye-P);vec3 n=dot(nrm,v)<0.?-nrm:nrm;float f=.045+.
 const SCREEN_FS = `uniform sampler2D img;uniform float gain,mask,op;uniform vec3 tint;in vec3 P;in vec2 q;out vec4 o;void main(){vec2 t=q*.5+.5;vec4 c=texture(img,vec2(t.x,1.-t.y));vec3 l=pow(c.rgb,vec3(2.2))*gain*tint;if(mask>1.5){o=vec4(l,c.a)*op;return;}if(mask>.5){o=vec4(l*c.a,0.);return;}
 o=vec4(l+vec3(.004,.005,.007),1.);}`;
 
-const PEOPLE_VS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in float aO;layout(location=3) in uvec4 aM;layout(location=4) in uvec4 aB;layout(location=5) in vec4 aW;
-uniform mat4 vp,bones[18];out vec3 P,N,B;out float O;flat out int M;void main(){mat4 m=bones[aB.x]*aW.x+bones[aB.y]*aW.y+bones[aB.z]*aW.z+bones[aB.w]*aW.w;vec4 w=m*vec4(aP,1.);P=w.xyz;N=mat3(m)*aN;B=aP;O=aO;M=int(aM.x);gl_Position=vp*w;}`;
-const PEOPLE_FS = `${ROOM}uniform vec3 sh[9],pal[10],eye,envC,eyeL,eyeR_,gaze,mouthC;uniform float eyeR,blink,mOpen,mSmile,hs,warm,fill;uniform samplerCube env;in vec3 P,N,B;in float O;flat in int M;out vec4 o;
-float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-vec3 irr(vec3 n){return max(sh[0]+sh[1]*n.y+sh[2]*n.z+sh[3]*n.x+sh[4]*n.x*n.y+sh[5]*n.y*n.z+sh[6]*(3.*n.z*n.z-1.)+sh[7]*n.x*n.z+sh[8]*(n.x*n.x-n.y*n.y),vec3(.003));}
-void main(){vec3 n=normalize(N),v=normalize(eye-P);vec3 alb=pal[M];float rough=.85,spec=.04,sheen=0.,sss=0.;bool shiny=false;float ao=O;
-if(M==0){sss=1.;rough=.48;float t=vn(B*70.);alb*=.95+.10*t;float ck=smoothstep(.034,.006,length((B-vec3(sign(B.x)*.043*hs,mouthC.y+.034*hs,.060*hs))*vec3(1.,1.15,.8)));alb=mix(alb,alb*vec3(1.18,.80,.74),ck*.55);
- vec2 m=vec2(B.x/(.0245*hs),(B.y-mouthC.y)/(.0245*hs));if(B.z>mouthC.z-.035&&abs(m.x)<1.7&&abs(m.y)<1.4){float cy=mSmile*(m.x*m.x*.42-.10);float w=1.+mSmile*.18;float e=max(1.-m.x*m.x/(w*w),0.);float d=m.y-cy;
-  float lip=smoothstep(.34+mOpen*.35,.12,abs(d)*(.7+.3/max(e,.15)))*smoothstep(0.,.25,e);alb=mix(alb,alb*vec3(.86,.52,.50),lip*.62);
-  float op=mOpen*.52*sqrt(e);float in_=smoothstep(.05,-.03,abs(d+op*.25)-op)*step(.02,mOpen);float ln=smoothstep(.085,.025,abs(d))*smoothstep(0.,.12,e);
-  alb=mix(alb,alb*.28,ln*(1.-in_)*.85);vec3 ins=vec3(.055,.012,.012);if(d+op*.25>op*.38)ins=vec3(.72,.68,.62)*step(abs(m.x),w*.72);else if(d+op*.25<-op*.35)ins=vec3(.42,.10,.09);alb=mix(alb,ins,in_);if(in_>.5){sss=0.;ao*=.7;}}}
-else if(M==1||M==9){float k=vn(B*vec3(420.,420.,420.));float rib=sin(B.x*900.)*sin(B.y*900.+B.z*500.);n=normalize(n+(vec3(vn(B*310.),vn(B*310.+7.),vn(B*310.+13.))-.5)*.28);alb*=.80+.28*k+.05*rib;sheen=.55;}
-else if(M==2){float s=vn(vec3(B.x*260.,B.y*46.,B.z*260.));n=normalize(n+(vec3(s,0.,vn(vec3(B.x*260.+9.,B.y*46.,B.z*260.)))-.5)*.42);alb*=.72+.5*s;rough=.62;spec=.035;sheen=.12;}
-else if(M==3){vec3 ec=B.x>0.?eyeL:eyeR_;vec3 d=normalize(B-ec);float a=acos(clamp(dot(d,normalize(gaze+vec3(B.x>0.?-.035:.035,0.,0.))),-1.,1.));vec3 iris=pal[3];float ir=smoothstep(.56,.52,a);vec3 g=d-gaze*dot(d,gaze);float ray=.75+.5*vn(vec3(atan(g.y,g.x)*7.,a*6.,1.));
- alb=mix(vec3(.74,.70,.66),iris*3.0*ray*(1.-.62*smoothstep(.36,.54,a)),ir);alb=mix(alb,vec3(.004),smoothstep(.25,.21,a));float sh_=smoothstep(.0135,.0045,(ec.y+.0125)-B.y);ao*=.62+.38*sh_;rough=.05;shiny=true;
- float lid=mix(.0145,-.0135,blink)*hs/1.13;float y=B.y-ec.y;if(y>lid){alb=pal[0]*.92;rough=.5;shiny=false;sss=1.;alb*=1.-.55*smoothstep(.0022,0.,y-lid);}}
-else if(M==4){alb*=.80+.30*vn(B*vec3(380.,380.,380.));sheen=.25;}else if(M==5){rough=.55;}else if(M==6){rough=.46;spec=.07;}else if(M==7){alb*=.80+.32*vn(B*340.);sheen=.3;}else if(M==8){rough=.4;shiny=true;}
-float nv=max(dot(n,v),.02),ndl=dot(n,SUN);float sv=sunAt(P+n*.015)*warm;
-vec3 amb=irr(n)*ao;if(sss>0.)amb=mix(amb,irr(normalize(n+v*.6))*ao*vec3(1.10,.96,.90),.4);
-float wr=sss*.32;vec3 dl=SUNC*sv*mix(vec3(max(ndl,0.)),pow(vec3(clamp((ndl+wr)/(1.+wr),0.,1.)),vec3(1.,1.55,1.9)),sss)*mix(1.,ao,.5);
-vec3 kd=normalize(v+vec3(0.,.55,0.)+cross(v,vec3(0.,1.,0.))*.75);float kl=clamp((dot(n,kd)+.35)/1.35,0.,1.);vec3 c=alb*(amb+dl+vec3(1.02,.90,.78)*kl*kl*ao*fill);c+=sheen*mix(alb,vec3(dot(alb,vec3(.33))),.35)*pow(1.-nv,3.)*(irr(n)*ao+SUNC*sv*.35*max(dot(-v,SUN)*.5+.5,0.))*1.6;
-vec3 h=normalize(SUN+v);float a2=pow(max(rough,.09),4.),nh=max(dot(n,h),0.);float D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.));float F=spec+(1.-spec)*pow(1.-max(dot(v,h),0.),5.);c+=SUNC*3.14*sv*max(ndl,0.)*D*F*.25/max(nv*max(ndl,.1),.12)*ao;
-vec3 e=textureLod(env,boxed(P,reflect(-v,n),envC),rough*6.5).rgb;float fr=spec+(max(1.-rough,spec)-spec)*pow(1.-nv,5.);c+=e*fr*ao*(shiny?1.:.75);
-if(M==3&&shiny){float g=pow(max(dot(reflect(-v,normalize(B.x>0.?n:n)),normalize(vec3(.35,.55,.6)*vec3(sign(v.x)*.6,1.,sign(v.z))+v*.6)),0.),240.);c+=vec3(1.9,1.75,1.5)*g*ao;}
-o=vec4(c,1.);}`;
-
 const SHAFT_FS = `${ROOM}uniform sampler2D depth;uniform mat4 ivp;uniform vec3 eye;uniform float time;in vec2 uv;out vec4 o;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 void main(){float z=texture(depth,uv).r;vec4 a=ivp*vec4(uv*2.-1.,z*2.-1.,1.);vec3 p=a.xyz/a.w,d=p-eye;float L=min(length(d),17.);d=normalize(d);
@@ -88,7 +62,7 @@ export async function loadScene(G, L, base) {
   const [meta, people] = await Promise.all([L.json(A+'office.json'), L.json(A+'people/people.json')]);
   const ids = Object.keys(people.people).filter(i => CAST[i] && meta.desks[i]);     // a desk needs both a person and a place
   const [floorB, roomB, propsB, floorI, roomI, skyI, surfI, ...bins] = await Promise.all([L.bin(A+'floor.bin', 640), L.bin(A+'room.bin', 1.05e6), L.bin(A+'props.bin', 4.9e6), L.image(A+'floor.webp', 2e5), L.image(A+'room.webp', 4e5), L.image(A+'skyline.webp', 1.5e6), L.image(A+'surfaces.webp', 1.4e6), ...ids.map(i => L.bin(`${A}people/${i}.bin`, 1.25e6))]);
-  const pr = { stat: G.program('static', STATIC_VS, STATIC_FS), sky: G.program('sky', FULL, SKY_FS), glass: G.program('glass', GLASS_VS, GLASS_FS), screen: G.program('screen', GLASS_VS, SCREEN_FS), people: G.program('people', PEOPLE_VS, PEOPLE_FS), shaft: G.program('shaft', FULL, SHAFT_FS), blur: G.program('blur', FULL, BLUR_FS), mote: G.program('mote', MOTE_VS, MOTE_FS), bot: G.program('bot', BOT_VS, BOT_FS(ROOM)) };
+  const pr = { stat: G.program('static', STATIC_VS, STATIC_FS), sky: G.program('sky', FULL, SKY_FS), glass: G.program('glass', GLASS_VS, GLASS_FS), screen: G.program('screen', GLASS_VS, SCREEN_FS), people: peopleProgram(G, ROOM), shaft: G.program('shaft', FULL, SHAFT_FS), blur: G.program('blur', FULL, BLUR_FS), mote: G.program('mote', MOTE_VS, MOTE_FS), bot: G.program('bot', BOT_VS, BOT_FS(ROOM)) };
   const stat = (b, vlit) => G.mesh(b.verts, b.index, 20, [[0, 3, gl.UNSIGNED_SHORT, true, 0], [1, 1, gl.UNSIGNED_SHORT, false, 6, true], [2, 4, gl.BYTE, true, 8], [3, 2, gl.SHORT, false, 12], vlit ? [4, 4, gl.UNSIGNED_BYTE, true, 16] : [4, 2, gl.UNSIGNED_SHORT, true, 16]]);
   const M = { floor: stat(floorB), room: stat(roomB), props: stat(propsB, true) };
   const lmT = { floor: G.imageTex(floorI, { mips: true }), room: G.imageTex(roomI, { mips: false }) }, sky = G.imageTex(skyI, { wrap: gl.REPEAT });
@@ -116,7 +90,7 @@ export async function loadScene(G, L, base) {
     // cosine-convolved, divided by pi to match the bake's units
     const K = [1, 2, 2, 2, 15/4, 15/4, 5/16, 15/4, 15/16]; return new Float32Array(c.flatMap((v, q) => v.map(e => e/W*K[q]))); };
   const cast = {}; ids.forEach((id, i) => { const b = bins[i], p = people.people[id], d = meta.desks[id];
-    cast[id] = { id, ...p, desk: d, mesh: G.mesh(b.verts, b.index, 28, [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [2, 1, gl.UNSIGNED_BYTE, true, 15], [3, 4, gl.UNSIGNED_BYTE, false, 16, true], [4, 4, gl.UNSIGNED_BYTE, false, 20, true], [5, 4, gl.UNSIGNED_BYTE, true, 24]]), sh: probe([d.seat[0], 1.25, d.seat[2]]), pal: new Float32Array(p.palette.flat()) }; });
+    cast[id] = { id, ...p, desk: d, mesh: personMesh(G, b, p), sh: probe([d.seat[0], 1.25, d.seat[2]]), pal: new Float32Array(p.palette.flat()) }; });
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   const glass = [[[12, 1.85, -15.04], [12, 0, 0], [0, 1.85, 0], [0, 0, 1]], [[24.04, 1.85, -7.5], [0, 0, 7.5], [0, 1.85, 0], [1, 0, 0]], [[2, 1.4, -9.2], [2, 0, 0], [0, 1.38, 0], [0, 0, 1]], [[5.4, 1.4, -13.1], [0, 0, 1.9], [0, 1.38, 0], [1, 0, 0]]];
 
@@ -124,7 +98,7 @@ export async function loadScene(G, L, base) {
     draw({ vp, eye, time, persons, screens, bots, ph }) {
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); drawStatic(vp, eye, env, 1);
       for (const s of screens) if (!s.mask) { G.use(pr.screen, { vp, c: s.c, ux: s.ux, uy: s.uy, img: s.tex, gain: s.gain, mask: 0, tint: [1, 1, 1] }); gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
-      gl.enable(gl.CULL_FACE); for (const p of persons) { if (!p.visible) continue; const c = p.c; G.use(pr.people, { vp, bones: p.bones, eye, env, envC, sh: c.sh, pal: c.pal, eyeL: c.eyes[0], eyeR_: c.eyes[1], eyeR: c.eyeR, gaze: p.gaze, blink: p.blink, mOpen: p.mouth, mSmile: p.smile, mouthC: c.mouth, hs: c.hs, warm: 1, fill: p.fill }); c.mesh.draw(); } gl.disable(gl.CULL_FACE);
+      drawPeople(G, pr.people, persons, { vp, eye, env, envC });
       drawSky(vp, eye);
       gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       for (const s of screens) if (s.mask) { G.use(pr.screen, { vp, c: s.c, ux: s.ux, uy: s.uy, img: s.tex, gain: s.gain, mask: 1, tint: s.tint }); gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }

@@ -283,7 +283,10 @@ def build():
         for j in range(2): w.box(33+i*7-.2, 0, -149+j*7-.2, 33+i*7+.2, 4.2, -149+j*7+.2, 'post', mk, 'pier')
     hall = Frame(43.5, 0, -145.5)
     for i in range(4): w.obox(hall, -13+i*.12, 4.2+i*.4, -5.2+i*1.3, 13-i*.12, 4.6+i*.4, 5.2-i*1.3, 'canopy', mk, 'tiles', tint=(.55, .40, .34), course=True)
-    for i in range(3): l = w.lamp((36.5+i*7, 3.3, -145.5), WARM, 13, 15, 'lantern', mk); w.prop('lantern', Frame(*l['p']), mk, tint=WARM, lamp=l)
+    w.obox(hall, -12.7, 4.08, -4.95, 12.7, 4.2, 4.95, 'canopy', mk, 'wood', tint=(.95, .80, .66), chart=True)      # planks and rafters, lit from below
+    for i in range(11): w.obox(hall, -12.5+i*2.5-.09, 3.84, -5.0, -12.5+i*2.5+.09, 4.08, 5.0, 'canopy', mk, 'wood', tint=(.80, .62, .48), under=True)
+    for z in (-3.5, 3.5): w.obox(hall, -12.9, 3.62, z-.12, 12.9, 3.86, z+.12, 'canopy', mk, 'wood', tint=(.72, .56, .44), under=True)
+    for i in range(3): l = w.lamp((36.5+i*7, 3.0, -145.5), WARM, 13, 15, 'lantern', mk); w.prop('lantern', Frame(*l['p']), mk, tint=WARM, lamp=l)
     def stall(f, bl, tint, sw=3.2):
         w.obox(f, -sw/2, 0, -.55, sw/2, .95, .55, 'crate', bl, None); w.obox(f, -sw/2-.2, 2.35, -1.1, sw/2+.2, 2.6, 1.3, 'canopy', bl, None); w.prop('stall', f, bl, (sw/3.2, 1, 1), tint)
         for sx in (-1, 1): w.obox(f, sx*sw/2-.05, 0, -.95, sx*sw/2+.05, 2.4, -.85, 'post', bl, None)
@@ -351,8 +354,8 @@ def build():
                 if w.inside(g.at(x, 2, .9)): continue
                 k = r.random()
                 if k < .42: awning(g, x, 3.35, bw*.94, bl, pick(AWN))
-                if k > .30 and w.inside(g.at(x, 3.9, .6)) is None and r.random() < .20: sign(g, x, 3.45, .05, bw*(.7+.2*r.random()), .8, pick([AMBER, CORAL, CYAN, WARM]), bl, r.randrange(24))
-                if r.random() < .13: l = w.lamp(g.at(x, 1.9, .9), WARM, 9, 9, 'window', bl, g.dir(0, 1), (bw*.35, .8, .05)); q.setdefault('lit', {})[i] = l['id']
+                if k > .30 and w.inside(g.at(x, 3.9, .6)) is None and r.random() < .34: sign(g, x, 3.45, .05, bw*(.7+.2*r.random()), .8, pick([AMBER, CORAL, CYAN, WARM]), bl, r.randrange(24))
+                if r.random() < .24: l = w.lamp(g.at(x, 1.9, .9), WARM, 9, 9, 'window', bl, g.dir(0, 1), (bw*.35, .8, .05)); q.setdefault('lit', {})[i] = l['id']
         if tall > 9:                                                               # blades hang in lanes along the streets
             edge = -1 if r.random() < .5 else 1; done = 0
             for e in (edge, -edge):
@@ -392,6 +395,13 @@ def build():
                     x, y0 = sx*(fw-.9), base+1.3+r.random()*max(0, top-base-sh-2)
                     if clear(g, x-.4, x+.4, y0-.2, y0+sh+.2, fd+.12, fd+sw+1.3): sign(g, x, y0, fd, sw, sh, pick([CORAL, CYAN, AMBER, CYAN, CORAL]), bl, r.randrange(24), proj=1, gain=32, thick=.36); blades.append(f.at(0, y, 0)); w.perches.append((g.at(x, y0+sh, fd+sw*.5), bl)); ok = True; break
                 if ok: break
+    # sign gates across the promenades: the first one stands in the player's opening view
+    for gx, gy, gz, col, col2, a1, a2 in ((20.0, LOW, -126, CORAL, CYAN, 3, 9), (-20.0, LOW, -140, CYAN, AMBER, 5, 14), (20.0, MID, 12, CYAN, CORAL, 7, 1), (-20.0, MID, 34, CORAL, AMBER, 11, 16), (20.0, HIGH, 92, AMBER, CYAN, 2, 19), (-20.0, HIGH, 104, CYAN, CORAL, 8, 21)):
+        f = Frame(gx, gy, gz, PI); bl = min(w.blocks, key=lambda b: math.dist((b['c'][0], b['c'][2]), (gx*1.6, gz)))['id']
+        if not (clear(f, -5.6, 5.6, 4.6, 7.9, -.8, .8) and all(clear(f, x-.25, x+.25, .1, 4.6, -.25, .25) for x in (-5.2, 5.2))): print('no room for a gate at', gx, gz); continue
+        for x in (-5.2, 5.2): w.obox(f, x-.14, 0, -.14, x+.14, 7.7, .14, 'post', bl, 'metal'); w.obox(f, x-.34, 0, -.34, x+.34, .5, .34, 'post', bl, 'trim')
+        for y in (4.75, 7.45): w.obox(f, -5.2, y, -.10, 5.2, y+.16, .10, 'rail', bl, 'metal')
+        sign(f, 0, 4.98, .06, 9.4, 2.32, col, bl, a1, gain=40, thick=.22); sign(f.sub(0, 0, 0, PI), 0, 4.98, .06, 9.4, 2.32, col2, bl, a2, gain=40, thick=.22); w.perches.append((f.at(0, 7.61, 0), bl))
     print(len(tops), 'roof signs', len(blades), 'tall blades')
 
     # ------------------------------------------------------------------ street lamps, lantern strings, crates and clutter

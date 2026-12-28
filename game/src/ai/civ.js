@@ -12,10 +12,10 @@ export function createCivs(X) {
     if (r < .84) { for (let i = 0; i < 9; i++) { const c = nav.around(a.p, 2, 20, rand, walk.node(a)); if (c >= 0 && nav.sheltered(c)) { n.plan = 'shelter'; const g = nav.pos(c); walk.go(a, g[0], g[1], g[2], T.walk*1.25, .5); n.stay = 9+rand()*14; return; } } }
     n.plan = 'stand'; n.stay = 3+rand()*6; walk.stop(a); n.doing = rand() < .4 ? 'rain' : 'look';
   }
-  const scare = (a, p, secs) => { const n = a.n; if (n.plan === 'captive') return; if (n.scared <= 0) { n.startle = 1; if (rand() < .5) say(a, 'civ_flee', 1); n.plan = 'flee'; n.goT = 0; run(a, p); } n.scared = Math.max(n.scared, secs); n.from = p; };
+  const scare = (a, p, secs) => { const n = a.n; if (n.plan === 'captive' || a.scripted) return; if (n.scared <= 0) { n.startle = 1; if (rand() < .5) say(a, 'civ_flee', 1); n.plan = 'flee'; n.goT = 0; run(a, p); } n.scared = Math.max(n.scared, secs); n.from = p; };
   const run = (a, p) => { let best = null, bs = -1e9; for (let i = 0; i < 8; i++) { const c = nav.around(a.p, 14, 34, rand, walk.node(a)); if (c < 0) continue; q[0] = nav.x(c); q[1] = nav.y(c); q[2] = nav.z(c); const v = flat(q, p)-flat(q, a.p)*.3+(nav.sheltered(c) ? 6 : 0); if (v > bs) { bs = v; best = nav.pos(c); } } if (best && bs > flat(a.p, p)*.6) { a.m.face = null; walk.go(a, best[0], best[1], best[2], T.run*(.9+(a.n.seed%10)*.02), .8); } else { walk.stop(a); a.n.plan = 'cower'; } };
   C.noise = (p, loud) => { if (loud < .55) return; for (const a of list) if (!a.dead && flat(a.p, p) < 9*loud+2) { a.n.startle = Math.max(a.n.startle, .8); brain.look(a, p, 1.5); } };
-  C.thank = p => { let best = null, bd = 34; for (const a of list) { if (a.dead || a.n.plan === 'captive' || a.n.thank) continue; const d = flat(a.p, p); if (d < bd) { bd = d; best = a; } } if (best) { best.n.thank = true; best.n.plan = 'thank'; best.n.scared = 0; best.n.goT = 0; best.n.key = 'civ_thanks'; } };
+  C.thank = p => { let best = null, bd = 34; for (const a of list) { if (a.dead || a.scripted || a.n.plan === 'captive' || a.n.thank) continue; const d = flat(a.p, p); if (d < bd) { bd = d; best = a; } } if (best) { best.n.thank = true; best.n.plan = 'thank'; best.n.scared = 0; best.n.goT = 0; best.n.key = 'civ_thanks'; } };
   C.free = a => { a.n.plan = 'thank'; a.n.thank = true; a.n.key = 'civ_free'; a.n.goT = 0; a.n.doing = 'idle'; a.mode = 'calm'; if (!list.includes(a)) list.push(a); };
   // decisions, a few times a second
   C.think = (a, dt) => {
@@ -34,7 +34,7 @@ export function createCivs(X) {
   // keep a few people around the hero, always arriving and leaving out of sight
   C.update = dt => {
     for (const a of list) a.n.doT += dt; if ((C.spawnT -= dt) > 0) return; C.spawnT = .4; const H = W.hero;
-    for (let i = list.length-1; i >= 0; i--) { const a = list[i], d = flat(a.p, H.p); if (a.n.plan !== 'captive' && (d > GONE || (d > FAR && walk.unseen(a)) || a.m.fails > 5)) { if (d < FAR && !walk.unseen(a)) continue; list.splice(i, 1); X.remove(a); } }
+    for (let i = list.length-1; i >= 0; i--) { const a = list[i], d = flat(a.p, H.p); if (a.n.plan !== 'captive' && !a.scripted && (d > GONE || (d > FAR && walk.unseen(a)) || a.m.fails > 5)) { if (d < FAR && !walk.unseen(a)) continue; list.splice(i, 1); X.remove(a); } }
     if (list.length >= MOST || X.fight.list.length || !X.room(3)) return; const p = spot(NEAR, FAR-6, H.p, H.p[1]); if (!p || (flat(p, H.p) < 45 && !hidden(p))) return; for (const b of W.actors) if (b !== H && flat(b.p, p) < 5) return; const a = X.spawn('civilian', p, { yaw: rand()*6.283 }); plan(a);
   };
   const hidden = p => { const c = W.cam, x = p[0]-c.p[0], z = p[2]-c.p[2]; if ((x*c.dir[0]+z*c.dir[2])/(hypot(x, z) || 1) < .3) return true; q[0] = p[0]; q[1] = p[1]+1.2; q[2] = p[2]; return !city.solid.clear(c.p, q); };

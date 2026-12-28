@@ -36,7 +36,7 @@ def surface(name):
     if name == 'cut':
         d, idv = courses(5, (3, 4), 0, .35, .5, 9, .3); d = warp(d, 4, 41); j = ss(.004, .022, d); rock = noise(1.3, 3, 90, 42); h = j*2.6+rock*1.0*j+(idv-.5)*.9; v = (.40+.18*(idv-.5)+.07*rock+.04*fine)*(.36+.64*j); a = g(v, (1.0, .97, .90)); moss = ss(.25, 1.0, n1+.7*(1-j)+.3*n2); a = a*(1-moss[..., None]*.65)+np.array([.16, .22, .13])*moss[..., None]*.65; return a, h, .82-.1*rock
     if name == 'plaster':
-        cr = np.abs(noise(1.3, 3, 40, 51)); crack = ss(.03, .0, cr)*ss(.2, .8, n1); patch = ss(.55, .75, noise(1.5, 2, 20, 52)); streak = noise(1.0, 2, 60, 53, (.12, 1))*.5+.5; h = n2*.18+fine*.05-crack*.5-patch*.55; v = .56+.05*n1+.03*fine-.13*streak*ss(.0, .8, n1+.5)-crack*.12; a = g(v, (1, .985, .96)); br, _ = courses(24, 8, 0, 0, .5, 7); under = g(.34+.1*ss(.002, .008, br), (1.05, .82, .68)); a = a*(1-patch[..., None])+under*patch[..., None]; return a, h, .84+.06*fine
+        cr = np.abs(noise(1.3, 3, 40, 51)); crack = ss(.03, .0, cr)*ss(.2, .8, n1); patch = .75*ss(.66, .88, noise(1.5, 2, 20, 52)); streak = noise(1.0, 2, 60, 53, (.12, 1))*.5+.5; h = n2*.18+fine*.05-crack*.5-patch*.55; v = .56+.05*n1+.03*fine-.13*streak*ss(.0, .8, n1+.5)-crack*.12; a = g(v, (1, .985, .96)); br, _ = courses(24, 8, 0, 0, .5, 7); under = g(.38+.1*ss(.002, .008, br), (1.04, .88, .77)); a = a*(1-patch[..., None])+under*patch[..., None]; return a, h, .84+.06*fine
     if name == 'brick':
         d, idv = courses(20, 6, 0, .06, .5, 17); d = warp(d, 1.2, 61); j = ss(.0018, .0062, d); h = j*.75+(idv-.5)*.28+fine*.05; v = (.46+.26*(idv-.5)+.05*n1+.03*fine)*(.40+.60*j); a = g(v, (1.02, .97, .93)); return a, h, .50+.25*(1-j)+.12*(idv-.5)+.05*fine
     if name == 'concrete':

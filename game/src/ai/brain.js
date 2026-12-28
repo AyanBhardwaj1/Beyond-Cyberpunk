@@ -4,20 +4,20 @@ import { clamp, wrap, damp } from '../engine/math.js';
 import { hypot, TYPE, SEE, LOSE, SEARCH, COUNT, TORCH, HEAR, RELIGHT } from './tune.js';
 export function createBrain(X) {
   const { W, nav, walk, senses, nerve, rand, say, mem } = X, city = W.city, solid = city.solid, q = [0, 0, 0], near = (a, p) => hypot(a.p[0]-p[0], a.p[2]-p[2]);
-  const B = { groups: [] }; let serial = 0;
+  const B = { groups: [] }, scripted = a => a.scripted; let serial = 0;
   B.group = opt => { const g = { id: ++serial, list: [], kind: 'patrol', home: [0, 0, 0], loop: null, li: 0, step: 1, pause: 0, activity: 'walk', speaker: 0, speakT: 0, count: COUNT, counting: -1, mode: 'calm', search: null, t: 0, huddle: 0, dark: false, asleep: false, invest: null, wary: 0, near: 1e9, ...opt }; B.groups.push(g); return g; };
   B.join = (a, g) => { a.group = g; g.list.push(a); };
   B.setup = a => { a.n = { got: new Int32Array(10), sus: 0, sees: 0, lastSense: -99, lookYaw: 0, lookPitch: 0, look: [0, 0, 0], lookT: 0, dark: 0, gone: false, light: .5, lightT: rand(), wary: 0, up: 0, flinch: 0, startle: 0, daze: 0, lost: 0, t: 0, ray: false, src: [0, 0, 0], doing: 'idle', wait: 0, goal: null, goT: 0, arrive: 2, role: '', roleT: 0, move: null, swing: 0, slot: 0, sr: 3, at: 0, ok: false, dt: 0, dir: false, feint: 0, found: false, missed: false, torchT: 0, nerves: 0, spark: 0, relight: null, rt: 0, seed: rand()*100, talk: 0, heardAt: -9, hurtSeen: 0, wall: null, spot: null, there: false, kneel: 0 }; };
   const setMode = (a, m) => { if (a.mode === m) return; const was = a.mode, n = a.n; a.mode = m; n.t = 0; n.goal = null; n.wait = 0; n.kneel = 0; n.relight = null; a.channel = null; n.wall = n.spot = null; n.there = false; a.m.face = null; n.role = ''; n.doing = 'idle'; if (m === 'curious' || m === 'fight') walk.stop(a); if (was === 'fight') W.emit('lost', { actor: a }); if (m === 'fight') { n.startle = was === 'calm' ? 1 : .5; n.lost = .25+rand()*.3; n.swing = W.time-rand()*3; } };
   B.setMode = setMode;
   const remember = a => { const H = W.hero; for (let i = 0; i < 3; i++) { mem.p[i] = H.p[i]; mem.v[i] = H.v[i]; } mem.t = W.time; mem.high = H.p[1]-a.p[1] > 3; };
-  B.spot = a => { a.n.sus = 1; if (a.mode === 'fight') return; const first = X.fight.list.length === 0; setMode(a, 'fight'); remember(a); W.emit('spotted', { actor: a }); nerve.send('see', a.p, 1, a); if (first) say(a, 'seen', 2); };
+  B.spot = a => { if (a.scripted) return; a.n.sus = 1; if (a.mode === 'fight') return; const first = X.fight.list.length === 0; setMode(a, 'fight'); remember(a); W.emit('spotted', { actor: a }); nerve.send('see', a.p, 1, a); if (first) say(a, 'seen', 2); };
   const look = B.look = (a, p, secs) => { const n = a.n; n.look[0] = p[0]; n.look[1] = p[1]; n.look[2] = p[2]; n.lookT = secs; };
   const stir = B.stir = (a, p, s) => { const n = a.n; n.sus = Math.max(n.sus, Math.min(HEAR.cap, s)); n.src[0] = p[0]; n.src[1] = p[1]; n.src[2] = p[2]; n.lastSense = W.time; };
 
   // ---- a feeling arrives through the nerve
   B.feel = (a, w, k) => {
-    const n = a.n, same = !!w.from && w.from.group === a.group, m = a.mode;
+    const n = a.n, same = !!w.from && w.from.group === a.group, m = a.mode; if (a.scripted) { if (w.kind === 'hurt' || w.kind === 'down' || w.kind === 'parry') n.flinch = Math.max(n.flinch, .6*k); return; }
     if (w.kind === 'see') { if (m === 'fight') return; if (same || k > .55) { n.sus = 1; setMode(a, 'fight'); W.emit('spotted', { actor: a }); } else stir(a, w.p, .6); }
     else if (w.kind === 'heard') { if (same && m === 'calm') { n.sus = Math.max(n.sus, .2); look(a, w.p, 1.6); } }
     else if (w.kind === 'hurt') { n.flinch = Math.max(n.flinch, .45*k*w.k); if (m !== 'fight') stir(a, w.p, .62); }
@@ -29,7 +29,7 @@ export function createBrain(X) {
 
   // ---- hearing
   B.hear = (p, loud, kind) => {
-    if (loud <= .01) return; let first = null; for (const a of X.choir) { if (a.dead || a.asleep || a.act || a.mode === 'fight') continue; const k = senses.hear(a, p, loud); if (k <= 0) continue; const n = a.n, g = ((kind === 'step' ? .05 : .22)+(kind === 'step' ? .20 : .5)*k)*(n.wary > 0 ? 1.25 : 1); stir(a, p, n.sus+g); n.heardAt = W.time; if (p[1]-a.p[1] > 2.5) n.up = 2.5; if (!first || n.sus > first.n.sus) first = a; }
+    if (loud <= .01) return; let first = null; for (const a of X.choir) { if (a.dead || a.asleep || a.act || a.mode === 'fight' || a.scripted) continue; const k = senses.hear(a, p, loud); if (k <= 0) continue; const n = a.n, g = ((kind === 'step' ? .05 : .22)+(kind === 'step' ? .20 : .5)*k)*(n.wary > 0 ? 1.25 : 1); stir(a, p, n.sus+g); n.heardAt = W.time; if (p[1]-a.p[1] > 2.5) n.up = 2.5; if (!first || n.sus > first.n.sus) first = a; }
     if (first && first.mode === 'calm' && first.n.sus > SEE.curious) { nerve.send('heard', p, 1, first, 24); say(first, 'heard', 1); }
   };
 
@@ -73,10 +73,10 @@ export function createBrain(X) {
   // ---- finding a friend, missing a friend
   const found = (a, b) => { b.n.found = true; const g = a.group, n = a.n, high = b.takenFrom === 'above' || b.takenFrom === 'perch'; say(a, 'found', 2); n.startle = 1; nerve.send('hurt', b.p, .8, a, 40); if (g) B.startSearch(g, b.p, high, 'found'); else setMode(a, 'search'); n.goal = [b.p[0], b.p[1], b.p[2]]; n.kneel = 2.4; n.wait = 0; a.m.face = null; walk.go(a, b.p[0], b.p[1], b.p[2], TYPE[a.figure].run*.8, .95); };
   // the calm gang counts itself, one after the other. A gap is noticed
-  B.count = () => { for (const g of B.groups) { if (g.asleep || g.mode !== 'calm' || g.list.length < 2) continue; if (g.counting >= 0) { const a = g.list[g.counting++]; if (a && !a.dead) a.n.spark = 1; else if (a && !a.n.found && !a.n.missed) { a.n.missed = true; const v = g.list.find(b => !b.dead && b.mode !== 'fight'); g.counting = -1; if (v) { say(v, 'missing', 2); for (const b of g.list) if (!b.dead) b.n.startle = .7; B.startSearch(g, a.p, false, 'missing'); } } if (g.counting >= g.list.length) g.counting = -1; } else if (--g.count <= 0) { g.count = COUNT; g.counting = 0; } } };
+  B.count = () => { for (const g of B.groups) { if (g.asleep || g.mode !== 'calm' || g.list.length < 2 || g.list.some(scripted)) continue; if (g.counting >= 0) { const a = g.list[g.counting++]; if (a && !a.dead) a.n.spark = 1; else if (a && !a.n.found && !a.n.missed) { a.n.missed = true; const v = g.list.find(b => !b.dead && b.mode !== 'fight'); g.counting = -1; if (v) { say(v, 'missing', 2); for (const b of g.list) if (!b.dead) b.n.startle = .7; B.startSearch(g, a.p, false, 'missing'); } } if (g.counting >= g.list.length) g.counting = -1; } else if (--g.count <= 0) { g.count = COUNT; g.counting = 0; } } };
 
   // ---- searching
-  B.startSearch = (g, p, high, why) => { const c = [p[0], p[1], p[2]]; if (why === 'lost') { const k = Math.min(1.1, 12/(hypot(mem.v[0], mem.v[2]) || 1)); c[0] += mem.v[0]*k; c[2] += mem.v[2]*k; } c[1] = groundUnder(c); g.search = { p: c, high, why, until: W.time+SEARCH.time*(why === 'missing' ? .7 : 1), said: 0 }; g.mode = 'search'; g.pause = 0; g.huddle = 0; for (const a of g.list) if (!a.dead && a.mode !== 'fight') { setMode(a, 'search'); a.n.goal = null; a.n.wary = SEARCH.wary; } };
+  B.startSearch = (g, p, high, why) => { const c = [p[0], p[1], p[2]]; if (why === 'lost') { const k = Math.min(1.1, 12/(hypot(mem.v[0], mem.v[2]) || 1)); c[0] += mem.v[0]*k; c[2] += mem.v[2]*k; } c[1] = groundUnder(c); g.search = { p: c, high, why, until: W.time+SEARCH.time*(why === 'missing' ? .7 : 1), said: 0 }; g.mode = 'search'; g.pause = 0; g.huddle = 0; for (const a of g.list) if (!a.dead && a.mode !== 'fight' && !a.scripted) { setMode(a, 'search'); a.n.goal = null; a.n.wary = SEARCH.wary; } };
   B.endSearch = g => { g.mode = 'calm'; g.search = null; g.wary = SEARCH.wary; g.count = COUNT; for (const b of g.list) if (!b.dead && b.mode === 'search') { setMode(b, 'calm'); b.n.sus = 0; } };
   function search(a, dt) {
     const n = a.n, g = a.group, s = g?.search, t = TYPE[a.figure]; n.t += dt; if (!s) { setMode(a, 'calm'); return; } if (W.time > s.until) { B.endSearch(g); say(a, 'nothing', 1); return; }
@@ -92,18 +92,18 @@ export function createBrain(X) {
   const perchNear = a => { const L = city.points.perches; let best = null, bd = 1e9; for (let i = 0; i < 12; i++) { const p = L[Math.floor(rand()*L.length)]; if (!p) break; const d = hypot(p[0]-a.p[0], p[2]-a.p[2])+rand()*10; if (d > 5 && d < 48 && p[1] > a.p[1]+3 && d < bd) { bd = d; best = p; } } return best; };
 
   // ---- calm life. The group decides, each member plays a part
-  const lead = g => { let l = null; for (const a of g.list) if (!a.dead && a.mode === 'calm') { if (a.figure !== 'choir_lantern') return a; l ??= a; } return l; };
+  const lead = g => { let l = null; for (const a of g.list) if (!a.dead && a.mode === 'calm' && !a.scripted) { if (a.figure !== 'choir_lantern') return a; l ??= a; } return l; };
   const next = g => { const n = g.loop.length; if (g.beat) { if (g.li+g.step < 0 || g.li+g.step >= n) g.step = -g.step; g.li = clamp(g.li+g.step, 0, n-1); } else g.li = (g.li+1)%n; };
   B.live = (g, dt) => {
     const list = g.list, H = W.hero; let d = 1e9, fighting = 0, alive = 0, dark = 0; for (const a of list) { if (a.dead) continue; alive++; d = Math.min(d, hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2])); if (a.mode === 'fight') fighting++; if (a.n.gone) dark++; } g.near = d; g.alive = alive;
-    const sleep = d > (g.asleep ? 118 : 132) && !fighting; if (sleep !== g.asleep) { g.asleep = sleep; for (const a of list) { a.asleep = sleep; a.hidden = sleep; } } if (sleep || !alive) return; g.t += dt; if (g.wary > 0) g.wary -= dt;
+    const sleep = d > (g.asleep ? 118 : 132) && !fighting && !list.some(scripted); if (sleep !== g.asleep) { g.asleep = sleep; for (const a of list) { a.asleep = sleep; a.hidden = sleep; } } if (sleep || !alive) return; g.t += dt; if (g.wary > 0) g.wary -= dt;
     const was = g.dark; g.dark = dark*2 > alive; if (g.dark && !was) { g.huddle = 6+rand()*4; g.pause = 0; const v = list.find(a => !a.dead && a.mode !== 'fight'); if (v) say(v, 'dark', 2); } if (!g.dark) g.huddle = 0; else if (g.huddle > 0) g.huddle -= dt; else if (rand() < dt*.09) { const v = lead(g); if (v) say(v, 'nervous', 0); }
     if (g.kind === 'counting' || g.huddle > 0) return; const L = lead(g); if (!L) return;
     if (g.pause > 0) { g.pause -= dt; if ((g.speakT -= dt) < 0) { g.speakT = 1.8+rand()*2.2; g.speaker++; } if (g.pause <= 0) { for (const a of list) if (!a.dead && a.mode === 'calm') { a.n.wall = a.n.spot = null; a.n.there = false; a.m.face = null; a.n.doing = 'idle'; } next(g); } return; }
     if (near(L, g.loop[g.li]) < 1.6 || L.m.fails > 2) { L.m.fails = 0; if (rand() < (g.dark ? .25 : .5)) rest(g, L); else next(g); }
   };
   function rest(g, L) {   // stop for a while: talk, lean, look at the rain
-    const free = g.list.filter(a => !a.dead && a.mode === 'calm'), r = rand(), kind = free.length > 1 && r < .5 ? 'talk' : r < .72 ? 'lean' : r < .88 ? 'rain' : 'look'; g.pause = kind === 'look' ? 3+rand()*3 : 7+rand()*8; g.activity = kind; g.speaker = 0; g.speakT = 2.2; const c = g.centre = [L.p[0]+Math.sin(L.yaw)*.8, L.p[1], L.p[2]+Math.cos(L.yaw)*.8], a0 = L.yaw+Math.PI;
+    const free = g.list.filter(a => !a.dead && a.mode === 'calm' && !a.scripted), r = rand(), kind = free.length > 1 && r < .5 ? 'talk' : r < .72 ? 'lean' : r < .88 ? 'rain' : 'look'; g.pause = kind === 'look' ? 3+rand()*3 : 7+rand()*8; g.activity = kind; g.speaker = 0; g.speakT = 2.2; const c = g.centre = [L.p[0]+Math.sin(L.yaw)*.8, L.p[1], L.p[2]+Math.cos(L.yaw)*.8], a0 = L.yaw+Math.PI;
     free.forEach((a, i) => { const n = a.n; n.doing = kind; n.spot = n.wall = null; n.there = false; if (kind === 'talk') { const an = a0+i*6.283/free.length, rr = .72+free.length*.13+(a.r-.34); n.spot = [c[0]+Math.sin(an)*rr, c[1], c[2]+Math.cos(an)*rr]; } else if (kind === 'lean') { const w = wallNear(a); if (w) { n.wall = w.yaw; n.spot = w.p; if (n.seed%3 < 1) n.doing = 'sit'; } else n.doing = i ? 'look' : 'rain'; } });
     if (kind === 'talk') say(L, 'talk', 0, free[1]); else if (kind !== 'look') say(L, kind, 0);
   }
@@ -130,6 +130,6 @@ export function createBrain(X) {
   }
   // give up the chase when nobody has seen the hero for a while
   B.lose = () => { const f = X.fight.list; if (!f.length) return; let dark = 0; for (const a of f) dark += a.n.dark; if (W.time-mem.t < (dark*2 > f.length ? LOSE.dark : LOSE.light)) return; const gs = new Set(), v = f[0]; for (const a of f) { a.n.sus = .5; setMode(a, 'search'); if (a.group) gs.add(a.group); } say(v, 'lost', 2); for (const g of gs) B.startSearch(g, mem.p, mem.high, 'lost'); X.fight.refresh(); };
-  B.settle = () => { for (const g of B.groups) { g.mode = 'calm'; g.search = null; g.wary = 30; g.pause = 0; for (const a of g.list) if (!a.dead) { setMode(a, 'calm'); a.n.sus = 0; a.n.wary = 30; } } X.fight.refresh(); };
+  B.settle = () => { for (const g of B.groups) { g.mode = 'calm'; g.search = null; g.wary = 30; g.pause = 0; for (const a of g.list) if (!a.dead && !a.scripted) { setMode(a, 'calm'); a.n.sus = 0; a.n.wary = 30; } } X.fight.refresh(); };
   return B;
 }

@@ -51,7 +51,7 @@ def build(w, P, H, OUT):
     for b in S:
         if b['mat'] is None or b.get('facade'): continue
         big = b['kind'] in ('street', 'building', 'bridge') and not b.get('course') and sorted(b['h'])[1] > 1.3 and (b['mat'] != 'step' or min(b['h'][0], b['h'][2]) > 1.5)
-        if big: b['charted'] = True
+        if big or b.get('chart'): b['charted'] = True
         else: bars.append(b)
     def face(b, k, tex, mat, tint, emis=(0, 0, 0), whole=False):
         n, ua, va = FACES[k]; U, V = b['h'][ua]*2, b['h'][va]*2; N, u, v = rot(b, n), rot(b, UV[k][0]), rot(b, UV[k][1]); c = b['c']; ext = b['h'][k//2]; o = [c[i]+N[i]*ext-u[i]*U/2-v[i]*V/2 for i in range(3)]
@@ -107,7 +107,7 @@ def build(w, P, H, OUT):
         h = b['h']; f = lambda *p: tuple(b['c'][i]+v for i, v in enumerate(rot(b, p))); a = int(np.argmax(h)); two = [i for i in (0, 2) if i != a and h[i] > .8]; n = max(1, min(14, math.ceil(h[a]*2/3.2))); base = len(rows); side = two[0] if two else -1
         for i in range(n+1):
             for s in ((-1, 1) if side >= 0 else (0,)):
-                p = [0, h[1]+.22, 0]; p[a] = (-h[a]+2*h[a]*i/n)*.985
+                p = [0, -h[1]-.22 if b.get('under') else h[1]+.22, 0]; p[a] = (-h[a]+2*h[a]*i/n)*.985
                 if side >= 0: p[side] = s*(h[side]+.16)
                 rows.append(f(*p))
         m = b['mat']; B.append(([b['id'], base, n, a], [T[BASE.get(m, m)], side & 255, 1 if b.get('course') else 0], [x*y for x, y in zip(LOOK[m], b['tint'])]))
@@ -177,4 +177,4 @@ def build(w, P, H, OUT):
         q[:, 24] = v[:, 8]; q[:, 25:28] = np.clip(v[:, 9:12]*127, 0, 255); q[:, 28] = v[:, 12]; mv.append(q); mt.append(f); g = v[np.isin(v[:, 8], (20, 24))]; pane = [float(x) for x in (g[:, 0].min(), g[:, 1].min(), g[:, 0].max(), g[:, 1].max())] if m['kind'] == 'panel' and len(g) else None; off.append([nv, len(v), nt, len(f), pane, int(g[0, 8]) if len(g) else 0]); nv += len(v); nt += len(f)*3
     P.add('kitV', np.concatenate(mv), 32); P.add('kitT', np.concatenate(mt).astype(np.uint16).ravel()); H['kit'] = off; H['kitNames'] = names; H['atlas'] = [AW, AH]; H['surfaces'] = [[n, m] for n, m in city_tex.SURF]; H['moon'] = [list(MOON), list(MOONCOL)]
     if '--notex' not in sys.argv: city_tex.surfaces(OUT); city_tex.signs(OUT); say('textures written')
-    H['files'] = {f: os.path.getsize(f'{OUT}/{f}') for f in sorted(os.listdir(OUT)) if f.endswith('.webp')}; say(H['files'])
+    LIVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'city'); H['files'] = {f: os.path.getsize(f'{q}/{f}') for q in (LIVE, OUT) if os.path.isdir(q) for f in sorted(os.listdir(q)) if f.endswith('.webp')}; say(H['files'])

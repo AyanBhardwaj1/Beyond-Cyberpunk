@@ -2,7 +2,7 @@
 import { moveActor } from '../engine/solid.js';
 import { clamp, wrap } from '../engine/math.js';
 import { hypot, TYPE } from './tune.js';
-const G = 22;
+const G = 22, LOOSE = { crate: 1, canopy: 1, rail: 1, post: 1, sign: 1 };
 export function createWalk(W, nav, rand) {
   const solid = W.city.solid, tmp = [0, 0, 0], A = [0, 0, 0], B = [0, 0, 0], opt = { gravity: G };
   const M = {
@@ -26,7 +26,7 @@ export function createWalk(W, nav, rand) {
       const m = a.m, t = TYPE[a.figure] ?? TYPE.civilian; let wx = 0, wz = 0;
       if (m.hop > 0) { m.hopT += dt; { const left = Math.max(m.hop-m.hopT, .12), hx = (m.hx-a.p[0])/left, hz = (m.hz-a.p[2])/left, h = hypot(hx, hz), k = h > 9 ? 9/h : 1; a.v[0] = hx*k; a.v[2] = hz*k; } moveActor(solid, a, dt, opt); if ((a.grounded && m.hopT > .12) || m.hopT > 2.2) { m.hop = 0; m.node = -1; a.v[0] *= .5; a.v[2] *= .5; m.land = .25; } M.measure(a, dt, t); return; }
       if (m.land > 0) m.land -= dt;
-      if (a.grounded && M.node(a) < 0) { if ((m.off = (m.off ?? 0)+dt) > .5) { m.off = 0; for (const r of [4, 9]) { const n = nav.node(a.p, r, 3.2); if (n >= 0) { M.leap(a, nav.pos(n)); return; } } } } else m.off = 0;      // standing on a crate or an awning: jump down
+      if (a.grounded && M.node(a) < 0 && (a.mode !== 'fight' || LOOSE[a.floor?.kind])) { if ((m.off = (m.off ?? 0)+dt) > .5) { m.off = 0; for (const r of [4, 9]) { const n = nav.node(a.p, r, 3.2); if (n >= 0) { M.leap(a, nav.pos(n)); return; } } } } else m.off = 0;      // standing on a crate or an awning: jump down
       if (m.mode === 1 && m.path) {
         const P = m.path; let q = P[m.i], dx = q[0]-a.p[0], dz = q[2]-a.p[2], d = hypot(dx, dz); const last = m.i === P.length-1;
         if (q.hop) { if (a.grounded && !(m.land > 0)) { M.leap(a, q); m.i++; if (m.i >= P.length) { m.mode = 0; m.path = null; } } }
@@ -40,7 +40,9 @@ export function createWalk(W, nav, rand) {
       if (!moving && a.grounded && a.v[0]*a.v[0]+a.v[2]*a.v[2] < .0025 && a.v[1] <= 0) { a.v[0] = a.v[2] = 0; if (m.rest > .3) { M.measure(a, dt, t); return; } m.rest = (m.rest ?? 0)+dt; } else m.rest = 0;   // standing still costs nothing
       moveActor(solid, a, dt, opt); M.measure(a, dt, t); if (moving) M.unstick(a, dt); else m.stuck = 0;
     },
-    safe(a, x, z) { const n = M.node(a); if (n < 0) return true; tmp[0] = a.p[0]+x*.95; tmp[1] = a.p[1]; tmp[2] = a.p[2]+z*.95; const b = nav.node(tmp, 0, .9); return b >= 0 && (b === n || nav.line(n, b)); },
+    // is there real floor to step on? Asked where the map has no answer: beyond its edge, on crates, in corners too tight for it
+    floor(p, x, z, y = p[1]) { tmp[0] = x; tmp[1] = y+.7; tmp[2] = z; const g = solid.ground(x, y+.7, z, 1.3); if (!g || g.box.kind === 'water' || Math.abs(g.p[1]-y) > .47) return false; A[0] = p[0]; A[1] = p[1]+.75; A[2] = p[2]; B[0] = x; B[1] = y+.75; B[2] = z; return solid.clear(A, B); },
+    safe(a, x, z) { const n = M.node(a); if (n < 0) return M.floor(a.p, a.p[0]+x*.95, a.p[2]+z*.95); tmp[0] = a.p[0]+x*.95; tmp[1] = a.p[1]; tmp[2] = a.p[2]+z*.95; const b = nav.node(tmp, 0, .9); return b >= 0 ? b === n || nav.line(n, b) : M.floor(a.p, a.p[0]+x*.95, a.p[2]+z*.95); },
     // real speed over the ground, split along the facing, so the feet can match it exactly
     measure(a, dt, t) {
       const m = a.m, vx = (a.p[0]-m.px)/dt, vz = (a.p[2]-m.pz)/dt; m.px = a.p[0]; m.pz = a.p[2]; const s = Math.sin(a.yaw), c = Math.cos(a.yaw), k = Math.min(1, dt*14); m.sp += (hypot(vx, vz)-m.sp)*k; m.fwd += (vx*s+vz*c-m.fwd)*k; m.side += (vx*c-vz*s-m.side)*k;

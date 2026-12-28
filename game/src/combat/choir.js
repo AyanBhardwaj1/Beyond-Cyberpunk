@@ -12,7 +12,7 @@ export function createChoir(W, C) {
   C.soonest = (H, within) => { let best = null, l = within; for (const a of W.actors) { const r = a.act; if (r?.move && r.target === H && !r.feint && !r.met && r.left < l && r.left > -r.move.active) { l = r.left; best = a; } } return best; };
 
   C.attack = (a, name, o) => {
-    const H = W.hero, m = MOVES[name], t = o?.target ?? H; if (a === H) return C.start(name, o?.target ?? null);
+    const H = W.hero, m = MOVES[name], t = o?.target ?? H; if (m) { m.name ??= name; m.clip ??= name; } if (a === H) return C.start(name, o?.target ?? null);
     if (!m || !m.swing || !t || a.dead || a.act || a.stun > 0 || a.blind > 0 || a.grounded === false || t.hp <= 0 || !m.by.includes(a.figure)) return false;
     const d = flat(a.p, t.p); if (d > m.range[1]+.6 || (!m.ray && Math.abs(a.p[1]-t.p[1]) > 1.6) || (m.ray && !clear(a, t))) return false;
     let n = 1; while (C.beatIn(n) < m.windup && n < 12) n++;                       // the first beat far enough away
@@ -46,7 +46,7 @@ export function createChoir(W, C) {
     moveActor(W.city.solid, a, dt, { gravity: 21 });
     if (a.grounded) r.air = 0; else if ((r.air = (r.air ?? 0)+dt) > .3) C.throwBody(a, 1.5, 0, r.dx, r.dz);
   };
-  const touches = (a, t, r, m, d, dx, dz) => { const dy = t.p[1]-a.p[1]; if (d > m.reach+.12) return false; if (!m.ray && Math.abs(dy) > (m.name === 'blade_low' ? .45 : 1.35)) return false; if (Math.abs(wrap(Math.atan2(dx, dz)-a.yaw)) > m.arc && d > .5) return false; return !m.ray || clear(a, t); };
+  const touches = (a, t, r, m, d, dx, dz) => { const dy = t.p[1]-a.p[1]; if (d > m.reach+.12) return false; if (!m.ray && Math.abs(dy) > (m.hop ? .45 : 1.35)) return false; if (Math.abs(wrap(Math.atan2(dx, dz)-a.yaw)) > m.arc && d > .5) return false; return !m.ray || clear(a, t); };
   const quake = (a, t, m) => { W.emit('quake', { p: a.p, r: m.quake }); if (t !== W.hero || !t.grounded || flat(a.p, t.p) > m.quake || untouchable(t)) return; const d = flat(a.p, t.p) || 1; hurt(a, m, (t.p[0]-a.p[0])/d, (t.p[2]-a.p[2])/d, .35, true); };
   const untouchable = H => (H.safe ?? (H.state === 'dash' ? 1 : 0)) > 0 || H.act?.move?.safe || (H.act?.react && !H.act.free) || C.clock < mercy;
 

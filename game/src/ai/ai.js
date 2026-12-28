@@ -3,6 +3,7 @@
 //   actor.alert 0..1 (over .6 is fighting), actor.mode calm|curious|search|fight, actor.group, actor.channel (lamp being relit)
 //   W.ai.torches[]  { p, d, on 0..1, range, angle, kind: 'torch'|'lamp', actor }, the same objects every frame, for effects and light
 //   W.ai.waves[]    feelings running through the Choir { on, p, t, kind, reach }, speed in W.ai.waveSpeed, for effects and sound
+//   actor.scripted = true   hands off: no thinking, no senses, no place in the ring, never sleeps. Walking (actor.m), clips (actor.n.doing), head, lights and flinches still run. Set it to false to give the actor back
 //   W.ai.eyes       { k 0..1 how close anybody is to seeing the hero, actor, exposure }     W.ai.rescue { left, total, p, reach } or null
 //   W.ai.encounters [{ id, p, name, state: wait|set|done }]     events added to ENGINE.md: encounter {id, state, p}, rescued {actor}, taken {actor}
 //   W.beat          { bpm, phase, count, broken (seconds the Choir is out of step), heat 0..1, pulse, in(n) }
@@ -69,7 +70,7 @@ export function createAI(W) {
     for (let i = 0; i < everyone.length; i++) {
       const a = everyone[i], n = a.n; if (a.asleep) continue; const far = hypot(a.p[0]-W.cam.p[0], a.p[1]-W.cam.p[1], a.p[2]-W.cam.p[2]), civ = a.team === 'civ'; if (a.dead) { if (n.grip) n.grip = 0; a.torch.on = 0; a.seams = damp(a.seams, .06, 3, dt); a.alert = 0; anim.update(a, dt, far); continue; }
       if (n.flinch > 0) n.flinch = Math.max(0, n.flinch-dt*2.6*(n.flinch+.35)); if (n.startle > 0) n.startle = Math.max(0, n.startle-dt*1.7); if (n.spark > 0) n.spark = Math.max(0, n.spark-dt*2.2); if (n.speakT > 0) n.speakT -= dt;
-      if ((n.think = (n.think ?? rand()*.2)-dt) < 0) { const every = a.mode === 'fight' ? .12 : far < 45 ? .16 : .42, step = every-n.think; n.think = every; civ ? civs.think(a, step) : brain.think(a, step); }
+      if (a.scripted && n.think > 1) n.think = 0; if ((n.think = (n.think ?? rand()*.2)-dt) < 0) { const every = a.mode === 'fight' ? .12 : far < 45 ? .16 : .42, step = every-n.think; n.think = every; if (a.scripted) { n.sees = n.sus = 0; n.role = ''; } else civ ? civs.think(a, step) : brain.think(a, step); }
       const lod = far > 95 ? 5 : far > 55 ? 2 : 1; n.acc = (n.acc ?? 0)+dt; if (lod > 1 && (W.frame+i)%lod) continue; const step = Math.min(n.acc, .1); n.acc = 0;
       if (!civ && a.mode === 'fight') ring.move(a, step); brain.head(a, step); if (!civ) brain.lights(a, step);
       if (!a.act) { if (!civ && a.mode === 'calm' && a.m.mode === 1 && !(n.nerves > .3)) { const s = a.m.speed; a.m.speed = s*anim.inStep(a); walk.update(a, step); a.m.speed = s; } else walk.update(a, step); anim.phase(a, step); } else { const m = a.m; m.px = a.p[0]; m.pz = a.p[2]; m.sp = hypot(a.v[0], a.v[2])*.5; m.node = -1; m.hop = 0; m.rest = 0; if (m.mode === 1) walk.stop(a); }

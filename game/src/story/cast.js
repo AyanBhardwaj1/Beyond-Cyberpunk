@@ -1,0 +1,58 @@
+// People and things the story directs by hand: somebody falling, somebody carried, somebody walking a line that was written for them.
+//   civ(p, opt) foe(figure, p, opt)   spawned hands off; free(a) gives them back to the ward
+//   walk(a, to, speed)  go(a, points, speed)  stop(a)   doing(a, clip)   look(a, p)
+//   hang(a, p, yaw)     holding on with both hands        drop(a, {floor, near})  falls, and falls so that he can be there in time
+//   carry(a)  lay(a, p) taken up by the catch line, and set on their feet. Setting down happens by itself when he stands still
+// Nobody lands hard: a fall that is missed ends the stage before the ground does.
+import { clamp, damp, wrap } from '../engine/math.js';
+const AMBER = [2.4, 1.15, .3];
+export function createCast(W, X) {
+  const live = new Map(), hyp = Math.hypot, a3 = [0, 0, 0], b3 = [0, 0, 0], C = { live, falling: null, carried: null, reach: 3.3, line: 0 }, solid = W.city.solid;
+  const act = (a, clip, ph, blend = .22) => { let r = a.act; if (r?.name !== 'held' || r.mine !== clip) { a.stun = 0; r = W.combat.react(a, 'held', 1); r.clip = clip; r.mine = clip; W.combat.pose.start(a, r, blend); } r.t = ph; return r; };      // the pose stands still unless we move it: phase is written, not played
+  const let1 = a => { if (a.act?.name === 'held') a.act = null; a.state = ''; a.stun = 0; a.v[0] = a.v[1] = a.v[2] = 0; const m = a.m; if (m) { m.node = -1; m.hop = 0; m.px = a.p[0]; m.pz = a.p[2]; m.sp = 0; } };
+  const floor = (p, up = 1.2, down = 200) => solid.ground(p[0], p[1]+up, p[2], down);
+  C.floor = floor;
+
+  C.civ = (p, { yaw = 0, doing = 'idle', voice } = {}) => { const a = W.ai.spawn('civilian', p, { yaw, plan: 'captive' }); a.scripted = true; a.story = true; a.n.plan = 'captive'; a.n.doing = doing; a.n.grip = 0; if (voice) a.voice = voice; return a; };
+  C.foe = (figure, p, { yaw = 0, voice, hands = false, group } = {}) => { const a = W.ai.spawn(figure, p, { yaw, group }); a.story = true; if (hands) a.scripted = true; if (voice) a.voice = voice; return a; };
+  C.doing = (a, clip, talk) => { a.n.doing = clip; if (talk !== undefined) a.n.talk = talk; };
+  C.look = (a, p, secs = 2) => W.ai.brain.look(a, p, secs);
+  C.face = (a, p) => { a.m.face = Math.atan2(p[0]-a.p[0], p[2]-a.p[2]); };
+  C.stop = a => { const m = a.m; if (m.job) { m.job.dead = true; m.job = null; } m.mode = 0; m.path = null; };
+  const follow = (a, pts, speed, near) => { const m = a.m; m.mode = 1; m.path = pts; m.i = 0; m.speed = speed; m.near = near; m.face = null; const l = pts[pts.length-1]; m.goal[0] = l[0]; m.goal[1] = l[1]; m.goal[2] = l[2]; m.stuck = 0; };
+  C.go = (a, pts, speed = 1.4, near = .5) => { C.stop(a); follow(a, pts, speed, near); };
+  // find the way first; the promise of a straight line if the map has none
+  C.walk = (a, to, speed = 1.4, near = .5, opt) => { C.stop(a); const m = a.m, job = m.job = W.ai.nav.path(a.p, to, pts => { if (m.job !== job || a.gone) return; m.job = null; follow(a, pts?.length ? pts : [[...to]], speed, near); }, opt); m.goal[0] = to[0]; m.goal[1] = to[1]; m.goal[2] = to[2]; m.speed = speed; m.near = near; m.mode = 1; m.path = null; };
+  C.there = a => a.m.mode !== 1 && !a.m.job;
+  C.free = a => { live.delete(a); if (a.gone) return; let1(a); a.scripted = false; if (a.team === 'civ') { a.n.plan = 'stand'; a.n.stay = 6; a.n.planT = 0; a.n.scared = 0; a.n.doing = 'look'; if (!W.ai.civs.list.includes(a)) W.ai.civs.list.push(a); } };
+  C.remove = a => { live.delete(a); if (C.carried === a) C.carried = null; if (C.falling === a) C.falling = null; if (!a.gone) W.ai.remove(a); };
+
+  C.hang = (a, p, yaw = 0) => { a.scripted = true; live.set(a, { how: 'hang', p: [...p], yaw, t: Math.random()*4 }); };
+  C.drop = (a, { ground, push = [0, 0, 0], least = 8, most = 27, late } = {}) => { live.set(a, { how: 'fall', v: 1.5, x: push[0], z: push[2], t: 0, ground: ground ?? floor(a.p, 0)?.p[1] ?? 0, least, most, late, spin: (Math.random()-.5)*1.6 }); C.falling = a; a.grounded = false; W.emit('noise', { p: a.p, loud: .3, kind: 'cry' }); };
+  C.carry = a => { const s = live.get(a); live.set(a, { how: 'carry', t: 0, sx: 0, sz: 0, sy: s?.how === 'fall' ? -s.v*.045 : 0, still: 0, y0: a.p[1] }); if (C.falling === a) C.falling = null; C.carried = a; a.grounded = false; };
+  C.lay = (a, p, yaw) => { if (C.carried === a) C.carried = null; live.delete(a); let1(a); if (p) { a.p[0] = p[0]; a.p[1] = p[1]; a.p[2] = p[2]; } if (yaw !== undefined) a.yaw = yaw; solid.push(a.p, a.r, a.h); a.grounded = true; };
+
+  C.update = dt => {
+    const H = W.hero;
+    for (const [a, s] of live) {
+      if (a.gone) { live.delete(a); continue; } s.t += dt;
+      if (s.how === 'hang') { act(a, 'hoisted', .5+.5*Math.sin(s.t*2.1)); a.p[0] = s.p[0]; a.p[1] = s.p[1]-(a.h ?? 1.7)*1.17; a.p[2] = s.p[2]; a.yaw = s.yaw+Math.sin(s.t*1.3)*.07; a.v[0] = a.v[1] = a.v[2] = 0; }
+      else if (s.how === 'fall') {
+        // the fall keeps an eye on him: slower while he is far, faster when he is under it, so that they meet. It never stops and never hovers
+        const dx = H.p[0]-a.p[0], dz = H.p[2]-a.p[2], d = hyp(dx, dz) || .01, toward = Math.max(.5, -((H.v[0]*dx+H.v[2]*dz)/d)), eta = clamp(d/toward, .3, 6), want = clamp((a.p[1]-(H.p[1]+H.v[1]*eta*.5+.6))/eta, s.least, s.most); s.v = Math.min(s.v+11*dt, damp(s.v, want, 1.6, dt));
+        const drift = d < 45 ? clamp(4.5-d*.1, 0, 3) : 0; s.x = damp(s.x, dx/d*drift, 1.5, dt); s.z = damp(s.z, dz/d*drift, 1.5, dt); if (solid.ray([a.p[0], a.p[1]+.8, a.p[2]], [Math.sign(s.x), 0, 0], 1.6)) s.x = 0; if (solid.ray([a.p[0], a.p[1]+.8, a.p[2]], [0, 0, Math.sign(s.z)], 1.6)) s.z = 0;
+        a.p[0] += s.x*dt; a.p[2] += s.z*dt; a.p[1] -= s.v*dt; a.v[0] = s.x; a.v[1] = -s.v; a.v[2] = s.z; a.yaw = wrap(a.yaw+s.spin*dt); act(a, 'thrown', .3+.5*(.5+.5*Math.sin(s.t*3.3)));
+        const reach = C.reach+hyp(H.v[0], H.v[1], H.v[2])*.035, dy = a.p[1]+.9-(H.p[1]+.9); if (d < reach && Math.abs(dy) < reach+.6 && H.hp > 0) { C.carry(a); C.caught?.(a, d); W.emit('caught', { actor: a, p: a.p, rescue: true }); continue; }
+        if (a.p[1] < s.ground+2.2) { live.delete(a); if (C.falling === a) C.falling = null; a.hidden = true; s.late?.(a); C.late?.(a); }
+      } else if (s.how === 'carry') {
+        // a light line from his chest to a harness under their arms: it swings behind his speed and shortens near the ground
+        const k = Math.min(1, dt*7); s.sx += (-H.v[0]*.030-s.sx)*k; s.sz += (-H.v[2]*.030-s.sz)*k; s.sy = damp(s.sy, 0, 3.5, dt); const len = H.grounded ? 0 : clamp((H.above ?? 9)-.2, .2, 1.75), sn = Math.sin(H.yaw), cs = Math.cos(H.yaw), side = H.grounded || len < 1 ? 1-clamp(len) : 0;
+        const tx = H.p[0]+s.sx+(sn*.55+cs*.34)*side, ty = H.p[1]-len+s.sy, tz = H.p[2]+s.sz+(cs*.55-sn*.34)*side, q = s.t < .3 ? clamp(s.t/.3)*.35+.12 : 1; a.p[0] += (tx-a.p[0])*q; a.p[1] += (ty-a.p[1])*q; a.p[2] += (tz-a.p[2])*q; a.v[0] = H.v[0]; a.v[1] = H.v[1]; a.v[2] = H.v[2]; a.yaw = wrap(a.yaw+wrap(H.yaw+(side > .5 ? Math.PI : 0)-a.yaw)*Math.min(1, dt*6)); a.grounded = false;
+        const g = floor(a.p, 1.6, 1.6); if (g && a.p[1] < g.p[1]) a.p[1] = g.p[1]; act(a, side > .6 ? 'held' : 'hoisted', side > .6 ? .75 : .5+.5*Math.sin(s.t*1.7));
+        if (len > .5 && W.fx?.line) { a3[0] = H.p[0]; a3[1] = H.p[1]+1.05; a3[2] = H.p[2]; for (const m of [-1, 1]) { b3[0] = a.p[0]+Math.cos(a.yaw)*.17*m; b3[1] = a.p[1]+(a.h ?? 1.7)*.80; b3[2] = a.p[2]-Math.sin(a.yaw)*.17*m; W.fx.line(a3, b3, AMBER, .018); } }
+        const slow = H.grounded && hyp(H.v[0], H.v[2]) < 4.5 && !H.act && H.floor?.kind !== 'water'; s.still = slow ? s.still+dt : 0; if (s.still > .22 && s.t > .5) { const f = [H.p[0]+sn*.8, H.p[1]+.02, H.p[2]+cs*.8], u = floor(f, .6, 1.4), ok = u && u.box.kind !== 'water' && Math.abs(u.p[1]-H.p[1]) < .7 && solid.clear([H.p[0], H.p[1]+1, H.p[2]], [f[0], f[1]+1, f[2]]); C.lay(a, ok ? [f[0], u.p[1]+.02, f[2]] : [H.p[0]+.02, H.p[1]+.02, H.p[2]], H.yaw+Math.PI); C.doing(a, 'huddle'); W.emit('setdown', { actor: a, p: a.p }); }
+      }
+    }
+  };
+  return C;
+}

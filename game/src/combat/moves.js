@@ -13,6 +13,7 @@
 //   kind     light | heavy | burst | throw | takedown        effect  stagger | trip | down | launch | fling | pin | blind | hoist
 //   blows    (Choir) beats after the first contact at which it strikes again, e.g. [1]
 //   parry    'yes' | 'perfect' (only a perfect parry works) | 'no' (evade it)
+//   hop      (Choir) low enough to jump over        quake  (Choir) metres of ground wave, felt only with feet on the ground
 //   safe     the hero cannot be hurt during it        back  thrown behind him        clip  name in clips.js if not the move's own        mirror  play it left-right
 export const MOVES = {
   // ---- Halflight: the chain. Open hands, turns and trips: he moves people, he does not batter them
@@ -59,7 +60,7 @@ export const MOVES = {
 
   // ---- The Choir. Contact always lands on the beat; the body tells you first, then the cords brighten
   blade_cut:   { by: ['choir_blade'],   windup: .62, swing: .17, active: .07, recover: .52, reach: 1.75, arc: .85, range: [0, 2.6],   step: 1.1, damage: 11, push: 3.0, stun: .32, kind: 'light', parry: 'yes' },
-  blade_low:   { by: ['choir_blade'],   windup: .66, swing: .18, active: .07, recover: .56, reach: 1.75, arc: .9,  range: [0, 2.4],   step: .9,  damage: 10, push: 2.0, stun: .36, kind: 'light', parry: 'yes' },
+  blade_low:   { by: ['choir_blade'],   windup: .66, swing: .18, active: .07, recover: .56, reach: 1.75, arc: .9,  range: [0, 2.4],   step: .9,  damage: 10, push: 2.0, stun: .36, kind: 'light', parry: 'yes', hop: true },
   blade_lunge: { by: ['choir_blade'],   windup: .78, swing: .20, active: .08, recover: .70, reach: 1.70, arc: .55, range: [2.2, 4.8], step: 3.4, damage: 12, push: 4.5, stun: .40, kind: 'light', parry: 'yes' },
   blade_twin:  { by: ['choir_blade'],   windup: .66, swing: .16, active: .07, recover: .66, reach: 1.75, arc: .85, range: [0, 2.4],   step: .9,  damage: 9,  push: 2.0, stun: .28, kind: 'light', parry: 'yes', blows: [1] },
   brute_swing: { by: ['choir_brute'],   windup: .95, swing: .26, active: .10, recover: .85, reach: 2.15, arc: 1.3, range: [0, 3.0],   step: 1.2, damage: 17, push: 7.5, stun: .55, kind: 'heavy', parry: 'yes' },

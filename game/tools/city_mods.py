@@ -217,7 +217,7 @@ def m_lamppost(m):
     I = T['metal']; m.cyl(0, 0, 0, .20, .28, .15, 8, I, IRON); m.cyl(0, .28, 0, .085, 4.0, .06, 8, I, IRON, cap=''); m.cyl(0, .9, 0, .11, 1.0, .11, 8, I, BRASS); m.cyl(0, 4.0, 0, .10, 4.1, .26, 8, I, IRON, cap='t'); m.cyl(0, 4.1, 0, .17, 4.56, .23, 8, GLOWP, cap='', uv=True); m.cyl(0, 4.56, 0, .32, 4.78, .05, 8, I, IRON, cap='td'); [m.box(x*.22-.012, 4.1, z*.22-.012, x*.22+.012, 4.58, z*.22+.012, I, DARK, 0, 'dt') for x, z in ((1, 0), (-1, 0), (0, 1), (0, -1))]
 @prop
 def m_vending(m):
-    m.box(-.55, 0, 0, .55, 2.0, .80, T['metal'], (.50, .62, .64), 0, 'b'); m.rect(-.46, .82, .30, 1.86, .81, GLOW, (.5, .5, .5)); m.box(-.50, .78, .80, .34, .82, .86, T['metal'], IRON, 0, 'b'); m.box(-.50, 1.86, .80, .34, 1.92, .88, T['metal'], IRON, 0, 'b'); m.rect(.36, 1.2, .49, 1.5, .81, GLOW, (.8, .8, .8)); m.box(-.4, .3, .80, .4, .5, .83, T['metal'], DARK, 0, 'b')
+    m.box(-.55, 0, 0, .55, 2.0, .80, T['metal'], (.50, .62, .64), 0, 'b'); m.rect(-.46, .82, .30, 1.86, .81, GLOW, (.20, .22, .22)); m.box(-.50, .78, .80, .34, .82, .86, T['metal'], IRON, 0, 'b'); m.box(-.50, 1.86, .80, .34, 1.92, .88, T['metal'], IRON, 0, 'b'); m.rect(.36, 1.2, .49, 1.5, .81, GLOW, (.8, .8, .8)); m.box(-.4, .3, .80, .4, .5, .83, T['metal'], DARK, 0, 'b')
     for j in range(3):
         for i in range(5): m.cyl(-.38+i*.15, .88+j*.33, .84, .045, 1.10+j*.33, .035, 5, T['trim'], [(.8, .35, .25), (.3, .6, .6), (.85, .7, .35)][(i+j) % 3], cap='')
 @prop
@@ -331,7 +331,7 @@ def m_stall_(m): m.box(-1.6, 0, -.55, 1.6, .95, .55, T['wood'], (.70, .56, .44),
 @prop
 def m_chiller_(m): m.box(-.5, 0, -.5, .5, 1, .5, T['metal'], (.56, .60, .60), 0, 'd')
 @prop
-def m_vending_(m): m.box(-.55, 0, 0, .55, 2.0, .80, T['metal'], (.50, .62, .64), 0, 'bd'); m.rect(-.46, .82, .30, 1.86, .81, GLOW, (.5, .5, .5))
+def m_vending_(m): m.box(-.55, 0, 0, .55, 2.0, .80, T['metal'], (.50, .62, .64), 0, 'bd'); m.rect(-.46, .82, .30, 1.86, .81, GLOW, (.13, .14, .14))
 @prop
 def m_bulkhead_(m): m.cyl(0, -.06, .12, .09, .10, .09, 4, GLOW, cap='')
 FAR = {k: k for k in ('board', 'blade', 'tram', 'mastlamp', 'worklamp', 'arch', 'span', 'lattice', 'barge', 'cabin', 'crate', 'skylight')}

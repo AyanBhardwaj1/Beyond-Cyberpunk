@@ -128,7 +128,7 @@ def lips(p):
     x, dy, u, l = lipco(p); e = np.clip((.0272-x)/.0215, 0, 1); a = e*e*(3-2*e)*.55+.45*e; h = np.where(dy > 0, UPR(np.clip(u, 0, 8)), LWR(np.clip(l, 0, 8)))*1e-3*a-.0021*np.exp(-(dy/.00075)**2)*np.sqrt(e); w = np.clip((p[..., 2]-.055)/.01, 0, 1); return h*w*np.clip((.0285-x)/.0025, 0, 1)-.0007*np.exp(-((x-.0272)**2+dy**2)/.0032**2)
 # ---- eyes
 EYE = V(.0318, .0000, .0572); ER = .0121
-UPL = CubicSpline(np.array([-15.4, -13.2, -8, -1.5, 5, 10, 15.6])*1e-3, np.array([-1.8, .6, 3.4, 4.7, 4.5, 3.3, 1.0])*1e-3); LOL = CubicSpline(np.array([-15.4, -13.2, -7, 0, 6, 11, 15.6])*1e-3, np.array([-1.8, -2.7, -4.2, -5.1, -4.7, -2.7, 1.0])*1e-3)
+UPL = CubicSpline(np.array([-15.4, -13.2, -8, -1.5, 5, 10, 15.6])*1e-3, np.array([-1.8, .5, 3.0, 4.2, 4.05, 3.0, 1.0])*1e-3); LOL = CubicSpline(np.array([-15.4, -13.2, -7, 0, 6, 11, 15.6])*1e-3, np.array([-1.8, -2.7, -4.2, -5.1, -4.7, -2.7, 1.0])*1e-3)
 def aperture(p):
     x, y = p[..., 0]-EYE[0], p[..., 1]-EYE[1]; xc = np.clip(x, -.0154, .0156); d = np.maximum(y-UPL(xc), LOL(xc)-y)*.9; d = np.maximum(d, np.maximum(x-.0156, -.0154-x)); return np.maximum(np.maximum(d, (ER-.0007)-length(p-EYE)), EYE[2]+.0030-.36*x-p[..., 2])
 def lids(p): q = (p-EYE)/V(1.16, 1.0, 1.0); return np.maximum(length(q)-(ER+.0017), EYE[2]-p[..., 2])

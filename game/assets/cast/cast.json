@@ -1018,10 +1018,10 @@
   },
   "choir_brute": {
    "file": "choir_brute.bin",
-   "bytes": 569672,
-   "vertices": 13552,
-   "triangles": 15850,
-   "height": 1.9219,
+   "bytes": 528016,
+   "vertices": 12651,
+   "triangles": 14481,
+   "height": 1.9704,
    "bones": [
     "root",
     "hips",
@@ -1490,9 +1490,9 @@
     "ring": [
      "chest",
      [
-      -0.1595,
-      0.075,
-      0.2186
+      0.113,
+      -0.0781,
+      0.2196
      ]
     ]
    },

@@ -65,4 +65,4 @@ def paint(F, P, k):
 def maps(F, V_, T, k):
     P = raster(V_, T, uv(V_)).astype(np.float64); C, H, g, po, _ = paint(F, P, k); H = gaussian_filter(H, .6)
     du = np.gradient(P, axis=1); dv = np.gradient(P, axis=0); su = np.clip(length(du), .08, 1.2); sv = np.clip(length(dv), .08, 1.2); nx = -np.gradient(H, axis=1)/su; ny = -np.gradient(H, axis=0)/sv; en = lambda a: np.clip(127.5+a*150, 0, 255)
-    col = np.power(C, 1/2.2)*255; r = np.random.default_rng(1).random(C.shape)-.5; return np.clip(col+r*.8, 0, 255).astype(np.uint8)[::-1], np.stack([en(nx), en(ny), np.floor(g*15)*16+np.floor(po*15)], -1).astype(np.uint8)[::-1]
+    col = np.power(C, 1/2.2)*255; r = np.random.default_rng(1).random(C.shape)-.5; return np.clip(col+r*.8, 0, 255).astype(np.uint8)[::-1], np.stack([en(nx), en(ny), g*255], -1).astype(np.uint8)[::-1]
