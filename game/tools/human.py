@@ -173,10 +173,55 @@ def _boot_w(F, J, v):
 def garment(F, name, f, cloths, box, step, w, crease=.0040, **kw):
     """One garment cut from several cloths. cloths = [(material, inside(p) >= 0 where it is used, triangles)]. Joins become stitched creases, so no two parts fight over a border."""
     def g(p): d = f(p); return d+crease*np.clip(sum(np.exp(-(c[1](p)/.0050)**2) for c in cloths)/2, 0, 1)
-    for i, (m, inside, n) in enumerate(cloths): F.add(f'{name}{i}', both(g, lambda p, h=inside: -h(p), .0006), m, box, step, n, w, hide=[g], depth=.0028, **kw)
+    for i, (m, inside, n) in enumerate(cloths): F.add(f'{name}{i}', both(g, lambda p, h=inside: -h(p)-.0016, .0006), m, box, step, n, w, hide=[g], depth=.0028, **kw)
 def hair_cap(edge, sides=.0035, top=.0150, clump=.0030, sweep=(1, .35)):
     """Cropped hair: thin at the edges, fuller on top, combed into clumps. Returns (hair, scalp it covers)."""
     skull = union(ellipsoid((0, .029, -.004), (.0745, .079, .0945)), ellipsoid((0, .040, .036), (.0585, .050, .053)), ellipsoid((0, .000, .018), (.0660, .060, .062)), k=.03); a, b = sweep
     def h(p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]; e = S(-edge(p), -.001, .020); t = (sides+(top-sides)*S(y, .030, .078))*(.35+.65*e); n = x*a+z*b; c = np.sin(n*190+2.2*np.sin(z*70+y*40)); d = np.sin(n*88+1.7*np.sin(z*45)+1); return np.maximum(skull(p)-.002-t-clump*(.5*c+.5*d)*e*S(y, -.01, .05), edge(p)*.8)
     return h, skull
+
+# ---------------------------------------------------------------- clean gridded parts: straight edges, exact triangle counts
+def grid(P, closed=False, lip=.004, edges=(1, 1, 1, 1), inner=False):
+    """Triangles for a (rows, cols, 3) grid of points, with a turned-in rim along its free edges (top, bottom, left, right). inner adds the reverse side, lip below. Returns verts, tris, normals."""
+    m, n = P.shape[:2]; W = np.concatenate([P[:, -1:], P, P[:, :1]], 1) if closed else P; du = np.gradient(W, axis=1)[:, 1:-1] if closed else np.gradient(P, axis=1); dv = np.gradient(P, axis=0); N = np.cross(du, dv); N /= np.maximum(length(N)[..., None], 1e-12); c = P.reshape(-1, 3).mean(0)
+    if ((P-c)*N).sum() < 0: N = -N
+    v, t, nn = [P.reshape(-1, 3)], [], [N.reshape(-1, 3)]; b = m*n; k = n if closed else n-1; I = np.arange(m*n).reshape(m, n)
+    def quads(A, B): return [q for i in range(len(A)-1) for q in ((A[i], A[i+1], B[i+1]), (A[i], B[i+1], B[i]))]
+    ring = lambda r: np.append(r, r[0]) if closed else r
+    for i in range(m-1): t += quads(ring(I[i]), ring(I[i+1]))
+    if inner: v.append((P-N*lip).reshape(-1, 3)); nn.append(-N.reshape(-1, 3)); t2 = np.array(t)+b; t += t2.tolist(); b += m*n
+    for on, e, q in ((edges[0], np.s_[0], np.s_[1]), (edges[1], np.s_[-1], np.s_[-2]), (edges[2] and not closed, np.s_[:, 0], np.s_[:, 1]), (edges[3] and not closed, np.s_[:, -1], np.s_[:, -2])):
+        if not on: continue
+        E, M = P[e], N[e]; o = E-P[q]; o -= M*(o*M).sum(1)[:, None]; o /= np.maximum(length(o)[:, None], 1e-9); a = o*.85+M*.5; a /= length(a)[:, None]; l = len(E); v += [E, E-M*lip]; nn += [a, o]; j = np.arange(l)+b; w = (e == 0 or e == -1) if isinstance(e, int) else False
+        jj = np.append(j, j[0]) if closed else j; t += quads(jj, jj+l); b += 2*l
+    v, t, nn = np.concatenate(v), np.array(t), np.concatenate(nn); return v, orient(v, t, nn), nn
+def lay(f, frame, U, S_, bump=0., **kw):
+    """Drop a grid of (arc, height) frame coordinates onto the surface f, then puff it out by bump."""
+    U, S_ = np.broadcast_arrays(np.asarray(U, float), np.asarray(S_, float)); P = frame.hit(np.stack([U.ravel(), S_.ravel()], 1), f, kw.pop('far', .35)); N = normals(f, P); P = P+N*np.broadcast_to(bump, U.shape).reshape(-1, 1); return grid(P.reshape(*U.shape, 3), **kw)
+def band(f, frame, s0, s1, n=28, rows=1, bump=0., **kw):
+    """A closed belt or cuff between two heights (numbers, or functions of the angle)."""
+    a = np.arange(n)*2*np.pi/n; g = lambda s: s(a) if callable(s) else np.full(n, float(s)); q = np.linspace(0, 1, rows+1)[:, None]; return lay(f, frame, np.tile(a*frame.R, (rows+1, 1)), g(s0)*(1-q)+g(s1)*q, bump, closed=True, **kw)
+def collar_ring(c0, c1, r0, r1, n=24, puffs=3, bump=.006, thick=.018, front=.0, sq=1.):
+    """A stand-up quilted collar: outside in puffed channels, rolled top, plain inside."""
+    a = np.arange(n)*2*np.pi/n; c0, c1 = V(*c0), V(*c1); rows = []; T_ = [(i/(2*puffs), bump*(1 if i % 2 else 0)) for i in range(2*puffs)]+[(.97, .002), (1.05, -thick*.45), (.96, -thick), (.45, -thick)]
+    for t, h in T_: r = r0*(1-t)+r1*t+h; C = c0*(1-t)+c1*t; rows.append(np.stack([C[0]+np.sin(a)*r*sq, C[1]-front*t*(.5+.5*np.cos(a))**2, C[2]+np.cos(a)*r], 1))
+    return grid(np.array(rows), closed=True, edges=(0, 0, 0, 0))
+def bevel_box(o, h, b=.004, R=np.eye(3)):
+    """A box with chamfered edges: 44 triangles, flat faces, soft edges."""
+    o, h = V(*o), V(*h); v, n, key = [], [], {}
+    for x in (-1, 1):
+        for y in (-1, 1):
+            for z in (-1, 1):
+                for k in range(3): e = V(x, y, z); p = e*(h-b); p[k] = e[k]*h[k]; q = V(0, 0, 0); q[k] = e[k]; key[x, y, z, k] = len(v); v.append(o+R@p); n.append(R@q)
+    t = []; Q = lambda *q: t.extend([(q[0], q[1], q[2]), (q[0], q[2], q[3])])
+    for k in range(3):
+        i, j = (k+1) % 3, (k+2) % 3
+        def c(s, u, w, a): e = [0, 0, 0]; e[k], e[i], e[j] = s, u, w; return key[(*e, a)]
+        for s in (-1, 1): Q(c(s, -1, -1, k), c(s, 1, -1, k), c(s, 1, 1, k), c(s, -1, 1, k))
+        for u in (-1, 1):
+            for w in (-1, 1): Q(c(-1, u, w, i), c(1, u, w, i), c(1, u, w, j), c(-1, u, w, j))
+    for x in (-1, 1):
+        for y in (-1, 1):
+            for z in (-1, 1): t.append(tuple(key[x, y, z, k] for k in range(3)))
+    v, t, n = np.array(v), np.array(t), np.array(n); return v, orient(v, t, n), n

@@ -6,8 +6,8 @@ const RAIN_VS = `${COMMON}${SKY}uniform vec3 wind,camV;uniform float rain;out ve
 void main(){int i=gl_InstanceID;vec3 a=h3(i,1,0),b=h3(i,2,0);bool close=i<${NEAR};vec3 box=close?vec3(13.,10.,13.):vec3(44.,30.,44.);gl_Position=vec4(2.,2.,2.,1.);if(b.z>rain)return;
 vec3 vel=vec3(wind.x+(b.x-.5)*.7,-mix(8.6,11.6,b.y),wind.z+(a.y-.5)*.7),c=eye+camF*vec3(1.,.55,1.)*box*.38,g=fract(a+(vel*T-c)/box)-.5,p=c+g*box;
 if(p.y<skyAt(p.xz).x)return;
-vec3 d=(vel-camV)*(1./32.);float l=length(d);d*=min(1.,1.5/l);vec3 p1=p-d;float dist=distance(p,eye),e=gl_VertexID<2?0.:1.;vec3 m=mix(p,p1,e),s=cross(d,m-eye);s/=max(length(s),1e-4);
-float w0=close?.0026:.0042,w=max(w0,pix*dist*.62),k=w0/w*(1./(1.+l*.35));vec3 r=abs(g)*2.;float f=(1.-smoothstep(.72,1.,max(r.x,max(r.y,r.z))))*smoothstep(.45,1.5,dist);
+vec3 d=(vel-camV)*(1./25.);float l=length(d);d*=min(1.,1.5/l);vec3 p1=p-d;float dist=distance(p,eye),e=gl_VertexID<2?0.:1.;vec3 m=mix(p,p1,e),s=cross(d,m-eye);s/=max(length(s),1e-4);
+float w0=close?.0026:.0042,w=max(w0,pix*dist*.62),k=w0/w*(1./(1.+l*.6));vec3 r=abs(g)*2.;float f=(1.-smoothstep(.72,1.,max(r.x,max(r.y,r.z))))*smoothstep(.45,1.5,dist);
 q=vec2((gl_VertexID&1)*2-1,e);col=lit(p,3.4)*k*f*clear(p)*(close?.50:1.1);gl_Position=vp*vec4(m+s*w*q.x,1.);}`;
 const RAIN_FS = `in vec2 q;in vec3 col;out vec4 o;void main(){float a=(1.-q.x*q.x)*smoothstep(1.,.25,q.y)*smoothstep(0.,.06,q.y);o=vec4(col*a,0.);}`;
 // each slot: even instances are a ring lying on the ground, odd ones the little crown of water above it

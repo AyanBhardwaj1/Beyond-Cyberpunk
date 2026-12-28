@@ -1,0 +1,71 @@
+// Water and wet stone. Three parts: WET, a shader piece that makes an upward surface wet and says how much it mirrors; the flood itself (canals and
+// the far harbour, one sheet); and the reflections, traced through the finished picture at half size with a fallback for what the picture does not show.
+// A surface asks for reflections by writing alpha = 1 - mirror. Alpha 1, which people and effects write, means none.
+import { FULL } from '../engine/gl.js';
+import { FOG, SEA } from './air.js';
+// Uniforms: ripple, rainy (0..1), and LIGHT's time and wet. wetGround changes albedo and roughness and returns the mirror strength.
+const RINGS = `vec2 rings(vec2 p,float t){vec2 s=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(1.9+float(k)*.9)+float(k)*17.3,c=floor(q),f=q-c-.5;vec3 h=fract(sin(vec3(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3)),dot(c,vec2(419.2,371.9))))*43758.5453);float a=fract(t/(.8+h.z*.7)+h.x*7.),r;f-=(h.xy-.5)*.5;r=length(f);float w=(r-a*.42)*30.;s+=f/(r+1e-3)*cos(w)*exp(-w*w*.3)*(1.-a)*(1.-a);}return s;}`;
+export const WET = `uniform sampler2D ripple;uniform float rainy;
+float puddles(vec2 p){float a=texture(ripple,p*.031).b*.62+texture(ripple,p*.117+.31).a*.38;return smoothstep(.50,.64,a);}
+float wetGround(vec3 p,vec3 n,inout vec3 alb,inout float rough){float up=smoothstep(.72,.95,n.y)*wet;if(up<=0.)return 0.;float q=puddles(p.xz),w=texture(ripple,p.xz*.43).a;
+alb*=mix(1.,mix(.62-.14*w,.30,q),up);rough=mix(rough,mix(rough*.55+.12*w,.07,q),up);return up*mix(.20+.16*w,.80,q);}`;
+// slope of the water, and of the film on wet stone. d: distance from the eye
+const SLOPE = `${RINGS}
+vec2 rip(vec2 u){return texture(ripple,u).rg*2.-1.;}
+vec3 waterN(vec2 p,float d){vec2 s=rip(p*.043+time*vec2(.006,.011))*.55+rip(p*.121-time*vec2(.017,.009))*.5+rip(p.yx*.37+time*vec2(.03,-.041))*.35;s*=.050+.03*smoothstep(40.,400.,d);if(d<30.)s+=rings(p,time)*.10*rainy*(1.-d/30.);return normalize(vec3(-s.x,1.,-s.y));}
+vec3 filmN(vec2 p,float m,float d){float q=smoothstep(.40,.75,m);vec2 s=(rip(p*.61)+rip(p.yx*1.7))*.030*(1.-q)+rip(p*.23+time*.02)*.004*q;if(d<22.)s+=rings(p*1.3,time)*.11*rainy*q*(1.-d/22.);return normalize(vec3(-s.x,1.,-s.y));}`;
+const SEA_VS = `uniform mat4 vp;uniform vec3 eye;out vec3 wp;void main(){vec2 q=vec2(gl_VertexID==1||gl_VertexID==2||gl_VertexID==4?1.:-1.,gl_VertexID==2||gl_VertexID==4||gl_VertexID==5?1.:-1.);wp=vec3(eye.x+q.x*880.,${SEA.toFixed(3)},eye.z+q.y*880.);gl_Position=vp*vec4(wp,1.);}`;
+const seaFS = LIGHT => `${/fogTint/.test(LIGHT) ? LIGHT : LIGHT.replace(/vec3 fogged\([\s\S]*$/, '')+FOG}${SLOPE.replace('vec2 rip', 'uniform sampler2D ripple;uniform float rainy;vec2 rip')}
+in vec3 wp;out vec4 o;void main(){float d=distance(wp,eye);vec3 N=waterN(wp.xz,d),V=(eye-wp)/d;float scum=texture(ripple,wp.xz*.019+time*.0011).b*.6+texture(ripple,wp.xz*.083-time*.0017).a*.4;
+vec3 alb=mix(vec3(.004,.013,.015),vec3(.020,.026,.018),smoothstep(.52,.72,scum));vec3 c=alb*(ambient(N)*1.6+moonCol*max(dot(N,moonDir),0.)*.5);if(d<70.)c+=lamps(wp,N,V,alb*2.2,.42,0.)*smoothstep(70.,45.,d);
+o=vec4(fogged(c,wp),.05+.30*smoothstep(.58,.72,scum));}`;
+export const NS = 28;
+const TRACE = `uniform highp sampler2D scene,depthMap;uniform sampler2D ripple,domeA,domeB;uniform mat4 vp,inv;uniform vec2 nearFar,full;uniform vec3 eye,fogCol;uniform float fogDen,time,rainy,phase,open;
+uniform vec4 sgC[${NS}],sgR[${NS}];uniform vec3 sgE[${NS}];uniform int sgN;out vec4 o;
+${FOG}${SLOPE}${/* a look at the painted sky */''}
+vec3 skyIn(vec3 d){float y=max(d.y,0.);vec2 u=vec2(atan(d.x,d.z)*.15915494,clamp(sqrt(y),.004,.996));vec4 c=mix(textureLod(domeA,u,0.),textureLod(domeB,u,0.),phase);return mix(fogCol*vec3(.5,.56,.64)*c.a+c.rgb,fogTint(d),exp(-y*9.));}
+float lin(float z){return 2.*nearFar.x*nearFar.y/(nearFar.y+nearFar.x-(z*2.-1.)*(nearFar.y-nearFar.x));}
+float at(vec2 u){return lin(textureLod(depthMap,u,0.).r);}
+void main(){ivec2 px=min(ivec2(gl_FragCoord.xy)*2,ivec2(full)-1);float al=texelFetch(scene,px,0).a;o=vec4(0.);if(al>.993)return;
+vec2 uv=(vec2(px)+.5)/full;float z=texelFetch(depthMap,px,0).r;vec4 h=inv*vec4(vec3(uv,z)*2.-1.,1.);vec3 P=h.xyz/h.w,V=eye-P;float d=length(V),m=1.-al;V/=d;bool sea=P.y<${(SEA+.06).toFixed(2)};
+vec3 N=sea?waterN(P.xz,d):filmN(P.xz,m,d);float nv=max(dot(N,V),0.),F=sea?mix(.05,1.,pow(1.-nv,4.)):mix(.10,1.,pow(1.-nv,3.2));vec3 R=reflect(-V,N);R.y=max(R.y,.012);R=normalize(R);
+// walk the ray in the picture: straight in screen space, 1/w linear along it
+vec4 A=vp*vec4(P+N*(.02+d*.0006),1.),D=vp*vec4(R,0.);float L=sea?320.:110.;if(A.w+D.w*L<.3)L=(.3-A.w)/D.w;vec4 B=A+D*L;vec2 a=A.xy/A.w*.5+.5,b=B.xy/B.w*.5+.5,e=b-a;
+vec2 lim=mix(a,1.-a,step(0.,e))/max(abs(e),1e-5);float S=min(1.,min(lim.x,lim.y)),wa=1./A.w,wb=1./B.w,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),s0=0.,hit=-1.;
+S=min(S,1.);const int K=22;for(int i=0;i<K;i++){float g=(float(i)+.35+j*.65)/float(K),s=S*g*g*(1.6-.6*g),w=1./mix(wa,wb,s),q=at(a+e*s),t=w-q;if(t>0.){float w0=1./mix(wa,wb,s0);if(t<abs(w-w0)*1.5+.35+q*.012){hit=s;break;}}s0=s;}
+vec3 c=vec3(0.);float T=16.,on=0.;
+if(hit>0.){float lo=s0,hi=hit;for(int i=0;i<5;i++){float s=(lo+hi)*.5;if(1./mix(wa,wb,s)>at(a+e*s))hi=s;else lo=s;}vec2 u=a+e*hi;float w=1./mix(wa,wb,hi);T=(w-A.w)/D.w;if(!(T>0.))T=distance(A.w,w);c=min(textureLod(scene,u,0.).rgb,vec3(4.5));vec2 r=min(u,1.-u);on=smoothstep(0.,.05,min(r.x*1.4,r.y));}
+if(on<1.){                                                                     // the picture does not show it: the sky, the glow of walls, and the nearest signs worked out exactly
+vec3 k=mix(fogTint(vec3(R.x,.08,R.z))*.9,skyIn(R),open*smoothstep(.15,.75,R.y)+step(9.,-P.y));if(sea)k=mix(k,skyIn(R),smoothstep(60.,240.,d));float bl=sea?.05:mix(.20,.05,smoothstep(.3,.8,m));
+for(int i=0;i<sgN;i++){vec3 q=sgC[i].xyz-P;vec4 r=sgR[i];float dn=R.z*r.x-R.x*r.y;if(abs(dn)<.03)continue;float t=(q.z*r.x-q.x*r.y)/dn;if(t<.2)continue;vec3 y=R*t-q;float s=.04+t*bl,hw=sgC[i].w,hh=r.z,u=abs(dot(y.xz,r.xy)),v=abs(y.y);k+=sgE[i]*smoothstep(hw+s,hw-s,u)*smoothstep(hh+s*2.5,hh-s*1.2,v)*min(1.,hw/s)*min(1.,hh/(s*1.8))*exp(-t*.02);}
+c=mix(k,c,on);}
+float rough=sea?.10+.12*smoothstep(20.,200.,d):mix(.62,.10,smoothstep(.28,.72,m)),blur=rough*T/(T+d)*full.y*.085;
+o=vec4(c*F*fogClear(P),1.+clamp(blur,0.,40.));}`;
+// wet stone smears a reflection downwards, not sideways: one long upright blur, fed only by other wet pixels
+const SMEAR = `uniform highp sampler2D src;uniform vec2 px;in vec2 uv;out vec4 o;void main(){vec4 m=textureLod(src,uv,0.);o=vec4(0.);if(m.a<.5)return;float r=m.a-1.,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;vec3 c=m.rgb;float n=1.;
+if(r>.6)for(int i=1;i<=6;i++){float t=(float(i)+j*.7)/6.,w=exp(-t*t*2.2);vec2 d=vec2((mod(float(i),2.)-.5)*.10*r,r*t)*px;vec4 a=textureLod(src,uv+d,0.),b=textureLod(src,uv-d,0.);float u=w*step(.5,a.a),v=w*step(.5,b.a);c+=a.rgb*u+b.rgb*v;n+=u+v;}
+o=vec4(c/n,1.);}`;
+// the blend multiplies by 1 - alpha of the picture, so puddles keep their full-size edges
+const LAY = `uniform highp sampler2D src;in vec2 uv;out vec4 o;void main(){vec4 c=texture(src,uv);o=vec4(c.a>.02?c.rgb/c.a:vec3(0.),0.);}`;
+export function createWet(W, C, air, LIGHT) {
+  const { G } = W, { gl } = G, sea = G.program('sea', SEA_VS, seaFS(LIGHT)), trace = G.program('wetTrace', 'void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,1.,1.);}', TRACE), smear = G.program('wetSmear', FULL, SMEAR), lay = G.program('wetLay', FULL, LAY);
+  // the signs, as upright rectangles, for reflections of what is off the picture
+  const signs = []; { const boards = C.solid.boxes.filter(b => b.kind === 'sign'), used = new Set(); for (const l of C.lamps) { if (l.kind !== 'sign') continue; let best = null, q = 4; for (const b of boards) { const d = (b.c[0]-l.p[0])**2+(b.c[1]-l.p[1])**2+(b.c[2]-l.p[2])**2; if (d < q) { q = d; best = b; } } if (!best || used.has(best)) continue; used.add(best); const wide = best.h[0] >= best.h[2]; signs.push({ l, c: best.c, rx: wide ? best.cos : best.sin, rz: wide ? -best.sin : best.cos, hw: Math.max(best.h[0], best.h[2]), hh: best.h[1], see: 1, to: 1 }); } }
+  const sgC = new Float32Array(NS*4), sgR = new Float32Array(NS*4), sgE = new Float32Array(NS*3), pick = new Array(NS).fill(null), score = new Float32Array(NS), from = [0, 0, 0], to = [0, 0, 0]; let turn = 0, a = null, b = null, W0 = 0, H0 = 0;
+  const own = { scene: null, depthMap: null, ripple: air.ripple, inv: null, full: new Float32Array(2), sgC, sgR, sgE, sgN: 0, open: .5, src: null, px: new Float32Array(2) };
+  return { uniforms: { ripple: air.ripple, rainy: .6 }, signs, off: false,
+    // choose the signs that matter most near the camera; two sight lines a frame keep out those behind walls
+    update(cam) {
+      const p = cam.p, f = 9, x = p[0]+cam.dir[0]*f, y = p[1]+cam.dir[1]*f*.5, z = p[2]+cam.dir[2]*f; let n = 0; if (p[1] > 90) { own.sgN = 0; return; }
+      for (let i = 0; i < signs.length; i++) { const s = signs[i], dx = s.c[0]-x, dy = s.c[1]-y, dz = s.c[2]-z, q = dx*dx+dy*dy+dz*dz; if (q > 3600 || s.l.power < .02) continue; s.see += (s.to-s.see)*.12; const k = s.l.power*s.hw*s.hh/(q+30); if (n === NS && k <= score[NS-1]) continue; let j = n < NS ? n++ : NS-1; while (j > 0 && score[j-1] < k) { score[j] = score[j-1]; pick[j] = pick[j-1]; j--; } score[j] = k; pick[j] = s; }
+      for (let k = 0; k < 2 && n; k++) { const s = pick[turn++%n]; for (let i = 0; i < 3; i++) from[i] = s.c[i]; const nx = -s.rz, nz = s.rx, g = (p[0]-s.c[0])*nx+(p[2]-s.c[2])*nz > 0 ? .5 : -.5; from[0] += nx*g; from[2] += nz*g; to[0] = p[0]; to[1] = p[1]; to[2] = p[2]; s.to = C.solid.clear(from, to, glass) ? 1 : 0; }
+      const cut = n === NS ? score[NS-1] : 0; for (let i = 0; i < n; i++) { const s = pick[i], k = s.l.power*s.see*Math.min(1, (score[i]-cut)/(score[i]*.3))*2.6, c = s.l.color; sgC[i*4] = s.c[0]; sgC[i*4+1] = s.c[1]; sgC[i*4+2] = s.c[2]; sgC[i*4+3] = s.hw; sgR[i*4] = s.rx; sgR[i*4+1] = s.rz; sgR[i*4+2] = s.hh; sgE[i*3] = c[0]*k; sgE[i*3+1] = c[1]*k; sgE[i*3+2] = c[2]*k; } own.sgN = n; },
+    draw(common, light) { G.use(sea, light); G.set(sea, common); gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLES, 0, 6); },
+    // into: the colour of the resolved picture, without its depth
+    after(common, scene, into) {
+      const w = scene.w>>1, h = scene.h>>1; if (!a || w !== W0 || h !== H0) { G.free(a); G.free(b); a = G.target(G.tex(w, h)); b = G.target(G.tex(w, h)); W0 = w; H0 = h; }
+      own.scene = scene.tex; own.depthMap = scene.depth; own.full[0] = scene.w; own.full[1] = scene.h; G.bind(a); G.use(trace, common); G.set(trace, own); G.full();
+      own.src = a.tex; own.px[0] = 1/w; own.px[1] = 1/h; G.bind(b); G.use(smear, own); G.full();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, scene.w, scene.h); own.src = b.tex; gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.ONE, gl.ZERO, gl.ONE); G.use(lay, own); G.full(); gl.disable(gl.BLEND); } };
+}
+const glass = b => b.kind === 'sign' || b.kind === 'rail' || b.kind === 'post';

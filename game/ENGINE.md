@@ -57,4 +57,6 @@ Death: whoever sees the hero's hp reach 0 emits `died` once. The interface sets 
 City 4.5 ms GPU, figures 1.5, effects 1.5, post 2. All JavaScript under 5 ms per frame with 10 enemies: no per-frame allocation in hot loops. Downloads: whole game under 45 MB, at most 200 files. City 24 MB, cast 10 MB, sound is synthesised.
 
 ## Testing
+**First choice: `node game/test/sim.mjs <scenario or file>`** runs the real hero, city, combat and enemies in Node with no browser and no queue, mostly in 2 to 15 s. Use the browser below only to judge looks, interface, sound or WebGL, and take several pictures in one run.
+
 `node game/test/play.cjs <outdir> <scenario.js> 960x540` runs a scenario headlessly, with `game.run(frames)`, `game.press/release/tap(action)`, `game.move(x, z)`, `W`, `await shot(name)`. Software rendering here is slow and says nothing about M1 speed. The machine has 4 cores shared by everyone: one browser at a time (the script takes a lock), Blender with `nice -n 10`, small previews. Look at your own screenshots before calling anything finished.

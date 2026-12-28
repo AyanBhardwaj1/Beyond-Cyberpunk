@@ -23,11 +23,10 @@ else if(E.x>0.){vec3 b=way(max(t-E.x,0.)),s=cross(b-p,p-eye);float l=length(b-p)
 col=C.rgb*fade*k*clear(p)*smoothstep(.25,.9,d);if(E.z>0.)col*=mix(vec3(1.),lit(p,2.6),E.z);gl_Position=vp*vec4(m,1.);}`;
 const SPARK_FS = `in vec2 q;in vec3 col;flat in float chip;out vec4 o;void main(){float a;if(chip>.5){float d=1.-abs(q.x)-abs(q.y);if(d<0.)discard;a=.45+1.6*smoothstep(.22,.0,d);}else{float x=1.-q.x*q.x,y=1.-q.y*q.y;a=x*y*(1.+1.6*x*x*smoothstep(.4,-1.,q.y));}o=vec4(col*a,0.);}`;
 // A: centre, birth. B: first axis, life. C: second axis, kind. D: colour, seed. E: size at birth, size at death, thickness, -
-export const KIND = { star: 0, glass: 1, ring: 2, kite: 3, glow: 4, column: 5, shell: 6 };
+export const KIND = { star: 0, glass: 1, ring: 2, kite: 3, glow: 4, shell: 6 };
 const SHAPE_VS = `layout(location=0) in vec4 A;layout(location=1) in vec4 B;layout(location=2) in vec4 C;layout(location=3) in vec4 D;layout(location=4) in vec4 E;${COMMON}out vec2 q;flat out vec4 c,e;
 void main(){float t=T-A.w,u=t/B.w;gl_Position=vec4(2.,2.,2.,1.);if(t<0.||u>1.)return;float g=1.-pow(1.-u,3.);float s=mix(E.x,E.y,g);q=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);vec3 X=B.xyz,Y=C.xyz;
-if(C.w!=2.&&C.w!=3.&&C.w!=5.){float a=D.w*6.2832,x=cos(a),y=sin(a);if(C.w==6.){x=1.;y=0.;}X=camR*x+camU*y;Y=camU*x-camR*y;}
-if(C.w==5.){vec3 n=cross(Y,A.xyz-eye);X=n/max(length(n),1e-4)*length(X);}
+if(C.w!=2.&&C.w!=3.){float a=D.w*6.2832,x=cos(a),y=sin(a);if(C.w==6.){x=1.;y=0.;}X=camR*x+camU*y;Y=camU*x-camR*y;}
 vec3 p=A.xyz+(X*q.x+Y*q.y)*s;c=vec4(D.rgb*clear(A.xyz)*smoothstep(.4,1.6,distance(A.xyz,eye)),D.w);e=vec4(C.w,u,E.z,s);gl_Position=vp*vec4(p,1.);gl_Position.z-=.0012*gl_Position.w*step(1.5,C.w)*step(C.w,3.5);}`;
 const SHAPE_FS = `${CRACK}in vec2 q;flat in vec4 c,e;out vec4 o;
 float h(float n){return fract(sin(n*91.345+c.w*47.13)*4751.123);}
@@ -37,9 +36,8 @@ else if(K==1){if(r>1.)discard;vec4 k=crack(q,c.w);float px=fwidth(r)*1.05,ray=sm
 a=(ray*1.5+web*.75+sheen*.34)*grow*(1.-r*.75)+exp(-r*r*150.)*1.6*(1.-u);a*=pow(1.-u,1.3);}
 else if(K==2){float g=atan(q.y,q.x),n=.5+.5*sin(g*7.+c.w*30.)*sin(g*19.+c.w*11.),m=.5+.5*sin(g*83.+c.w*60.)*sin(g*131.-c.w*17.),w=max(e.z*(1.-u*.5),fwidth(r)*1.2),d=r-(.88-w);
 a=smoothstep(w,0.,abs(d))*(.16+1.1*n*n)+smoothstep(.13,0.,d)*step(0.,d)*m*m*n*.40+smoothstep(-.62,0.,d)*step(d,0.)*(pow(m*n,3.)*.55+.012);a*=pow(1.-u,1.7);}
-else if(K==3){float n=mix(1.,1.24,u),A=abs(q.x),B=abs(q.y),d=pow(pow(A,n)+pow(B,n),1./n)-(1.-e.z*1.5),w=max(e.z*(1.-u*.6),fwidth(d)*1.2),k=pow(max(A,B),3.);a=smoothstep(w,0.,abs(d))*(.12+1.05*k)+smoothstep(-.30,0.,d)*step(d,0.)*.07*k;a*=pow(1.-u,1.7);}
-else if(K==4){if(r>1.)discard;a=pow(1.-r,2.4)*pow(1.-u,1.5);}
-else if(K==5){float y=q.y*.5+.5,x=q.x*(1.+y*1.3);a=exp(-x*x*90.)*.35*pow(1.-y,2.);for(int i=0;i<7;i++){float n=float(i),X=(h(n)-.5)*1.5,top=.25+.75*h(n+5.)*(1.-abs(X)*.6);a+=exp(-pow((x-X)*64.,2.))*smoothstep(top,0.,y)*(.4+.6*h(n+2.));}a*=smoothstep(0.,.02,y)*smoothstep(u-.15,u+.1,y+.12)*pow(1.-u,1.3);}
+else if(K==3){float n=mix(1.,1.24,u),A=abs(q.x),B=abs(q.y),d=pow(pow(A,n)+pow(B,n),1./n)-(1.-e.z*1.5),w=max(e.z*(1.-u*.6),fwidth(d)*1.2),k=pow(max(A,B),4.);a=smoothstep(w,0.,abs(d))*(.05+1.1*k)+smoothstep(-.30,0.,d)*step(d,0.)*.07*k;a*=pow(1.-u,1.7);}
+else if(K==4){if(r>1.)discard;a=(pow(1.-r,3.2)*.7+exp(-r*r*40.)*.5)*pow(1.-u,1.5);}
 else{if(r>1.)discard;float g=atan(q.y,q.x),n=.5+.5*sin(g*5.+c.w*40.)*sin(g*13.+c.w*9.),w=max(e.z*(1.-u*.6),fwidth(r)*1.2),d=r-(1.-w*1.5);a=(smoothstep(w,0.,abs(d))*(.10+1.*n*n)+pow(r,14.)*.05*n)*smoothstep(1.,.985,r)*pow(1.-u,1.6);}
 o=vec4(c.rgb*a,hide);}`;
 

@@ -4,13 +4,13 @@ from hero_form import *
 SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE = range(7)
 G = lambda g: grow(BODY, g)
 def front(pts, g, back=False, r=.0022, n=4):                   # raised panel: an outline seen from the front (|x|, y), laid on the body
-    q = poly(spline(pts, n)); reg = lambda p: q(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); f = both(G(g), reg, r); return both(f, (lambda p: p[..., 2]+.012) if back else (lambda p: .0-p[..., 2]), .004)
+    q = poly(spline(pts, n)); reg = lambda p: q(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); side = (lambda p: p[..., 2]+.012) if back else (lambda p: .0-p[..., 2]); f = both(both(G(g), reg, r), side, .004); f.reg = lambda p: np.maximum(reg(p), side(p)); return f
 def limb(B, frontdir, R, pts, g, base=None, r=.0022, n=4):
-    F = Frame(B.a, B.b, frontdir, R); q = poly(spline(pts, n)); f = both(grow(base or (ARM if B in (UA, FA) else sm(LEG, FOOT, .02)), g), lambda p: q(F.uv(p)), r); return f
+    F = Frame(B.a, B.b, frontdir, R); q = poly(spline(pts, n)); base = base or (ARM if B in (UA, FA) else sm(LEG, FOOT, .02)); f = both(grow(base, g), lambda p: q(F.uv(p)), r); f.reg = lambda p: np.maximum(q(F.uv(p)), np.abs(base(p))-.02); return f
 def bx(pts, m=.02, z=(-.24, .24)): P = np.array(pts); return ((-m if P[:, 0].min() < .001 else 0, P[:, 1].min()-m, z[0]), (P[:, 0].max()+m, P[:, 1].max()+m, z[1]))
 def around(a, b, m=.09): a, b = np.minimum(a, b), np.maximum(a, b); return ((max(a[0]-m, .001), a[1]-m, a[2]-m), (b[0]+m, b[1]+m, b[2]+m))
 COLLAR = lambda p: p[..., 1]-(1.600-.22*(p[..., 2]+.02))
-PARTS = [('suit', both(G(.0020), COLLAR, .003), ((-.42, -.02, -.22), (.42, 1.66, .22)), .0042, SUIT), ('gloves', grow(HAND, .0015), ((.24, .83, -.05), (.42, 1.02, .16)), .0028, SUIT),
+PARTS = [('suit', both(G(.0020), COLLAR, .003), ((-W[0]-.06, -.02, -.22), (W[0]+.06, 1.66, .22)), .0042, SUIT), ('gloves', grow(HAND, .0015), (W-V(.095, .155, .09), W+V(.095, .035, .12)), .0028, SUIT),
          ('collar', both(both(G(.0070), lambda p: COLLAR(p)-.004, .003), lambda p: -.030-COLLAR(p), .003), ((-.14, 1.53, -.16), (.14, 1.66, .12)), .0030, PLATE)]
 def add(name, pts, g=.0046, back=False, m=PLATE): PARTS.append((name, front(pts, g, back), bx(pts, z=(-.24, .03) if back else (-.03, .24)), .0032, m))
 add('chest', [(.012, 1.512), (.060, 1.532), (.125, 1.540), (.172, 1.500), (.180, 1.440), (.160, 1.384), (.118, 1.352), (.070, 1.343), (.030, 1.350), (.012, 1.366)], .0054)
@@ -35,14 +35,14 @@ PARTS += [('boot', both(both(LG(.0060), bt, .003), lambda p: .018-p[..., 1], .00
 # ---- helmet, in head space
 def helmet():
     base = union(ellipsoid((0, .032, -.012), (.0860, .0985, .1110)), ellipsoid((0, -.052, .0240), (.0665, .0730, .0780)), k=.040); base = both(base, lambda p: -.128-.30*(p[..., 2])-p[..., 1], .004); X = ax; P = {}
-    fin = lambda g=0: X(lambda p: _blade(p, g)); shell = union(base, fin(), k=.012)
+    fin = lambda g=0: X(lambda p: _blade(p, g)); shell = union(base, fin(), k=.009)
     vis = poly(spline([(0, .044), (.026, .038), (.060, .046), (.072, .030), (.066, -.004), (.040, -.030), (.024, -.066), (0, -.074)], 5)); V_ = lambda p: vis(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); fr = lambda p: .015-p[..., 2]
     P['shell'] = (cut(shell, both(V_, fr, .001), .0022), GLOW-GLOW+PLATE); P['visor'] = (both(both(grow(base, -.0018), lambda p: V_(p)-.004, .001), fr, .001), GLASS)
     cheek = poly(spline([(.030, -.074), (.047, -.034), (.071, -.006), (.082, -.010), (.076, -.050), (.050, -.096), (.030, -.104)], 4)); P['cheek'] = (both(both(grow(base, .0040), lambda p: cheek(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)), .002), lambda p: -.004-p[..., 2], .002), GUN); return P, base
-def _blade(p, g):                                              # a tall, thin fin swept up and back from the temple, sharp at the tip
-    a, b = V(.0700, .0300, .0060), V(.0800, .1980, -.0560); z = b-a; L = np.linalg.norm(z); z = z/L; s = V(1, 0, 0)-z*z[0]; s /= np.linalg.norm(s); f = np.cross(z, s); q = p-a; t = np.clip((q@z)/L, -.35, 1); w = np.clip(1-t, 0, 1.2)
-    x, y = q@s, q@f; hw, ht = .0290*w**.85+.0004, .0092*w**.9+.0004; d = np.maximum((np.abs(y)/hw+np.abs(x)/ht-1)*ht*.72, (q@z)-L); return np.maximum(d, -(q@z)-.05)-g
-HELMET, HBASE = helmet()
+FINP = poly(spline([(.040, .010), (.040, .010), (.004, .062), (-.070, .132), (-.198, .214), (-.198, .214), (-.138, .128), (-.106, .070), (-.096, .026), (-.096, -.004), (-.096, -.004), (-.030, -.014)], 6))
+def _blade(p, g):                                              # a tall fin swept back from the temple: side view FINP (z, y), a bevelled blade that leans outward and ends in a point
+    d = FINP(p[..., [2, 1]]); y = np.clip(p[..., 1], -.02, .25); x0 = .0705+.150*np.clip(y-.02, 0, 1); th = np.minimum(np.clip(-d, 0, 1)*.42, .0085*np.clip(1.06-y/.214, .05, 1)); return np.maximum((np.abs(p[..., 0]-x0)-th)*.80, d*.9)-g
+HELMET, HBASE = helmet(); HBOX = ((-.13, -.14, -.215), (.13, .230, .14))
 
 # ---- light lines: polylines marched onto the body. Returned as (points, normals, width)
 def onto(pts, back=False, lift=.0026, n=10):
@@ -52,8 +52,8 @@ def onto(pts, back=False, lift=.0026, n=10):
 def online(B, d, R, pts, lift=.0026, n=8):
     F = Frame(B.a, B.b, d, R); Q = F.hit(spline(pts, n, False), BODY, .16); N = normals(BODY, Q); return Q+N*lift, N
 def lines():
-    L = [(*onto([(0, 1.545), (0, 1.450), (0, 1.352)]), .0062)]; m = lambda q: [(q[0]*V(-1, 1, 1), q[1]*V(-1, 1, 1), q[2]), q]
-    for q in ((*onto([(0, 1.352), (.030, 1.334), (.070, 1.326), (.118, 1.337), (.160, 1.372), (.186, 1.420)]), .0056), (*onto([(.0680, 1.318), (.0680, 1.240), (.0670, 1.170), (.0645, 1.110), (.0640, 1.040), (.0560, .975)]), .0036),
+    L = [(*onto([(0, 1.548), (0, 1.450), (0, 1.350)]), .0105)]; m = lambda q: [(q[0]*V(-1, 1, 1), q[1]*V(-1, 1, 1), q[2]), q]
+    for q in ((*onto([(0, 1.352), (.030, 1.334), (.070, 1.326), (.118, 1.337), (.160, 1.372), (.186, 1.420)]), np.interp(np.linspace(0, 1, 51), [0, .25, 1], [.0105, .0100, .0030])), 
               (*online(UA, (1, 0, .10), .05, [(0, .132), (0, .145)]), .003), (*online(FA, (1, 0, .1), .045, [(-.036, .060), (-.038, .130), (-.030, .225)], .0080), .0036), (*online(FA, (1, 0, .1), .045, [(.036, .060), (.038, .130), (.030, .225)], .0080), .0036),
               (*online(TH, (.7, 0, 1), .08, [(-.058, .120), (-.060, .200), (-.040, .310), (.004, .395)]), .0036), (*online(SN, (.05, 0, 1), .05, [(.060, .070), (.072, .170), (.056, .310), (.040, .370)]), .0036), (*onto([(.0215, 1.500), (.0215, 1.250), (.0215, 1.010)], True), .0040)): L += m(q)
     return L
@@ -77,7 +77,7 @@ def panel(i, n=14, m=20):                                      # sheet between r
 MIRROR = {n for n, *_ in PARTS if n not in ('suit', 'collar') and not n.startswith('spine')}
 def jobs(face=False, mask=True):                               # every sculpted piece: name, sdf, box, step, mirrored
     J = [(n, f, b, st, n in MIRROR) for n, f, b, st, _ in PARTS]+[('suitF', PARTS[0][1], ((-.34, 1.30, -.20), (.34, 1.66, .16)), .0042, False)]
-    J += [('h_'+k, f, ((-.12, -.14, -.14), (.12, .215, .14)), .0018, False) for k, (f, _) in HELMET.items()]+[('hub', HUB, ((-.08, 1.28, -.21), (.08, 1.56, -.09)), .004, False)]
+    J += [('h_'+k, f, HBOX, .0018, False) for k, (f, _) in HELMET.items()]+[('hub', HUB, ((-.08, 1.28, -.21), (.08, 1.56, -.09)), .004, False)]
     for i in range(3): P = np.array(RIBS[i]); J.append((f'rib{i}', rib_sdf(i), ((.02, P[:, 1].min()-.04, P[:, 2].min()-.04), (1.7, P[:, 1].max()+.04, P[:, 2].max()+.04)), .0065, True))
     for st in (.0013, .0019): J.append(('head', both(sm(HEADF, lambda p: BODY(p+HO), .020), lambda p: -.158-p[..., 1], .001), ((-.13, -.165, -.14), (.13, .13, .125)), st, False))
     return J

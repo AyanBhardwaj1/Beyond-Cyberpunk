@@ -2,7 +2,7 @@
 // One clock and one chord are shared by every layer, so layers can come and go without ever disagreeing, and the rig's own sounds are tuned to the same chord.
 //
 //   roam    felt piano and a slow brass pad that breathes in and out, with long rests
-//   fly     a wide horn line that climbs when she climbs, over quick high felt
+//   fly     a wide horn line that climbs when he climbs, over quick high felt
 //   hidden  low felt, a bowed fifth, a clock that will not divide evenly
 //   fight   drums, a low brass engine, horn stabs. Locked to W.beat
 import { clamp, rng } from '../engine/math.js';
@@ -13,11 +13,14 @@ const PATHS = {
   fight: { dorian: [[0, 0], [0, 2], [3, 6], [6, 3], [4, 3]], mixo: [[0, 6], [0, 3], [6, 3], [4, 6], [0, 0]], aeolian: [[0, 0], [5, 6], [2, 6], [3, 5], [0, 6]] },
   tense: { phrygian: [[0, 0], [0, 1], [0, 6], [1, 0]] } };
 const CELLS = [[3, 1, 4], [2, 2, 4], [6, 2], [3, 3, 2], [4, 1, 3], [2, 4, 2], [1, 3, 4], [5, 3]];                                      // horn rhythms, in eighths, each fills a bar
-const SHAPES = [[0, 4, 3], [0, 2, 5], [4, 5, 2], [0, 5, 4], [2, 4, 7], [0, 3, 1], [5, 4, 7]];                                         // horn contours, in scale steps
+const RISE = [[0, 3, 2], [0, 2, 4], [0, 4, 3], [1, 3, 4], [2, 0, 3], [0, 3, 5]], TOP = [[4, 5, 3], [3, 5, 4], [5, 4, 2], [3, 4, 6]];    // horn contours, in steps of a five-note scale
+const FIGS = [[0, 3, 6, 10, 12], [0, 4, 6, 10, 14], [0, 2, 6, 8, 11, 14], [0, 6, 8, 14], [0, 3, 8, 11], [0, 4, 7, 10, 12, 14]], TURNS = [[0, 2, 1, 3, 2], [0, 1, 2, 4, 3, 1], [2, 0, 1, 3], [0, 3, 2, 1, 2, 4], [1, 2, 0, 3, 1]];   // the felt piano's broken chords
+const SONGS = [[[4, 2], [6, 1], [10, 0]], [[2, 1], [6, 3], [8, 2]], [[0, 3], [6, 2], [8, 0], [12, 1]], [[4, 0], [8, 3]], [[3, 4], [6, 3], [12, 1]]];                                                 // and the few notes it sings: [sixteenth, step]
+const FORMS = [[0, 0, 1, 0, 0, 0, 1, 1], [1, 0, 0, 0, 1, 0, 0, 1], [0, 1, 0, 0, 0, 1, 1, 0], [0, 0, 0, 1, 0, 0, 1, 0]];                  // which bars the horns stab in. The gaps are for the player
 const LOW = ['x..o..x...o.x...', 'x...x..o..x...o.', 'x.o...x..o..x...', 'x..x...o.x....o.'];
 const hz = m => 440*2**((m-69)/12), pick = (r, l) => l[Math.min(l.length-1, r()*l.length | 0)];
 export function createMusic(W, M) {
-  const { ctx } = M, r = rng((Math.random()*1e9) | 0), S = { bpm: 92, pos: 0, step: 0, bar: 0, off: 0, lock: 0, err: 0, tonic: 2, mode: 'dorian', mood: 'calm', chord: [2, 5, 9, 0], root: 2, scale: [], keys: 0, level: { pad: 0, pulse: 0, fly: 0, low: 0, drums: 0, stabs: 0 }, heat: 0, flow: 0, log: null, rest: false };
+  const { ctx } = M, r = rng((Math.random()*1e9) | 0), S = { bpm: 92, pos: 0, step: 0, bar: 0, off: 0, lock: 0, err: 0, tonic: 2, mode: 'dorian', mood: 'calm', chord: [2, 5, 9, 0], root: 2, scale: [], keys: 0, level: { pad: 0, pulse: 0, fly: 0, low: 0, drums: 0, stabs: 0 }, heat: 0, flow: 0, log: null, rest: false, redo: true };
   if (W.soundSeed) for (let i = 0; i < 7+W.soundSeed; i++) r();
   // ---- instruments
   const wave = (h, ph = 0) => { const re = new Float32Array(h.length+1), im = new Float32Array(h.length+1); h.forEach((a, i) => { im[i+1] = a; re[i+1] = a*ph; }); return ctx.createPeriodicWave(re, im); };
@@ -42,10 +45,10 @@ export function createMusic(W, M) {
 
   // ---- harmony
   const pc = (step, mode = S.mode) => (S.tonic+MODES[mode][((step % 7)+7) % 7]) % 12;
-  let voices = [50, 57, 62, 65], path = [0, 3, 6, 3], chordAt = 0, chordBars = 2, sectionBars = 0, tense = false;
+  let voices = [50, 57, 62, 65], path = [0, 3, 6, 3], chordAt = 0, chordBars = 2;
   function newSection(first) {
     const mood = S.level.drums > .2 ? 'fight' : S.level.low > .35 ? 'tense' : 'calm'; if (!first && r() < (mood === 'tense' ? .35 : .8)) { S.tonic = (S.tonic+pick(r, mood === 'fight' ? [2, 5, 3, 10] : [5, 7, 9, 3, 2, 8])) % 12; S.keys++; }
-    S.mood = mood; const set = PATHS[mood], names = Object.keys(set); S.mode = names[r()*names.length | 0]; const l = set[S.mode], a = l[0], b = pick(r, l), c = pick(r, l), d = pick(r, l); path = [...a, ...b, ...(r() < .5 ? a : c), ...d]; chordAt = -1; sectionBars = 0; motif = makeMotif(); groove = makeGroove();
+    S.mood = mood; const set = PATHS[mood], names = Object.keys(set); S.mode = names[r()*names.length | 0]; const l = set[S.mode], a = l[0], b = pick(r, l), c = pick(r, l), d = pick(r, l); path = [...a, ...b, ...(r() < .5 ? a : c), ...d]; chordAt = -1; motif = makeMotif(); groove = makeGroove();
   }
   function newChord() {
     chordAt++; if (chordAt >= path.length) newSection(); if (chordAt < 0) chordAt = 0; const d = path[chordAt % path.length], hot = S.level.drums > .2 || S.level.fly > .45; chordBars = hot ? 1 : 2;
@@ -60,28 +63,30 @@ export function createMusic(W, M) {
     ladder: (i, base = 62) => { const m = MODES[S.mode], five = S.mode === 'phrygian' ? [0, 2, 3, 4, 6] : m[2] === 4 ? [0, 1, 2, 4, 5] : [0, 2, 3, 4, 6], f = five[((i % 5)+5) % 5], b = S.tonic+Math.round((base-S.tonic)/12)*12; return b+m[f]+12*Math.floor(i/5); } };
 
   // ---- melody and drums, invented per section
-  let motif, groove; S.tonic = r()*12 | 0; const makeMotif = () => ({ a: pick(r, CELLS), b: pick(r, CELLS), s: pick(r, SHAPES), q: pick(r, SHAPES), arp: [2, 3, 5][r()*3 | 0], roll: r()*8 | 0, low: pick(r, LOW), poly: pick(r, [3, 5, 7]) });
-  const makeGroove = () => { const k = Array(16).fill(0), t = Array(16).fill(0), b = Array(16).fill(-1), m = Array(16).fill(0); k[0] = 1; pick(r, [[6, 10], [3, 10], [7, 8], [6, 11], [8, 14], [3, 6, 12]]).forEach(i => { k[i] = .8; }); pick(r, [[3, 11, 14], [6, 7, 15], [2, 5, 13, 14], [10, 13, 15], [3, 7, 11]]).forEach((i, j) => { t[i] = .5+.12*j; }); const g = pick(r, [[3, 3, 2, 3, 3, 2], [3, 3, 3, 3, 2, 2], [2, 3, 3, 2, 3, 3], [4, 3, 3, 3, 3]]), n = pick(r, [[0, 0, 7, 0, 12, 10], [0, 7, 0, 5, 0, 12], [0, 12, 0, 0, 7, 5], [0, 0, 5, 7, 0, 10]]); let at = 0; g.forEach((x, i) => { b[at] = n[i % n.length]; at += x; }); m[pick(r, [2, 6, 10])] = .5; m[pick(r, [7, 11, 14])] = .35; return { k, t, b, m, half: r() < .3, stab: pick(r, [[0, 6], [3, 10], [0, 3, 6], [6, 12], [0, 11]]) }; };
-  let line = null, phrase = 0, lastMidi = 69; newSection(true); newChord();
-  function hornBar(t, dur16) {                                  // answers itself: a, a moved, b, a that lands
-    const q = phrase++ % 4, cell = q === 2 ? motif.b : motif.a, sh = q === 2 ? motif.q : motif.s, climb = clamp((W.hero?.v?.[1] ?? 0)/14, -1, 1), base = 57+Math.round(climb*4)+(S.level.drums > .3 ? 2 : 0), lift = [0, 1, 2, 0][q]; if (q === 3 && r() < .3) return;
-    let at = 0; cell.forEach((e, i) => { const last = i === cell.length-1, want = K.ladder(Math.round((sh[i % sh.length]+lift)*5/7), base), strong = at % 4 === 0 || last, m = strong ? K.near(want) : K.near(want, false), t0 = t+at*2*dur16, len = e*2*dur16*(last ? .82 : .97), v = (.62+.16*(i === 0)+.1*r())*(q === 3 && last ? 1.1 : 1);
-      if (Math.abs(m-lastMidi) > 14) lastMidi = m; horn('fly', t0, m, len, v, { open: .75+.5*S.heat, pan: -.12, crack: r() < .07, vib: last }); if (q >= 2 && e > 1) horn('fly', t0+.012, K.near(m-(r() < .6 ? 5 : 8)), len, v*.5, { open: .5, pan: .35, vib: last }); lastMidi = m; at += e; });
+  let motif, groove; S.tonic = r()*12 | 0; const makeMotif = () => ({ a: pick(r, CELLS), b: pick(r, CELLS), s: pick(r, RISE), q: pick(r, TOP), fig: pick(r, FIGS), turn: pick(r, TURNS), song: pick(r, SONGS), arp: [2, 3, 5][r()*3 | 0], roll: r()*8 | 0, low: pick(r, LOW), poly: pick(r, [3, 5, 7]) });
+  const makeGroove = () => { const k = Array(16).fill(0), t = Array(16).fill(0), b = Array(16).fill(-1), m = Array(16).fill(0); k[0] = 1; pick(r, [[6, 10], [3, 10], [7, 8], [6, 11], [8, 14], [3, 6, 12]]).forEach(i => { k[i] = .8; }); pick(r, [[3, 11, 14], [6, 7, 15], [2, 5, 13, 14], [10, 13, 15], [3, 7, 11]]).forEach((i, j) => { t[i] = .5+.12*j; }); const g = pick(r, [[3, 3, 2, 3, 3, 2], [3, 3, 3, 3, 2, 2], [2, 3, 3, 2, 3, 3], [4, 3, 3, 3, 3]]), n = pick(r, [[0, 0, 7, 0, 12, 10], [0, 7, 0, 5, 0, 12], [0, 12, 0, 0, 7, 5], [0, 0, 5, 7, 0, 10]]); let at = 0; g.forEach((x, i) => { b[at] = n[i % n.length]; at += x; }); m[pick(r, [2, 6, 10])] = .5; m[pick(r, [7, 11, 14])] = .35; return { k, t, b, m, half: r() < .3, form: pick(r, FORMS), stab: pick(r, [[0, 6], [3, 10], [0, 3, 6], [6, 12], [0, 11]]) }; };
+  let phrase = 0, lastMidi = 69; newSection(true); newChord();
+  function hornBar(t, d) {                                      // four bars that answer each other: a, a higher, the top, a long note that comes home
+    const q = phrase++ % 4, cell = q === 3 ? (r() < .5 ? [8] : [2, 6]) : q === 2 ? motif.b : motif.a, sh = q === 2 ? motif.q : q === 3 ? [2, 0] : motif.s, climb = clamp((W.hero?.v?.[1] ?? 0)/14, -1, 1), base = 60+Math.round(climb*4)+(S.level.drums > .3 ? 2 : 0), lift = q === 1 ? 1 : 0; let at = 0, dir = 1;
+    cell.forEach((e, i) => { const last = i === cell.length-1, k = sh[i % sh.length], strong = at % 4 === 0 || last; if (i) dir = k >= sh[(i-1) % sh.length] ? 1 : -1; let m = K.near(K.ladder(k+lift, base), strong); if (m === lastMidi && (i || r() < .7)) { const set = strong ? S.chord : S.scale; do m += dir; while (!set.includes(m % 12)); } if (m > 81) m -= 12;
+      const t0 = t+at*2*d+(i ? (r()-.5)*.012 : 0), len = e*2*d*(last ? .84 : .97), v = .66+.12*(i === 0)+.10*(q === 2)+.08*r(); horn('fly', t0, m, len, v, { open: .75+.45*S.heat+.15*(q === 2), pan: -.12, crack: r() < .06, vib: last }); if (q >= 2 && e > 1) { let h = K.near(m-(q === 3 ? 7 : 5)); if (m-h < 3) h = K.near(m-9); horn('fly', t0+.014, h, len, v*.5, { open: .5, pan: .35, vib: last }); } lastMidi = m; at += e; });
   }
 
   // ---- one sixteenth
   function tick(n, t, d) {
     const s = ((n % 16)+16) % 16, L = S.level, hum = () => (r()-.5)*.008, sw = s % 2 ? d*.07 : 0; t += sw;
-    if (s === 0) { S.bar++; sectionBars++; const mood = L.drums > .2 ? 'fight' : L.low > .35 ? 'tense' : 'calm'; if (mood !== S.mood) { newSection(); chordAt = -1; newChord(); bars = 0; } else if (++bars >= chordBars) { newChord(); bars = 0; } if (bars === 0 || S.redo) { S.redo = false; if (L.pad > .03) { const len = chordBars*16*d; pad(t, voices, len, .85); if (L.drums < .3 && L.low < .3) { const m = 36+((S.root+0) % 12); bassPad(t, m > 43 ? m-12 : m, len, .8); } } } if (L.fly > .12) hornBar(t, d); if (S.bar % 4 === 0) { groove.k[pick(r, [5, 7, 9, 13])] = r() < .5 ? .6 : 0; if (r() < .5) motif.roll = r()*8 | 0; if (r() < .3) groove.stab = pick(r, [[0, 6], [3, 10], [6, 12], [0, 11], [4, 7]]); } if (L.low > .12 && S.bar % 2 === 0) bow(t, 24+S.root+(S.root < 4 ? 12 : 0), 30*d, .8*(.7+.3*r())); }
-    // soft pulse: a broken chord whose length never matches the bar
-    if (L.pulse > .03 && !S.rest) { const on = (n*motif.arp+motif.roll) % 8 < 3 && s % 2 === 0 || s === 0; if (on) { const i = Math.abs(n*motif.arp+motif.roll) % 5, m = K.chordTone(i, 57); felt('pulse', t+hum(), m, (.30+.25*(s === 0)+.14*r())*(s % 4 ? .8 : 1), (i-2)*.16, .3, .3); } }
-    if (L.fly > .12) { const i = (n+motif.roll) % 6; if (s % 2 === 0 || r() < .5) felt('fly', t+hum(), K.chordTone(i > 3 ? 6-i : i, 74), .15+.13*(s % 4 === 0)+.06*r(), (i-2.5)*.22, .25, .3); if (s % 8 === 0 || (s === 6 && r() < .6)) hit('fly', 'tom0', t, .26+.1*(s === 0), .72, -.1, .25); if (s === 0) felt('fly', t, 36+S.root % 12, .8, 0, 0, .1); }
+    if (s === 0) { S.bar++; const mood = L.drums > .2 ? 'fight' : L.low > .35 ? 'tense' : 'calm'; if (mood !== S.mood) { newSection(); newChord(); bars = 0; S.redo = true; } else if (++bars >= chordBars) { newChord(); bars = 0; S.redo = true; } if (L.fly > .12) hornBar(t, d); if (S.bar % 4 === 0) { groove.k[pick(r, [5, 7, 9, 13])] = r() < .5 ? .6 : 0; if (r() < .5) motif.roll = r()*8 | 0; if (r() < .35) motif.fig = pick(r, FIGS); if (r() < .3) groove.stab = pick(r, [[0, 6], [3, 10], [6, 12], [0, 11], [4, 7]]); if (r() < .4) groove.form = pick(r, FORMS); } if (L.low > .12 && S.bar % 2 === 0) bow(t, 24+S.root+(S.root < 4 ? 12 : 0), 30*d, .8*(.7+.3*r())); }
+    if (s % 4 === 0 && S.redo && L.pad > .05) { S.redo = false; const len = ((chordBars-bars)*16-s)*d; if (len > 6*d) { pad(t, voices, len, .85); if (L.drums < .3 && L.low < .3) bassPad(t, 36+S.root-(S.root > 7 ? 12 : 0), len, .8); } }
+    // the soft pulse: one small figure that keeps its shape while the chords move under it, and now and then a few sung notes above
+    if (L.pulse > .03 && !S.rest) { const i = motif.fig.indexOf(s), odd = S.bar % 2; if (i >= 0 && !(odd && i === motif.fig.length-1 && S.bar % 4 === 3)) { const k = motif.turn[i % motif.turn.length]+(odd && i > 2 ? 1 : 0); felt('pulse', t+hum(), K.chordTone(k, 57), (i ? .30 : .50)+.16*r(), (k-2)*.17, .3, .3); }
+      if (S.bar % 4 === (motif.roll & 1 ? 1 : 2) && L.fly < .2) for (const [at, k] of motif.song) if (at === s) { const m = K.near(K.ladder(k, 74), at === motif.song[motif.song.length-1][0]); felt('pulse', t+hum(), m, .40+.1*r(), .25, .45, .5); if (r() < .3) felt('pulse', t+.02, m-12, .2, -.2, 0, .3); } }
+    if (L.fly > .12) { const i = (n+motif.roll) % 6; if (L.drums < .3 && (s % 2 === 0 || r() < .5)) felt('fly', t+hum(), K.chordTone(i > 3 ? 6-i : i, 72), .15+.13*(s % 4 === 0)+.06*r(), (i-2.5)*.22, .25, .3); if (L.drums < .3 && (s % 8 === 0 || (s === 6 && r() < .6))) hit('fly', 'tom0', t, .26+.1*(s === 0), .72, -.1, .25); if (s === 0 && L.drums < .3) felt('fly', t, 36+S.root % 12, .8, 0, 0, .1); }
     if (L.low > .06) { const c = motif.low[s]; if (c === 'x') felt('low', t+hum(), 36+S.root % 12, .62+.12*r(), -.1, .12, .2); if (c === 'o' && r() < .8) felt('low', t+hum(), 36+K.chordTone(1, 36) % 12+(r() < .3 ? 12 : 0), .4, .15, .3, .3); if (n % motif.poly === 0) hit('low', 'tick', t, .16+.08*r(), .8+.1*(n % 2), .45, .5); if (s === 0 || s === 3) hit('low', 'kick', t, s ? .22 : .34, .74, 0, .2); }
     if (L.drums > .04) {
       const h = S.heat, g = groove; if (g.k[s]) hit('drums', 'kick', t, .95*g.k[s], 1, 0, .04); else if (s % 4 === 0 && h > .45) hit('drums', 'kick', t, .62, 1, 0, .04); if (g.t[s] && h > .2) hit('drums', r() < .5 ? 'tom0' : 'tom1', t+hum(), .75*g.t[s], [1, 1.19, .84, 1.33][(s+S.bar) % 4], (s % 3-1)*.45, .16);
       if (g.half ? s === 8 : s === 4 || s === 12) hit('drums', r() < .5 ? 'snare0' : 'snare1', t, .72+.2*h, .94+.05*r(), .06, .14); else if (h > .6 && s % 2 && r() < .16) hit('drums', 'snare0', t, .16, 1.1, .2, .08); hit('drums', 'shake'+(r()*3 | 0), t+hum(), (s % 4 === 2 ? .20 : s % 2 ? .06 : .11)*(.7+.6*h), .95+.1*r(), .34, .02); if (g.m[s] && h > .3) hit('drums', 'rail'+(S.root % 3), t, .3*g.m[s]*(.6+h), 2**(((S.root+2) % 12-5)/12), -.5, .3);
       if (g.b[s] >= 0) { let m = 36+S.root; if (m > 43) m -= 12; bass(t, K.near(m+g.b[s]), d*(g.b[s] ? 1.6 : 2.2), .78+.14*r(), .35+.6*h); } if (S.bar % 8 === 7 && s >= 12) hit('drums', 'tom1', t, .4+.12*(s-12), 1.5-.14*(s-12), .3-.2*(s-12), .15);
-      if (g.stab.includes(s) && h > .35 && (S.bar % 2 === 0 || h > .7)) stab(t, voices.slice(1).map(m => m < 55 ? m+12 : m), d*(s === 0 ? 3 : 1.5), .5+.35*h, .4+.5*h); if (s === 8 && S.bar % 8 === 7 && h > .4) M.play('swell', t, .22, 1.9/Math.max(.9, 8*d*1.9), 0, BUS.stabs, 0, .2, 0); }
+      if (g.form[S.bar % 8] && g.stab.includes(s) && h > .3) stab(t, voices.slice(1).map(m => m < 55 ? m+12 : m), d*(s === 0 ? 3 : 1.5), .5+.35*h, .4+.5*h); if (s === 8 && S.bar % 8 === 7 && h > .4) M.play('swell', t, .22, 1.9/Math.max(.9, 8*d*1.9), 0, BUS.stabs, 0, .2, 0); }
   }
   const bassPad = (t, m, len, v) => { note('pad', 'root', t, m, v); const V = M.voice(), g = V.gain(); const up = V.gain(.5); V.osc(REED, hz(m+12), 3).connect(up); up.connect(g); V.osc('sine', hz(m)).connect(g); g.connect(padF); V.start(t).end(M.env(g.gain, t, .5, v*.085, 0, 1, t+len*.86, .4)); };
   let bars = 0, last = -1, calmFor = 0, singing = 60, flying = 0, unseen = 0;

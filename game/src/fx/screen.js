@@ -16,7 +16,7 @@ void main(){q=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1);b=B;float a=B.w*6.2
 const BEND_FS = `uniform sampler2D copy,depthMap;uniform float aspect;in vec2 q;flat in vec4 b;in vec4 clip;out vec4 o;${CRACK}
 void main(){float r=length(q);if(r>1.)discard;vec2 uv=clip.xy/clip.w*.5+.5,off;float a;if(b.x<.5){float w=.20,k=(r-(1.-w))/w;a=smoothstep(1.,.55,abs(k));off=q/max(r,.01)*sin(k*3.1416)*.5;}
 else{vec4 k=crack(q,b.w);off=vec2(ch(k.z+5.,b.w)-.5,ch(k.z+9.,b.w)-.5);a=smoothstep(1.,.55,r)*step(b.y*1.25,ch(k.z+3.,b.w)+.15);}
-vec2 s=off*b.z*vec2(1.,aspect);vec3 c=vec3(texture(copy,uv+s*1.04).r,texture(copy,uv+s).g,texture(copy,uv+s*.96).b);o=vec4(c,a);}`;
+vec2 s=off*b.z*vec2(1.,aspect);vec3 c=textureLod(copy,uv+s,0.).rgb;o=vec4(c,a);}`;
 // drops on the lens show the street upside down, small and bright
 const LENS_VS = `${COMMON}uniform float wetness,aspect;out vec2 q,at;flat out vec3 k;
 void main(){int i=gl_InstanceID;vec3 a=h3(i,21,2);float per=mix(1.6,4.2,a.x),t=T/per+a.y*5.,c=floor(t),f=t-c;vec3 r=h3(i,int(c),22);gl_Position=vec4(2.,2.,2.,1.);if(r.z>wetness)return;float s=mix(.010,.034,r.x*r.x*r.x+.05*a.z),run=r.x>.55?pow(f,2.2)*.55:f*.03;

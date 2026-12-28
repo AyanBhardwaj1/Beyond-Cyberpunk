@@ -1,0 +1,42 @@
+// The city that never ends: Halcyon Reach beyond the ward, built out of the flood. One instanced draw of plain blocks with lit windows, quay lights at their feet and beacons on top.
+// South is open harbour with drowned towers. North, behind Tenfold, it stays low and pale so that the stump reads.
+import { rng } from '../engine/math.js';
+import { FOG, SEA } from './air.js';
+const VS = `layout(location=0) in vec3 P;layout(location=1) in vec4 A;layout(location=2) in vec4 B;layout(location=3) in vec4 K;uniform mat4 vp;out vec3 wp,l;flat out vec3 n;flat out vec4 a,b,k;
+void main(){float c=cos(B.w),s=sin(B.w);l=P*vec3(B.x,1.,B.z);l.y=(P.y+1.)*B.y;wp=A.xyz+vec3(l.x*c+l.z*s,l.y,l.z*c-l.x*s);vec3 m=abs(P.x)>abs(P.z)?vec3(1.,0.,0.):vec3(0.,0.,1.);n=vec3(c,0.,-s);a=A;b=B;k=K;gl_Position=vp*vec4(wp,1.);}`;
+const FS = `uniform vec3 eye,fogCol,moonDir,moonCol;uniform float fogDen,time;${FOG}
+in vec3 wp,l;flat in vec3 n;flat in vec4 a,b,k;out vec4 o;
+float h(vec2 p){p=fract(p*vec2(.1031,.1130)+k.x*.37);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.y*17.);}
+void main(){vec3 X=dFdx(wp),Y=dFdy(wp),N=normalize(cross(X,Y));if(dot(N,eye-wp)<0.)N=-N;float d=distance(wp,eye);
+if(k.y>1.5){float on=k.y>2.5?1.:.25+.75*pow(.5+.5*sin(time*1.7+k.x*40.),6.);vec3 e=k.z<.33?vec3(1.,.50,.17):k.z<.66?vec3(1.,.32,.25):vec3(.22,.82,.95);o=vec4(mix(fogTint(normalize(wp-eye)),e*k.w*on,fogClear(wp)),1.);return;}
+float up=step(.7,N.y);vec3 c=mix(vec3(.013,.019,.025),vec3(.024,.022,.021),fract(k.x*7.3));c=c*(.55+.45*up)+c*max(dot(N,normalize(moonDir)),0.)*moonCol*3.2;
+if(up<.5){float s=abs(dot(N.xz,n.xz)),x=s>.5?l.z:l.x,y=wp.y-(${SEA.toFixed(2)});                       // which pair of sides this is
+vec2 g=vec2(x/k.w,y/3.6),w=fwidth(g),i=floor(g),f=fract(g);float fine=clamp(1.35-max(w.x,w.y)*1.5,0.,1.),lit=k.z;float r=h(i+s*19.),row=h(vec2(i.y,3.)),on=step(r,lit*(.45+1.3*row)),tall=step(.86,h(vec2(i.x*3.,floor(i.y/9.))));
+vec2 q=smoothstep(vec2(.16,.22)-w,vec2(.16,.22)+w,f)*(1.-smoothstep(vec2(.84,.80)-w,vec2(.84,.80)+w,f));float pane=q.x*q.y;
+float t=h(i+7.);vec3 warm=mix(vec3(1.,.56,.24),vec3(1.,.74,.46),t),e=t>.88?vec3(.45,.80,.95):warm;
+c+=mix(vec3(1.,.62,.32)*lit*.36,e*on*pane*(.55+1.1*h(i+11.)),fine)*k.y;c*=1.-.25*tall;
+float foot=max(y,0.);c+=vec3(1.,.50,.18)*exp(-foot*.16)*.10+vec3(.10,.055,.026)*exp(-foot*.022)*.55;                                          // lamplight climbing out of the streets
+float u=x/11.+k.x*9.,m=fwidth(u);c+=vec3(1.,.52,.19)*3.*mix(.10,smoothstep(.12+m,.02,abs(fract(u)-.5)),clamp(1.2-m*2.,0.,1.))*smoothstep(1.1,.2,abs(y-3.2));}
+o=vec4(mix(fogTint(normalize(wp-eye)),c,fogClear(wp)),1.);}`;
+export function createSkyline(W, C) {
+  const { G } = W, { gl } = G, r = rng(90210), data = [], [x0, z0, x1, z1] = C.bounds, cx = (x0+x1)/2, cz = (z0+z1)/2, E = Math.max(x1-x0, z1-z0)/2+31;
+  // kind: 0..1 brightness of windows, 2 blinking beacon, 3 steady sign
+  const box = (x, y, z, hx, hy, hz, yaw, seed, kind, lit, bay) => data.push(x, y, z, 0, hx, hy, hz, yaw, seed, kind, lit, bay), mix = (a, b, t) => a+(b-a)*t, sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x-a)/(b-a))); return t*t*(3-2*t); };
+  const hubs = [[430, 250, 190, 120], [-470, 130, 200, 105], [-380, -330, 150, 55], [520, -190, 170, 80], [-240, 640, 200, 95], [330, 640, 220, 115], [110, -690, 160, 62]], P = 52;       // clusters of tall towers: x, z, spread, extra height
+  const tower = (x, z, w, d, H, yaw, lit) => { const s = r(), base = SEA-1; let y = base, a = w, b = d, h = H; const parts = H > 60 ? 3 : H > 26 ? 2 : 1, bay = 2.4+r()*2.6, old = H < 24 && r() < .5;
+    for (let i = 0; i < parts; i++) { const part = i === parts-1 ? h : h*(.42+r()*.25); box(x, y, z, a/2, part/2, b/2, yaw, s, .55+r()*.6, lit, bay); y += part; h -= part; if (i < parts-1) { a *= .62+r()*.24; b *= .62+r()*.24; } }
+    if (old) box(x, y, z, a*.36, 1.2+r()*1.4, b*.36, yaw, s, 0, 0, bay);
+    if (H > 46) { if (r() < .75) box(x+(r()-.5)*a*.4, y, z+(r()-.5)*b*.4, a*.14, 1.5+r()*2.2, b*.14, yaw, s, 0, 0, bay); if (r() < .7) { const m = 5+r()*H*.10; box(x, y, z, .34, m, .34, yaw, s, 0, 0, bay); box(x, y+m*2, z, .75, .75, .75, yaw, r(), 2, 0, 3.2); } }
+    if (H > 20 && r() < .30) { const hh = 4+r()*H*.10, side = r() < .5 ? 1 : -1, face = r() < .5, c = Math.cos(yaw), q = Math.sin(yaw), lx = face ? w/2*side*1.02 : (r()-.5)*w*.6, lz = face ? (r()-.5)*d*.6 : d/2*side*1.02; box(x+lx*c+lz*q, base+H*(.18+r()*.2), z+lz*c-lx*q, face ? .4 : 1.5, hh, face ? 1.5 : .4, yaw, r(), 3, r(), 1.5+r()*1.6); } };
+  for (let i = -15; i <= 15; i++) for (let j = -15; j <= 15; j++) {
+    const x = cx+(i+.5*(j&1)*.6)*P+(r()-.5)*10, z = cz+j*P+(r()-.5)*10, dx = x-cx, dz = z-cz, e = Math.max(Math.abs(dx), Math.abs(dz)), d = Math.hypot(dx, dz); if (d > 800 || e < E+24) { r(); continue; }
+    const harbour = sm(-250, -330, dz)*sm(420, 250, Math.abs(dx)), gate = sm(150, 60, Math.abs(dx-dz*.02))*sm(200, 260, dz); if (r() < .08+harbour*.86) continue;                       // open water
+    let H = 13+r()*r()*30+8*sm(-250, 250, dz); for (const [hx, hz, s, a] of hubs) H += a*Math.exp(-((dx-hx)**2+(dz-hz)**2)/(s*s))*(.35+r()*.9); H *= mix(1, .42, gate); H = Math.min(H, mix(210, 30, gate)); if (e < E+70) H = Math.min(H, 34+r()*22);
+    const near = d < 520, n = near && H < 45 ? 2+(r() < .5) : 1, yaw = Math.round(r()*3-1)*.09+(r()-.5)*.05, lit = (.10+r()*.24)*mix(1, .6, gate);
+    if (n === 1) tower(x, z, 20+r()*16, 20+r()*16, H, yaw, lit); else for (let k = 0; k < n; k++) { const a = k/n*6.283+r(), q = 11; tower(x+Math.cos(a)*q, z+Math.sin(a)*q, 13+r()*8, 13+r()*8, H*(.55+r()*.7), yaw, lit); }
+  }
+  const N = data.length/12, vao = gl.createVertexArray(), F = [], quad = (a, b, c, d) => F.push(...a, ...b, ...c, ...a, ...c, ...d); quad([1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]); quad([-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]); quad([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]); quad([1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]); quad([-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]);
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(F), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i+1); gl.vertexAttribPointer(i+1, 4, gl.FLOAT, false, 48, i*16); gl.vertexAttribDivisor(i+1, 1); } gl.bindVertexArray(null);
+  const prog = G.program('skyline', VS, FS); return { count: N, tris: N*10, draw(common) { G.use(prog, common); gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, N); } };
+}

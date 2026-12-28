@@ -10,11 +10,11 @@ function noise(G) {        // four different tileable cloud patterns in one smal
 const SOFT_VS = `layout(location=0) in vec4 A;layout(location=1) in vec4 B;${COMMON}uniform vec3 wind;out vec2 q;out vec3 col;out float vz;flat out vec4 k;
 void main(){q=vec2((gl_VertexID&1)*2-1,float(gl_VertexID>>1)/4.);vec3 to=A.xyz-eye;to.y=0.;float d=length(to);to/=max(d,1e-3);vec3 side=vec3(-to.z,0.,to.x),p=A.xyz;bool mist=A.w>.5;
 if(mist)p+=side*q.x*B.x+vec3(0.,(q.y-.18)*B.y,0.);else p+=side*q.x*B.x*mix(1.1,2.9,q.y)+vec3(0.,q.y*B.y,0.)+vec3(wind.x,0.,wind.z)*q.y*q.y*1.1;
-k=vec4(A.w,B.z,B.w,d);vec3 L=lit(p,2.2);L=mix(L,vec3(dot(L,vec3(.3,.55,.15))),mist?.15:.38);col=L*clear(p)*B.w*smoothstep(2.,mist?9.:4.5,d);vz=dot(p-eye,camF);gl_Position=vp*vec4(p,1.);}`;
+k=vec4(A.w,B.z,B.w,d);vec3 L=lit(p,2.2);L=mix(L,vec3(dot(L,vec3(.3,.55,.15))),mist?.15:.38);col=L*clear(p)*B.w*smoothstep(2.,mist?9.:4.5,d)*(mist?smoothstep(.62,.22,abs(eye.y-p.y)/length(p-eye)):1.);vz=dot(p-eye,camF);gl_Position=vp*vec4(p,1.);}`;
 const SOFT_FS = `${DEPTH}uniform sampler2D cloud;uniform float T;uniform vec2 res;in vec2 q;in vec3 col;in float vz;flat in vec4 k;out vec4 o;
 void main(){float behind=metres(gl_FragCoord.xy*res)-vz;if(behind<0.)discard;float x=abs(q.x),y=q.y,a;
 if(k.x<.5){vec2 u=vec2(q.x*.17+k.y,y*.34-T*.085+k.y*3.);vec4 w=texture(cloud,u*.8);u+=(w.xy-.5)*vec2(.22,.12);float n=texture(cloud,u*vec2(1.5,.8)).z*.68+texture(cloud,u*vec2(3.1,1.9)+vec2(0.,-T*.05)).w*.32;
-a=smoothstep(.30+y*.16,.95,n+.10*(1.-x))*exp(-x*x*(4.2-2.6*y))*smoothstep(1.,.6,x)*smoothstep(0.,.10,y)*pow(1.-y,1.5);}
+a=smoothstep(.16+y*.14,.98,n+.08*(1.-x))*exp(-x*x*(3.4-1.6*y))*smoothstep(1.,.45,x)*smoothstep(0.,.22,y)*pow(1.-y,1.25)*.92;}
 else{vec2 u=vec2(q.x*.36+k.y+T*.012,y*.16+k.y);vec4 w=texture(cloud,u*1.3-vec2(T*.006,0.));float n=texture(cloud,u+(w.zw-.5)*.14).x*.7+w.y*.3;a=smoothstep(.34,.86,n+.14)*smoothstep(1.,.35,x)*smoothstep(.17,.46,y)*pow(max(0.,1.-y),1.5)*1.9;}
 a*=smoothstep(0.,k.x<.5?.5:1.1,behind);o=vec4(col*a,a*.30*k.z);}`;
 // torch beam: the far wall of a cone, with the light inside added up along the view ray, plus the pool it throws on surfaces
@@ -28,9 +28,10 @@ float dv=dot(rd,b.xyz),cv=dot(co,b.xyz),A=dv*dv-ct*ct,B=2.*(dv*cv-dot(rd,co)*ct*
 if(A>0.){if(dv>0.){t0=hi;t1=1e4;}else{t0=-1e4;t1=lo;}}else{t0=lo;t1=hi;if(cv+dv*(lo+hi)*.5<0.)discard;}
 t0=max(t0,0.);if(abs(dv)>1e-3){float e=(a.w-cv)/dv;if(dv>0.)t1=min(t1,e);else t0=max(t0,e);}float t2=min(t1,far),sum=0.;
 if(t2>t0){float st=(t2-t0)/7.;for(int i=0;i<7;i++){vec3 p=eye+rd*(t0+st*(float(i)+.5));vec3 r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);float n=texture(cloud,p.xz*.11+vec2(p.y*.09+T*.02,-T*.015)).x;sum+=pow(max(0.,1.-g),1.5)*(.35+1.3*n)/(1.+z*z*.055)*smoothstep(a.w,a.w*.55,z);}sum*=min(st,.8);}
-vec3 col=c.rgb*sum*.30*(1.+1.6*pow(max(0.,dot(rd,-b.xyz)),6.));
-if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,rd)>0.)n=-n;col+=c.rgb*smoothstep(1.,.45,g)*(.55+.45*smoothstep(.75,.6,g))*max(0.,-dot(n,normalize(r)))*2.6/(1.+z*z*.10)*smoothstep(a.w,a.w*.6,z);}}
-o=vec4(col*exp(-distance(eye,wp)*fogDen*.5),0.);}`;
+vec3 col=c.rgb*sum*.30*(1.+1.6*pow(max(0.,dot(rd,-b.xyz)),6.));float pool=0.;col/=1.+dot(col,vec3(.5,.9,.2));
+if(far>t0-.2&&far<t1+.3){vec3 p=eye+rd*far,r=p-a.xyz;float z=dot(r,b.xyz),g=length(r-b.xyz*z)/max(z*tn,1e-3);if(z>0.&&z<a.w&&g<1.){vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(dot(n,rd)>0.)n=-n;pool=c.g*smoothstep(1.,.45,g)*(.55+.45*smoothstep(.75,.6,g))*(.12+max(0.,-dot(n,normalize(r))))*2.6/(1.+z*z*.10)*smoothstep(a.w,a.w*.6,z);pool/=1.+pool*.38;}}
+// the pool multiplies what is already there (o.a is the blend factor), so a lit body keeps its edges, colours and seams
+col+=vec3(.020,.032,.036)*pool;o=vec4(col*exp(-distance(eye,wp)*fogDen*.5),1.+pool*.95);}`;
 export function createSoft(W, sky, common) {
   const { G } = W, { gl } = G, P = G.program('soft', SOFT_VS, SOFT_FS), Q = G.program('beam', BEAM_VS, BEAM_FS), cloud = noise(G), data = new Float32Array(SOFT*8), beams = new Float32Array(BEAMS*12), solid = W.city.solid; let n = 0, m = 0, tick = 0;
   const vao = (stride, vecs, bytes) => { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.DYNAMIC_DRAW); for (let i = 0; i < vecs; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, stride, i*16); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null); return { v, b }; }, SV = vao(32, 2, data.byteLength), BV = vao(48, 3, beams.byteLength);
@@ -44,5 +45,5 @@ export function createSoft(W, sky, common) {
     clearBeams() { m = 0; },
     beam(x, y, z, reach, dx, dy, dz, half, r, g, b, seed) { if (m >= BEAMS) return; const o = m++*12; beams[o] = x; beams[o+1] = y; beams[o+2] = z; beams[o+3] = reach; beams[o+4] = dx; beams[o+5] = dy; beams[o+6] = dz; beams[o+7] = half; beams[o+8] = r; beams[o+9] = g; beams[o+10] = b; beams[o+11] = seed; },
     draw() { if (n) { G.use(P, common); G.set(P, own); gl.bindVertexArray(SV.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 10, n); }
-      if (m) { gl.bindBuffer(gl.ARRAY_BUFFER, BV.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, beams, 0, m*12); G.use(Q, common); G.set(Q, own); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.bindVertexArray(BV.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, 72, m); gl.disable(gl.CULL_FACE); gl.cullFace(gl.BACK); } } };
+      if (m) { gl.bindBuffer(gl.ARRAY_BUFFER, BV.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, beams, 0, m*12); G.use(Q, common); G.set(Q, own); gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.bindVertexArray(BV.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, 72, m); gl.disable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } } };
 }

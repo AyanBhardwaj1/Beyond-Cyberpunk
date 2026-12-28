@@ -1,4 +1,4 @@
-// Mara Quill in play. Puts together: move.js (states), flight.js (wing), rig.js (light as fuel), camera.js, pose.js (animation).
+// Reid Calloway in play. Puts together: move.js (states), flight.js (wing), rig.js (light as fuel), camera.js, pose.js (animation).
 // Fields and methods other systems may use are listed in ENGINE.md. Extra, all safe to read:
 //   H.above metres to the ground, H.diving, H.wing 0..1 fins open, H.bank, H.pitch, H.charge 0..1 launch gathering, H.launching seconds,
 //   H.flare 0..1 seams just flashed, H.tether {p: hold, d: length} or null, H.chain skims in a row, H.draining, H.safe seconds untouchable,
@@ -18,10 +18,10 @@ export function createHero(W) {
   H.update = dt => { M.update(dt); const busy = H.state === 'attack' || H.state === 'down' || H.state === 'dash'; R.drain(dt, W.input.down('drain') && !busy && !H.act); const air = !H.grounded && H.state !== 'ledge' && H.state !== 'perch'; R.skim(dt, air); if (H.state !== 'glide') R.push(dt); R.trickle(dt); R.watch(dt);
     if (M.lost > 0) { const t = M.lost; M.lost -= dt; veil = clamp(1-Math.abs(t/T.recover.time-.45)*2.6); if (t > T.recover.time*.45 && M.lost <= T.recover.time*.45) { M.toSafe(); H.lumen = Math.max(0, H.lumen-T.recover.cost); K.behind(); W.emit('respawn', { p: H.p, fall: true, wet: M.wet }); } } else if (!dead) veil = 0;
     const low = H.hp/H.maxHp; H.seams = (.55+.45*clamp(H.lumen/60))*(low < .3 ? .7+.3*Math.sin(W.time*9) : 1)+H.flare*2.6+H.charge*2.2+(H.draining ? 1.1+.4*Math.sin(W.time*21) : 0); A.update(dt); };
-  // combat emits `died`; from there it is ours: slow, dark, back at the last safe place
-  W.on('died', () => { if (dead) return; dead = .001; W.slow = .35; });
-  H.respawn = () => { dead = 0; veil = 0; W.slow = 1; W.freeze = 0; H.act = null; H.stun = 0; H.hp = H.maxHp; H.lumen = Math.max(H.lumen, 45); M.lost = 0; M.toSafe(); K.behind(); W.state = 'play'; W.emit('respawn', { p: H.p }); };
-  H.camera = real => { if (dead) { dead += real; veil = clamp((dead-.7)/.8); if (dead > 1.5 && W.state === 'play') W.state = 'dead'; if (dead > 3.2) H.respawn(); }
+  // combat emits `died`; the interface closes the light, then calls respawn(). If nobody has after a while, we do it ourselves.
+  W.on('died', () => { dead = .001; }); W.on('respawn', e => { if (!e?.fall) { dead = 0; if (H.hp <= 0) H.hp = H.maxHp; } });
+  H.respawn = () => { dead = 0; veil = 0; W.slow = 1; W.freeze = 0; H.act = null; H.dead = false; H.stun = 0; H.hp = H.maxHp; H.lumen = Math.max(H.lumen, 45); M.lost = 0; M.toSafe(); K.behind(); W.emit('respawn', { p: H.p }); };
+  H.camera = real => { if (dead && (dead += real) > 9) { H.respawn(); W.state = 'play'; }
     K.update(real); const c = W.cam; if (veil > 0) { if (last === null || c.exposure !== last) base = c.exposure ?? 1.5; c.exposure = last = base*(1-veil); } else if (last !== null) { if (c.exposure === last) c.exposure = base; last = null; } };
   return H;
 }

@@ -21,7 +21,7 @@ vec3 worldAt(vec2 uv){vec4 w=inv*vec4(vec3(uv,textureLod(depthMap,uv,0.).r)*2.-1
 // Returns distance to the nearest ray, distance to the nearest cross crack, a number for the shard, and how far this ray reaches.
 export const CRACK = `
 float ch(float n,float s){return fract(sin(n*91.345+s*47.13)*4751.123);}
-vec4 crack(vec2 q,float s){const float N=10.;float r=length(q),g=(atan(q.y,q.x)+3.1416)/6.2832*N+(sin(r*17.+s*9.)*.10+sin(r*43.+s*31.)*.045)*smoothstep(.05,.4,r),i=floor(g);if(g<i+.75*ch(mod(i,N),s))i-=1.;
+vec4 crack(vec2 q,float s){const float N=10.;float r=length(q),t=atan(q.y,q.x),z=r*6.+s*7.,y=floor(z),bend=mix(ch(y,s),ch(y+1.,s),z-y)-.5,g=(t+3.1416)/6.2832*N+bend*1.1*sin(t*4.+s*20.)*smoothstep(.04,.3,r),i=floor(g);if(g<i+.75*ch(mod(i,N),s))i-=1.;
 float a=mod(i,N),b=mod(i+1.,N),A=i+.75*ch(a,s),B=i+1.+.75*ch(b,s),f=(g-A)/(B-A),w=.6283*r,near=f<.5?a:b,cell=0.,web=9.;
 for(int m=0;m<3;m++){float n=float(m),R0=(.17+n*.26)*(.7+.6*ch(a+n*17.,s)),R1=(.17+n*.26)*(.7+.6*ch(b+n*17.,s)),R=1./mix(1./R0,1./R1,f);if(ch(a*3.+n*7.,s)>.42)web=min(web,abs(r-R));cell+=step(R,r);}
 return vec4(min(g-A,B-g)*w,web,a+cell*11.,.45+.55*ch(near+40.,s));}

@@ -19,5 +19,5 @@ export function fly(F, dt, x, want, folded) {
   F.heading -= (lift*Math.sin(F.bank)/(V*Math.max(.35, cp))+A.rudder*Math.sin(F.bank)*F.open*(V > vs ? 1 : V/vs))*dt;
   return F;
 }
-// speed after a frame in which she really moved `dy` upwards: exact bookkeeping, so no energy appears
+// speed after a frame in which he really moved `dy` upwards: exact bookkeeping, so no energy appears
 export const settle = (F, V, dy, dt, thrust = 0) => { const e = V*V-2*A.g*dy-2*F.drag*V*dt; F.speed = Math.sqrt(Math.max(1, e))+thrust; return F.speed; };

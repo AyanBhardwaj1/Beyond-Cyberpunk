@@ -18,16 +18,16 @@ export function wary(R, t, c) {
 }
 // ---- fighting feet: the ready stance, bouncing on the beat, and the side step round the ring
 function readyHands(R, c) {
-  const k = R.dim.arm/.518, y = R.dim.shoulderY, p = c.pulse ?? 0, w = c.k ?? 1; if (c.lamp) { R.arm('R', .5, .30, .3, 1.15); R.ik('handR', 0); return; }
-  if (c.big) { R.hand('L', [.34*k, y-.30*k-.02*p, .34*k], [.9, -.4, -.3]); R.hand('R', [-.36*k, y-.36*k-.02*p, .28*k], [-.9, -.4, -.3]); } else { R.hand('L', [.17*k, y-.10*k-.015*p, .40*k], [.7, -1, -.1]); R.hand('R', [-.15*k, y-.20*k-.015*p, .26*k], [-.8, -.9, -.2]); }
+  const k = R.dim.arm/.518, y = R.dim.shoulderY, p = c.pulse ?? 0, w = c.k ?? 1, g = c.coil ?? 0; if (c.lamp) { R.arm('R', .5, .30, .3, 1.15); R.ik('handR', 0); return; }
+  if (c.big) { R.hand('L', [.34*k, y-.30*k-.02*p, .34*k], [.9, -.4, -.3]); R.hand('R', [(-.36-.10*g)*k, y+(-.36+.42*g)*k-.02*p, (.28-.34*g)*k], [-.9, -.4+.3*g, -.3]); } else { R.hand('L', [.17*k, y-.10*k-.015*p, .40*k], [.7, -1, -.1]); R.hand('R', [(-.15-.17*g)*k, y+(-.20+.06*g)*k-.015*p, (.26-.42*g)*k], [-.8, -.9+.9*g, -.2-.5*g]); }
   R.ik('handL', w); R.ik('handR', w);
 }
 export function stance(R, t, c) {
-  const k = R.dim.scale, x = R.dim.footX, p = c.pulse ?? 0, b = c.big ? 1.35 : 1, w = sin(t*.9+(c.seed ?? 0)); idle(R, t, c); R.hips(.012*w*k, (-.115-.035*p)*k*(c.big ? .8 : 1), -.01*k); R.rot('hips', .13+.03*p, -.42, -.01*w); R.rot('spine', .10+.03*p, .08, 0); R.rot('chest', .08+.02*sin(t*1.6), .20, .01*w); R.rot('neck', -.08, .06, 0); R.rot('head', -.13-.03*p, .08, 0);
+  const k = R.dim.scale, x = R.dim.footX, p = c.pulse ?? 0, b = c.big ? 1.35 : 1, w = sin(t*.9+(c.seed ?? 0)), g = c.coil ?? 0; idle(R, t, c); R.hips(.012*w*k, (-.115-.035*p-.075*g)*k*(c.big ? .8 : 1), -.01*k); R.rot('hips', .13+.03*p+.08*g, -.42-.14*g, -.01*w); R.rot('spine', .10+.03*p+.07*g, .08-.12*g, 0); R.rot('chest', .08+.02*sin(t*1.6)+.06*g, .20-.38*g, .01*w); R.rot('neck', -.08, .06, 0); R.rot('head', -.13-.03*p, .08, 0);
   R.foot('L', [x*1.15*b, 0, .20*k], 0, .02); R.foot('R', [-x*1.40*b, 0, -.20*k], .16+.10*p, -.62); readyHands(R, c);
 }
 export function circle(R, t, c) {
-  walk(R, t, c); const k = R.dim.scale, a = c.phase*2*PI, s0 = cos(a-1.9), up = cos(2*(a-1.95)), mx = c.move ? c.move[0] : 0; R.hips(.02*s0*k, (-.105+.016*up)*k*(c.big ? .8 : 1), -.01*k); R.rot('hips', .13, -.16+.10*mx, -.03*s0-.05*mx); R.rot('spine', .10, .06, .02*s0); R.rot('chest', .08, .10-.08*mx, .02*s0+.03*mx); R.rot('neck', -.08, .03, 0); R.rot('head', -.14, .04, 0); readyHands(R, c);
+  walk(R, t, c); const k = R.dim.scale, a = c.phase*2*PI, s0 = cos(a-1.9), up = cos(2*(a-1.95)), mx = c.move ? c.move[0] : 0, g = c.coil ?? 0; R.hips(.02*s0*k, (-.105+.016*up-.075*g)*k*(c.big ? .8 : 1), -.01*k); R.rot('hips', .13+.08*g, -.16+.10*mx, -.03*s0-.05*mx); R.rot('spine', .10+.07*g, .06-.12*g, .02*s0); R.rot('chest', .08+.06*g, .10-.08*mx-.38*g, .02*s0+.03*mx); R.rot('neck', -.08, .03, 0); R.rot('head', -.14, .04, 0); readyHands(R, c);
 }
 export function hunt(R, t, c) { run(R, t, c); if (c.big) { const a = c.phase*2*PI; both(R, (s, m) => { const q = -m*cos(a-.3); R.arm(s, .05+.55*q, .42, .2, 1.05+.25*q); }); R.rot('chest', .16, .22*cos(a-.25), .03*cos(a)); } }
 
@@ -48,6 +48,10 @@ export function folded(R, t, c) { // arms folded, listening
 export function lean(R, t, c) {   // back on the wall, one sole up against it. The wall is behind, at -z
   const k = R.dim.scale, x = R.dim.footX, b = sin(t*1.4); R.hips(0, (-.045)*k, -.10*k); R.rot('hips', -.16, .02, 0); R.rot('spine', -.02, .02, .02); R.rot('chest', .08-.012*b, -.02, .02); R.rot('neck', .10, 0, 0); R.rot('head', .06, .04, .05); R.foot('L', [x, 0, .17*k], 0, .12); R.foot('R', [-x*.9, .33*k, -.16*k], .95, -.10, [-.25, .25, 1]);
   const a = R.dim.arm/.518, y = R.dim.shoulderY; R.hand('L', [-.09*a, y-.30*a, .13*a], [.9, -.6, .1]); R.hand('R', [.11*a, y-.34*a, .11*a], [-.9, -.6, .1]);
+}
+export function sit(R, t, c) {    // on the ground, back to the wall at -z, knees up, wrists hanging over them
+  const k = R.dim.scale, x = R.dim.footX, b = sin(t*1.3), y = R.dim.shoulderY, s = (c.seed ?? 0) > 50 ? 1 : 0; idle(R, t, c); R.hips(0, -(R.dim.hipY ?? .95*k)+.15*k, -.12*k); R.rot('hips', -.10, .03, 0); R.rot('spine', .16, 0, .02); R.rot('chest', .14-.012*b, -.03, .02); R.rot('neck', .06, 0, 0); R.rot('head', .02, .04, .05); R.foot('L', [x*1.35, 0, .42*k], 0, .16, [.12, 1, .5]); R.foot('R', [-x*1.25, 0, (.40+.20*s)*k], 0, -.12, [-.12, 1, .5]);
+  const h = y-(R.dim.hipY ?? .95*k)+.15*k; R.hand('L', [.13*k, h-.10*k+.004*b, .34*k], [.9, -.5, -.3]); R.hand('R', [-.13*k, h-.13*k+.004*b, (.32+.08*s)*k], [-.9, -.5, -.3]); R.rot('handL', .7, 0, 0); R.rot('handR', .7, 0, 0);
 }
 export function rain(R, t, c) {   // face up, one palm out
   idle(R, t, c); const k = R.dim.arm/.518, y = R.dim.shoulderY, b = sin(t*.8+(c.seed ?? 0)); R.rot('spine', -.05, 0, .02); R.rot('chest', -.10-.02*b, .06, .02); R.rot('neck', -.18, 0, 0); R.rot('head', -.30-.05*b, .08*b, .06); R.hand('L', [.26*k, y-.24*k+.02*b, .36*k], [.7, -1, -.2]); R.rot('handL', .1, 1.35, 0); R.arm('R', .0, .16, .1, .28);

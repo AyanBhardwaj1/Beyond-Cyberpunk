@@ -1,7 +1,7 @@
-// Every number that decides how Mara moves, flies and is filmed. Metres, seconds, radians, m/s.
+// Every number that decides how Reid moves, flies and is filmed. Metres, seconds, radians, m/s.
 // Change these first when something feels wrong.
 export const T = {
-  body: { r: .34, h: 1.72, crouchH: 1.12, slideH: .92 },   // capsule: radius, standing, crouched and sliding height
+  body: { r: .34, h: 1.84, crouchH: 1.18, slideH: .95 },   // capsule: radius, standing, crouched and sliding height
 
   ground: {
     run: 7.6,          // speed with the stick held, reached almost at once
@@ -37,7 +37,7 @@ export const T = {
     maxFall: 62,
   },
 
-  launch: {            // hold jump: she hangs on the light. Let go: it throws her
+  launch: {            // hold jump: he hangs on the light. Let go: it throws him
     from: .30,         // seconds held before light gathers
     arm: .46,          // seconds held before letting go launches (less is a plain jump)
     full: 1.15,        // seconds held for full power
@@ -57,7 +57,7 @@ export const T = {
     trim: -.120,       // path with hands off: shallow, near the best glide ratio
     down: -1.18, up: 1.0,             // path angles asked for by full stick
     rate: 3.2, rateMax: 2.3,          // how briskly the path follows, and its limit (rad/s)
-    bank: 1.18, bankRate: 6.5,        // most bank, and how fast she rolls into it
+    bank: 1.18, bankRate: 6.5,        // most bank, and how fast he rolls into it
     rudder: .42,       // extra turn rate at full bank, costs no energy: keeps corners inside a street
     open: .20,         // seconds for the fins to open and take the load
     minOpen: 2.2,      // least height above ground for the fins to open
@@ -82,14 +82,14 @@ export const T = {
     pull: 3.2, pullR: 6.5,   // a slight draw towards a sign you are already passing close to
   },
 
-  vent: { up: 13, r: 3.2, h: 26 },    // rising air over a vent: push, and default size when the city gives none
+  vent: { up: 11, r: 8.5, h: 30, ease: 7 },    // rising air over a vent: how fast the air climbs, how wide and how high it reaches, how quickly the fins feel it
 
   tether: {
     range: 36, minUp: 3.5, ahead: 11, over: 13,    // reach, least height of the hold, and where the ideal hold would be
-    out: 2.2,          // the pivot sits this far out from the wall so she does not scrape it
-    clear: 2.4,        // she is reeled in to clear the ground by this much
+    out: 2.2,          // the pivot sits this far out from the wall so he does not scrape it
+    clear: 2.4,        // he is reeled in to clear the ground by this much
     reel: 12, min: 5,  // reel speed and shortest line
-    winch: 1.6,        // Lumen for every metre she is lifted when there is no speed to trade for height
+    winch: 1.6,        // Lumen for every metre he is lifted when there is no speed to trade for height
     steer: 7,          // sideways steering while swinging
     thrust: 5, burn: 7,   // push along the swing with the stick forward, and its Lumen per second
     loss: .035,        // share of energy lost each second
@@ -98,7 +98,7 @@ export const T = {
   },
 
   dash: {
-    v: 25, time: .15, cost: 9, wait: .34,     // the rig throws her
+    v: 25, time: .15, cost: 9, wait: .34,     // the rig throws him
     dryV: 14, dryWait: .62,                   // a plain sidestep when the rig is empty, always there for dodging
     exit: 11.5,        // speed left after a ground dash with the stick held
     glide: 8.5,        // speed added when dashing out of a glide
@@ -120,8 +120,8 @@ export const T = {
     coyote: .12,
   },
 
-  ledge: { reach: 2.28, low: .5, mantle: 1.42, grabV: 13, climb: .46, quick: .30, shimmy: 1.9, jumpUp: 10.2, auto: .10 },
-  vault: { low: .5, high: 1.42, look: .13, time: .27, from: 3.2, drop: 2.4 },   // drop: she only hops over by herself when the floor behind is at most this much lower
+  ledge: { reach: 2.42, low: .5, mantle: 1.42, grabV: 13, climb: .46, quick: .30, shimmy: 1.9, jumpUp: 10.2, auto: .10 },
+  vault: { low: .5, high: 1.42, look: .13, time: .27, from: 3.2, drop: 2.4 },   // drop: he only hops over by himself when the floor behind is at most this much lower
 
   perch: { snap: 1.7, drop: 2.6, jump: 1.18 },
 
@@ -132,15 +132,15 @@ export const T = {
     ring: .16,                       // metres of shock ring for every m/s of a dive landing
   },
 
-  drain: { r: 27, rate: .62, many: 3, secs: 4.2, gain: 46, dark: .15, light: .45 },   // reach, charge per second, least lamps at once, aim for a whole block in this time, Lumen in a whole block, blackout and relight levels
+  drain: { rate: .62, many: 3, secs: 4.2, gain: 46, dark: .15, light: .45, hold: 28 },   // charge per second, least lamps at once, aim for a whole block in this time, Lumen in a whole block, blackout and relight levels, seconds a block stays dead before its lights begin to come back
 
-  lumen: { max: 100, start: 60, floor: 24, trickle: 3.2 },   // she slowly recovers up to `floor`, so she is never stranded
+  lumen: { max: 100, start: 60, floor: 24, trickle: 3.2 },   // he slowly recovers up to `floor`, so he is never stranded
 
   recover: { every: .35, below: -26, time: .62, cost: 8 },   // safe places are remembered this often
 
   cam: {
     dist: 4.3, distAir: 5.0, distFly: 5.7, distFast: 8.4,     // how far back: running, jumping, gliding, very fast
-    height: 1.46, heightFly: .95, shoulder: .42,
+    height: 1.56, heightFly: 1.0, shoulder: .42,
     fov: 1.02, fovFast: 1.34, fast0: 10, fast1: 48,           // view widens between these speeds
     ahead: .11, aheadMax: 3.4,                                // looks ahead of travel
     roll: .30, rollWall: .13, rollRun: .035,
