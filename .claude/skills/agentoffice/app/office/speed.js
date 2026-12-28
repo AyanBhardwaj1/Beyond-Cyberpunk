@@ -1,6 +1,6 @@
 // The speed report and the frame counter. The numbers come from the room (office.room.speed()), measured only while somebody moves:
 // standing still the office draws less on purpose. Nothing here leaves the page by itself, the report only goes to the clipboard.
-export const VERSION = 'office10';       // the release, changed when a version is frozen
+export const VERSION = 'office11';       // the release, changed when a version is frozen
 const known = v => typeof v === 'number' && Number.isFinite(v), n1 = v => v.toFixed(1).replace(/\.0$/, ''), whole = v => Math.round(v).toLocaleString('en-US');
 // "Chrome 131, macOS": enough to know what it ran on
 export function browserName(ua = '', brands = []) {

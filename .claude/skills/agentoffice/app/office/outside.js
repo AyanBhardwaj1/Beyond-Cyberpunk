@@ -1,7 +1,7 @@
 // What stands around the plaza and is made here, without a file: the sky, our tower, the houses across the street, wind in the trees. What moves is in street.js.
 import { FULL } from '../engine/gl.js';
 import { m4, rng } from '../engine/math.js';
-import { createStreet, POLES, POLE } from './street.js';
+import { createStreet, POLES, POLE, view } from './street.js';
 
 export const AIR = `const vec3 SUN=vec3(.79428,.26807,-.54607);const vec3 SUNC=vec3(1.,.60,.30)*2.39;
 float hs(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float hs(vec3 p){return hs(p.xy+p.z*17.31+.7);}
@@ -16,21 +16,22 @@ const SKY_FS = `${AIR}uniform samplerCube sky;uniform mat4 ivp;uniform vec3 eye;
 // Houses and tower. S: kind, own number, how many rooms are lit, colour. kind 0 our tower, 1 bronze, 2 glass house, 3 stone house, 4 ground, 5 roof, 6 crown
 const FACE_VS = `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec2 aU;layout(location=3) in vec4 aS;uniform mat4 vp;out vec3 P,N;out vec2 U;flat out vec4 S;void main(){P=aP;N=aN;U=aU;S=aS;gl_Position=vp*vec4(aP,1.);}`;
 export const ROOMS = `
-vec3 shop(vec2 u,vec3 P,vec3 N,vec3 d,vec3 rf,float seed){float W=6.;vec2 id=vec2(floor(u.x/W),seed);vec2 p=vec2(fract(u.x/W)*W,u.y);float a=hs(id),b=hs(id+3.7),dw=max(fwidth(u.x),.01);vec3 T=normalize(cross(vec3(0.,1.,0.),N)),r=vec3(dot(d,T),d.y,max(-dot(d,N),.02));vec3 warm=mix(vec3(1.,.66,.36),vec3(1.,.86,.68),b);
+vec3 firm(vec3 r){return vec3(abs(r.x)<1e-3?1e-3:r.x,abs(r.y)<1e-3?1e-3:r.y,max(r.z,1e-3));}
+vec3 shop(vec2 u,vec3 P,vec3 N,vec3 d,vec3 rf,float seed){float W=6.;vec2 id=vec2(floor(u.x/W),seed);vec2 p=vec2(fract(u.x/W)*W,u.y);float a=hs(id),b=hs(id+3.7),dw=max(fwidth(u.x),.01);vec3 T=normalize(cross(vec3(0.,1.,0.),N)),r=firm(vec3(dot(d,T),d.y,max(-dot(d,N),.02)));vec3 warm=mix(vec3(1.,.66,.36),vec3(1.,.86,.68),b);
 if(p.y>3.35){vec3 k=a<.25?vec3(.035,.09,.08):a<.5?vec3(.16,.03,.025):a<.75?vec3(.03,.045,.09):vec3(.045,.035,.03);float t=smoothstep(.0,.06,p.x-1.1)*smoothstep(.0,.06,4.9-p.x-a*1.4)*step(3.62,p.y)*step(p.y,3.98)*step(.34,fract(p.x*(2.6+b)+.2));return k*1.4+warm*2.6*mix(t,.35*step(3.62,p.y)*step(p.y,3.98),clamp(dw*2.,0.,1.));}
-vec3 box=vec3(W,3.35,5.),t0=(step(vec3(0.),r)*box-vec3(p,0.))/(r+vec3(1e-4));float m=min(t0.x,min(t0.y,t0.z));vec3 q=vec3(p,0.)+r*m;vec3 c;
+vec3 box=vec3(W,3.35,5.),t0=(step(vec3(0.),r)*box-vec3(p,0.))/r;float m=min(t0.x,min(t0.y,t0.z));vec3 q=vec3(p,0.)+r*m;vec3 c;
 if(m==t0.y)c=r.y>0.?vec3(.5)+3.5*step(abs(fract(q.z/1.6)-.5),.07)*step(abs(fract(q.x/1.5)-.5),.12):vec3(.20,.15,.11);
 else{vec2 g=m==t0.z?q.xy:vec2(q.z,q.y);float sh=step(.12,fract(g.y/.52));vec2 k=floor(vec2(g.x/.24,g.y/.52));float h=hs(k+id*7.);vec3 good=mix(vec3(.55,.42,.30),h<.3?vec3(.45,.10,.06):h<.55?vec3(.10,.22,.24):h<.8?vec3(.60,.48,.25):vec3(.62,.58,.52),.8);if(a<.36)c=mix(vec3(.16,.10,.06),mix(vec3(.42,.33,.25),good,.45)*(.6+.4*h),sh*step(g.y,2.6)*step(.1,fract(g.x/.24))*step(.25,hs(k+id*3.)));
 else if(a<.68){vec2 e=vec2(floor(g.x/.13),floor(g.x/1.9));float ln=.55+.5*hs(vec2(e.x,id.x)),on=step(g.y,1.75)*step(1.75-ln,g.y)*step(.2,fract(g.x/1.9))*step(.18,hs(e+id));vec3 cl=mix(vec3(.30,.27,.24),hs(e+id*5.)<.5?vec3(.07,.075,.09):vec3(.34,.12,.08),hs(e.yx+id));c=mix(vec3(.50,.43,.36),cl,on);}
 else c=g.y<1.1?vec3(.17,.095,.05):g.y<1.16?vec3(.6,.5,.4):mix(vec3(.10,.16,.14),vec3(.42,.36,.28),step(1.9,g.y));if(g.y>2.6)c=vec3(.42,.34,.27);}
 c*=1.25-.10*q.z;vec3 f=vec3(p,0.)+r*(1.1/r.z);if(a>=.68){vec3 l=vec3(p,0.)+r*(1.7/r.z);vec2 e=vec2(fract(l.x/1.5)-.5,(l.y-2.35)/1.5);c+=warm*5.*smoothstep(.085,.06,length(e))*step(.4,l.x)*step(l.x,W-.4);}float w=step(f.y,1.55)*(step(abs(f.x-W*(.24+.12*b)),.20)+step(abs(f.x-W*(.68+.1*a)),.26)*step(f.y,1.0));c*=1.-.72*clamp(w,0.,1.);float fr=max(step(abs(fract(p.x/2.+.0)-.5),.485)<.5?1.:0.,step(p.y,.32));vec3 o=mix(c*warm*1.35,vec3(.03,.026,.022),fr);return o+rf*.05;}
 // a room behind the window: walls, ceiling with lines of light, a few dark shapes
-vec3 inside(vec2 p,vec2 b,vec3 r,vec3 k,float lit){vec3 box=vec3(b,6.5),q0=vec3(p,0.),t=(step(vec3(0.),r)*box-q0)/(r+vec3(1e-4));float m=min(t.x,min(t.y,t.z));vec3 q=q0+r*m;float h=hs(k),on=max(step(hs(k+3.),lit),step(hs(vec2(k.y,k.z)+5.),.10))*(.55+.45*hs(k+11.)),v;
+vec3 inside(vec2 p,vec2 b,vec3 r,vec3 k,float lit){vec3 box=vec3(b,6.5),q0=vec3(p,0.),t=(step(vec3(0.),r)*box-q0)/r;float m=min(t.x,min(t.y,t.z));vec3 q=q0+r*m;float h=hs(k),on=max(step(hs(k+3.),lit),step(hs(vec2(k.y,k.z)+5.),.10))*(.55+.45*hs(k+11.)),v;
 if(m==t.y)v=r.y>0.?.55+5.5*step(abs(fract(q.z/2.6+.2)-.5),.045)*step(.4,q.x)*step(q.x,b.x-.4):.16;else if(m==t.z){v=.50+.25*h;v*=1.-.6*step(abs(q.x/b.x-.3-.4*h),.10)*step(q.y,2.2);}else v=.42;v*=1.-.07*q.z;vec3 g=q0+r*(2.2/max(r.z,.05));v*=1.-.65*step(g.y,.8)*step(abs(g.x/b.x-.5),.38);vec3 w=mix(vec3(1.,.60,.30),vec3(1.,.80,.58),hs(k+7.));return w*v*mix(.13,.62,on);}
 // smooth stripes: how much of the pixel lies on a line that covers a..b of every unit
 float line(float x,float a,float b,float w){w=max(w,1e-3);vec2 e=vec2(x-w*.5,x+w*.5),f=floor(e)*(b-a)+clamp(fract(e)-a,0.,b-a);return clamp((f.y-f.x)/w,0.,1.);}
-vec3 glass(vec3 P,vec3 N,vec2 U,vec3 d,vec3 refl,float mod_,float fl,float rooms,float seed,float lit,vec3 tint,vec2 w){vec3 T=normalize(cross(vec3(0.,1.,0.),N));vec3 r=vec3(dot(d,T),d.y,max(-dot(d,N),.02));float R=mod_*rooms;vec2 c=vec2(floor(U.x/R),floor(U.y/fl)),p=vec2(fract(U.x/R)*R,fract(U.y/fl)*fl);
-vec3 in_=inside(vec2(p.x,p.y),vec2(R,fl),r,vec3(c,seed),lit);float far=smoothstep(.35,1.6,max(w.y/fl,w.x/R));in_=mix(in_,vec3(1.,.68,.40)*(.07+.34*lit),far);
+vec3 glass(vec3 P,vec3 N,vec2 U,vec3 d,vec3 refl,float mod_,float fl,float rooms,float seed,float lit,vec3 tint,vec2 w){vec3 T=normalize(cross(vec3(0.,1.,0.),N));vec3 r=firm(vec3(dot(d,T),d.y,max(-dot(d,N),.02)));float R=mod_*rooms;vec2 c=vec2(floor(U.x/R),floor(U.y/fl)),p=vec2(fract(U.x/R)*R,fract(U.y/fl)*fl);
+float far=smoothstep(.35,1.6,max(w.y/fl,w.x/R));vec3 in_=vec3(1.,.68,.40)*(.07+.34*lit);if(far<1.)in_=mix(inside(p,vec2(R,fl),r,vec3(c,seed),lit),in_,far);
 float F=.34+.66*pow(1.-clamp(-dot(d,N),0.,1.),3.);F*=.94+.12*hs(vec3(floor(U.x/mod_),c.y,seed+2.));vec3 c1=in_*tint*(1.-F)+refl*F;return c1;}`;
 const FACE_FS = `${AIR}${ROOMS}uniform vec3 eye;uniform samplerCube env;in vec3 P,N;in vec2 U;flat in vec4 S;out vec4 o;
 vec3 haze(vec3 c,vec3 d,float D){float f=1.-exp(-D*.00105*exp(-max(P.y,0.)/190.));return mix(c,air(normalize(vec3(d.x,max(d.y,0.)*.4+.03,d.z)))*.80,f);}
@@ -46,24 +47,24 @@ else{c=vec3(.12,.115,.11)*(amb(n)+SUNC*sun);}
 o=vec4(haze(c,d,D),1.);}`;
 
 // Trees: one mesh for bark and leaves, many times. L: how far out in the crown, own number, stem to tip
-const TREE_VS = `layout(location=0) in vec3 aP;layout(location=1) in uint aM;layout(location=2) in vec4 aN;layout(location=3) in vec2 aU;layout(location=4) in vec4 aL;layout(location=5) in vec4 iA;layout(location=6) in vec2 iB;uniform mat4 vp;uniform vec3 lo,hi,mid;uniform float time;out vec3 P,N,L;out vec2 T;flat out int M;out float H;
-void main(){vec3 p=mix(lo,hi,aP);float leaf=step(aL.z,.95),k=max(p.y-2.5,0.)*.012,t=time+iA.w*3.;H=p.y;T=step(.01,aU);
+const TREE_VS = `layout(location=0) in vec3 aP;layout(location=1) in uint aM;layout(location=2) in vec4 aN;layout(location=3) in vec2 aU;layout(location=4) in vec4 aL;layout(location=5) in vec4 iA;layout(location=6) in vec2 iB;uniform mat4 vp;uniform vec3 lo,hi,mid;uniform float time;out vec3 P,N,L;out vec2 T;flat out float K,near;
+void main(){vec3 p=mix(lo,hi,aP);float leaf=step(aL.z,.95),k=max(p.y-2.5,0.)*.012,t=time+iA.w*3.;K=floor(aL.w*255.+.5);near=iB.y;T=step(.01,aU);
 // a card is folded along its middle, and its tip hangs
-if(leaf>.5){float e=abs(T.x-T.y),up=sign(aN.y+.001);p+=aN.xyz*up*(e*.034-T.x*T.y*.050);}p.xz+=vec2(sin(t*.9+p.y*.4),cos(t*.7+p.x*.5))*k*.8;p+=leaf*aL.z*.035*vec3(sin(t*5.+aL.y*40.),cos(t*6.1+aL.y*63.),sin(t*4.3+aL.y*91.));
-float c=cos(iB.x),s=sin(iB.x);p*=iA.z;P=vec3(iA.x+c*p.x+s*p.z,p.y,iA.y-s*p.x+c*p.z);vec3 n=aN.xyz;if(leaf>.5)n=normalize(mix(n*sign(n.y+.001),normalize(p/iA.z-mid),.72));N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);L=aL.xyz;M=int(aM);gl_Position=vp*vec4(P,1.);}`;
-const TREE_FS = `${AIR}uniform vec3 eye;in vec3 P,N,L;in vec2 T;in float H;flat in int M;out vec4 o;
+if(leaf>.5){float e=abs(T.x-T.y),up=sign(aN.y+.001);p+=aN.xyz*up*(e*.034-T.x*T.y*.050)*K;}p.xz+=vec2(sin(t*.9+p.y*.4),cos(t*.7+p.x*.5))*k*.8;p+=leaf*aL.z*.035*vec3(sin(t*5.+aL.y*40.),cos(t*6.1+aL.y*63.),sin(t*4.3+aL.y*91.));
+float c=cos(iB.x),s=sin(iB.x);p*=iA.z;P=vec3(iA.x+c*p.x+s*p.z,p.y,iA.y-s*p.x+c*p.z);vec3 n=aN.xyz;if(leaf>.5)n=normalize(mix(n*sign(n.y+.001),normalize(p/iA.z-mid),.72));N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);L=aL.xyz;gl_Position=vp*vec4(P,1.);}`;
+const TREE_FS = `${AIR}uniform vec3 eye;in vec3 P,N,L;in vec2 T;flat in float K,near;out vec4 o;
 // three leaves on a twig: x how far outside the outline, y how near to the middle rib, z which one
 vec3 one(vec2 p,vec2 a,vec2 b,float w,float k){vec2 d=b-a;float l=length(d);d/=l;float t=dot(p-a,d)/l,s=abs(dot(p-a,vec2(-d.y,d.x)));return vec3(s-w*sqrt(max(4.*t*(1.-t),0.))*(1.15-.55*t)+max(max(-t,t-1.),0.),s,k);}
 vec3 twig(vec2 q){vec2 p=vec2(q.x+q.y,q.x-q.y)*.5;vec3 a=one(p,vec2(.30,0.),vec2(1.,0.),.150,0.),b=one(p,vec2(.16,.02),vec2(.52,.47),.125,1.),c=one(p,vec2(.16,-.02),vec2(.52,-.47),.125,2.);if(b.x<a.x)a=b;if(c.x<a.x)a=c;float s=abs(p.y)-.012+max(p.x-.5,0.)*4.;if(s<a.x)a=vec3(s,.0,3.);return a;}
-void main(){vec3 n=normalize(N),v=normalize(eye-P);vec3 c;if(L.z>.95){vec3 al=vec3(.105,.075,.052)*(.8+.4*vn(vec2(P.y*3.,atan(n.x,n.z)*6.)));c=al*(amb(n)+SUNC*max(dot(n,SUN),0.)*.75);}
-else{vec3 w=twig(T);float E=length(fwidth(T));if(w.x>max(0.,E*1.6-.03))discard;n=normalize(n+vec3(sin(L.y*50.+w.z*2.),0.,cos(L.y*70.+w.z*2.))*.30);vec3 al=mix(vec3(.105,.150,.030),vec3(.30,.215,.045),smoothstep(.35,1.,L.y));al*=(.75+.5*fract(L.y*7.3))*(.86+.12*w.z)*(1.+.35*smoothstep(.016,.004,w.y)*smoothstep(.10,.02,E));float ao=mix(.30,1.,smoothstep(.25,1.,L.x)),nl=dot(n,SUN),tr=pow(max(dot(-v,SUN),0.),3.);c=al*(amb(n)*ao*.95+SUNC*ao*(max(nl*.7+.3,0.)*.80+(.35+1.6*tr)*smoothstep(.3,-.6,nl)*.55));c+=al*vec3(1.,.8,.3)*SUNC*tr*.8*ao;}o=vec4(c,1.);}`;
+void main(){if(abs(near)<1.){float g=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));if(near>0.?g>near:g<=-near)discard;}vec3 n=normalize(N),v=normalize(eye-P);vec3 c;if(L.z>.95){vec3 al=vec3(.105,.075,.052)*(.8+.4*vn(vec2(P.y*3.,atan(n.x,n.z)*6.)));c=al*(amb(n)+SUNC*max(dot(n,SUN),0.)*.75);}
+else{vec2 t=T*K;float E=length(fwidth(t));vec3 w=twig(fract(t));if(w.x>max(0.,E*1.6-.03))discard;n=normalize(n+vec3(sin(L.y*50.+w.z*2.),0.,cos(L.y*70.+w.z*2.))*.30);vec3 al=mix(vec3(.105,.150,.030),vec3(.30,.215,.045),smoothstep(.35,1.,L.y));al*=(.75+.5*fract(L.y*7.3))*(.86+.12*w.z)*(1.+.35*smoothstep(.016,.004,w.y)*smoothstep(.10,.02,E));float ao=mix(.30,1.,smoothstep(.25,1.,L.x)),nl=dot(n,SUN),tr=pow(max(dot(-v,SUN),0.),3.);c=al*(amb(n)*ao*.95+SUNC*ao*(max(nl*.7+.3,0.)*.80+(.35+1.6*tr)*smoothstep(.3,-.6,nl)*.55));c+=al*vec3(1.,.8,.3)*SUNC*tr*.8*ao;}o=vec4(c,1.);}`;
 
 // ---------------------------------------------------------------- shapes
 function facades(T) {
   const V = [], I = [], r = rng(41), n0 = () => V.length/12, put = (p, n, u, s) => V.push(...p, ...n, ...u, ...s);
   const quad = (a, b, c, d, n, ua, ub, uc, ud, s) => { const k = n0(); put(a, n, ua, s); put(b, n, ub, s); put(c, n, uc, s); put(d, n, ud, s); I.push(k, k+1, k+2, k, k+2, k+3); };
   // ---- our tower: a square with soft corners that turns a little and grows slimmer on its way up, with bronze fins that follow the turn
-  const FL = 3.6, floors = 82, M = 96, step = 2, half = T.half, top = floors*FL, tau = Math.PI*2;
+  const FL = 3.6, floors = 84, M = 96, step = 6, half = T.half, top = floors*FL, tau = Math.PI*2;
   const ring = (y, m) => { const k = y/top, w = half*(1-.30*k**1.25), rad = .5+w*.62*Math.min(1, k*1.5), a = .62*k**1.35, per = 8*(w-rad)+tau*rad; let s = (m/M)*per, L = 2*(w-rad), q = tau*rad/4, side = 0; const add = L+q; s = (s+L/2)%per; side = Math.floor(s/add); s -= side*add; let x, z, nx, nz;
     if (s < L) { x = -L/2+s; z = -w; nx = 0; nz = -1; } else { const b = (s-L)/rad; x = L/2+Math.sin(b)*rad; z = -w+rad-Math.cos(b)*rad; nx = Math.sin(b); nz = -Math.cos(b); } const e = side*Math.PI/2+a, c = Math.cos(e), t = Math.sin(e); return { p: [T.x+c*x-t*z, T.base+y, T.z+t*x+c*z], n: [c*nx-t*nz, .30*half/top*.8, t*nx+c*nz], u: per*(m/M) }; };
   const per0 = 1.417*M, rows = floors/step; const glass = [0, 7, .30, 0], bronze = [1, 0, 0, 0];
@@ -90,7 +91,7 @@ function facades(T) {
   return { verts: new Float32Array(V), index: new Uint32Array(I) };
 }
 // ----------------------------------------------------------------
-export function createOutside(G, meta, trees, small = false, thin = trees) {
+export function createOutside(G, meta, trees, small = false) {
   const { gl } = G, F = gl.FLOAT, pr = { bake: G.program('skybake', FULL, BAKE_FS), sky: G.program('sky2', FULL, SKY_FS), face: G.program('face', FACE_VS, FACE_FS), tree: G.program('tree', TREE_VS, TREE_FS) }, bufs = [];
   const f = facades({ ...meta.tower, ground: meta.ground }), face = G.mesh(f.verts, f.index, 48, [[0, 3, F, false, 0], [1, 3, F, false, 12], [2, 2, F, false, 24], [3, 4, F, false, 32]]);
   const street = createStreet(G, AIR, { ground: meta.ground, small });
@@ -99,23 +100,29 @@ export function createOutside(G, meta, trees, small = false, thin = trees) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(sky.target, sky.tex); gl.texStorage2D(sky.target, 10, gl.RGBA16F, N, N); gl.texParameteri(sky.target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(sky.target, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, N, N);
   FACES.forEach(([fx, fy, fz], i) => { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X+i, sky.tex, 0); G.use(pr.bake, { fx, fy, fz }); G.full(); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo); gl.bindTexture(sky.target, sky.tex); gl.generateMipmap(sky.target);
   const side = (vao, data, attrs, stride) => { const b = gl.createBuffer(); bufs.push(b); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); for (const [l, n, o] of attrs) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, F, false, stride, o); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); return b; };
-  const woods = [0, 1].flatMap(far => (far ? thin : trees).map((m, k) => { const all = far ? extraTrees().filter((_, i) => i%3 === k) : meta.trees.filter(t => t[3] === k); side(m.vao, new Float32Array(all.flatMap(([x, z, s, , rot], i) => [x, z, s, i*1.7+k, rot, 0])), [[5, 4, 0], [6, 2, 16]], 24); return { m, n: all.length, b: meta.bounds[`tree${k}`] }; }));
-  const S = { sky, env: sky, street, light: null, cloth: null,      // light: the baked light on the paving. cloth: what is on the flags
-    drawSky(vp, eye) { gl.depthFunc(gl.LEQUAL); gl.depthMask(false); G.use(pr.sky, { sky, ivp: m4.inv(vp), eye }); G.full(); gl.depthMask(true); gl.depthFunc(gl.LESS); },
-    drawFar(vp, eye, env = S.env) { G.use(pr.face, { vp, eye, env }); face.draw(); },
+  // Every tree is drawn near, in between or from far, whoever is out of the picture not at all. Over a metre or two both kinds are there, each with a part of the points. The far kind is the same tree for all
+  const wood = [...meta.trees, ...extraTrees()].map(([x, z, s, k, rot], i) => ({ x, z, s, k: k ?? 0, w: i*1.7, rot, k3: i < meta.trees.length ? k : i%3 })), STEP = [[16, 19], [34, 39]], LEVEL = ['near', 'mid', 'far'];
+  const woods = trees.map((m, k) => { const own = wood.filter(t => t.k3 === k).length, room = [own, own, k ? 0 : wood.length], data = new Float32Array((room[0]+room[1]+room[2])*6); return { m, data, at: [0, room[0], room[0]+room[1]], n: [0, 0, 0], b: side(m.vao, data, [[5, 4, 0], [6, 2, 16]], 24), part: meta.parts[`tree${k}`], u: { vp: null, eye: null, time: 0, lo: meta.bounds[`tree${k}`].lo, hi: meta.bounds[`tree${k}`].hi, mid: meta.bounds[`tree${k}`].mid } }; });
+  const grow = (w, l, t, fade) => { const o = (w.at[l]+w.n[l]++)*6, d = w.data; d[o] = t.x; d[o+1] = t.z; d[o+2] = t.s; d[o+3] = t.w; d[o+4] = t.rot; d[o+5] = fade; };
+  function plant(eye) {
+    for (const w of woods) w.n[0] = w.n[1] = w.n[2] = 0;
+    for (const t of wood) { if (!view.ball(t.x, 5*t.s, t.z, 5.4*t.s)) continue; const d = Math.hypot(t.x-eye[0], t.z-eye[2]); let l = d < STEP[0][1] ? 0 : d < STEP[1][1] ? 1 : 2; const [a, b] = STEP[l] ?? [1e9, 1e9], w = woods[t.k3]; if (d > a) { const f = (b-d)/(b-a); grow(l === 2 ? woods[0] : w, l, t, Math.max(f, .001)); grow(l === 1 ? woods[0] : w, l+1, t, Math.min(-f, -.001)); } else grow(l === 2 ? woods[0] : w, l, t, 1); }
+    for (const w of woods) if (w.n[0]+w.n[1]+w.n[2]) { gl.bindBuffer(gl.ARRAY_BUFFER, w.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, w.data); } }
+  function drawTrees(vp, eye, time) {
+    for (const w of woods) { if (!(w.n[0]+w.n[1]+w.n[2])) continue; const u = w.u; u.vp = vp; u.eye = eye; u.time = time; G.use(pr.tree, u); gl.bindVertexArray(w.m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, w.b);
+      for (let l = 0; l < 3; l++) if (w.n[l]) { const o = w.at[l]*24, [first, count] = w.part[LEVEL[l]]; gl.vertexAttribPointer(5, 4, F, false, 24, o); gl.vertexAttribPointer(6, 2, F, false, 24, o+16); gl.drawElementsInstanced(gl.TRIANGLES, count, gl.UNSIGNED_INT, first*4, w.n[l]); } } }
+  const wide = { vp: null, eye: null, env: null, sky, ivp: null };
+  const S = { sky, env: sky, street, light: null, cloth: null, folk: true, shades: null,      // folk: are there walkers. shades: shadows of the people close by. light: the baked light on the paving. cloth: what is on the flags
+    drawSky(vp, eye) { gl.depthFunc(gl.LEQUAL); gl.depthMask(false); wide.vp = vp; wide.eye = eye; wide.ivp = m4.inv(vp); G.use(pr.sky, wide); G.full(); gl.depthMask(true); gl.depthFunc(gl.LESS); },
+    drawFar(vp, eye, env = S.env) { wide.vp = vp; wide.eye = eye; wide.env = env; G.use(pr.face, wide); face.draw(); },
+    // before every picture, once view.set(vp) is done: what stands where
+    before(eye, time, moving = true) { plant(eye); if (moving) street.before(eye, time, S.folk, S.shades); },
     drawNear(vp, eye, time, moving = true) {
-      for (const w of woods) { G.use(pr.tree, { vp, eye, time, lo: w.b.lo, hi: w.b.hi, mid: w.b.mid }); gl.bindVertexArray(w.m.vao); gl.drawElementsInstanced(gl.TRIANGLES, w.m.count, gl.UNSIGNED_INT, 0, w.n); }
-      if (moving) street.draw(vp, eye, time, S.env, S.light, S.cloth); },
+      drawTrees(vp, eye, time); if (moving) street.draw(vp, eye, time, S.env, S.light, S.cloth); },
     // last of all, with blending on
     drawSoft: street.soft,
-    free() { street.free(); for (const m of [face, ...trees, ...thin]) m.free?.(); bufs.forEach(b => gl.deleteBuffer(b)); G.free({ tex: sky.tex }); for (const p of Object.values(pr)) gl.deleteProgram(p.p); } };
+    free() { street.free(); for (const m of [face, ...trees]) m.free?.(); bufs.forEach(b => gl.deleteBuffer(b)); G.free({ tex: sky.tex }); for (const p of Object.values(pr)) gl.deleteProgram(p.p); } };
   return S;
 }
 // the park at the corner towards the sun, and a few along the streets
-// A tree for the distance: one leaf in ten, three times as large, and only the thicker wood. b: the packed tree, leaf: number of the material of its leaves
-export function thinTree(b, { lo, hi }, leaf, every = 10, grow = 2.9) {
-  const S = b.stride, V = b.verts.slice(), dv = new DataView(V.buffer, V.byteOffset, V.byteLength), up = Uint32Array.from({ length: b.nv }, (_, i) => i), top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, ix = b.index; for (let t = 0; t < ix.length; t += 3) { up[top(ix[t+1])] = top(ix[t]); up[top(ix[t+2])] = top(ix[t]); }
-  const parts = new Map(); for (let i = 0; i < b.nv; i++) { const r = top(i); parts.get(r)?.push(i) ?? parts.set(r, [i]); } const keep = new Set(); let n = 0;
-  for (const [r, list] of parts) { const at = k => list.map(i => dv.getUint16(i*S+k*2, true)); if (dv.getUint16(r*S+6, true) !== leaf) { if (Math.max(...at(1))-Math.min(...at(1)) > 65535*.2) keep.add(r); continue; } if (n++%every) continue; keep.add(r); for (let k = 0; k < 3; k++) { const a = at(k), m = a.reduce((x, y) => x+y, 0)/a.length; list.forEach((i, j) => dv.setUint16(i*S+k*2, Math.min(65535, Math.max(0, Math.round(m+(a[j]-m)*grow))), true)); } }
-  const index = []; for (let t = 0; t < ix.length; t += 3) if (keep.has(top(ix[t]))) index.push(ix[t], ix[t+1], ix[t+2]); const now = new Map(), out = []; for (const i of index) if (!now.has(i)) { now.set(i, out.length); out.push(i); } const verts = new Uint8Array(out.length*S); out.forEach((i, j) => verts.set(V.subarray(i*S, i*S+S), j*S)); return { nv: out.length, stride: S, verts, index: Uint32Array.from(index, i => now.get(i)) }; }
 function extraTrees() { const r = rng(77), out = []; for (let i = 0; i < 34; i++) out.push([62+r()*64, -84-r()*70, .8+r()*.5, 0, r()*6.28]); for (let i = 0; i < 6; i++) out.push([60+i*12, -56.5, .9+r()*.2, 0, r()*6.28]); for (let i = 0; i < 5; i++) out.push([-50, -20+i*11-30, .9+r()*.2, 0, r()*6.28]); return out; }

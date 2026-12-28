@@ -217,7 +217,7 @@ No access to the online page: run `python3 SKILL/scripts/office.py serve` and op
 A wish about the office is a change to `app/`, for every project from then on. Nothing in the skill may name a particular project.
 
 1. Work in `app/`, then freeze a copy of the whole folder. Test and publish only that copy, so half-finished work of others never goes online.
-2. Quick checks without a browser, from this folder: `node scripts/wiring.test.cjs [APP]` (every import and name fits together), `node scripts/status.test.cjs`, `node scripts/office.test.cjs`, `node scripts/seating.test.mjs`, `node scripts/motion.test.mjs`, `node scripts/pace.test.mjs`, `node scripts/frame.test.mjs`, `node scripts/visitor.test.mjs`.
+2. Quick checks without a browser, from this folder: `node scripts/wiring.test.cjs [APP]` (every import and name fits together), `node scripts/status.test.cjs`, `node scripts/office.test.cjs`, `node scripts/seating.test.mjs`, `node scripts/motion.test.mjs`, `node scripts/pace.test.mjs`, `node scripts/frame.test.mjs`, `node scripts/visitor.test.mjs`, `node scripts/rooms.test.mjs` (counts what every room costs to draw).
 3. The computer screens, pictures in seconds and no 3D room needed: `APP=<app folder> node scripts/desk.shot.cjs OUT .agentoffice/status.json "dex:live:1440x900:4" "iris:live:390x780t:4"` (desk, page, size with `t` for touch, seconds). It reports page errors and anything that sticks out.
 4. In the room: `floors`, `comfort`, `chat`, `arrival`, `city` and `you` `.test.cjs`. Each opens a browser of about 1 GB, so run at most two at a time.
 5. Look at the pictures yourself, on a computer size and a phone size. A passed test does not say that it looks good.
@@ -233,3 +233,12 @@ The founder walks through the office on an ordinary laptop, so speed comes befor
 - Whoever stands still gets 30 pictures a second. Nothing is drawn behind a full page.
 - Whatever draws into a picture of its own or fills a buffer does so before the main picture begins (`before` and `step` in `app/office/main.js`). Interrupting it costs a lot on Apple chips.
 - A cloud computer draws in software and cannot tell how quick a real one is. Compare old and new there, view by view, and never promise a number. The true one comes from the founder: More, Settings, "Copy speed report", after walking around for ten seconds, pasted into the chat.
+
+### The city outside
+
+Menu, Settings: City, Time of day and Weather. "Like now" follows the clock where the user is. The view follows the floor.
+
+- Offered are only the cities that somebody has looked at from inside the room, by day and at night, and found right. The list is `CHECKED`, the last line of `app/office/skylines.js`; the finished but not yet accepted ones stand in the same file.
+- The best-known towers stand at their real place and with their real height. Each city says in its own notes which ones were checked against a source and which still come from memory. The houses between them are made up, and shapes and colours are drawn by eye. No company signs.
+- To add a city: write it like the others in `skylines.js` (where the office stands, water, streets, hills, towers by latitude and longitude), look every tower up, run `node scripts/city.test.cjs`, look at the pictures from inside, by day and at night, and only then add it to `CHECKED`.
+- To keep it fast, everything farther away than about 260 m is drawn once into a round picture and only looked up afterwards. It is made anew piece by piece when the city, the time, the weather or the floor changes. Whoever draws the frames calls `city.step(time)` once before each picture; without that call the far city changes late and the clouds stand still.

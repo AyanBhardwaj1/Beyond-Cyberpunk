@@ -8,7 +8,7 @@ const TEAMS = ['Product', 'Engineering', 'Design', 'Art', 'Story', 'Data', 'Cust
 // How a floor looks: see STYLES in styles.js. A team keeps its colours if nobody else has them.
 const LIKES = { __proto__: null, Leadership: 'emerald', Product: 'mustard', Engineering: 'cobalt', Design: 'terracotta', Art: 'blush', Story: 'plum', Data: 'slate', Customers: 'sand', Quality: 'sage', People: 'blush' }, STYLE = ['cobalt', 'terracotta', 'sage', 'plum', 'mustard', 'slate', 'sand', 'blush', 'emerald', 'petrol'];
 // The rooms there are (build/rooms_build.py), and the one a team likes. Floors above each other never share a room.
-const ROOM = ['studio', 'lab'], ROOMS = { __proto__: null, Engineering: 'lab', Quality: 'lab', Data: 'lab', 'Agent Office': 'lab', Product: 'forum', Customers: 'forum', Design: 'forum', Story: 'forum' };
+const ROOM = ['studio', 'lab', 'forum'], ROOMS = { __proto__: null, Engineering: 'lab', Quality: 'lab', Data: 'lab', 'Agent Office': 'lab', Product: 'forum', Customers: 'forum', Design: 'forum', Story: 'forum' };
 const place = t => { const i = TEAMS.indexOf(t); return i < 0 ? TEAMS.length : i; }, by = (...f) => (a, b) => { for (const g of f) { const x = g(a), y = g(b); if (x < y) return -1; if (x > y) return 1; } return 0; };
 const bare = s => (s ?? '').replace(/ [A-H]$/, ''), hash = s => { let h = 7; for (const c of s) h = (h*31+c.charCodeAt(0)) >>> 0; return h; };
 
