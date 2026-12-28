@@ -1,0 +1,6 @@
+// do the colours of a suit survive free roam, another hour and a loaded save? Prints which entries differ
+const { kit } = await import('/test/lib/kit.js'), T = kit(game, W, shot), H = W.hero, S = W.suits, wait = () => new Promise(r => setTimeout(r, 5)); T.play(); T.calm(.2);
+for (const id of ['blackline', 'mantle', 'tideline']) { S.set(id); for (let i = 0; i < 600 && (S.now.id !== id || S.change); i++) { T.step(1); if (i%5 === 0) await wait(); } T.ok('on: '+id, S.now.id === id && S.look.real(S.now)); const p = H.pal.slice(), g = H.glow.slice();
+  const diff = () => { const d = []; for (let i = 0; i < 16; i++) { let q = 0; for (let k = 0; k < 4; k++) q += Math.abs(p[i*4+k]-H.pal[i*4+k])+(k < 3 && ![5, 12].includes(i) ? Math.abs(g[i*4+k]-H.glow[i*4+k]) : 0); if (q > .002) d.push(i+':'+[...H.pal.slice(i*4, i*4+3)].map(x => x.toFixed(3)).join('/')); } return d.join(' ') || 'same'; };
+  W.roam.set({ time: 13, flow: false, weather: 'clear' }); T.step(20); const a = diff(); W.roam.set('on', true); T.step(60); const b = diff(); W.world?.finds?.wear?.('night'); T.step(5); const c = diff(); T.ok(id+': the same colours after a change of the hour', a === 'same', a); T.ok(id+': the same colours in free roam', b === 'same', b); T.ok(id+': the same colours after a finish of the old hero', c === 'same', c); W.roam.set('on', false); T.step(30); }
+return T.done();

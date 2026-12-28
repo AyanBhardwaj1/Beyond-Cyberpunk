@@ -98,7 +98,7 @@ export default async X => {
     // plumb: he stands exactly upright, wherever that is
     wear: { gait: { idle: (r, t, c, also) => { const b = Math.sin(t*1.2); also('chest', -.02+.01*b, 0, 0); also('armL', .02, 0, .16); also('armR', .02, 0, -.16); }, walk: (r, t, c, also) => { also('chest', -.02, 0, 0); also('armL', 0, 0, .14); also('armR', 0, 0, -.14); }, run: (r, t, c, also) => { also('hips', .05, 0, 0); also('head', -.05, 0, 0); also('armL', 0, 0, .20); also('armR', 0, 0, -.20); } }, clips: { up, cling: up, run: along }, glide: false, wings: false, thrust: false, noise: .9, above: 1.2, light: [.36, 1, .74] },
     tune: {
-      ground: { accel: x(1.05) }, launch: { from: 1e9, arm: 1e9, full: 2e9 }, glide: { minOpen: 1e9, flapCost: 1e9 },
+      ground: { accel: x(1.05) }, launch: { vMin: x(.85), vMax: x(.72) }, glide: { minOpen: 1e9, flapCost: 1e9 },
       wall: { reach: x(1.3), from: x(.8), v: x(.85), lift: 0, g: 0, time: 1e9, upV: 6.6, upG: 0, upTime: 1e9, cling: 1e9, slip: 0, kickOut: x(1.25), kickUp: x(1.05), again: x(.6), maxSame: 99 },
       tether: { range: x(.85), thrust: x(.4), glideAt: 1e9 }, land: { hard: x(1.7), stop: x(.8) }, dash: { v: x(.95), cost: x(.9) }, jump: { gLong: x(.8), air: x(1.15) },
     },

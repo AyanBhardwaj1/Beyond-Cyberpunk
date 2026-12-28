@@ -130,7 +130,8 @@ export const T = {
     safe: .22,         // seconds of being untouchable (H.safe, read by combat)
   },
 
-  past: { size: .8,        // things up to this half width (m) are small enough to walk round
+  past: { leap: .75, leapSide: 2.6, leapEase: 6, leapTo: 7, bonk: 1.5, line: 4,      // jumping half behind a post: share of his speed that goes forward, most of it sideways (m/s), how fast that fades, up to which speed (m/s) a post beside him counts, and what a knock of his head against an edge may push him aside (m/s). line: leaping from car to car, how fast the drift across fades
+    size: .8,        // things up to this half width (m) are small enough to walk round
     edge: .18,             // the corner of something big: this far (m) into it he still goes round
     foot: 1.1,             // the low foot of a post, up to this half width (m): something stands on it, so he goes round
     gap: .05, ahead: .13,  // room he leaves beside them (m); how far ahead he looks, in seconds of running
@@ -165,7 +166,8 @@ export const T = {
     fast: 13,          // rising faster than this he does not take hold: a launch beside a wall carries him up along it
   },
 
-  ledge: { small: 4, smallK: 2.2, smallV: 3.4,      // a moving floor shorter than this (m) with nothing behind it: speed he comes up with per metre of floor, and at least
+  ledge: { rush: 3,      // what he hangs from drives faster than this (m/s): what it passes does not shove him along the edge
+    small: 4, smallK: 2.2, smallV: 3.4,      // a moving floor shorter than this (m) with nothing behind it: speed he comes up with per metre of floor, and at least
     reach: 2.62, low: .42, mantle: 1.5, grabV: 14, climb: .36, swift: .30, quick: .24, out: 5.2, keep: 14, shimmy: 3.0, jumpUp: 10.2, auto: .08, toward: .5, leave: .22, off: 8, offUp: 5 },       // toward: how squarely the stick must point at a wall before he takes hold of its edge. leave: held this long sideways at the end of a ledge or away from the wall, he springs off (off and up, m/s). out: speed after a climb with the stick held, keep: most speed a quick step up hands back
   vault: { deep2: 12, more: .37, side: .33, wide: 3.2, tall: 2.25, deep: .9, pull: .30, keep: .85, fast: 6, over: 5, press: .3, low: .5, high: 1.42, look: .13, time: .27, from: 3.2, drop: 2.4 },   // deep2: so high above water (m) he goes over a parapet by pushing, lower he stops. drop: a floor behind that is more than this much lower is a real drop. over: from this speed he goes over it all the same. press: slower than that, he goes once he has pressed against it this long
 

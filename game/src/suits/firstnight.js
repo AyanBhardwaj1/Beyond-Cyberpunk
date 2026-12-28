@@ -1,4 +1,4 @@
-// First Night: denim overalls, a rescue harness, taped gloves and a scratched motorcycle helmet. What he wore before there was a rig. No light at all: he runs, climbs and jumps, and has a rope with a hook, a short one.
+// First Night: denim overalls, a rescue harness, taped gloves and a scratched motorcycle helmet. What he wore before there was a rig. He runs, climbs and jumps, and has a rope with a hook, a short one. Held, the jump takes him up a floor or two, like everybody: no suit may be shut out of a mission.
 // He never learned to fight, and it shows: he brawls, with his head if he must. It works because he does not stop.
 // At hand (Z): he takes up what lies there, a road sign, a length of pipe, a bin lid or a plank. It hits wider and harder than his fists and breaks on the fifth blow, over somebody. Z again throws it.
 import { clamp } from '../engine/math.js';
@@ -78,7 +78,7 @@ export default async X => {
     // on his toes, shoulders up, no idea where to put his hands
     wear: { gait: { idle: (r, t, c, also) => { const b = Math.sin(t*2.2), l = Math.sin(t*.43); also('hips', .02, .06*l, .02*l); also('chest', .08+.02*b, -.05*l, 0); also('neck', .05, 0, 0); also('head', -.05, .10*l, 0); also('foreL', -.16, 0, 0); also('foreR', -.10, 0, 0); }, walk: (r, t, c, also) => { const s = Math.sin(c.phase*6.2832); also('hips', .03, 0, s*.05); also('chest', .06, s*.06, -s*.03); also('neck', .04, 0, 0); }, run: (r, t, c, also) => { const s = Math.sin(c.phase*6.2832); also('hips', .10, s*.05, s*.03); also('chest', .04, -s*.10, 0); also('head', -.10, 0, 0); also('armL', -.10*s, 0, .05); also('armR', .10*s, 0, -.05); } }, glide: false, wings: false, thrust: false, parry: .9, frail: 1.1, noise: 1.1, seen: .88, breaks: 1.1, light: [.62, .56, .48] },
     tune: {
-      ground: { run: x(1.02), sprint: x(1.02), rampUp: x(.8), turnFast: x(1.1) }, jump: { v: x(1.05), run: x(1.2), air: x(1.1) }, launch: { from: 1e9, arm: 1e9, full: 2e9 }, glide: { minOpen: 1e9, flapCost: 1e9 },
+      ground: { run: x(1.02), sprint: x(1.02), rampUp: x(.8), turnFast: x(1.1) }, jump: { v: x(1.05), run: x(1.2), air: x(1.1) }, launch: { vMin: x(.85), vMax: x(.72), costMin: x(.6), costMax: x(.6) }, glide: { minOpen: 1e9, flapCost: 1e9 },
       tether: { range: x(.62), thrust: 0, burn: 0, cost: 0, winch: 0, top: x(.75), reel: x(.6), glideAt: 1e9 }, dash: { v: x(.62), dryV: x(1.1), cost: 0, exit: x(.95) },
       wall: { upV: 8.8, upG: 3.0, upTime: 2.0, cling: 2.4, slip: 1.2, maxSame: 9, kickOut: x(1.05), kickUp: x(1.06), time: x(1.15) }, ledge: { climb: x(.72), quick: x(.75), shimmy: x(1.6), reach: x(1.06) }, vault: { time: x(.85) }, land: { hard: x(1.1), roll: x(.92) }, slide: { v: x(1.05) },
     },

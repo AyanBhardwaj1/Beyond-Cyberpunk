@@ -83,7 +83,7 @@ export default async X => {
     wear: { gait: { idle: (r, t, c, also) => { const b = Math.sin(t*1.9); also('hips', .02, .10*b, .02); also('chest', .05, -.08*b, 0); also('legR', .05*b, 0, 0); also('foreL', -.20, 0, 0); also('foreR', -.20, 0, 0); }, walk: (r, t, c, also) => { const s = Math.sin(c.phase*6.2832); also('hips', .08, 0, s*.07); also('chest', .02, s*.06, -s*.05); }, run: (r, t, c, also) => { const s = Math.sin(c.phase*6.2832); also('hips', .24, s*.10, s*.10); also('chest', .06, -s*.12, -s*.04); also('head', -.26, 0, 0); also('armL', .10, 0, .22); also('armR', .10, 0, -.22); } }, glide: false, wings: false, thrust: false, frail: 1, noise: 1.15, breaks: 1, light: [1, .80, .52] },
     tune: {
       ground: { run: x(1.16), sprint: x(1.38), accel: x(.62), accelTop: x(1.6), brake: x(.42), over: x(.5), turnSlow: x(.8), turnFast: x(.72), rampUp: x(1.25), rampDown: x(2.4), skidSpeed: x(1.6), skidBrake: x(.6) },
-      jump: { v: x(1.02), run: x(1.4), airSpeed: x(1.25) }, launch: { from: 1e9, arm: 1e9, full: 2e9 }, glide: { minOpen: 1e9, flapCost: 1e9 },
+      jump: { v: x(1.02), run: x(1.4), airSpeed: x(1.25) }, launch: { vMin: x(.85), vMax: x(.72), tilt: x(1.6) }, glide: { minOpen: 1e9, flapCost: 1e9 },
       tether: { range: x(.8), top: x(1.1), thrust: x(1.2), glideAt: 1e9 }, wall: { v: x(1.35), accel: x(1.2), time: x(1.3), upTime: x(.9), kickOut: x(1.15) },
       slide: { v: x(1.42), brake: x(.42), time: x(2.2), wait: x(.5) }, dash: { v: x(1.08), exit: x(1.55), cost: x(.8) }, land: { hard: x(1.2), stop: x(.6), keep: 1, roll: x(.8) }, vault: { time: x(.7) },
     },

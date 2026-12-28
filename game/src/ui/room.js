@@ -19,6 +19,7 @@ o=vec4(c,1.);}`;
 export function createRoom(W) {
   const R = { on: false, live: false }, f32 = n => new Float32Array(n), vp = f32(16), mode = { tone: [1, .5, .14], near: 0, style: null, demo: null }, tone = f32([1, .5, .14]), rect = { x: .28, y: .5, h: .8 };
   let view = null, prog = null, light = null, was = 0, clock = 0, yaw = 0, rest = 0, near = 0, first = true, step = 0, at = 0, from = null, mix = 1, said = '';
+  const make = () => { prog ??= W.G.program('room', FULL, FS); }; W.warm?.add(make);      // translated behind the loading screen, so that the page opens without a hitch
   const kept = new Map(), lampP = f32(64), lampC = f32(48), zero = f32(4);
   const aim = () => { const r = view?.getBoundingClientRect(); if (!r?.height || !innerWidth) return; rect.x = (r.x+r.width/2)/innerWidth; rect.y = (r.y+r.height/2)/innerHeight; rect.h = r.height/innerHeight; };
   // the room has its own light: one warm lamp in front of him, the tall light and a cold one behind him, so that dark cloth stands out from a dark wall
@@ -49,9 +50,9 @@ export function createRoom(W) {
       const tall = (TALL+(CLOSE-TALL)*near)/Math.max(.1, rect.h), d = tall/2/Math.tan(FOV/2), wide = tall*canvas.width/canvas.height, tip = .055*(1-near*.5), cy = (.955+near*.40)+(rect.y-.5)*tall, dir = [0, -Math.sin(tip), -Math.cos(tip)];
       c.p = [H.p[0]-(rect.x-.5)*wide, H.p[1]+cy+Math.sin(tip)*d, H.p[2]+Math.cos(tip)*d]; c.dir = dir; c.fov = FOV; c.roll = 0; c.vp = vp; m4.mul(m4.perspective(FOV, canvas.width/canvas.height, c.near, c.far), m4.view(c.p, dir, [0, 1, 0]), vp); c.inv = m4.inv(vp);
       W.time = clock; H.yaw = yaw; H.hidden = false; H.faded = 0; H.flash = 0; H.seams = 1; P.lens = { focus: d, blur: 0 }; if (first) { first = false; P.cut?.(); }
-      pose(H, dt); const U = lit(H); W.light.uniforms = () => U; prog ??= G.program('room', FULL, FS);
+      pose(H, dt); const U = lit(H); W.light.uniforms = () => U; make();
       W.figures.prepare?.(c); P.begin(); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false); G.use(prog, { inv: c.inv, eye: c.p, feet: H.p, tone, at: (H.p[0]-c.p[0])*2.7/d+.16 }); gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
-      W.figures.draw(vp, one(H)); P.resolve(); P.finish({ time: clock, exposure: 1.5, meter: { mid: 0, lo: 1, hi: 1 }, bloom: .13, vignette: 0, saturation: 1.06 }); R.live = true;
+      W.figures.draw(vp, one(H)); P.resolve(); P.finish({ time: clock, exposure: 1.5, meter: { mid: 0, lo: 1, hi: 1 }, bloom: .13, vignette: 0, saturation: 1.06 }); R.live = true; R.empty = !W.figures.meshes?.[H.figure];      // his model is still on its way: the light is on, but nobody stands in it
     } finally { c.p = old.p; c.dir = old.dir; c.fov = old.fov; c.roll = old.roll; c.vp = old.vp; c.inv = old.inv; W.time = old.time; H.yaw = old.yaw; H.hidden = old.hidden; H.faded = old.faded; H.flash = old.flash; H.seams = old.seams; P.lens = old.lens; W.light.uniforms = old.light; }
   };
   const alone = [null], one = H => { alone[0] = H; return alone; };

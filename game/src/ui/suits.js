@@ -15,6 +15,7 @@ export const plate = q => { const [cloth, edge, light] = q.colours ?? []; return
 export const FLY = {
   cape: { name: 'Cape and line', color: '#ffb45c', sign: 'M8.5 4.5L12 1.5L15.5 4.5M12 1.5V9M12 9C8 10.5 4.5 15 3.5 21.5C9 19.5 15 19.5 20.5 21.5C19.5 15 16 10.5 12 9Z', line: 'Grapple up, swing across, turn every fall into speed.', tone: [1, .5, .14] },
   wings: { name: 'Wings', color: '#6fe3e6', sign: 'M12 8V17M12 10C9 6 5 5 1.5 5.5C2 11 5 14.5 9.5 15.5M12 10C15 6 19 5 22.5 5.5C22 11 19 14.5 14.5 15.5', line: 'Launch from the street, glide, climb on beats of light.', tone: [.16, .82, .92] },
+  line: { name: 'Line and feet', color: '#a6db83', sign: 'M20 3L11 12.5M14.5 3H20V8.5M2.5 21L7 16.5H11.5L15.5 21H21.5', line: 'Runs, climbs, swings on the line. No wings.', tone: [.36, .78, .26] },
   thrust: { name: 'Thrusters', color: '#8aabff', sign: 'M5 11L12 3L19 11M12 3V13M7 15V20M12 17V22M17 15V20', line: 'Free flight. Take off, hover, boost, brake, land running.', tone: [.22, .42, 1] } };
 export const flyOf = q => FLY[q?.fly ?? 'cape'] ?? null;
 export const flySign = f => f ? `<svg class="flysign" viewBox="0 0 24 24" aria-hidden="true" style="color:${f.color}"><path d="${f.sign}"/></svg>` : '';

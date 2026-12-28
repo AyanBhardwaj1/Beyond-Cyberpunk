@@ -4,6 +4,10 @@
 
 You are **Reid Calloway**, a night-shift flying rescue medic. A tower came down, the company that owned it buried the report and shut the rescue programme, and Reid kept the suit. On the street they call him **Blackline**.
 
+<img src="docs/images/blackline.webp" alt="Reid in the suit Blackline glides over a canal in orange daylight, twelve blades of light spread from his back" width="100%">
+
+<p align="center"><em>Blackline over the canal. A picture from the running game.</em></p>
+
 **On this page:** [The game](#the-game) · [Play it](#play-it) · [How it works](#how-it-works) · [Speed](#speed-before-and-after) · [Find your way around the code](#find-your-way-around-the-code) · [Where it stands](#where-it-stands) · [The office next door](#the-office-next-door)
 
 ## The game
@@ -27,7 +31,35 @@ Everything runs on one resource, **Lumen**.
 | **Tools** | Lure, snare, listener, kite, prism, overdrive, and a **blaster** in the plates of his forearm: tap for quick bolts, hold for one heavy shot that breaks a guard. The tools run on Lumen, overdrive is earned by clean play. Four of them sit on the keys `1` to `4`, and you choose which. |
 | **Free roam** | Walk the city at any hour and in any weather. Let the clock stand still, or let a whole day pass in 24 minutes. A radar shows robberies, getaways, hostages, gang fights, duels and boss hunts nearby, sixteen kinds of event in all. |
 | **Loadout** | One page for suit, fighting style and gadgets. Reid stands beside it and wears or does what you are looking at. Press `L` on the title, in the pause menu or while you walk. |
-| **Suits** | Twenty are designed, each with its own way of moving and fighting. Two can be worn now: **Mantle**, which glides on stiff panels and falls like a door, and **Tideline**, which swings the longest and jumps off walls twice. The rest are being built. |
+| **Suits** | [Twelve](#the-twelve-suits), all open from the start. Each has its own way of moving, its own blows and its own power. Up to eight sit on the quick pick on `H`. |
+
+### The twelve suits
+
+<img src="docs/images/suits.webp" alt="Twelve pictures from the running game, one for each suit: Mantle, Ashen, Tideline, Blackline, Longwatch, Quickstep, Rime, Ironwake, Nightglass, Plumbline, Murmur and First Night" width="100%">
+
+A suit is a style, never an upgrade. Three get around by cape and line, one has wings, and eight trust the line and their own feet.
+
+| Suit | How he gets around | His own power | His blaster |
+|---|---|---|---|
+| **Cape and line** | | | |
+| **Mantle**<br><em>Falls like a door. Hits like one too.</em> | The steepest dive and the most speed out of it, climbs walls by hand | Bulwark: the cape closes round him, takes everything and gives it back at once | As it is |
+| **Ashen**<br><em>Nobody hears him land.</em> | Fast and silent on foot, hangs on walls, a short glide on his coat tails | Ember pins: they stick, they ring to draw a guard, they burst to dazzle him | Quiet bolts |
+| **Tideline**<br><em>Never touches the ground if there is a wall.</em> | Longest swings, a second jump off every wall, vaults that gain speed | Undertow: the line sweeps a circle and pulls everybody in it off their feet | As it is |
+| **Wings** | | | |
+| **Blackline**<br><em>What is left when the lamps go out.</em> | Height from nothing: launches, glides, climbs on twelve blades of light | Fan: all twelve blades shoot out round him and come back | As it is |
+| **Line and feet** | | | |
+| **Longwatch**<br><em>One look, five answers.</em> | A line from perch to perch, up to 120 m away | Marks five and resolves them in one breath | Quiet bolts |
+| **Quickstep**<br><em>Stopping is the only mistake.</em> | On wheels: rides rails, kerbs, parapets and the tram beam | Never-ending line: speed builds flow, flow builds speed | Scatter |
+| **Rime**<br><em>The rain does what he says.</em> | Skates on ice he makes himself, even across the canal | Freezes the rain over a square | Cold bolts |
+| **Ironwake**<br><em>Built to lift trams off people.</em> | Hold jump and let go: a leap that shakes the street where he lands | Ram: tears cover loose and carries it before him | Slow heavy bolts |
+| **Nightglass**<br><em>Never where you hit.</em> | Short dashes, cheap and close together; each leaves his image standing | Three standing reflections that fight one blow each | Scatter |
+| **Plumbline**<br><em>Down is a matter of opinion.</em> | A wall is a floor to him: up it and along it, for as long as he likes | Turns the down of a small room | Slow heavy bolts |
+| **Murmur**<br><em>He is never alone.</em> | Hold jump in the air and the swarm carries him, slowly and far | The swarm takes a shape: hand, wall, wave | Scatter |
+| **First Night**<br><em>Overalls, a rope and no plan. How it began.</em> | Runs, climbs and jumps; his rope is short and costs no light | Whatever lies around breaks better in his hands | As it is |
+
+**Slow heavy bolts:** Half as fast, but every bolt throws them back. **Quiet bolts:** Nobody hears them. Whoever has not noticed you falls asleep. **Scatter:** Five short bolts in a fan. Strong up close, nothing beyond nine metres. **Cold bolts:** Whoever is hit stands stiff for a moment. The charged shot freezes for three seconds.
+
+Twenty suits is the goal. Six more are being built now: Curfew, Pilot Light, Eavesdrop, Portcullis, Overcast and Kiln. Stormcoat and Soot are planned after them.
 
 ### Nine missions
 
@@ -245,18 +277,19 @@ export const settle = (F, V, dy, dt, thrust = 0) => {
 
 So a dive is a loan, and pulling up pays it back. New energy has a price in light:
 
-| Move | Mantle | Tideline | Lumen |
-|---|---|---|---|
-| Launch | Hold for .46 to 1.15 s, leave the street at 17 to 30 m/s | the same | 12 to 26 |
-| Skim | Pass a lamp within 3.1 m at 9 m/s or more | the same | gives 7, and 14 % more for each one in a row |
-| Tether | 30 m of line | 54 m of line | 4 a throw, Tideline 2 |
-| Reel in | Trades speed for height. Only the winch costs | the same | 1.4 a metre, Tideline .8 |
-| Let go | 2.4 m/s on top if you are on the way up | the same | none |
-| Dash | 22 m/s for .17 s, safe for .22 s | 26 m/s for .15 s, safe for .22 s | 9, Tideline 7 |
+| Move | Blackline | Mantle | Tideline | Lumen |
+|---|---|---|---|---|
+| Launch | Hold for .46 to 1.15 s, leave the street at 17 to 30 m/s | the same | the same | 12 to 26 |
+| Beat of light | 6.8 m/s upwards | no | no | 9 |
+| Skim | Pass a lamp within 3.1 m at 9 m/s or more | the same | the same | gives 7, and 14 % more for each one in a row |
+| Tether | 36 m of line | 30 m | 54 m | 4 a throw, Tideline 2 |
+| Reel in | Trades speed for height. Only the winch costs | the same | the same | 1.6 a metre, Mantle 1.4, Tideline .8 |
+| Let go | 2.4 m/s on top if you are on the way up | the same | the same | none |
+| Dash, safe for .22 s | 25 m/s for .15 s | 22 m/s for .17 s | 26 m/s for .15 s | 9, Tideline 7 |
 
-All suits share one set of numbers in [`tune.js`](game/src/hero/tune.js). A suit is a short list of factors on top of it.
+All suits share one set of numbers in [`tune.js`](game/src/hero/tune.js). A suit is a short list of factors on top of it, and Blackline has none: he flies on the numbers as they are. The nine suits that are not in the table leap lower, at 21 to 24 m/s at most.
 
-Mantle stalls below about 13 m/s, and the nose drops by itself until there is air over the cape again. Tideline does not glide at all. The path in the drawing was computed with the game's own flight code and Mantle's numbers.
+Below about 12 m/s Blackline stalls, Mantle already at 13, and the nose drops by itself until there is air to carry him again. Tideline does not glide at all. The path in the drawing was computed with the game's own flight code and Mantle's numbers.
 
 Climbing works with probes. Rays look for the wall in front, its top edge, and room to stand above it. A ledge can be caught 2.62 m up. The hands then get a place on that edge, and the body follows them.
 
@@ -354,7 +387,7 @@ node test/unit.mjs           # collision and maths against brute force
 node test/sim.mjs story      # the missions, played by a script
 ```
 
-59 scenarios stand ready in [`test/scenarios`](game/test/scenarios). Garbage has limits as well: one test plays a fight, a run, a flight and a ride, and fails when a picture throws away more memory than [`limits.json`](game/test/limits.json) allows. The limits only ever go down. What a simulator cannot see, such as looks, sound and real WebGL, goes through a browser script that draws and saves pictures.
+72 scenarios stand ready in [`test/scenarios`](game/test/scenarios). Garbage has limits as well: one test plays a fight, a run, a flight and a ride, and fails when a picture throws away more memory than [`limits.json`](game/test/limits.json) allows. The limits only ever go down. What a simulator cannot see, such as looks, sound and real WebGL, goes through a browser script that draws and saves pictures.
 
 ### Speed, before and after
 
@@ -395,7 +428,7 @@ The game is playable and still in development. A steady 60 fps on an M1 MacBook 
 
 Coming next, and not in the game yet:
 
-- More of the twenty suits. The next one has wings.
+- Eight more suits, which makes twenty.
 - More fighting styles.
 - More gadgets, among them a laser.
 

@@ -111,7 +111,7 @@ export default async X => {
     wear: { gait: { idle: (r, t, c, also) => { also('hips', .04, 0, 0); also('chest', .13, .06, 0); also('neck', .10, 0, 0); also('head', -.06, 0, 0); also('armL', .06, 0, -.05); also('armR', .06, 0, .05); }, walk: (r, t, c, also) => { also('hips', .05, 0, 0); also('chest', .10, 0, 0); also('neck', .08, 0, 0); also('head', -.12, 0, 0); }, run: (r, t, c, also) => { also('hips', .17, 0, 0); also('chest', .10, 0, 0); also('neck', .02, 0, 0); also('head', -.24, 0, 0); }, sneak: (r, t, c, also) => { also('hips', .08, 0, 0); also('head', -.10, 0, 0); } }, wings: false, thrust: false, frail: 1.3, noise: .35, seen: .58, breaks: .9, above: 1.8, light: [1, .34, .10] },
     tune: {
       ground: { run: x(.97), sprint: x(.96), crouch: x(1.6) },
-      launch: { from: 1e9, arm: 1e9, full: 2e9 },
+      launch: { vMin: x(.85), vMax: x(.72) },
       glide: { k: x(.78), clMax: x(.88), cd0: x(2.2), ck: x(1.2), trim: -.40, up: .42, minOpen: x(.9), open: x(.8), flapCost: 1e9 },
       land: { soft: x(1.4), hard: x(1.27), stop: x(.7), ring: x(.6) },
       tether: { range: x(.95), thrust: 3, cost: x(.75), winch: x(.75) },

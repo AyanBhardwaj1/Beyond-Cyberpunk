@@ -37,23 +37,28 @@ export function createUI(W) {
   const take = () => { if (W.input.locked || W.input.pad) return; tries = 6; tryT = 0; };
   const reach = dt => { if (!tries) return; if (W.input.locked) { tries = 0; return; } if ((tryT -= dt) > 0) return; tryT = .35; W.input.lock(); if (--tries === 0 && !W.input.refused) note = 5; };
   // the city panel wants the pointer free and the game going on. Closing it takes the pointer back
-  const dials = createDials(W, root, { opened() { tries = 0; words.hush?.(); hud.box.classList.add('away'); hints.stop(); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} }, closed(quiet) { hud.box.classList.remove('away'); if (!quiet && W.state === 'play') take(); } });
+  const dials = createDials(W, root, { opened() { tries = 0; words.hush?.(); hud.box.classList.add('away'); hints.stop(); give(); }, closed(quiet) { hud.box.classList.remove('away'); if (!quiet && W.state === 'play') take(); } });
   // L opens the loadout from play. It is also the parry of somebody who plays on keys alone (J, K), so for them, and in a fight, it stays that
   let onKeys = false, asked = false, since = 9; addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'KeyJ' || e.code === 'KeyK') onKeys = onKeys || W.state === 'play'; else if (e.code === 'KeyL' && W.state === 'play' && !onKeys && !over && !dials.on && since > 4) { asked = true; e.preventDefault(); e.stopImmediatePropagation(); } }, true);      // decided when the key arrives, before the game hears it: otherwise a parry would begin under the page, and nobody may change his style in the middle of one
   const unnote = () => { if (note) hud.hint(''); note = 0; }; W.on('click', () => { if (W.state === 'play') { if (dials.on) return dials.shut(); unnote(); W.input.lock(); } });
-  // the browser may grant the pointer late, when a page or the city settings are open already: give it back at once, or no click reaches them
-  let had = false; W.on('lock', on => { if (on) { had = true; tries = 0; unnote(); if (dials.on || (W.state !== 'play' && W.state !== 'dead')) try { document.exitPointerLock(); } catch {} return; } if (!had) return; had = false; if (dials.on) return; if (W.state === 'play') pause(); else if (W.state === 'dead') leaveSoon = true; });
+  // A browser may grant the pointer late, when a page or the city panel is open already: then it goes back at once, or no click would reach the page.
+  // gave: we let go of it ourselves. The news of that comes a moment later and must not be taken for an Escape
+  let had = false, gave = false; const give = () => { if (!document.pointerLockElement) return; gave = true; try { document.exitPointerLock(); } catch {} };
+  W.on('lock', on => {
+    if (on) { had = true; tries = 0; unnote(); if (dials.on || (W.state !== 'play' && W.state !== 'dead')) give(); return; }
+    const ours = gave; gave = false; if (!had) return; had = false; if (dials.on) return;
+    if (W.state === 'play') ours ? take() : pause(); else if (W.state === 'dead') leaveSoon = true; });
   const away = () => { if (!test && W.state === 'play') pause(); }; addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 
   // ---- title, play, pause
   // The story hears `start` the first time it is chosen, and free roam never sends it
   function go(how) { const again = W.state === 'pause', roam = again ? !!W.roam?.on : how === 'roam' && !!W.roam?.start, first = !again && !roam && !begun; if (!again) { wake = .001; shutters(1, 1); if (roam) { W.roam.start(); W.sound?.wake?.(); } } if (!roam) begun = true; W.state = 'play'; W.input.enabled = true; if (how !== 'city') { take(); reach(1); } W.emit(first ? 'start' : 'resume'); if (first) radio.moment('start'); if (again) hud.recall(4); follow(); }
-  function pause() { if (W.state !== 'play') return; dials.shut(true); if (over) { leaveSoon = true; return; } W.state = 'pause'; tries = 0; speed.arm(); W.emit('pause'); cards.paused(); try { if (document.pointerLockElement) document.exitPointerLock(); } catch {} follow(); }
+  function pause() { if (W.state !== 'play') return; dials.shut(true); if (over) { leaveSoon = true; return; } W.state = 'pause'; tries = 0; speed.arm(); W.emit('pause'); cards.paused(); give(); follow(); }
   function leave() { W.state = 'title'; dials.shut(true); if (W.roam?.on) W.roam.stop?.(); radar.clear(); deal.clear(); words.hush(); hints.stop(); hud.clear(); cards.clear(); pick.clear(); follow(); }
   let sample = 0; const front = createFront(W, root, keys, store, { speed, go, leave, city() { go('city'); dials.open(); }, recall: () => hud.recall(9), closed: () => { sample = 0; }, changed: k => { if (k === 'subtitles') sample = 4; } });
   speed.changed = () => { if (front.panel === 'settings') front.show(); }; W.on('ready', () => { ready = true; if (W.state === 'title') front.set('title', { begun }); });
   // somebody else may change W.state (a test, a scene): the screen follows whatever it says
-  function follow() { const s = W.state; if (s === was && (front.mode !== 'load' || !ready)) return; if (s === 'title') { over = wake = 0; shutters(0); } was = s; if (s === 'play') { front.set('off'); W.input.enabled = true; } else if (s === 'pause') { W.input.enabled = false; front.set('pause', { note: hud.goal, begun }); } else if (s === 'title') { W.input.enabled = true; dials.shut(true); front.set('title', { begun }); } else if (s === 'dead') { front.set('off'); if (!over) fall(); } }
+  function follow() { const s = W.state; if (s === was && (front.mode !== 'load' || !ready)) return; if (s === 'title') { over = wake = 0; shutters(0); } was = s; if (s === 'play') { front.set('off'); W.input.enabled = true; } else if (s === 'pause') { if (wake) { wake = 0; shutters(0); } W.input.enabled = false; front.set('pause', { note: hud.goal, begun }); } else if (s === 'title') { W.input.enabled = true; dials.shut(true); front.set('title', { begun }); } else if (s === 'dead') { front.set('off'); if (!over) fall(); } }
 
   // ---- when he falls: the light closes to a line, Teo says one thing, and he is back
   const [L, R, slit] = shut.children; let back = 0, wake = 0, shown = '';
