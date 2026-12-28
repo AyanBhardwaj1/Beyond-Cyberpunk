@@ -39,9 +39,17 @@ if __name__ == '__main__':
     wall = box((0, 3, 0), (.15, 3, 30)); bk, ch, r = scene([floor, wall], [lamp((-3, 2, 0))]); a, b = at(ch, r, 0, 2, .45, .5)[0][1].mean(), at(ch, r, 0, 2, .55, .5)[0][1:].sum(0).mean(); print('     beside the lamp', round(float(a), 4), ' behind the wall', round(float(b), 5)); ok('light that leaks through a 30 cm wall', b < a*.03, True, 0)
     # 4. two lamps of two blocks stay in their own slots
     bk, ch, r = scene([floor], [lamp((-4, 3, 0), 5, (1, 0, 0)), lamp((4, 3, 0), 9, (0, 1, 0))]); s = {int(b): i+1 for i, b in enumerate(r[1][2]) if b >= 0}; e = at(ch, r, 0, 2, .433, .5)[0]; ok('blocks 5 and 9 are both kept', sorted(s), [5, 9], 0); ok('  red lamp only in block 5', [e[s[5]][0] > .1, e[s[5]][1] < 1e-4, e[s[9]][0] < 1e-4], [1, 1, 1], 0)
-    # 5. bounce: a closed white room. One bounce is what the baker promises, so expect albedo x the mean direct light
+    # 5. bounce: in a closed room of albedo a every bounce hands on a x the light, so direct + two bounces is (1 + a + a a) x the direct light
     W = [box((0, -.5, 0), (4, .5, 4), 'street'), box((0, 4.5, 0), (4, .5, 4)), box((-4.5, 2, 0), (.5, 3, 5)), box((4.5, 2, 0), (.5, 3, 5)), box((0, 2, -4.5), (4, 3, .5)), box((0, 2, 4.5), (4, 3, .5))]
-    bk, ch, r = scene(W, [lamp((0, 2, 0), size=(.05, .05, .05))], tex=.25); ce = at(ch, r, 0, 2, .06, .06)[0]; Q = sum(c['U']*c['V'] for c in ch); print('     room corner, all lamp light', np.round(ce[1], 4), ' sky', np.round(ce[0], 5)); ok('no sky gets into a closed room', ce[0].max() < 1e-3, True, 0)
+    bk, ch, r = scene(W, [lamp((0, 2, 0), size=(.05, .05, .05))], tex=.25); ce = at(ch, r, 0, 2, .06, .06)[0]; ok('no sky gets into a closed room', ce[0].max() < 1e-3, True, 0)
+    def total(r):
+        s = 0
+        for i, k in ((0, 2), (1, 3), (2, 0), (3, 1), (4, 4), (5, 5)):
+            c = ch[i*6+k]; x, y = np.meshgrid((np.arange(c['w'])+.5)/c['w']*c['U'], (np.arange(c['h'])+.5)/c['h']*c['V']); p = np.array(c['p'])+x[..., None]*c['u']+y[..., None]*c['v']; m = (np.abs(p[..., 0]) < 4.01) & (np.abs(p[..., 2]) < 4.01) & (p[..., 1] > -.01) & (p[..., 1] < 4.01); s += r[0][c['off']:c['off']+c['w']*c['h'], 1, 0].reshape(c['h'], c['w'])[m].sum()*c['U']*c['V']/c['w']/c['h']
+        return s
+    d0 = total(scene(W, [lamp((0, 2, 0), size=(.05, .05, .05))], albedo=0, tex=.25)[2]); ok('  its bounces add up (albedo .5)', total(r)/d0, 1.75, .03); r8 = scene(W, [lamp((0, 2, 0), size=(.05, .05, .05))], albedo=.8, tex=.25)[2]; ok('  its bounces add up (albedo .8)', total(r8)/d0, 1+.8+.64, .03)
+    # points: buried ones walk out, and one in the open is left alone
+    q = bk.points([(-4.1, 2, 0), (0, 2, 1)], 0, SPP); ok('a point 10 cm inside a wall comes out lit', [q[0, 19], q[0, 7] > .05, q[1, 19]], [0, 1, 0], 0)
     # 6. noise: the same open spot in a street, texel to texel
     st = [floor, box((-8, 10, 0), (3, 10, 30)), box((8, 10, 0), (3, 10, 30))]; bk, ch, r = scene(st, [lamp((-3, 4, z), z % 3, (1, .6, .3)) for z in range(-24, 25, 8)], emis={(1, 0): (.1, .06, .03)}); c = ch[2]; g = r[0][c['off']:c['off']+c['w']*c['h']].reshape(c['h'], c['w'], 4, 3)[40:80, 54:66]
     for i, n in ((0, 'sky'), (1, 'strongest lamp block')): z = g[:, :, i].mean(-1); print(f'     noise in the {n} layer: {np.std(np.diff(z, axis=0))/np.sqrt(2)/z.mean()*100:.1f}% of the mean, texel to texel')

@@ -73,12 +73,12 @@ def _ear():
     plate_ = ellipsoid((.0075, .0050, -.0040), (.0042, .0290, .0180), (0, 0, 0)); lobe = ellipsoid((.0070, -.0265, -.0010), (.0036, .0090, .0068)); anti = curve([(.0125, .0190, -.0050), (.0128, .0060, -.0115), (.0115, -.0080, -.0085), (.0095, -.0145, .0010)], [.0030, .0030, .0026, .0024], .003); tragus = ellipsoid((.0085, -.0020, .0090), (.0034, .0062, .0032))
     f = union(plate_, helix, lobe, k=.0045); f = union(f, anti, k=.003); f = cut(f, ellipsoid((.0150, -.0030, .0000), (.0085, .0120, .0072)), .003); f = cut(f, curve([(.0150, .0235, .0020), (.0165, .0190, -.0125), (.0160, .0030, -.0150)], .0022, .003), .003); return union(f, tragus, k=.003)
 EAR = _ear(); ear = lambda q: EAR(q@EAR_R)
-def eyes(F, H, c, mats, bone='head', side=(1, -1), look=(0, 0)):
+def eyes(F, H, c, mats, bone='head', side=(1, -1), look=(0, 0), seg=(14, 14, 10)):
     """Eyeball, iris and pupil as separate little caps, so flat palette colours still read as an eye. H maps head space to the world."""
     white, iris, pupil = mats; e = eye_c(c)
     for s in side:
         g = V(np.sin(look[0]), np.sin(look[1]), 1); g /= np.linalg.norm(g); u = np.cross((0, 1, 0), g); u /= np.linalg.norm(u); w = np.cross(g, u); o = e*V(s, 1, 1)
-        for m, a0, a1, lift, n in ((white, .42, 1.25, 0, 14), (iris, .19, .44, .00010, 14), (pupil, 0, .20, .00020, 10)):
+        for m, a0, a1, lift, n in ((white, .42, 1.25, 0, seg[0]), (iris, .19, .44, .00010, seg[1]), (pupil, 0, .20, .00020, seg[2])):
             v, t, nn = [], [], []; A = [a0, (a0+a1)/2, a1] if m == white else [a0, a1] if a0 else [a1]
             for a in A: v += [o+(u*np.cos(b)*np.sin(a)+w*np.sin(b)*np.sin(a)+g*np.cos(a))*(EYE_R+lift) for b in np.arange(n)*2*np.pi/n]
             for i in range(len(A)-1): t += [q for k in range(n) for q in ((i*n+k, (i+1)*n+k, (i+1)*n+(k+1) % n), (i*n+k, (i+1)*n+(k+1) % n, i*n+(k+1) % n))]

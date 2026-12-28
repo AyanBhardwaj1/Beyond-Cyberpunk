@@ -1,0 +1,28 @@
+"""Meshing helpers shared by the people: a narrow-band marching cubes, and decimation that keeps detail where it is wanted."""
+import numpy as np
+from skimage import measure
+from figure import V, length
+
+def band_mesh(f, lo, hi, h, up=4, lip=1.6):
+    """Marching cubes at step h, sampling f only close to the surface, so fine steps stay cheap."""
+    lo, hi = V(*lo), V(*hi); H = h*up; n = np.ceil((hi-lo)/H).astype(int)+1; ax = [lo[i]+np.arange(n[i])*H for i in range(3)]; C = np.empty(n, np.float32); Y, Z = np.meshgrid(ax[1], ax[2], indexing='ij')
+    for i, x in enumerate(ax[0]): C[i] = f(np.stack([np.full_like(Y, x), Y, Z], -1))
+    vol = np.repeat(np.repeat(np.repeat(C, up, 0), up, 1), up, 2)[:(n[0]-1)*up+1, :(n[1]-1)*up+1, :(n[2]-1)*up+1].copy(); near = np.abs(C) < H*1.75*lip; near = np.repeat(np.repeat(np.repeat(near, up, 0), up, 1), up, 2)[:vol.shape[0], :vol.shape[1], :vol.shape[2]]
+    idx = np.argwhere(near)
+    for i in range(0, len(idx), 400000): q = idx[i:i+400000]; vol[q[:, 0], q[:, 1], q[:, 2]] = f(lo+q*h)
+    v, t, *_ = measure.marching_cubes(vol, 0, spacing=(h,)*3); return v+lo, t[:, ::-1]
+def grad(f, v, e): n = np.stack([f(v+e*np.eye(3)[i])-f(v-e*np.eye(3)[i]) for i in range(3)], -1); return n/np.maximum(length(n)[:, None], 1e-9)
+def fit_to(f, v, e, it=2):
+    for _ in range(it): v = v-grad(f, v, e)*np.clip(f(v), -e*2, e*2)[:, None]*.85
+    return v
+def reduce_(v, t, target, keep=None):
+    """Quadric decimation with Blender. keep: 0..1 per vertex, 1 keeps the most detail."""
+    if len(t) <= target: return v, t
+    import bpy
+    me = bpy.data.meshes.new('d'); me.from_pydata(v.tolist(), [], t.tolist()); o = bpy.data.objects.new('d', me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = target/len(t)
+    if keep is not None:
+        g = o.vertex_groups.new(name='k'); q = np.round(np.clip(1-keep, 0, 1)*20).astype(int)
+        for i in range(21): j = np.where(q == i)[0]; len(j) and g.add(j.tolist(), i/20, 'REPLACE')
+        m.vertex_group = 'k'; m.vertex_group_factor = 6.
+    g = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); g.calc_loop_triangles(); a = np.empty(len(g.vertices)*3); g.vertices.foreach_get('co', a); b = np.empty(len(g.loop_triangles)*3, np.int32); g.loop_triangles.foreach_get('vertices', b)
+    bpy.data.objects.remove(o); return a.reshape(-1, 3), b.reshape(-1, 3)

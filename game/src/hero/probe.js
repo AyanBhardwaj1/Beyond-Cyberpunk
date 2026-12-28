@@ -35,17 +35,17 @@ export function createProbe(W) {
     for (let i = 0; i < 12; i++) { const a = yaw+(i%2 ? 1 : -1)*Math.ceil(i/2)*Math.PI/6, sx = Math.sin(a), sz = Math.cos(a), bias = Math.abs(Math.ceil(i/2))*.09;
       for (let s = .15; s <= reach; s += .15) { if (s+bias >= best) break; if (ray(p[0], p[1]+.5, p[2], sx, 0, sz, s)) break; const f = ray(p[0]+sx*s, p[1]+.4, p[2]+sz*s, 0, -1, 0, drop+.4); if (f && f.p[1] > p[1]-.6) continue; if (f) break; best = s+bias; let a0 = s-.15, a1 = s; for (let k = 0; k < 4; k++) { const m = (a0+a1)/2, g = ray(p[0]+sx*m, p[1]+.4, p[2]+sz*m, 0, -1, 0, drop+.4); if (g) a0 = m; else a1 = m; } edge.x = p[0]+sx*a0; edge.z = p[2]+sz*a0; edge.y = p[1]; edge.nx = sx; edge.nz = sz; break; } }
     return best < 1e9 ? edge : null; };
-  // Moves a ball along a line and says how far it gets. Used by the camera. Posts and rails never count. `plates` false also looks past thin things
+  // Moves a ball along a line and says how far it gets. Used by the camera. Rails and wires never count. `plates` false also looks past posts and thin things
   // (signs, awnings, trims): those whip by in flight. If the ball would stop inside one, it stops just before or just behind it instead.
   const NARROW = .27; let sx = 0, sy = 0, sz = 0, vx = 0, vy = 0, vz = 0, ball = 0, bestT = 0, plates = true, goal = 0, alt = -1, t0 = 0, t1 = 0;
   const slab = (e, o, h) => { if (Math.abs(e) < 1e-7) { if (Math.abs(o) > h) t1 = -1; return; } const a = (-h-o)/e, c = (h-o)/e; t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c)); };
-  const swept = b => { if (THIN[b.kind] === 1) return; const thin = Math.min(b.h[0], b.h[1], b.h[2]) < NARROW; const wx = sx-b.c[0], wz = sz-b.c[2], ox = wx*b.cos-wz*b.sin, oy = sy-b.c[1], oz = wx*b.sin+wz*b.cos, ex = vx*b.cos-vz*b.sin, ez = vx*b.sin+vz*b.cos;
+  const swept = b => { if (THIN[b.kind] === 1 && !(plates && b.kind === 'post' && Math.min(b.h[0], b.h[2]) > .055)) return; const thin = Math.min(b.h[0], b.h[1], b.h[2]) < NARROW; const wx = sx-b.c[0], wz = sz-b.c[2], ox = wx*b.cos-wz*b.sin, oy = sy-b.c[1], oz = wx*b.sin+wz*b.cos, ex = vx*b.cos-vz*b.sin, ez = vx*b.sin+vz*b.cos;
     const gap = Math.max(Math.abs(ox)-b.h[0], Math.abs(oy)-b.h[1], Math.abs(oz)-b.h[2]); if (gap <= 0) return; const r = Math.min(ball, gap*.92);      // starting close to a wall: use only the room there is
     t0 = 0; t1 = thin && !plates ? goal+2 : bestT; slab(ex, ox, b.h[0]+r); slab(vy, oy, b.h[1]+r); slab(ez, oz, b.h[2]+r); if (t0 >= t1) return;
     if (thin && !plates) { if (goal > t0 && goal < t1) { const q = t1-goal < goal-t0 && t1 < goal+1.4 ? t1+.02 : t0; if (alt < 0 || Math.abs(q-goal) < Math.abs(alt-goal)) alt = q; } return; } bestT = t0; };
   P.sweep = (p, dir, len, r, all = true) => { sx = p[0]; sy = p[1]; sz = p[2]; vx = dir[0]; vy = dir[1]; vz = dir[2]; ball = r; bestT = len; goal = len; plates = all; alt = -1; const flat = Math.hypot(vx, vz)*len*.5; solid.near(sx+vx*len*.5, sz+vz*len*.5, flat+r+.1, swept); if (alt >= 0 && bestT >= alt) return alt; return bestT; };
   // is this point clear of everything by `r`?
-  let gx = 0, gy = 0, gz = 0, gr = 0, open = true; const touch = b => { if (!open || THIN[b.kind] === 1) return; const wx = gx-b.c[0], wz = gz-b.c[2]; if (Math.abs(wx*b.cos-wz*b.sin) < b.h[0]+gr && Math.abs(gy-b.c[1]) < b.h[1]+gr && Math.abs(wx*b.sin+wz*b.cos) < b.h[2]+gr) open = false; };
+  let gx = 0, gy = 0, gz = 0, gr = 0, open = true; const touch = b => { if (!open || THIN[b.kind] === 1 && b.kind !== 'post') return; const wx = gx-b.c[0], wz = gz-b.c[2]; if (Math.abs(wx*b.cos-wz*b.sin) < b.h[0]+gr && Math.abs(gy-b.c[1]) < b.h[1]+gr && Math.abs(wx*b.sin+wz*b.cos) < b.h[2]+gr) open = false; };
   P.free = (x, y, z, r) => { gx = x; gy = y; gz = z; gr = r; open = true; solid.near(x, z, r+.1, touch); return open; };
   // a place for the line of light: the edge of a ledge, bridge, rail or roof ahead and above
   const KIND = { ledge: 1, bridge: 1, rail: 1, canopy: .8, building: .75, sign: .7, post: .5 }, hold = { p: [0, 0, 0], n: [0, 0, 0], box: null, d: 0 }, list = [];

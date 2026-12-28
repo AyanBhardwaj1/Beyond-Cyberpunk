@@ -4,7 +4,9 @@ import { clamp, lerp, damp, smooth, wrap } from '../engine/math.js';
 import { T } from './tune.js';
 const C = T.cam, hyp = Math.hypot, noise = (t, s) => Math.sin(t*1.0+s*7.1)*.5+Math.sin(t*2.13+s*3.7)*.3+Math.sin(t*4.31+s*1.3)*.2;
 export function createCamera(W, H, M) {
-  const K = { yaw: H.yaw, pitch: C.rest, dist: C.dist, room: 99, soft: 99, block: 0, still: 9, roll: 0, fov: C.fov, trauma: 0, kick: [0, 0, 0], dip: 0, dipV: 0, side: C.shoulder, fight: 0, fx: 0, fz: 0, py: H.p[1], look: null, lookT: 0, shot: null, shotK: 0, title: 0, fade: 0, base: null, cut: true, ahead: [0, 0, 0], height: C.height, t: 0 };
+  const K = { yaw: H.yaw, pitch: C.rest, dist: C.dist, near: C.dist, feel: C.dist, block: 0, still: 9, roll: 0, fov: C.fov, trauma: 0, kick: [0, 0, 0], dip: 0, dipV: 0, side: C.shoulder, fight: 0, fx: 0, fz: 0, py: H.p[1], look: null, lookT: 0, shot: null, shotK: 0, title: 0, fade: 0, base: null, cut: true, ahead: [0, 0, 0], height: C.height, t: 0 };
+  const FEEL = [.15, -.15, .32, -.32, .55, -.55, 0], FEEL_UP = [0, 0, 0, 0, 0, 0, .28], FEEL_W = [.12, .12, .42, .42, .78, .78, .3], probe = [0, 0, 0];      // feelers: angle to the side, tilt, how little each one counts
+  const place = k => { pos[0] = pivot[0]-dir[0]*k; pos[1] = pivot[1]-dir[1]*k; pos[2] = pivot[2]-dir[2]*k; if (k < 1.6) { const up = (1.6-k)*.22, q = P.ray(pos[0], pos[1], pos[2], 0, 1, 0, up+C.radius); pos[1] += q ? Math.max(0, q.t-C.radius) : up; } return P.free(pos[0], pos[1], pos[2], .11); };
   const pivot = [0, 0, 0], dir = [0, 0, 1], back = [0, 0, 0], at = [0, 0, 0], from = [0, 0, 0], pos = [0, 0, 0], P = M.P;
   H.shake = (a, d) => { K.trauma = Math.min(1, K.trauma+a); if (d) { const s = a*7; K.kick[0] += d[0]*s; K.kick[1] += (d[1] ?? 0)*s; K.kick[2] += d[2]*s; } };
   H.lookAt = (p, secs = .5) => { K.look = p; K.lookT = p ? secs : 0; };
@@ -35,10 +37,13 @@ export function createCamera(W, H, M) {
     // distance: wider with speed, closer when looking up from the ground, wider for a fight
     let want = fly ? lerp(C.distFly, C.distFast, fast) : st === 'air' || st === 'wall' ? lerp(C.distAir, C.distFast, fast) : lerp(C.dist, C.dist+1.1, smooth(5, 14, sp)); if (H.crouch) want -= .7; if (st === 'perch') want += .8; if (K.pitch > .15 && !fly) want -= (K.pitch-.15)*1.8; want = lerp(want, Math.max(want, C.fight), K.fight); if (H.launching > 0) want += 1.2; K.dist = damp(K.dist, want, 2.8, dt);
     back[0] = -dir[0]; back[1] = -dir[1]; back[2] = -dir[2]; const wall = P.sweep(pivot, back, K.dist, C.radius, false), all = P.sweep(pivot, back, Math.min(K.dist, wall), C.radius);
-    // walls stop it at once. Signs and awnings only when they stay in the way, and then it slides in instead of jumping
-    K.block = all < wall-.3 ? K.block+dt : Math.max(0, K.block-dt*2); const soft = K.block > .16 ? all : 99; K.soft = soft < K.soft ? damp(Math.min(K.soft, wall+.5), soft, 11, dt) : damp(K.soft, Math.max(soft === 99 ? wall+.5 : soft, K.soft), C.out, dt);
-    K.room = K.cut || wall < K.room ? wall : damp(K.room, wall, C.out, dt); if (K.cut) K.soft = all; let k = Math.max(.12, Math.min(K.room, K.soft, Math.max(wall, .12)));
-    for (let i = 0; i < 9; i++) { pos[0] = pivot[0]-dir[0]*k; pos[1] = pivot[1]-dir[1]*k; pos[2] = pivot[2]-dir[2]*k; if (k < 1.6) { const up = (1.6-k)*.22, q = P.ray(pos[0], pos[1], pos[2], 0, 1, 0, up+C.radius); pos[1] += q ? Math.max(0, q.t-C.radius) : up; } if (P.free(pos[0], pos[1], pos[2], .1)) break; if (k < .2) { k = 0; pos[0] = pivot[0]; pos[1] = pivot[1]; pos[2] = pivot[2]; break; } k = Math.max(.12, k-.14); } K.near = k;
+    // feelers to both sides and above: a corner that is about to come between us draws the camera in early, so it never has to jump
+    let feel = K.dist; for (let i = 0; i < 7; i++) { const o = FEEL[i], c = Math.cos(o), s = Math.sin(o); probe[0] = back[0]*c+back[2]*s; probe[1] = back[1]+FEEL_UP[i]; probe[2] = back[2]*c-back[0]*s; const l2 = hyp(probe[0], probe[1], probe[2]); probe[0] /= l2; probe[1] /= l2; probe[2] /= l2; const w = P.sweep(pivot, probe, K.dist, C.radius*.6, false); if (w < K.dist) feel = Math.min(feel, lerp(Math.max(w, 1.3), K.dist, FEEL_W[i])); } K.feel = K.cut ? feel : damp(K.feel, feel, feel < K.feel ? C.feelIn : 2.2, dt);
+    // signs, awnings and posts only count when they stay in the way
+    K.block = all < wall-.3 ? K.block+dt : Math.max(0, K.block-dt*2); const soft = K.block > .14 ? all : 99;
+    const goal = Math.max(.12, Math.min(K.dist, wall, soft, Math.max(K.feel, .9))), was = K.cut ? goal : K.near; let k = goal < was ? damp(was, goal, C.in, dt) : damp(was, goal, C.out, dt); if (Math.abs(k-goal) < .01) k = goal;
+    // while it eases in, the lens itself must stay in clear air: the furthest clear point on the way in wins
+    if (!place(k)) { const top = k, low = Math.min(goal, k); let ok = false; for (let i = 1; i <= 10 && !ok; i++) { k = lerp(top, low, i/10); ok = place(k); } for (let i = 0; i < 9 && !ok && k > 0; i++) { k = Math.max(0, k-.16); ok = place(k); } if (!ok) { k = 0; pos[0] = p[0]; pos[1] = p[1]+Math.min(K.height, H.h-.25); pos[2] = p[2]; } } K.near = k;
     // lean, shake, width
     const lean = st === 'glide' ? H.bank*C.roll*(1-.25*fast) : st === 'wall' && !H.wallUp ? -H.wallSide*C.rollWall : st === 'tether' ? clamp((v[0]*rx+v[2]*rz)*.012, -.2, .2) : clamp(-M.S.turn*.012, -1, 1)*C.rollRun*smooth(5, 11, sp); K.roll = damp(K.roll, lean*motion, 5, dt);
     K.trauma = Math.max(0, K.trauma-C.decay*dt*(.35+K.trauma)); const buffet = (H.stall && st === 'glide' ? .16 : 0)+(sp > 34 && st !== 'ground' ? smooth(34, 80, sp)*.2 : 0), sh = (K.trauma*K.trauma+buffet*buffet*2)*motion, t = K.t*C.freq; for (let i = 0; i < 3; i++) K.kick[i] = damp(K.kick[i], 0, 9, dt);

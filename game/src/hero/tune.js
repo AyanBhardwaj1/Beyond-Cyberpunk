@@ -147,7 +147,7 @@ export const T = {
     pitchMin: -1.32, pitchMax: 1.12, rest: -.13,
     turnHelp: 1.15, helpAfter: .9,                            // slow turn towards travel when the mouse is still
     flyHelp: 2.3, flyAfter: .38,                              // the same in flight, firmer
-    out: 3.2, in: 60,                                         // easing back out after an obstacle, and pulling in
+    out: 3.0, in: 17, feelIn: 9,                              // easing back out after an obstacle, pulling in, and drawing in before a corner
     radius: .24, min: .95,
     dip: .030, dipMax: .55, spring: 95, damp: 13,             // landing dip
     shake: .062, shakeRoll: .030, decay: 1.9, freq: 17,
