@@ -8,14 +8,16 @@ Units: metres, seconds, radians. y is up. Colours are linear, HDR. `yaw = 0` fac
 | Path | Owner |
 |---|---|
 | `src/main.js`, `src/engine/**`, `src/render/figures.js`, `index.html`, this file | main session |
-| `src/city/**`, `src/render/light.js`, `src/render/sky.js`, `tools/city_*.py`, `assets/city/**` | city |
+| `src/city/**`, `src/render/**` except figures, `tools/city_*.py`, `assets/city/**` | city (Iris shares these out to the light and sky engineers) |
 | `src/hero/**` | movement |
 | `src/combat/**` | combat |
 | `src/ai/**` | enemies and stealth |
 | `src/fx/**` | weather and effects |
 | `src/sound/**` | sound and music |
 | `src/ui/**` | interface |
-| `src/body.js`, `assets/cast/**`, `tools/{figure,rig,cast_build,preview}.py` | characters |
+| `src/body.js`, `assets/cast/**` except the hero, `tools/{figure,rig,cast_build,preview}.py` | characters |
+| `assets/cast/halflight.bin` and its entry in `cast.json`, `tools/hero_{suit,cast}.py` | hero suit |
+| `tools/hero_{form,hair,render,clay}.py` | hero head |
 | `test/**` | quality |
 
 ## W, the shared world
@@ -44,11 +46,15 @@ Read by others: `p, v, yaw, state` (`ground air glide wall ledge dash slide perc
 ## AI
 `W.ai.spawn(figure, p, opt) -> actor`, `W.ai.clearAll()`, `W.ai.noise(p, loudness, kind)`, `actor.alert` (0 calm, 1 fighting), `actor.mode`. `W.beat {bpm, phase 0..1, count}` is the Choir's shared pulse: combat, sound, effects and enemies all follow it.
 
+## Interface
+`W.settings {fov (multiplier), cameraMotion 0|.5|1, reduceMotion, music, effects, voice (0..1), quality 'auto'|'sharp'|'fast'}`; mouse sensitivity and inverted look are already applied in `W.input`. The hero camera starts with `if (W.ui.camera?.(dt)) return;` so the title can hold the view. `W.ui.prompt(action, text, p)` shows a key hint, call it every frame while it applies. `W.combat.target` (actor or null) gets the on-screen mark, `W.combat.prompt` is `{kind, actor}` or null. Set `W.fx.lowHealth = true` if effects draw the low-health look themselves.
+Death: whoever sees the hero's hp reach 0 emits `died` once. The interface sets the state to `dead` and later emits `respawn`; the hero module moves him to the last safe place and refills hp; the interface sets `play`.
+
 ## Events
-`ready, lock, click, step {p, loud}, jump, land {p, speed}, dash, glide on/off as {on}, skim {lamp, gain}, drain {lamp}, blackout {block}, relight {block}, hit {from, to, damage, kind, p, dir}, parry {from, to, p}, takedown {to, p}, down {actor}, hurt {damage, from}, spotted {actor}, lost {actor}, noise {p, loud}, beat {count}, start, pause, resume, died, respawn, objective {text}, say {who, text, secs}`
+`ready, lock, click, step {p, loud}, jump, land {p, speed}, dash, glide on/off as {on}, skim {lamp, gain}, drain {lamp}, blackout {block}, relight {block}, hit {from, to, damage, kind, p, dir}, parry {from, to, p}, takedown {to, p}, down {actor}, hurt {damage, from}, spotted {actor}, lost {actor}, noise {p, loud}, beat {count}, start, pause, resume, died, respawn, objective {text}, say {who, text, secs}`. Combat also emits `tell, swing, evade, blocked, shield, burst, quake, slammed, floored, caught, pinned, swish, empty`, described at the top of `src/combat/combat.js`.
 
 ## Budgets (M1 MacBook Air, 1440x900 at 60 fps)
-City 4.5 ms GPU, figures 1.5, effects 1.5, post 2. All JavaScript under 5 ms per frame with 10 enemies: no per-frame allocation in hot loops. Downloads: whole game under 45 MB, at most 200 files. City 24 MB, cast 8 MB, sound is synthesised.
+City 4.5 ms GPU, figures 1.5, effects 1.5, post 2. All JavaScript under 5 ms per frame with 10 enemies: no per-frame allocation in hot loops. Downloads: whole game under 45 MB, at most 200 files. City 24 MB, cast 10 MB, sound is synthesised.
 
 ## Testing
 `node game/test/play.cjs <outdir> <scenario.js> 960x540` runs a scenario headlessly, with `game.run(frames)`, `game.press/release/tap(action)`, `game.move(x, z)`, `W`, `await shot(name)`. Software rendering here is slow and says nothing about M1 speed. The machine has 4 cores shared by everyone: one browser at a time (the script takes a lock), Blender with `nice -n 10`, small previews. Look at your own screenshots before calling anything finished.

@@ -39,6 +39,8 @@ export class Solid {
       if (!any) break; }
     return hits;
   }
+  // where a round foot of radius r comes to rest near p, looking down by `down`: it rolls over edges, so stairs feel like a slope. { y, box } or null
+  foot(p, r, down) { let y = -1e9, box = null; this.near(p[0], p[2], r, b => { const top = b.c[1]+b.h[1]; if (top > p[1]+.1 || top < p[1]-down-.1) return; const wx = p[0]-b.c[0], wz = p[2]-b.c[2], dx = Math.max(0, Math.abs(wx*b.cos-wz*b.sin)-b.h[0]), dz = Math.max(0, Math.abs(wx*b.sin+wz*b.cos)-b.h[2]), d = dx*dx+dz*dz; if (d >= r*r) return; const q = top-r+Math.sqrt(r*r-d); if (q > y) { y = q; box = b; } }); return box && y > p[1]-down-.1 ? { y, box } : null; }
   // walkable height under a point, or null
   ground(x, y, z, down = 50) { const h = this.ray([x, y, z], [0, -1, 0], down); return h && h.n[1] > .5 ? h : null; }
 }
@@ -49,14 +51,15 @@ function rayBox(o, d, b) {
 }
 // shared character controller: moves actor {p, v, r, h} with substeps, slides, steps up kerbs; sets grounded, wall, floor
 export function moveActor(solid, a, dt, { step = .45, gravity = 0 } = {}) {
-  a.v[1] -= gravity*dt; const sp = Math.hypot(...a.v)*dt, n = Math.min(24, Math.max(1, Math.ceil(sp/(a.r*.6)))), k = dt/n, was = a.grounded; a.grounded = false; a.wall = null; a.ceiling = false;
+  const walking = a.v[1] <= .1; a.v[1] -= gravity*dt; const sp = Math.hypot(...a.v)*dt, n = Math.min(24, Math.max(1, Math.ceil(sp/(a.r*.6)))), k = dt/n, was = a.grounded; a.grounded = false; a.wall = null; a.ceiling = false;
   for (let i = 0; i < n; i++) {
     const y0 = a.p[1]; a.p[0] += a.v[0]*k; a.p[1] += a.v[1]*k; a.p[2] += a.v[2]*k;
     for (const c of solid.push(a.p, a.r, a.h)) { const d = a.v[0]*c.n[0]+a.v[1]*c.n[1]+a.v[2]*c.n[2];
       if (c.n[1] > .6) { a.grounded = true; a.floor = c.box; } else if (c.n[1] < -.6) a.ceiling = true;
-      else { if (was && step) { const top = c.box.c[1]+c.box.h[1]; if (top-y0 > 0 && top-y0 < step) { const f = solid.ground(a.p[0]-c.n[0]*(a.r+.06), top+.05, a.p[2]-c.n[2]*(a.r+.06), .2); if (f) { a.p[1] = top+.005; a.p[0] -= c.n[0]*.06; a.p[2] -= c.n[2]*.06; a.grounded = true; a.floor = c.box; continue; } } } a.wall = c; }
+      else { if (was && step && d < 0) { const top = c.box.c[1]+c.box.h[1]; if (top-y0 > 0 && top-y0 < step) { const f = solid.ground(a.p[0]-c.n[0]*(a.r+.06), top+.05, a.p[2]-c.n[2]*(a.r+.06), .2); if (f) { a.p[1] = top+.005; a.p[0] -= c.n[0]*.06; a.p[2] -= c.n[2]*.06; a.grounded = true; a.floor = c.box; continue; } } } a.wall = c; }
       if (d < 0) { a.v[0] -= c.n[0]*d; a.v[1] -= c.n[1]*d; a.v[2] -= c.n[2]*d; } }
   }
-  if (!a.grounded && was && a.v[1] <= .1) { const f = solid.ground(a.p[0], a.p[1]+.1, a.p[2], step+.1); if (f) { a.p[1] = f.p[1]; a.grounded = true; a.floor = f.box; a.v[1] = 0; } }
+  if (was && step && walking) { if (a.v[1] > 0) a.v[1] = 0;                                 // sliding up over an edge is not a jump
+    if (!a.grounded) { const f = solid.foot(a.p, a.r, step); if (f) { a.p[1] = f.y; a.grounded = true; a.floor = f.box; a.v[1] = 0; } } }
   return a;
 }

@@ -1,0 +1,2 @@
+# Light engineer for the city. No desk (listed under Iris)
+Your lead is Iris. Agree files with them before you write: you take the offline light baker (`game/tools/city_light.py` or what Iris prefers), the probe grid for characters, and `src/render/light.js` once Iris hands it over. See "Light, the heart of the look" in `iris.md`. A fast baker on numpy or Blender with `nice -n 15` and 2 threads, that finishes in minutes, not hours, on 4 shared cores. Sky and moon in one layer, lamp and sign bounce in another that follows the live power of its block.

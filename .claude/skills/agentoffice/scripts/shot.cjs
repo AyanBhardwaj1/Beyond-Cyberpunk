@@ -8,18 +8,18 @@ const types = { html: 'text/html', js: 'text/javascript', json: 'application/jso
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: !!process.env.TOUCH, isMobile: !!process.env.TOUCH }); let bad = 0;
   p.on('console', m => { if (m.type() !== 'log') console.log(m.type(), m.text().slice(0, 600)); }); p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.stack?.slice(0, 900)); });
   await p.route('**/*', r => { const u = new URL(r.request().url()); if (/^fonts\./.test(u.host) && process.env.FONTS) { const f = path.join(process.env.FONTS, u.pathname === '/css2' ? 'css' : path.basename(u.pathname)); return fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f), contentType: u.pathname === '/css2' ? 'text/css' : 'font/woff2', headers: { 'access-control-allow-origin': '*' } }) : r.abort(); } if (u.host !== 'office.test') return r.abort(); let f = path.join(ROOT, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)); if (process.env.SKY && f.endsWith('skyline.webp')) f = process.env.SKY; if (process.env.STATUS && f.endsWith('status.json')) f = process.env.STATUS; if (!fs.existsSync(f)) { console.log('404', u.pathname); return r.fulfill({ status: 404, body: '' }); } r.fulfill({ body: fs.readFileSync(f), contentType: types[path.extname(f).slice(1)] || 'application/octet-stream' }); });
-  await p.addInitScript(() => { window.__manual = true; }); await p.goto('http://office.test/'); const t0 = Date.now();
+  await p.addInitScript(() => { window.__manual = true; addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '*{transition:none!important}'; document.head.append(s); }); }); await p.goto('http://office.test/'); const t0 = Date.now();
   await p.waitForFunction(() => window.office || document.getElementById('fail').style.display === 'grid', null, { timeout: 180000 }); if (!await p.evaluate(() => !!window.office)) { console.log('FAILED:', await p.evaluate(() => document.getElementById('why').textContent)); process.exit(1); } console.log('ready in', Date.now()-t0, 'ms');
   const step = (n, dt) => p.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) office.render(dt); }, [n, dt]);
   for (const v of views.length ? views : ['title']) {
-    const [name, arg] = v.split(':');
+    const [name, arg] = v.split(':'); if (name !== 'org') await p.evaluate(() => document.getElementById('roster').classList.contains('on') && document.getElementById('rclose').click());
     if (name === 'title') { await step(24, .05); }
     else if (name === 'talk') { await p.evaluate(id => { office.enter(); office.walkTo(office.byId[id]); office.startTalk(office.byId[id]); }, arg); await step(46, .05); }
     else if (name === 'org') { await p.evaluate(() => { office.endTalk(); document.getElementById('teambtn').click(); }); await step(4, .05); }
     else if (name === 'say') { await p.evaluate(q => { office.skip(); office.skip(); [...document.querySelectorAll('#choices button')].find(b => b.textContent.includes(q)).click(); }, arg); await step(30, .05); }
     else if (name === 'menu') { await p.evaluate(() => { office.skip(); office.skip(); }); await step(6, .05); }
     else { const a = arg.split(',').map(Number); await p.evaluate(a => { office.enter(); office.endTalk(); office.me.p = a.slice(0, 3); office.me.yaw = a[3]; office.me.pitch = a[4]; office.cam.p = a.slice(0, 3); office.cam.yaw = a[3]; office.cam.pitch = a[4]; }, a); await step(24, .05); }
-    await p.waitForTimeout(450); await p.screenshot({ path: `${out}/${name}${name === 'talk' ? '_'+arg : ''}.png` }); console.log('shot', v);
+    await p.waitForTimeout(450); await p.screenshot({ timeout: 120000, path: `${out}/${name}${name === 'talk' ? '_'+arg : ''}.png` }); console.log('shot', v);
   }
   const err = await p.evaluate(() => document.getElementById('view').getContext('webgl2').getError()); if (err) console.log('GL error', err); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

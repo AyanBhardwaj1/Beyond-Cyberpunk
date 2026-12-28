@@ -1,2 +1,95 @@
-// STAND-IN. Sol owns this module. Interface in ENGINE.md.
-export function createAI(W) { return { update(dt) {}, draw(vp, right, up) {} }; }
+// The Choir and the people of Lantern Ward. Sol owns this folder. Interface in ENGINE.md, tuning in tune.js.
+//   W.ai.spawn(figure, p, {yaw, group}) -> actor     W.ai.clearAll()     W.ai.noise(p, loudness 0..1, kind)
+//   actor.alert 0..1 (over .6 is fighting), actor.mode calm|curious|search|fight, actor.group, actor.channel (lamp being relit)
+//   W.ai.torches[]  { p, d, on 0..1, range, angle, kind: 'torch'|'lamp', actor }, the same objects every frame, for effects and light
+//   W.ai.waves[]    feelings running through the Choir { on, p, t, kind, reach }, speed in W.ai.waveSpeed, for effects and sound
+//   W.ai.eyes       { k 0..1 how close anybody is to seeing the hero, actor, exposure }     W.ai.rescue { left, total, p, reach } or null
+//   W.ai.encounters [{ id, p, name, state: wait|set|done }]     events added to ENGINE.md: encounter {id, state, p}, rescued {actor}, taken {actor}
+//   W.beat          { bpm, phase, count, broken (seconds the Choir is out of step), heat 0..1, pulse, in(n) }
+import { rng, clamp, damp } from '../engine/math.js';
+import { TYPE, TORCH, NERVE } from './tune.js';
+import { createNav } from './nav.js';
+import { createWalk } from './walk.js';
+import { createNerve } from './nerve.js';
+import { createSenses } from './senses.js';
+import { createBrain } from './brain.js';
+import { createRing } from './ring.js';
+import { createCivs } from './civ.js';
+import { createEncounters } from './encounters.js';
+import { createAnimate } from './animate.js';
+import { LINES, NAMES } from './lines.js';
+const FULL = 24;
+export function createAI(W) {
+  const rand = rng(20417), nav = createNav(W.city.solid, W.city.bounds), choir = [], everyone = [], X = { W, nav, rand, choir, everyone, mem: { p: [0, 0, 0], v: [0, 0, 0], t: -99, high: false } }; let serial = 0;
+
+  // ---- voices: one at a time, and only when the hero is close enough to hear them
+  const said = new Map(), voice = { t: -9, next: -9, prio: 0, reply: null, replyT: 0 };
+  const speak = (a, text) => { const secs = 1.3+text.length*.052; voice.t = W.time; voice.next = W.time+secs; a.n.speakT = secs; W.emit('say', { who: a.voice, text, secs, actor: a, p: a.p }); };
+  X.say = (a, key, prio = 0, partner) => {   // prio 0 idle chatter, 1 useful, 2 important
+    const L = LINES[key], H = W.hero; if (!L || a.dead || Math.hypot(a.p[0]-H.p[0], a.p[1]-H.p[1], a.p[2]-H.p[2]) > (prio > 1 ? 42 : 24)) return false; if (W.time < voice.next+(prio > 1 ? -1 : prio ? .4 : 5) && !(prio > voice.prio)) return false;
+    const last = said.get(key) ?? -1; let i = Math.floor(rand()*L.length); if (i === last) i = (i+1)%L.length; said.set(key, i); voice.prio = prio; voice.reply = null; const l = L[i]; if (Array.isArray(l)) { speak(a, l[0]); if (partner) { voice.reply = partner; voice.replyT = voice.next+.35; voice.text = l[1]; } } else speak(a, l); return true;
+  };
+
+  X.walk = createWalk(W, nav, rand); X.nerve = createNerve(W); X.senses = createSenses(W); const { walk, nerve, senses } = X; const brain = X.brain = createBrain(X), ring = createRing(X), anim = X.anim = createAnimate(X); X.spawn = spawn; X.remove = remove; X.room = n => everyone.length+n <= FULL; X.drop = g => { const i = brain.groups.indexOf(g); if (i >= 0) brain.groups.splice(i, 1); }; const civs = X.civs = createCivs(X), enc = X.enc = createEncounters(X);
+
+  function spawn(figure, p, opt = {}) {
+    const t = TYPE[figure] ?? TYPE.civilian, civ = figure === 'civilian', names = NAMES[figure] ?? NAMES.civilian; nav.need(p); const a = { id: figure+(++serial), team: civ ? 'civ' : 'choir', figure, p: [p[0], p[1]+.03, p[2]], v: [0, 0, 0], yaw: opt.yaw ?? 0, r: t.r, h: t.h, hp: t.hp, maxHp: t.hp, grounded: true, wall: null, hidden: false, asleep: false, flash: 0, seams: 1, seams0: 1, state: '', stun: 0, dead: false, alert: 0, mode: 'calm', group: null, channel: null, blind: 0, act: null, hurtAt: 0, voice: names[serial%names.length] };
+    W.city.solid.push(a.p, a.r, a.h); a.torch = { p: [p[0], p[1]+1.3, p[2]], d: [0, 0, 1], on: 0, range: figure === 'choir_lantern' ? TORCH.lamp : TORCH.range, angle: figure === 'choir_lantern' ? TORCH.lampAngle : TORCH.angle, kind: figure === 'choir_lantern' ? 'lamp' : 'torch', actor: a };
+    brain.setup(a); walk.setup(a); anim.setup(a); if (civ) { civs.setup(a); if (!opt.plan) civs.list.push(a); } else { choir.push(a); senses.torches.push(a.torch); W.combat?.setup?.(a); if (opt.group) brain.join(a, opt.group); } everyone.push(a); W.actors.push(a); return a;
+  }
+  const cut = (l, x) => { const i = l.indexOf(x); if (i >= 0) l.splice(i, 1); };
+  function remove(a) { walk.stop(a); cut(W.actors, a); cut(everyone, a); cut(choir, a); cut(senses.torches, a.torch); cut(civs.list, a); cut(ring.list, a); if (a.group) cut(a.group.list, a); a.gone = true; }
+
+  // ---- what they hear and feel
+  W.on('step', e => { if (e?.p) brain.hear(e.p, e.loud ?? .4, 'step'); });
+  W.on('land', e => { const l = clamp(((e.speed ?? 0)-4)/15); if (l > .05) { brain.hear(e.p ?? W.hero.p, l, 'land'); civs.noise(e.p ?? W.hero.p, l); } });
+  W.on('jump', e => { const l = clamp(e?.launch ?? 0); if (l > .1) { const p = e.p ?? W.hero.p; brain.hear(p, .35+.55*l, 'launch'); civs.noise(p, l); } });
+  W.on('noise', e => { if (e?.p) { const l = e.loud > 1 ? clamp(e.loud/24) : e.loud ?? .5; brain.hear(e.p, l, e.kind ?? 'noise'); civs.noise(e.p, l); } });
+  W.on('hit', e => { if (e.to?.team !== 'choir') return; if (e.kind !== 'takedown') { nerve.send('hurt', e.to.p, e.kind === 'light' ? .6 : 1, e.to, 30); if (e.from === W.hero) brain.hear(e.p ?? e.to.p, .5, 'hit'); } });
+  W.on('parry', e => { if (e.to && e.to !== W.hero && e.from !== W.hero) return; const k = e.perfect ? 1.35 : .8; W.beat.broken = Math.max(W.beat.broken, e.perfect ? 2.2 : 1.1); const o = e.from === W.hero ? e.to : e.from; nerve.send('parry', o?.p ?? W.hero.p, k, null, e.perfect ? 30 : 14); if (e.perfect) { const v = ring.list[Math.floor(rand()*ring.list.length)]; if (v) X.say(v, 'parry', 1); } });
+  W.on('takedown', e => { if (e.to) e.to.takenFrom = e.kind; });
+  const fallen = []; W.on('down', e => { if (e.actor?.team === 'choir') fallen.push(e.actor, W.time); });
+  W.on('blackout', e => { const id = e.block?.id ?? e.block; for (const g of brain.groups) for (const a of g.list) if (!a.dead && !a.asleep && W.city.blockAt(a.p)?.id === id) { nerve.send('dark', a.p, 1, null, 30); return; } });
+  W.on('respawn', () => brain.settle()); W.on('died', () => { W.beat.mood = 0; });
+  W.on('beat', () => { ring.beat(); brain.count(); });
+
+  // ---- build the map near the start now, the rest in the background while the title is up, then in slices
+  { const t = performance.now(); while (!nav.ready && performance.now()-t < 160) nav.build(20, W.hero?.p ?? W.city.spawn.p); }
+  if (typeof requestIdleCallback === 'function') { const idle = d => { if (nav.ready) return; nav.build(Math.min(7, Math.max(2, d.timeRemaining()-2)), W.hero?.p); requestIdleCallback(idle, { timeout: 90 }); }; requestIdleCallback(idle, { timeout: 90 }); }
+
+  let slow = 0, sense = 0;
+  function update(dt) {
+    const H = W.hero, now = W.time; if (!nav.ready) nav.build(1.2, H.p); nav.think(420); ring.refresh();
+    let top = 0, who = null; for (const a of choir) if (!a.dead && !a.asleep && a.n.sus > top) { top = a.n.sus; who = a; } W.beat.mood = ring.list.length ? 2 : top > .4 || brain.groups.some(searching) ? 1 : 0; nerve.update(dt, choir, brain.feel); ring.refresh(); ring.update(dt); if (ring.list.length) brain.lose();
+    if ((sense -= dt) < 0) { sense = .1; senses.measure(H, .1); }
+    for (let i = 0; i < fallen.length; i += 2) { const a = fallen[i], loud = a.mode === 'fight' || !a.takenFrom; ring.falls += a.mode === 'fight' ? 1 : 0; nerve.send(loud ? 'down' : 'hush', a.p, 1, a, loud ? NERVE.reach : 13); if (loud && ring.list.length > 1) { const v = ring.list.find(b => b !== a && !b.dead); if (v) X.say(v, 'down', 1); } else if (loud && ring.list.length <= 1 && !choir.some(b => !b.dead && b.mode === 'fight')) { voice.prio = 0; } a.torch.on = 0; a.seams = 0; } fallen.length = 0;
+    if ((slow -= dt) < 0) { slow += .25; if (slow < -.2) slow = 0; for (const g of brain.groups) brain.live(g, .25); enc.update(.25); civs.update(.25); for (let i = everyone.length-1; i >= 0; i--) { const a = everyone[i]; if (a.expire > 0 && (a.expire -= .25) <= 0) { if (walk.unseen(a) || Math.hypot(a.p[0]-H.p[0], a.p[2]-H.p[2]) > 55) remove(a); else a.expire = 3; } } }
+    if (voice.reply && now > voice.replyT) { if (!voice.reply.dead && voice.reply.mode === 'calm') speak(voice.reply, voice.text); voice.reply = null; }
+    walk.apart(everyone, H, dt);
+    for (let i = 0; i < everyone.length; i++) {
+      const a = everyone[i], n = a.n; if (a.asleep) continue; const far = Math.hypot(a.p[0]-W.cam.p[0], a.p[1]-W.cam.p[1], a.p[2]-W.cam.p[2]), civ = a.team === 'civ'; if (a.dead) { if (n.grip) n.grip = 0; a.torch.on = 0; a.seams = damp(a.seams, .06, 3, dt); a.alert = 0; anim.update(a, dt, far); continue; }
+      if (n.flinch > 0) n.flinch = Math.max(0, n.flinch-dt*2.6*(n.flinch+.35)); if (n.startle > 0) n.startle = Math.max(0, n.startle-dt*1.7); if (n.spark > 0) n.spark = Math.max(0, n.spark-dt*2.2); if (n.speakT > 0) n.speakT -= dt;
+      if ((n.think = (n.think ?? rand()*.2)-dt) < 0) { const every = a.mode === 'fight' ? .12 : far < 45 ? .16 : .42, step = every-n.think; n.think = every; civ ? civs.think(a, step) : brain.think(a, step); }
+      const lod = far > 95 ? 5 : far > 55 ? 2 : 1; n.acc = (n.acc ?? 0)+dt; if (lod > 1 && (W.frame+i)%lod) continue; const step = Math.min(n.acc, .1); n.acc = 0;
+      if (!civ && a.mode === 'fight') ring.move(a, step); brain.head(a, step); if (!civ) brain.lights(a, step);
+      if (!a.act) { if (!civ && a.mode === 'calm' && a.m.mode === 1 && !(n.nerves > .3)) { const s = a.m.speed; a.m.speed = s*anim.inStep(a); walk.update(a, step); a.m.speed = s; } else walk.update(a, step); anim.phase(a, step); } else { const m = a.m; m.px = a.p[0]; m.pz = a.p[2]; m.sp = Math.hypot(a.v[0], a.v[2])*.5; m.node = -1; m.hop = 0; m.rest = 0; if (m.mode === 1) walk.stop(a); }
+      if (a.p[1] < W.city.bounds[1]*0-60) { const g = nav.node(a.group?.home ?? W.city.spawn.p, 6, 6); a.p = g >= 0 ? nav.pos(g) : [...W.city.spawn.p]; a.v[0] = a.v[1] = a.v[2] = 0; }
+      if (!civ) { glow(a, step); const want = a.mode === 'fight' ? 1 : a.mode === 'search' ? .55 : a.mode === 'curious' ? .3+.2*n.sus : n.sus*.3; a.alert = a.mode === 'fight' || a.act?.react ? Math.max(a.alert, want) : damp(a.alert, want, 6, step); if (a.torch.on > .02) hand(a, far); }
+      anim.update(a, step, far);
+    }
+    const hot = ring.list.length > 0, open = hot ? 1 : Math.max(top, senses.exposure*.5); H.stealth = damp(H.stealth ?? 0, hot && now-X.mem.t < 1 ? 0 : 1-clamp(open), 7, dt); A.eyes.k = hot ? 1 : top; A.eyes.actor = who; A.eyes.exposure = senses.exposure;
+  }
+  const searching = g => g.mode === 'search' && !g.asleep;
+  // the cords on their bodies: one pulse through all of them, bright when it matters, stuttering when the rhythm breaks
+  function glow(a, dt) {
+    if (a.act) return; const n = a.n, b = W.beat, sync = n.lost > 0 || b.broken > 0; let s; if (sync) s = .25+1.1*(Math.sin(W.time*31+n.seed*7)*Math.sin(W.time*13+n.seed) > .35 ? 1 : 0); else if (n.nerves > .4 && a.mode !== 'fight') s = .55+.35*Math.sin(W.time*9+n.seed); else { const d = a.group ? (a.group.list.indexOf(a)%6)*.055 : 0, p = Math.exp(-(((b.phase-d)%1+1)%1)*4.6); s = a.mode === 'fight' ? .75+1.35*p : a.mode === 'calm' ? .45+.65*p : .65+.9*p; }
+    if (n.role === 'go') s += .9; s += n.spark*3.2; s *= 1-.75*clamp(n.flinch); a.seams = damp(a.seams, s, sync ? 40 : 18, dt);
+  }
+  function hand(a, far) { const t = a.torch, y = a.yaw+a.n.lookYaw*.9; if (a.body && far < 40 && !a.hidden) { const p = a.body.socket(a.body.def.sockets?.lamp ? 'lamp' : 'handL', a.body.def.sockets?.lamp ? undefined : [0, -.10, 0]); if (Math.abs(p[0]-a.p[0])+Math.abs(p[2]-a.p[2]) < 3) { t.p[0] = p[0]; t.p[1] = p[1]; t.p[2] = p[2]; return; } } const s = Math.sin(y), c = Math.cos(y); t.p[0] = a.p[0]+s*.42+c*.2; t.p[1] = a.p[1]+a.h*.74; t.p[2] = a.p[2]+c*.42-s*.2; }
+
+  const A = { update, draw() {}, spawn, remove, nav, waves: nerve.waves, waveSpeed: NERVE.speed, torches: senses.torches, eyes: { k: 0, actor: null, exposure: 0 }, rescue: null, encounters: enc.list, enc, brain, ring, civs, groups: brain.groups,
+    group: opt => { const p = opt.home ?? W.hero.p, g = brain.group({ ...opt, home: [...p] }); if (!g.loop) { const n = nav.node(p, 4, 2); g.loop = [[...p]]; for (let i = 0; i < 3; i++) { const m = nav.around(p, 5, 14, rand, n); if (m >= 0) g.loop.push(nav.pos(m)); } if (g.loop.length < 2) g.loop.push([...p]); } return g; },
+    noise(p, loud = .5, kind = 'noise') { W.emit('noise', { p, loud, kind }); },
+    clearAll() { for (const a of [...everyone]) remove(a); brain.groups.length = 0; for (const e of enc.list) { e.group = e.captive = null; if (e.state === 'set') e.state = 'wait'; } A.rescue = null; } };
+  return A;
+}

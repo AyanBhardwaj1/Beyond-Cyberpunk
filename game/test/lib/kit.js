@@ -1,0 +1,80 @@
+// Shared helpers for scenarios. const { kit } = await import('/test/lib/kit.js'); const T = kit(game, W, shot);
+// T.ok(name, condition, detail)   a check that was really run
+// T.todo(name, why)               something that cannot be tested yet. Never counted as passing.
+// T.note(text)                    a number or remark worth keeping
+// return T.done()                 the last line of every scenario
+export const EVENTS = ['ready', 'lock', 'click', 'step', 'jump', 'land', 'dash', 'glide', 'skim', 'drain', 'blackout', 'relight', 'hit', 'parry', 'takedown', 'down', 'hurt', 'spotted', 'lost', 'noise', 'beat', 'start', 'pause', 'resume', 'died', 'respawn', 'objective', 'say'];
+export const ACTIONS = ['jump', 'dash', 'crouch', 'strike', 'burst', 'parry', 'use', 'tether', 'drain', 'sense', 'map', 'pause', 'lock'];
+export const DT = 1/60;
+export const seeded = s => () => { s = s+0x6D2B79F5|0; let t = Math.imul(s^s>>>15, 1|s); t = t+Math.imul(t^t>>>7, 61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+export const finite = a => Array.isArray(a) || ArrayBuffer.isView(a) ? Array.prototype.every.call(a, Number.isFinite) : Number.isFinite(a);
+export const r1 = x => Math.round(x*10)/10, r2 = x => Math.round(x*100)/100, at = p => `[${p.map(r1).join(', ')}]`, flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]), dist = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
+export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function kit(game, W, shot) {
+  const lines = [], T = { pass: 0, fail: 0, todoCount: 0, results: [], count: {}, last: {}, odd: new Set() }, H = W.hero;
+  const say = (kind, name, detail) => { lines.push(`${kind.padEnd(5)} ${name}${detail !== undefined && detail !== '' ? '  ('+detail+')' : ''}`); T.results.push({ kind, name, detail: detail === undefined ? '' : String(detail) }); };
+  T.ok = (name, cond, detail) => { cond ? T.pass++ : T.fail++; say(cond ? 'ok' : 'FAIL', name, detail); return !!cond; };
+  T.todo = (name, why) => { T.todoCount++; say('todo', name, why); }; T.note = (name, detail) => say('note', name, detail);
+  T.done = () => ({ failed: T.fail, passed: T.pass, todo: T.todoCount, results: T.results, text: lines.join('\n')+`\n${T.pass} passed, ${T.fail} failed, ${T.todoCount} not testable yet` });
+  // every event, counted. Names that ENGINE.md does not list are kept in T.odd
+  const emit = W.emit; W.emit = (n, d) => { T.count[n] = (T.count[n] ?? 0)+1; T.last[n] = d; if (!EVENTS.includes(n)) T.odd.add(n); return emit(n, d); }; T.n = n => T.count[n] ?? 0;
+  T.pictures = !!shot; T.shot = shot;
+
+  // is a system real, or still the stand-in it started as?
+  T.real = { hero: 'lumen' in H && typeof H.spend === 'function', combat: typeof W.combat?.hit === 'function', ai: typeof W.ai?.spawn === 'function', ui: typeof W.ui?.progress === 'function', cast: !!H.body, city: typeof W.city.after === 'function' || W.city.solid.boxes.length > 1200 };
+
+  // ---- playing
+  T.release = () => { W.input.virtual.clear(); game.move(null); aimer = null; };
+  T.play = () => { T.release(); if (W.state !== 'play') { if (!T.button('Begin') && !T.button('Resume')) W.emit('start'); if (W.state !== 'play') W.state = 'play'; } for (let i = 0; i < 3; i++) game.step(DT); };
+  // The hero turns the stick by the camera's yaw, so world directions are given through the camera: T.go(yaw) runs towards a compass direction.
+  const camYaw = () => H.cam?.yaw ?? Math.atan2(W.cam.dir[0], W.cam.dir[2]);   // the yaw the stick is read against
+  T.camYaw = camYaw; T.go = (yaw, power = 1) => { const a = wrap(yaw-camYaw()); game.move(-Math.sin(a)*power, Math.cos(a)*power); }; T.toward = (p, power) => T.go(Math.atan2(p[0]-H.p[0], p[2]-H.p[2]), power);
+  // turning the camera as a mouse would: a wanted yaw and pitch, at most `rate` radians a second
+  let aimer = null; T.aim = (yaw, pitch = null, rate = 5) => { aimer = yaw === null ? null : { yaw, pitch, rate }; };
+  const upd = W.input.update; W.input.update = dt => { upd(dt); if (aimer && W.input.enabled) { const lim = aimer.rate*dt, cl = x => Math.max(-lim, Math.min(lim, x)); W.input.look = [cl(-wrap(aimer.yaw-camYaw())), aimer.pitch === null ? 0 : cl(-(aimer.pitch-Math.asin(Math.max(-1, Math.min(1, W.cam.dir[1])))))]; } };
+  // real keys and real buttons, for anything the interface handles itself
+  T.key = (code, key = code.replace(/^Key/, '').toLowerCase()) => { for (const t of ['keydown', 'keyup']) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(t, { code, key, bubbles: true, cancelable: true })); };
+  T.button = text => { const b = [...document.querySelectorAll('button')].find(b => b.offsetParent !== null && (b.textContent ?? '').trim().toLowerCase().startsWith(text.toLowerCase())); b?.click(); return !!b; };
+  // an enemy to be hit by, even before the enemy module exists
+  T.foe = (figure, p, opt = {}) => { if (T.real.ai) { const a = W.ai.spawn(figure, p, opt); if (opt.fight !== false) W.ai.brain?.spot?.(a); return a; } const a = { id: 'test'+W.actors.length, team: 'choir', figure, p: [...p], v: [0, 0, 0], yaw: 0, r: .38, h: 1.8, hp: 60, maxHp: 60, grounded: true, alert: 1, stun: 0, seams: 1, flash: 0 }; if (W.figures.Body && W.figures.defs[figure]) a.body = new W.figures.Body(W.figures.defs[figure]); W.combat.setup?.(a); W.actors.push(a); return a; };
+  T.step = (n = 1, fn, dt = DT) => { for (let i = 0; i < n; i++) { if (fn && fn(i) === false) return i; game.step(dt); T.watch?.(); } return n; };
+  T.secs = (s, fn) => T.step(Math.round(s/DT), fn);
+  // put the hero somewhere, at rest. If there is ground just below, feet go on it
+  T.put = (p, v = [0, 0, 0], yaw) => { const g = W.city.solid.ground(p[0], p[1]+.5, p[2], 1.2); H.p[0] = p[0]; H.p[1] = g ? g.p[1]+.01 : p[1]; H.p[2] = p[2]; for (let i = 0; i < 3; i++) H.v[i] = v[i]; if (yaw !== undefined) H.yaw = yaw; H.grounded = !!g; if ('state' in H) H.state = g ? 'ground' : 'air'; if (H.gliding) H.gliding = false; if (H.tether) H.tether = null; if (H.act) H.act = null; T.moved = true; };
+  T.full = () => { if (T.real.hero) H.lumen = 100; H.hp = H.maxHp; };
+  T.speed = () => Math.hypot(H.v[0], H.v[2]);
+  // an open place: ground with nothing standing within r metres, near a point
+  T.open = (near = W.city.spawn.p, r = 10, far = 200, sky = 45) => { const S = W.city.solid; let best = null; const tries = []; for (let a = 0; a < 700; a++) { const d = Math.sqrt(a/700)*far, t = a*2.39996; tries.push([near[0]+Math.cos(t)*d, near[2]+Math.sin(t)*d]); }
+    for (const [x, z] of tries) { const g = S.ground(x, near[1]+3, z, 8); if (!g || g.box.kind === 'water') continue; const y = g.p[1]; if (S.ray([x, y+.5, z], [0, 1, 0], sky)) continue; let free = r; for (let k = 0; k < 16 && free > 2; k++) { const d = [Math.sin(k*Math.PI/8), 0, Math.cos(k*Math.PI/8)]; for (const h of [.5, 1.6]) { const hit = S.ray([x, y+h, z], d, r); if (hit) free = Math.min(free, hit.t); } const e = S.ground(x+d[0]*Math.min(free, r)*.9, y+1, z+d[2]*Math.min(free, r)*.9, 1.6); if (!e || Math.abs(e.p[1]-y) > .3) free = Math.min(free, 1); } if (!best || free > best.free) best = { p: [x, y+.02, z], free }; if (free >= r) break; }
+    return best; };
+  // direction with the most free room from a point
+  T.longest = (p, up = 1) => { let b = { t: -1, yaw: 0 }; for (let k = 0; k < 64; k++) { const y = k*Math.PI/32, h = W.city.solid.ray([p[0], p[1]+up, p[2]], [Math.sin(y), 0, Math.cos(y)], 300), t = h ? h.t : 300; if (t > b.t) b = { t, yaw: y }; } return b; };
+  T.enemies = () => W.actors.filter(a => a.team === 'choir' && !a.dead);
+  // wait out a death: the hero module takes a few seconds to bring her back
+  T.revive = () => { const n = T.n('respawn'); for (let i = 0; i < 1200 && (T.n('respawn') === n || W.state !== 'play'); i++) game.step(DT); if (W.state !== 'play') W.state = 'play'; T.moved = true; };
+  // nobody about, and nobody remembering anything: encounters are switched off until T.wild()
+  T.calm = secs => { T.clear(); for (const e of W.ai.encounters ?? []) if (e.state === 'wait') { e.state = 'off'; e.tested = true; } const h = W.hero; for (let i = 0; i < (secs ?? 0)/DT; i++) game.step(DT); }; T.wild = () => { for (const e of W.ai.encounters ?? []) if (e.tested) { e.state = 'wait'; e.tested = false; } };
+  T.clear = () => { if (W.ai.clearAll) W.ai.clearAll(); else for (let i = W.actors.length-1; i >= 0; i--) if (W.actors[i] !== H) W.actors.splice(i, 1); };
+
+  // ---- watching for broken things while playing. Returns a function to call for the verdict
+  // The hero module fetches you back when you are 26 m outside, so 30 m is really gone.
+  T.guard = ({ label = '', every = 1, bounds = 30 } = {}) => {
+    let born = T.n('respawn'); const g = { bad: {}, steps: 0, minY: 1e9, maxSpeed: 0, maxStepMove: 0 }, [x0, z0, x1, z1] = W.city.bounds, prev = new Map(), low = -30;
+    const flag = (k, d) => { const b = g.bad[k] ??= { n: 0, first: `${d}, at ${r1(W.time)} s` }; b.n++; };
+    T.watch = () => { if (g.steps++ % every) return; if (T.moved || born !== T.n('respawn')) { prev.delete(H); T.moved = false; born = T.n('respawn'); }
+      for (const a of W.actors) { const who = a === H ? 'hero' : `${a.figure} ${a.id}`; if (!finite(a.p) || !finite(a.v) || !finite(a.yaw)) { flag('numbers that are not finite', `${who} p ${a.p} v ${a.v} yaw ${a.yaw} state ${a.state}`); continue; } if (a.hidden) continue;
+        if (a.p[1] < low) flag('fell out of the world', `${who} ${at(a.p)} state ${a.state}`); if (a.p[0] < x0-bounds || a.p[0] > x1+bounds || a.p[2] < z0-bounds || a.p[2] > z1+bounds) flag('left the district', `${who} ${at(a.p)}`);
+        if (!Number.isFinite(a.hp)) flag('health is not a number', `${who} ${a.hp}`); else if (a.hp > a.maxHp+1e-6) flag('health above the maximum', `${who} ${a.hp}`);
+        const q = prev.get(a); if (q) { const m = dist(q.p, a.p), lim = Math.max(3, Math.hypot(...a.v)*DT*every*3+1.5); if (m > lim && !g.jumpOk?.(a, q.p)) flag('moved further in one step than its speed allows', `${who} ${at(q.p)} to ${at(a.p)}, state ${a.state}`); q.p[0] = a.p[0]; q.p[1] = a.p[1]; q.p[2] = a.p[2]; } else prev.set(a, { p: [...a.p] }); }
+      if ('lumen' in H && (!Number.isFinite(H.lumen) || H.lumen < -1e-6 || H.lumen > 100.001)) flag('Lumen outside 0 to 100', H.lumen);
+      if (!finite(W.cam.p) || !finite(W.cam.dir) || !Number.isFinite(W.cam.fov)) flag('camera is not finite', `${W.cam.p} ${W.cam.dir} ${W.cam.fov}`); else if (W.cam.fov < .3 || W.cam.fov > 2.4) flag('field of view is unusable', W.cam.fov);
+      g.minY = Math.min(g.minY, H.p[1]); g.maxSpeed = Math.max(g.maxSpeed, Math.hypot(...H.v)); };
+    g.report = (names = ['numbers that are not finite', 'fell out of the world', 'left the district', 'moved further in one step than its speed allows', 'health is not a number', 'camera is not finite', 'field of view is unusable']) => { T.watch = null; for (const n of new Set([...names, ...Object.keys(g.bad)])) { const b = g.bad[n]; T.ok(`${label}no: ${n}`, !b, b ? `${b.n} times, first ${b.first}` : ''); } };
+    return g; };
+  // is a point inside a solid box (with a margin)?
+  T.inside = (p, m = .02) => { let r = null; W.city.solid.near(p[0], p[2], .5, b => { const x = p[0]-b.c[0], z = p[2]-b.c[2], lx = x*b.cos-z*b.sin, lz = x*b.sin+z*b.cos; if (Math.abs(lx) < b.h[0]-m && Math.abs(lz) < b.h[2]-m && Math.abs(p[1]-b.c[1]) < b.h[1]-m) r = b; }); return r; };
+  // names WebGL programs, so draw calls can be shown by who made them
+  T.probe = window.__probe; if (T.probe && !T.probe.names) { T.probe.names = new Map(); const use = W.G.use; W.G.use = (a, b) => { if (a?.p) T.probe.names.set(a.p, a.name); return use(a, b); }; }
+  return T;
+}

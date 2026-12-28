@@ -1,0 +1,104 @@
+// Every attack, reaction and takedown as data. One timeline format for the hero and the Choir.
+//
+// A move has three parts: windup -> CONTACT -> active -> recover. Seconds, metres, radians.
+//   by       which figures may use it ('halflight', 'choir_blade', 'choir_brute', 'choir_lantern')
+//   windup   from start to contact. For the Choir this is the SHORTEST warning: combat stretches it so contact falls on W.beat
+//   swing    (Choir) the last part of the windup, always this long: the visible commitment. Before it they hold, ready
+//   active   contact stays live this long        recover  back to neutral after that
+//   free     seconds after contact when the hero may cancel into anything else (chain, parry, dash, jump)
+//   reach    distance between the two bodies' centres at contact        arc  half angle it covers
+//   range    (Choir) [min, max] distance to the target at which starting it makes sense (AI reads it through W.combat.options)
+//   step     (Choir) metres it may travel by itself during the swing
+//   damage, push (m/s along the hit), lift (m/s up), stun (s)
+//   kind     light | heavy | burst | throw | takedown        effect  stagger | trip | down | launch | fling | pin | blind | hoist
+//   blows    (Choir) beats after the first contact at which it strikes again, e.g. [1]
+//   parry    'yes' | 'perfect' (only a perfect parry works) | 'no' (evade it)
+//   safe     the hero cannot be hurt during it        back  thrown behind him        clip  name in clips.js if not the move's own        mirror  play it left-right
+export const MOVES = {
+  // ---- Halflight: the chain. Open hands, turns and trips: he moves people, he does not batter them
+  palm:        { by: ['halflight'], windup: .11, active: .05, recover: .24, free: .10, reach: 1.25, arc: 1.0, damage: 9,  push: 2.2, lift: 0,   stun: .50, kind: 'light', effect: 'stagger' },
+  palm_off:    { by: ['halflight'], windup: .11, active: .05, recover: .24, free: .10, reach: 1.25, arc: 1.0, damage: 9,  push: 2.2, lift: 0,   stun: .50, kind: 'light', effect: 'stagger', clip: 'palm', mirror: true },
+  turn:        { by: ['halflight'], windup: .14, active: .06, recover: .24, free: .11, reach: 1.20, arc: 1.4, damage: 11, push: 2.8, lift: 0,   stun: .60, kind: 'light', effect: 'stagger' },
+  reap:        { by: ['halflight'], windup: .15, active: .07, recover: .26, free: .13, reach: 1.25, arc: 1.3, damage: 10, push: 1.2, lift: 1.5, stun: .90, kind: 'light', effect: 'trip' },
+  elbow_back:  { by: ['halflight'], windup: .10, active: .05, recover: .24, free: .10, reach: 1.20, arc: 1.2, damage: 10, push: 2.6, lift: 0,   stun: .55, kind: 'light', effect: 'stagger', back: true },
+  heel_back:   { by: ['halflight'], windup: .13, active: .06, recover: .26, free: .12, reach: 1.50, arc: 1.0, damage: 12, push: 5.0, lift: 0,   stun: .65, kind: 'light', effect: 'stagger', back: true },
+  // closing the gap
+  step_palm:   { by: ['halflight'], windup: .19, active: .06, recover: .24, free: .11, reach: 1.30, arc: 1.0, damage: 11, push: 3.5, lift: 0,   stun: .55, kind: 'light', effect: 'stagger' },
+  leap_knee:   { by: ['halflight'], windup: .31, active: .08, recover: .28, free: .13, reach: 1.25, arc: 1.0, damage: 14, push: 5.5, lift: 1.0, stun: .75, kind: 'light', effect: 'stagger', leap: 1 },
+  // endings: which one depends on rhythm (on the beat, held back, or neither) and on what is around
+  both_palms:  { by: ['halflight'], windup: .21, active: .08, recover: .34, free: .20, reach: 1.45, arc: 1.2, damage: 20, push: 9,   lift: 3.2, stun: 1.2, kind: 'heavy', effect: 'down' },
+  over:        { by: ['halflight'], windup: .24, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 24, push: 12,  lift: 4.2, stun: 1.5, kind: 'throw', effect: 'fling', safe: true },
+  lift_palm:   { by: ['halflight'], windup: .20, active: .08, recover: .30, free: .14, reach: 1.30, arc: 1.2, damage: 14, push: 1.0, lift: 8.2, stun: 1.3, kind: 'heavy', effect: 'launch', rise: 6.8 },
+  wall_throw:  { by: ['halflight'], windup: .22, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 18, push: 13,  lift: 1.8, stun: 1.6, kind: 'throw', effect: 'fling', clip: 'both_palms', safe: true },
+  ledge_throw: { by: ['halflight'], windup: .24, active: .10, recover: .34, free: .20, reach: 1.20, arc: 1.4, damage: 10, push: 9,   lift: 3.0, stun: 1.6, kind: 'throw', effect: 'fling', clip: 'over', safe: true },
+  counter:     { by: ['halflight'], windup: .17, active: .09, recover: .30, free: .16, reach: 1.25, arc: 1.6, damage: 26, push: 11,  lift: 3.4, stun: 1.5, kind: 'throw', effect: 'fling', safe: true },
+  pin:         { by: ['halflight'], windup: .26, active: .10, recover: .30, free: .16, reach: 1.15, arc: 3.2, damage: 24, push: 0,   lift: 0,   stun: 1.6, kind: 'heavy', effect: 'pin', low: true, safe: true },
+  // air
+  air_palm:    { by: ['halflight'], windup: .12, active: .06, recover: .22, free: .10, reach: 1.45, arc: 1.4, damage: 10, push: 1.2, lift: 3.0, stun: .80, kind: 'light', effect: 'launch', air: true },
+  air_turn:    { by: ['halflight'], windup: .15, active: .07, recover: .24, free: .11, reach: 1.45, arc: 1.6, damage: 12, push: 1.6, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true },
+  air_drive:   { by: ['halflight'], windup: .18, active: .08, recover: .30, free: .18, reach: 1.45, arc: 1.6, damage: 22, push: 3,   lift: -13, stun: 1.5, kind: 'heavy', effect: 'fling', air: true },
+  swoop:       { by: ['halflight'], windup: .42, active: .08, recover: .32, free: .18, reach: 1.35, arc: 1.4, damage: 20, push: 9,   lift: 2.6, stun: 1.2, kind: 'heavy', effect: 'down', air: true },
+  slam:        { by: ['halflight'], windup: .16, active: .10, recover: .42, free: .26, reach: 3.4,  arc: 3.2, damage: 18, push: 6.5, lift: 3.6, stun: 1.2, kind: 'heavy', effect: 'down', drop: true, safe: true },
+  sweep:       { by: ['halflight'], windup: .10, active: .34, recover: .28, free: .30, reach: 1.45, arc: 1.9, damage: 12, push: 2.4, lift: 2.6, stun: 1.0, kind: 'light', effect: 'down', slide: 9 },
+  // guard
+  guard:       { by: ['halflight'], windup: 0, active: .24, recover: .18, free: .24, kind: 'guard' },
+  parry_side:  { by: ['halflight'], windup: 0, active: .10, recover: .26, free: .07, kind: 'guard', safe: true },
+  parry_over:  { by: ['halflight'], windup: 0, active: .10, recover: .28, free: .08, kind: 'guard', safe: true },
+  // bursts of light. cost is Lumen
+  gather:      { by: ['halflight'], windup: .17, active: 0, recover: .25, free: .17, kind: 'burst', cost: 0 },
+  wave:        { by: ['halflight'], windup: .05, active: .10, recover: .36, free: .20, reach: 4.6, arc: 3.2, damage: 8,  push: 9, lift: 3.0, stun: 1.0, kind: 'burst', effect: 'down', cost: 24, safe: true },
+  shield:      { by: ['halflight'], windup: 0, active: 2.2, recover: .22, free: 0, kind: 'burst', cost: 6, drain: 16 },
+  flare:       { by: ['halflight'], windup: .20, active: .10, recover: .34, free: .16, reach: 9, arc: 3.2, damage: 0, push: 0, lift: 0, stun: 2.8, kind: 'burst', effect: 'blind', cost: 20 },
+  // silent takedowns
+  hush_back:   { by: ['halflight'], windup: .50, active: .60, recover: .36, free: .55, reach: 1.0, arc: 3.2, damage: 999, kind: 'takedown', effect: 'out', hold: .62, safe: true, loud: 0, how: 'behind' },
+  hush_drop:   { by: ['halflight'], windup: .55, active: .20, recover: .45, free: .40, reach: 1.2, arc: 3.2, damage: 999, kind: 'takedown', effect: 'out', hold: .25, safe: true, loud: 3, how: 'above' },
+  hush_hoist:  { by: ['halflight'], windup: .55, active: .90, recover: .35, free: .85, reach: 9,   arc: 3.2, damage: 999, kind: 'takedown', effect: 'hoist', safe: true, loud: 0, how: 'perch' },
+  // crates, only if the city offers them
+  crate_lift:  { by: ['halflight'], windup: .22, active: .10, recover: .12, free: .10, kind: 'throw' },
+  crate_hurl:  { by: ['halflight'], windup: .20, active: .08, recover: .30, free: .16, damage: 26, push: 9, lift: 3, stun: 1.3, kind: 'throw', effect: 'down' },
+
+  // ---- The Choir. Contact always lands on the beat; the body tells you first, then the cords brighten
+  blade_cut:   { by: ['choir_blade'],   windup: .62, swing: .17, active: .07, recover: .52, reach: 1.75, arc: .85, range: [0, 2.6],   step: 1.1, damage: 11, push: 3.0, stun: .32, kind: 'light', parry: 'yes' },
+  blade_low:   { by: ['choir_blade'],   windup: .66, swing: .18, active: .07, recover: .56, reach: 1.75, arc: .9,  range: [0, 2.4],   step: .9,  damage: 10, push: 2.0, stun: .36, kind: 'light', parry: 'yes' },
+  blade_lunge: { by: ['choir_blade'],   windup: .78, swing: .20, active: .08, recover: .70, reach: 1.70, arc: .55, range: [2.2, 4.8], step: 3.4, damage: 14, push: 4.5, stun: .40, kind: 'light', parry: 'yes' },
+  blade_twin:  { by: ['choir_blade'],   windup: .66, swing: .16, active: .07, recover: .66, reach: 1.75, arc: .85, range: [0, 2.4],   step: .9,  damage: 9,  push: 2.0, stun: .28, kind: 'light', parry: 'yes', blows: [1] },
+  brute_swing: { by: ['choir_brute'],   windup: .95, swing: .26, active: .10, recover: .85, reach: 2.15, arc: 1.3, range: [0, 3.0],   step: 1.2, damage: 20, push: 7.5, stun: .55, kind: 'heavy', parry: 'yes' },
+  brute_crush: { by: ['choir_brute'],   windup: 1.2, swing: .28, active: .10, recover: 1.1, reach: 2.40, arc: 1.1, range: [0, 3.2],   step: 1.0, damage: 28, push: 5.0, stun: .80, kind: 'heavy', parry: 'perfect', quake: 2.6 },
+  brute_haul:  { by: ['choir_brute'],   windup: 1.0, swing: .30, active: .12, recover: 1.0, reach: 1.70, arc: .7,  range: [.8, 3.4],  step: 2.0, damage: 16, push: 10,  lift: 4.5, stun: .90, kind: 'throw', parry: 'no' },
+  lantern_jab: { by: ['choir_lantern'], windup: .70, swing: .18, active: .07, recover: .62, reach: 2.05, arc: .6,  range: [0, 2.7],   step: .7,  damage: 8,  push: 6.0, stun: .34, kind: 'light', parry: 'yes' },
+  lantern_glare: { by: ['choir_lantern'], windup: 1.3, swing: .30, active: .12, recover: .80, reach: 14, arc: .35, range: [4, 13],    step: 0,   damage: 7,  push: 1.0, stun: .45, kind: 'burst', parry: 'yes', ray: true },
+};
+
+// Reactions. secs is how long they last when nothing else decides it (stun does, for staggers)
+export const REACTIONS = {
+  hurt_front: { secs: .5 }, hurt_back: { secs: .5 }, hurt_left: { secs: .5 }, hurt_right: { secs: .5 },
+  falter:    { secs: .8 },     // the shared rhythm broke: hands to the head, a step lost
+  parried:   { secs: 1.2 },    // own force sent past them
+  dazzled:   { secs: 2.8 },
+  tripped:   { secs: .55 },    // on the way down, close to the ground
+  thrown:    { secs: 9 },      // in the air until something stops it
+  splat:     { secs: .45 },    // pressed against a wall for a moment
+  lying:     { secs: 1.4 },    // on the ground, can be pinned
+  rise:      { secs: .75 },
+  asleep:    { secs: 9 },      // the pose for someone pinned or put to sleep: the recovery position. He is a medic
+  held:      { secs: 9 },      // during a takedown the hero places them
+  hoisted:   { secs: 9 },
+  hanging:   { secs: 9 },      // caught by a line of light
+  out:       { secs: 9 },      // out of the fight, asleep or pinned
+};
+
+// Health and how hard each figure is to move. poise: stagger needed before light hits interrupt an attack
+export const FIGURES = {
+  halflight:     { hp: 100, poise: 0,   weight: 1 },
+  choir_blade:   { hp: 105, poise: 0,   weight: 1 },
+  choir_brute:   { hp: 250, poise: 1.5, weight: 1.75 },
+  choir_lantern: { hp: 80,  poise: 0,   weight: .95 },
+};
+
+// what the AI chooses from: [{ name, min, max, windup }] in metres and seconds. The move somebody used last is left out,
+// so nobody does the same thing twice running. Lists are made once and shared: read only
+export const optionsOf = (figure, last) => { const l = LISTS[figure]; return l ? l.without[last] ?? l : NONE; };
+const NONE = [], LISTS = {};
+for (const n in MOVES) { const m = MOVES[n]; m.name = n; m.clip ??= n; for (const f of m.by) if (f !== 'halflight') (LISTS[f] ??= []).push({ name: n, min: m.range[0], max: m.range[1], windup: m.windup }); }
+for (const f in LISTS) { const l = LISTS[f]; l.without = {}; if (l.length > 1) for (const o of l) l.without[o.name] = l.filter(q => q !== o); }
+for (const n in REACTIONS) REACTIONS[n].name = n;

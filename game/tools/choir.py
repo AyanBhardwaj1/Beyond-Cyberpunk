@@ -1,0 +1,179 @@
+"""The Choir: blade, brute and lantern. Quilted coats in coral and bone, porcelain half-masks, one glowing cord to the nape.
+
+python choir.py [choir_blade] [choir_brute] [choir_lantern]
+"""
+import sys
+from human import *
+
+SKIN, BONE, CORAL, DARK, LEATHER, PORC, CORD, HAIR, WHITE, IRIS, PUPIL, METAL, LENS, WRAP, SEAMC = range(15)
+def palette(skin, hair, iris, dark=(.040, .038, .050), wrap=(.36, .30, .23)):
+    return [mat('skin', skin, .52), mat('bone cloth', (.66, .59, .47), .88), mat('coral cloth', (.70, .235, .165), .86), mat('dark cloth', dark, .92), mat('leather', (.050, .034, .028), .46), mat('porcelain', (.84, .82, .78), .16), mat('cord', (.10, .80, 1.), .3, 0, (.55, 6.4, 8.2)), mat('hair', hair, .55),
+            mat('eye white', (.70, .67, .63), .14), mat('iris', iris, .10), mat('pupil', (.004, .004, .005), .06), mat('metal', (.30, .29, .28), .32, .9), mat('lamp', (1, .86, .62), .2, 0, (14., 10.5, 6.2)), mat('wrap', wrap, .92), mat('stitching', (.30, .080, .060), .9)]
+def bones(h, shoulder, hip, knee, ankle, toe, up, fore, out=.60, bend=.20, lean=0., spine=(.985, 1.11, 1.26, 1.545), head=None):
+    """Joints from a few measurements. spine = hips, spine, chest, neck heights."""
+    sh = V(*shoulder); a = V(out, -np.sqrt(1-out*out), -.02); a /= np.linalg.norm(a); b = V(out*.86, -np.sqrt(1-(out*.86)**2), bend); b /= np.linalg.norm(b); el = sh+a*up; wr = el+b*fore
+    return skeleton((0, spine[0], -.005), (0, spine[1], -.014), (0, spine[2], -.022+lean*.4), (0, spine[3], -.028+lean), head, shoulder, el, wr, hip, knee, ankle, toe)
+
+def lower_face(c, g):
+    """A calm, simplified jaw for the mask: tighter than cloth, with a keel down the middle."""
+    j, L = c.get('jaw', 1), c.get('long', 0); dn = lambda y: y-L*np.clip((-.035-y)/.08, 0, 1); ch = c.get('chin', 1)
+    f = union(ellipsoid((0, dn(-.062), .0600), (.0320, .040, .0410)), ellipsoid((0, dn(-.0955), .0715), (.0200*ch, .0205, .0235)), pair(union(cone((.0590*j, -.030, .004), (.0495*j, dn(-.070), .013), .0095, .0120), cone((.0495*j, dn(-.070), .013), (.0165*ch, dn(-.1015), .069), .0120, .0130), ellipsoid((.0400, dn(-.044), .046), (.0175, .026, .0235)), k=.024)), ellipsoid((0, dn(-.080), .030), (.041*j, .021, .048)), k=.028)
+    return lambda p: f(p)-g-.0022*np.exp(-(p[..., 0]/.0060)**2)*S(p[..., 2], .05, .09)
+HF = Frame((0, -.14, .0), (0, .06, .0), (0, 0, 1), .07); hd = lambda pts: [(np.radians(a)*.07, y+.14) for a, y in pts]
+OUTLINE = [(0, -.0510), (10, -.0500), (24, -.0420), (44, -.0325), (66, -.0290), (86, -.0300), (99, -.0360), (104, -.0450), (99, -.0560), (84, -.0760), (62, -.1040), (36, -.1280), (0, -.1380)]
+def people_head(F, O, k, c, tilt=0., budget=(300, 640, 760, 420), hair=None, brow=1., look=(0, 0), cover=(), lash=.0016):
+    """Head, eyes, brows, mask and cord. Returns (H, I, f): head space to world, world to head space, and the skin field."""
+    R = rot_m((tilt, 0, 0)); H = lambda v: (np.asarray(v)*k)@R.T+O; I = lambda p: ((p-O)@R)/k; f = head(c); W = lambda g: (lambda p: g(I(p))*k); L = c.get('long', 0); lo = -.0672-L*.5; ds = lambda y: y-L*np.clip((-.035-y)/.08, 0, 1)
+    out = hd([(a, ds(y)) for a, y in OUTLINE]); M = lower_face(c, .0052); mask = plate(M, HF, out+[(-a, s) for a, s in out[-2:0:-1]], .0028, 5); core = lower_face(c, .0008); b = lambda x, y0, y1, z0, z1: (O-V(x, -y0, -z0)*k, O+V(x, y1, z1)*k)
+    F.add('head', W(f), SKIN, b(.10, -.205, .135, -.135, .145), .0019*k, 0, lambda v: neck_w(F, v), hard=False, regions=face_regions(I, c, list(budget)), hide=[W(both(M, lambda p: HF_in(p, out), .001))]+[W(q) for q in cover], depth=.0035)
+    F.add('mask', W(mask), PORC, b(.085, -.160, .0, -.03, .13), .0021*k, 480, 'head', hide=[W(core)], depth=.002, join=.93); eyes(F, H, c, (WHITE, IRIS, PUPIL), look=look); lashes(F, H, f, c, HAIR, lash); F.add('brow', W(browpiece(f, c, brow)), HAIR, b(.056, .006, .034, .02, .115), .0013*k, 110, 'head', hide=[W(f)], depth=.0004)
+    seam = seat(M, [(0, y) for y in np.linspace(-.054, ds(-.112), 9)]); side = [seat(M, [(s*.0245, -.0445), (s*.0300, ds(-.057)), (s*.0315, ds(-.071)), (s*.0265, ds(-.086)), (s*.0135, ds(-.0965))]) for s in (1, -1)]; F.inlay(['mask'], [H(np.array(q)) for q in [seam]+side], .0012*k, METAL, 'head', .0004, .009, name='maskline')
+    if hair: hf, n = hair; F.add('hair', W(hf), HAIR, b(.10, -.09, .15, -.14, .12), .0028*k, n, 'head', hide=[W(f)], depth=.001)
+    # ports at the jaw hinge and the nape, and the cord between them
+    jaw = c.get('jaw', 1); nk = c.get('neck', 1); Z = np.linspace(-.16, 0, 400); ny = -.088; nz = Z[np.argmax(f(np.stack([0*Z, 0*Z+ny, Z], 1)) < 0)]; nape = V(0, ny, nz-.002); hinge = HF.hit([(np.radians(97)*.07, ds(-.0455)+.14)], M)[0]
+    for s in (1, -1):
+        q = hinge*V(s, 1, 1); u = V(s*.98, 0, -.2); F.put(*lathe([(-.003, .0066), (.0018, .0066), (.0030, .0044), (.0012, 0)], H(q), u*k, 8), METAL, 'head', name='port'); mid = [V(s*.0560*nk, -.0900, -.034), V(s*.0360*nk, -.1010, -.062)]; mid = [m*V(1, 1, 1)+normals(f, m[None])[0]*max(.004-f(m[None])[0], 0) for m in mid]
+        path = spline([q+u*.002, q+u*.0085+V(0, -.010, -.004), *mid, nape+V(s*.010, -.006, -.010), nape+V(0, 0, -.007)], 2, False); v, t, n = tube(H(path), .0023*k, 5); F.put(v, orient(v, t, n), n, CORD, lambda v: neck_w(F, v), name='cord')
+    F.add('nape', W(union(rbox(nape, (.0135, .018, .0080), .005), cone(nape, nape+V(0, 0, -.0085), .0066), k=.004)), PORC, (H(nape)-.03, H(nape)+.03), .0024, 80, 'neck', hide=[W(f)]); return H, I, f
+def HF_in(p, out): return poly(spline(out+[(-a, s) for a, s in out[-2:0:-1]], 3))(HF.uv(p))+.004
+def neck_w(F, v): J = F.J; W = np.zeros((len(v), len(F.bones))); h = S(v[:, 1]-.45*(v[:, 2]-J['head'][2]), J['head'][1]-.055, J['head'][1]+.020); n = S(v[:, 1], J['neck'][1]-.045, J['neck'][1]+.030)*(1-h); W[:, F.B['head']] = h; W[:, F.B['neck']] = n; W[:, F.B['chest']] = 1-h-n; return W
+
+def skirt_w(F, base, y0, y1, follow=.85, shin=.45):
+    """Coat below the hips: each side goes with its own leg, more the further down it hangs."""
+    J = F.J
+    def g(v):
+        W = base(v); a = S(-v[:, 1], -y0, -y1)*follow; lr = S(v[:, 0], -.07, .07); K = np.zeros_like(W); kn = S(-v[:, 1], -J['shinL'][1]-.06, -J['shinL'][1]+.14)*shin*(.5+.5*S(-v[:, 2], -.05, .08))
+        for n, s in (('L', lr), ('R', 1-lr)):
+            hp = 'hip'+n; m = a*s; K[:, F.B[hp]] += m*(1-S(a, .35, .8)); K[:, F.B['leg'+n]] += m*S(a, .35, .8)*(1-kn); K[:, F.B['shin'+n]] += m*S(a, .35, .8)*kn
+        K[:, F.B['hips']] += 1-a; m = S(-v[:, 1], -y0-.03, -y0+.03)[:, None]*(np.abs(v[:, 0]) < abs(J['foreL'][0])*.93)[:, None]; return W*(1-m)+K*m
+    return g
+def props_on_hand(J, R, side): m = V(1 if side == 'L' else -1, 1, 1); return (J['handL']+R@ROD)*m, (R[:, 0])*m, (R[:, 1])*m
+def lathe(rows, a, u, n=12):
+    """Surface of revolution around a, along u: rows of (distance, radius). Repeat a distance for a hard step."""
+    x = np.cross(u, (0, 1, 0) if abs(u[1]) < .8 else (1, 0, 0)); x /= np.linalg.norm(x); y = np.cross(u, x); v, t, nn = [], [], []
+    for (d0, r0), (d1, r1) in zip(rows[:-1], rows[1:]):
+        if abs(d0-d1) < 1e-9 and abs(r0-r1) < 1e-9: continue
+        b = len(v); sl = V(d1-d0, r0-r1); sl /= np.linalg.norm(sl)
+        for d, r in ((d0, r0), (d1, r1)):
+            for k in range(n): q = 2*np.pi*k/n; o = x*np.cos(q)+y*np.sin(q); v.append(a+u*d+o*r); nn.append(o*sl[0]+u*sl[1])
+        for k in range(n): i, j = b+k, b+(k+1) % n; t += [q for q in ((i, j, j+n), (i, j+n, i+n)) if len({tuple(np.round(v[z], 6)) for z in q}) == 3]
+    v, t, nn = np.array(v), np.array(t), np.array(nn); return v, orient(v, t, nn), nn
+
+def runs(P, ok):
+    """Split a polyline into the stretches where ok holds."""
+    P = np.asarray(P); g = ok(P); out, cur = [], []
+    for p, q in zip(P, g):
+        if q: cur.append(p)
+        elif cur: out.append(cur); cur = []
+    if cur: out.append(cur)
+    return [np.array(o) for o in out if len(o) > 2]
+def trouser_leg(leg, r=(.088, .058, .050), end=.26, f=(1, 1, 1)):
+    """One trouser leg with cloth gathered at the hip, behind the knee and above the boot."""
+    G, Lu, Ls = along(*leg); h, k, a = leg
+    def g(p):
+        s, w = G(p); b = union(cone(h+V(.004, 0, 0), k, r[0], r[1]), ellipsoid(mix(h, k, .42)+V(.006, 0, .016), (r[0]*.76, .16, r[0]*.74)), cone(k, a+V(0, .06, 0), r[1]*.98, r[2]), ellipsoid(mix(k, a, .30)+V(.004, 0, -.024), (r[1]*.88, .10, r[1]*.90)), k=.035)(p)
+        return b-f[1]*bunch(s, w, Lu+.01, .085, .0085, 55, np.pi)-f[2]*bunch(s, w, Lu+k[1]-end-.045, .055, .0085, 72, 0, .5)-f[0]*bunch(s, w, .07, .08, .0060, 52, 0, 1.4)-.0022*np.sin(w*3+s*9)*S(s, .05, .2)
+    return pair(g)
+def rod_side(J, R, s): m = V(1 if s == 'L' else -1, 1, 1); return (J['handL']+R@ROD)*m, R[:, 0]*m, R[:, 1]*m
+def toggles(F, P, N, mat_, w, length_=.030, r=.0052, axis=(0, 1, 0)):
+    for p, n in zip(P, N): u = np.cross(n, axis); F.put(*lathe([(-length_/2, 0), (-length_/2+.002, r*.8), (0, r), (length_/2-.002, r*.8), (length_/2, 0)], p+n*r*.7, u/np.linalg.norm(u), 6), mat_, w, name='toggle')
+
+def choir_blade():
+    J = bones(1.80, (.178, 1.468, -.022), (.090, .935, 0), (.104, .515, .012), (.116, .095, -.014), (.124, .030, .108), .285, .262, head=(0, 1.640, -.006)); sh, el, wr = J['armL'], J['foreL'], J['handL']; RH = hand_frame(J); rods = {s: rod_side(J, RH, s) for s in 'LR'}
+    F = Figure('choir_blade', J, palette((.30, .155, .092), (.012, .010, .011), (.10, .30, .32)), props=[(f'baton{s}', f'hand{s}', tuple(rods[s][0])) for s in 'LR'], arm_div=[(1.58, .130), (1.51, .150), (1.45, .158), (1.385, .166), (1.29, .215), (1.10, .285), (.8, .34), (0, .4)], groin=(.87, .155, .118)); bw = F.body_w
+    c = dict(FACE, jaw=.93, chin=.88, cheek=1.02, brow=.86, nose=.96, nosew=.98, lid=.95, neck=.90, ear=.95); hair, scalp = hair_cap(hair_edge(SHORT), .0035, .0185, .0034)
+    people_head(F, V(0, 1.692, .010), 1., c, budget=(260, 560, 640, 360), hair=(hair, 620), brow=.95, cover=[both(scalp, lambda p: hair_edge(SHORT)(p)+.008, .001)])
+    T = union(ellipsoid((0, 1.305, -.016), (.142, .170, .102)), ellipsoid((0, 1.120, -.012), (.114, .13, .084)), ellipsoid((0, .985, -.014), (.142, .10, .104)), cone((-.115, 1.452, -.026), (.115, 1.452, -.026), .052), pair(cone((.02, 1.545, -.034), (.150, 1.482, -.030), .034, .028)), pair(ellipsoid((.062, 1.380, .050), (.070, .056, .038))), pair(ellipsoid((.070, .945, -.056), (.078, .080, .070))), k=.06)
+    TF_ = Frame((0, .9, -.018), (0, 1.5, -.018), (0, 0, 1), .14); G, Lu, Lv = along(sh, el, wr); flare = ellipsoid((0, .905, -.014), (.182, .200, .146)); ybelt = lambda p: 1.092+.012*np.cos(np.arctan2(p[..., 0], p[..., 2]))
+    def cloth(p):
+        q = TF_.uv(p); y = p[..., 1]; w = q[..., 0]/.14; t = (y+.46*np.abs(q[..., 0]))/.066; d = .0088*puff(t, 2.2); return union(T, flare, k=.05)(p)-.0185-d*S(np.abs(y-ybelt(p)), .012, .05)+.0095*np.exp(-((y-ybelt(p))/.030)**2)-.006*S(-y, -1.03, -.88)*np.sin(w*9+.6)-.005*np.exp(-((y-1.135)/.03)**2)*ridge(w*7)
+    def arm(p):
+        s, w = G(p); b = union(cone(sh, el, .0595, .0500), cone(el, wr-(wr-el)*.08, .0500, .0365), ellipsoid(sh+V(.004, .000, 0), (.064, .066, .066)), k=.022)(p); q = .0080*puff((s+.02*np.cos(w))/.054, 2.2)*S(s, .02, .08)*(1-.55*np.exp(-((s-Lu)/.07)**2)); return b-q-bunch(s, w, Lu, .085, .0095, 60)-bunch(s, w, Lu+Lv-.075, .045, .0060, 95, 0, .4)
+    armp = pair(both(arm, lambda p: (p-wr)@((wr-el)/Lv)+.016, .006)); collar = both(cut(cone((0, 1.500, -.026), (0, 1.612, -.006), .0880, .0850), cone((0, 1.40, -.034), (0, 1.66, .002), .0660, .0745), .005), lambda p: np.maximum(p[..., 1]-1.592+.45*(p[..., 2]+.02), 1.497-.30*p[..., 2]-p[..., 1]), .006); col = lambda p: collar(p)-.0058*puff((p[..., 1]+.45*p[..., 2])/.036, 2.2)
+    hem = lambda p: .852+.075*S(-p[..., 2], .02, .10)-p[..., 1]; core = union(cloth, armp, k=.026); neckhole = cone((0, 1.50, -.030), (0, 1.70, -.010), .066); whole = union(cut(core, neckhole, .006), col, k=.010); whole = both(whole, hem, .006); whole = cut(whole, both(grow(union(T, flare, k=.05), -.004), lambda p: p[..., 1]-.895, .003), .003)
+    flap = [(-.030, .655), (-.030, .655), (-.056, .60), (-.066, .50), (.012, .33), (.066, .20), (.104, -.06), (.104, -.06), (.31, -.06), (.31, .66), (.31, .66)]; whole = emboss(whole, TF_, flap, .0062, .0016); pock = [(-.255, .010), (-.255, .010), (-.125, .010), (-.125, .010), (-.125, .055), (-.125, .055), (-.255, .072), (-.255, .072)]; whole = emboss(whole, TF_, pock, .0050, .0016)
+    y, x = np.array(F.arm_div)[::-1].T; D = lambda p: np.abs(p[..., 0])-(np.interp(p[..., 1], y, x)+.004); C = lambda p: np.where(np.abs(p[..., 0]) < .13, core(p)-col(p), -1); cw = skirt_w(F, bw, 1.0, .72, .62, 0)
+    garment(F, 'jacket', whole, [(BONE, lambda p: -np.maximum(D(p), C(p)), 1780), (CORAL, D, 1240), (CORAL, lambda p: np.minimum(C(p), -D(p)), 340)], ((-.62, .80, -.20), (.62, 1.62, .19)), .0044, cw)
+    belt = lambda p: np.maximum(np.abs(union(T, flare, k=.05)(p)-.0145)-.0040, np.abs(p[..., 1]-ybelt(p))-.021)-.0012; F.add('belt', belt, LEATHER, ((-.18, 1.02, -.16), (.18, 1.16, .14)), .0034, 230, {'spine': .8, 'hips': .2}, hide=[grow(union(T, flare, k=.05), .0140)], depth=.001)
+    pb = TF_.hit([(-.06, .195)], belt)[0]; nb = normals(belt, pb[None])[0]; F.put(*lathe([(-.002, .0195), (.004, .0195), (.0062, .0165), (.0062, .0120), (.0030, .0100), (.0030, 0)], pb, nb, 14), METAL, {'spine': .8, 'hips': .2}, name='buckle')
+    # two long tails from under the belt
+    B2 = Frame((0, .5, -.014), (0, 1.1, -.014), (0, 0, -1), .16); fl = union(ellipsoid((0, 1.02, -.030), (.186, .20, .150)), cone((-.060, .52, -.080), (.060, .52, -.080), .130), pair(cone((.075, 1.0, -.040), (.105, .50, -.050), .116, .124)), k=.05)
+    def tails(p): q = B2.uv(p); w = np.abs(q[..., 0]); shell = np.abs(fl(p)-.0066*puff(w/.056, 2.2)-.0085*S(-p[..., 1], -.90, -.55)*np.sin(w*46+p[..., 1]*5))-.0050; e = poly(spline([(.0025, .575), (.0025, .575), (.205, .54), (.205, .54), (.262, .42), (.215, .16), (.150, -.040), (.105, -.075), (.050, .000), (.020, .20)], 3)); return np.maximum(shell, e(np.stack([w, q[..., 1]], -1)))-.0010
+    F.add('tails', tails, CORAL, ((-.28, .38, -.26), (.28, 1.10, .10)), .0042, 800, skirt_w(F, bw, 1.0, .74, .80, .10), hide=[whole], depth=.002)
+    # legs
+    leg = J['legL'], J['shinL'], J['footL']; pants = union(trouser_leg(leg, (.086, .057, .047), .27), ellipsoid((0, .965, -.012), (.150, .10, .108)), pair(ellipsoid((.070, .925, -.050), (.082, .086, .072))), k=.03); pants = both(both(pants, lambda p: .245-p[..., 1], .004), lambda p: p[..., 1]-.950, .004)
+    calf = union(cone(leg[1], leg[2]+V(0, .03, 0), .054, .040), ellipsoid(mix(leg[1], leg[2], .30)+V(.004, 0, -.024), (.049, .10, .049)), k=.03); up = put_boots(F, J, calf, (LEATHER, DARK), 500, METAL, shaft=.300, straps=((.262, 0), (.200, 0), (.128, -.28)))
+    F.add('pants', pants, DARK, ((-.23, .23, -.17), (.23, .97, .14)), .0046, 940, bw, hide=[T, pair(up)], depth=.003)
+    KF = Frame(leg[0], leg[2], (0, 0, 1), .06); LL = np.linalg.norm(leg[1]-leg[0]); body_ = union(cone(leg[1]+V(-.004, .09, .006), leg[1]+V(.004, -.10, .004), .078, .069), k=.01); pad = plate(body_, KF, [(np.radians(a)*.06, s) for a, s in [(0, LL-.095), (-50, LL-.074), (-72, LL), (-50, LL+.070), (0, LL+.098), (50, LL+.070), (72, LL), (50, LL-.074)]], .005, lower=cone(leg[1]+V(-.004, .09, .006), leg[1]+V(.004, -.10, .004), .058, .050))
+    F.add('pad', lambda p: pad(p)-.0060*puff((p[..., 1]-leg[1][1])/.046+.5, 2.2), BONE, (leg[1]-V(.09, .12, .02), leg[1]+V(.09, .12, .11)), .0034, 170, {'kneeL': 1}, mirror=True, hide=[pants])
+    # hands and batons
+    hf = hand(.0125, 1., thick=.94); g, R, o = put_hand(F, J, hf, SKIN, 620); wrap = both(both(grow(hf, .0024), lambda p: p[..., 1]-.071, .002), lambda p: -.052-p[..., 1], .002); wrap = cut(wrap, cone((.030, .020, .012), (.046, .090, .030), .0175), .003); F.add('wrap', lambda p: wrap((p-o)@R)-.0022*puff((((p-o)@R)[..., 1]+.25*((p-o)@R)[..., 0])/.017, 2.2), WRAP, (o-V(.09, .12, .09), o+V(.10, .09, .10)), .0030, 180, {'handL': .8, 'foreL': .2}, mirror=True, hide=[g], depth=.0005)
+    for s, (a, u, w) in rods.items():
+        n = f'baton{s}'; put = lambda rows, m, k=8: F.put(*lathe(rows, a, u, k), m, n, name='baton'); put([(-.080, 0), (-.080, .0145), (-.062, .0150), (-.058, .0125)], PORC); put([(-.058, .0125), (.070, .0125), (.074, .0140), (.074, .0105)], LEATHER); put([(.074, .0098), (.306, .0098)], METAL); put([(.304, .0098), (.304, .0128), (.311, .0128)], CORD); put([(.311, .0128), (.313, .0160), (.394, .0170), (.404, .0120), (.404, 0)], PORC)
+    pts = TF_.hit([(np.interp(q, [.20, .33, .50, .60, .655], [.066, .012, -.066, -.056, -.030])+.016, q) for q in (.585, .490, .395, .300)], whole); toggles(F, pts, normals(whole, pts), PORC, 'chest'); ed = TF_.hit([(u_+.0075, v_) for u_, v_ in spline(flap[1:7], 4, False)], whole); F.inlay(['jacket'], [ed], .0022, SEAMC, cw, step=.022, name='stitch')
+    F.meta = dict(sockets={f'baton{s}Tip': [f'baton{s}', (u*.404).round(4).tolist()] for s, (a, u, w) in rods.items()}, grip={s: rods[s][1].round(4).tolist() for s in 'LR'}); F.export(int(os.environ.get('RAYS', 40)))
+
+def choir_brute():
+    J = bones(2.04, (.262, 1.590, -.030), (.128, 1.000, 0), (.152, .545, .014), (.172, .112, -.018), (.184, .034, .122), .325, .300, out=.62, bend=.30, spine=(1.055, 1.19, 1.36, 1.640), head=(0, 1.752, .056)); sh, el, wr = J['armL'], J['foreL'], J['handL']; J['neck'] = V(0, 1.640, .006)
+    F = Figure('choir_brute', J, palette((.56, .315, .225), (.10, .055, .030), (.16, .15, .11), (.048, .042, .040), (.42, .36, .28)), arm_div=[(1.80, .16), (1.66, .215), (1.58, .235), (1.46, .245), (1.32, .30), (1.10, .39), (.8, .46), (0, .55)], groin=(.90, .22, .14)); bw = lambda v: F.body_w(v, arm_h=.065, leg_h=.095, knee_h=.09, elbow_h=.07)
+    c = dict(FACE, jaw=1.13, chin=1.18, cheek=1.05, brow=1.42, nose=.98, nosew=1.20, hook=-.6, lid=.70, fat=.55, age=.75, neck=1.42, ear=.92); O = V(0, 1.806, .088)
+    H, I, f = people_head(F, O, 1.07, c, tilt=.10, budget=(620, 700, 640, 420), brow=.80, lash=.0011)
+    T = union(ellipsoid((0, 1.42, -.030), (.258, .240, .190)), ellipsoid((0, 1.19, .012), (.238, .220, .200)), ellipsoid((0, 1.625, -.085), (.225, .130, .150)), cone((-.20, 1.585, -.040), (.20, 1.585, -.040), .118), ellipsoid((0, 1.02, -.004), (.230, .150, .190)), pair(ellipsoid((.105, 1.495, .080), (.125, .085, .070))), k=.09); TF_ = Frame((0, 1.0, -.015), (0, 1.6, -.015), (0, 0, 1), .24); flare = ellipsoid((0, .86, -.004), (.285, .27, .232)); shape = union(T, flare, k=.08)
+    G, Lu, Lv = along(sh, el, wr)
+    def cloth(p):      # deep horizontal baffles that sag towards the front
+        q = TF_.uv(p); y = p[..., 1]; w = q[..., 0]/.24; t = (y+.018*np.cos(w)+.010*np.sin(w*5+y*9))/.098; return shape(p)-.024-.0215*puff(t, 2.4)-.0040*ridge(w*9+4*np.sin(y*13))*np.exp(-(((t-np.floor(t))-.0)/.22)**2)-.0040*ridge(w*9+4*np.sin(y*13))*np.exp(-(((t-np.floor(t))-1.)/.22)**2)
+    def arm(p):
+        s, w = G(p); b = union(ellipsoid(sh+V(.012, .000, 0), (.142, .138, .140)), cone(sh, el, .128, .106), cone(el, wr-(wr-el)*.10, .106, .076), k=.05)(p); t = (s+.018*np.cos(w)+.05)/.094; return b-.0190*puff(t, 2.4)*S(s, -.04, .06)-bunch(s, w, Lu, .10, .0140, 42)-.0035*ridge(w*5+s*20)*np.exp(-(((t-np.floor(t)))/.25)**2)
+    armp = pair(both(arm, lambda p: (p-wr)@((wr-el)/Lv)+.036, .010)); cuff = pair(both(cone(el, wr+(wr-el)*.05, .080, .064), lambda p: np.abs((p-wr)@((wr-el)/Lv)+.018)-.026, .006)); core = union(cloth, armp, k=.050)
+    roll = lambda p: np.sqrt((np.sqrt((p[..., 0]*.92)**2+(p[..., 2]-.022)**2)-.122)**2+((p[..., 1]-1.688+.42*(p[..., 2]-.02))*.80)**2)-.0480-.0085*puff(np.arctan2(p[..., 0], p[..., 2]-.022)*2.55, 2.4); hole = cone((0, 1.60, .000), (0, 1.90, .06), .092, .098); whole = union(cut(core, hole, .01), roll, k=.012); hem = lambda p: .715+.015*np.cos(np.arctan2(p[..., 0], p[..., 2]))-p[..., 1]; whole = both(whole, hem, .012); whole = cut(whole, both(grow(shape, -.006), lambda p: p[..., 1]-.80, .004), .004)
+    flap = [(.030, .72), (.030, .72), (.034, .40), (.036, -.32), (.036, -.32), (.62, -.32), (.62, .72), (.62, .72)]; whole = emboss(whole, TF_, flap, .0090, .0024)
+    y, x = np.array(F.arm_div)[::-1].T; D = lambda p: np.abs(p[..., 0])-(np.interp(p[..., 1], y, x)+.010); C = lambda p: np.where((np.abs(p[..., 0]) < .22) & (p[..., 1] > 1.52), core(p)-roll(p), -1); yo = lambda p: p[..., 1]-1.455-.10*np.abs(np.sin(np.arctan2(p[..., 0], p[..., 2]+.015)))**2; cw = skirt_w(F, bw, 1.06, .74, .68, 0)
+    A_ = lambda p: np.maximum(D(p), C(p)); garment(F, 'coat', whole, [(BONE, lambda p: -np.maximum(A_(p), yo(p)), 2050), (CORAL, lambda p: np.minimum(yo(p), -A_(p)), 900), (CORAL, D, 2100), (BONE, lambda p: np.minimum(C(p), -D(p)), 640)], ((-.78, .67, -.34), (.78, 1.84, .32)), .0070, cw, crease=.006); F.add('cuff', cuff, DARK, (wr-.12, wr+.12), .005, 120, {'foreL': 1}, mirror=True, hide=[armp], depth=.003)
+    leg = J['legL'], J['shinL'], J['footL']; pants = union(trouser_leg(leg, (.124, .086, .074), .26, (1.3, 1.6, 1.6)), ellipsoid((0, 1.02, -.004), (.215, .13, .165)), k=.04); pants = both(both(pants, lambda p: .205-p[..., 1], .004), lambda p: p[..., 1]-.90, .004); calf = union(cone(leg[1], leg[2]+V(0, .03, 0), .078, .058), ellipsoid(mix(leg[1], leg[2], .30)+V(.004, 0, -.030), (.070, .11, .070)), k=.03)
+    up = put_boots(F, J, calf, (LEATHER, DARK), 560, METAL, w=1.36, shaft=.262, straps=((.222, 0), (.140, -.22)), ease=.014, sole=.030); F.add('pants', pants, DARK, ((-.32, .19, -.22), (.32, .92, .19)), .0060, 900, bw, hide=[pair(up), grow(shape, -.02)], depth=.004)
+    hf = hand(None, 1.24, curl=2.6, thick=1.16); g, R, o = put_hand(F, J, hf, SKIN, 860, scale=1.3, step=.0027); wrap = both(both(grow(hf, .0030), lambda p: p[..., 1]-.116, .003), lambda p: .074-p[..., 1], .003); wrap = cut(wrap, cone((.040, .030, .012), (.062, .110, .036), .0225), .003); F.add('wrap', lambda p: wrap((p-o)@R)-.0026*puff((((p-o)@R)[..., 1])/.018, 2.2), WRAP, (o-V(.11, .17, .11), o+V(.13, .05, .13)), .0032, 230, {'handL': 1}, mirror=True, hide=[g], depth=.0005)
+    # load strap and its ring, toggles down the front
+    B = lambda p: np.abs((p-V(0, 1.34, 0))@V(.52, .854, 0))-.030; strap = lambda p: np.maximum(np.maximum(np.abs(shape(p)-.0265)-.0055, B(p)), np.abs(p[..., 0])-.232)-.002; F.add('strap', strap, LEATHER, ((-.27, 1.12, -.30), (.27, 1.56, .28)), .0056, 460, bw, hide=[grow(shape, .022)], depth=.002)
+    pb = TF_.hit([(-.155, .435)], strap)[0]; nb = normals(strap, pb[None])[0]; F.put(*lathe([(-.002, .040), (.008, .040), (.012, .034), (.012, .026), (.004, .022), (.004, 0)], pb, nb, 16), METAL, {'chest': .8, 'spine': .2}, name='ring')
+    pts = TF_.hit([(.056, q) for q in (.52, .245, .147, .049, -.05)], whole); toggles(F, pts, normals(whole, pts), PORC, cw, .062, .0100); ed = [TF_.hit([(.047, q) for q in np.linspace(.60, -.26, 24)], whole)]; F.inlay(['coat'], ed, .0034, SEAMC, cw, step=.035, name='stitch')
+    F.meta = dict(sockets=dict(ring=['chest', (pb-J['chest']).round(4).tolist()]), grip={s: rod_side(J, R, s)[1].round(4).tolist() for s in 'LR'}); F.export(int(os.environ.get('RAYS', 40)))
+
+def choir_lantern():
+    J = bones(2.08, (.178, 1.735, -.020), (.092, 1.100, 0), (.106, .605, .012), (.118, .100, -.014), (.126, .031, .110), .325, .300, spine=(1.155, 1.30, 1.49, 1.815), head=(0, 1.915, -.004)); sh, el, wr = J['armL'], J['foreL'], J['handL']; RH = hand_frame(J); a, u, dn_ = rod_side(J, RH, 'R'); top = a+u*1.02
+    F = Figure('choir_lantern', J, palette((.095, .048, .030), (.42, .40, .38), (.20, .12, .05), (.052, .046, .050)), props=[('pole', 'handR', tuple(a)), ('lamp', 'pole', tuple(top))], arm_div=[(1.86, .130), (1.79, .150), (1.72, .158), (1.65, .166), (1.55, .215), (1.32, .295), (1.0, .35), (0, .4)], groin=(1.03, .155, .118)); bw = F.body_w
+    c = dict(FACE, jaw=.95, chin=.95, cheek=1.06, brow=1.10, nose=1.10, nosew=1.12, hook=.6, lid=.80, age=1.0, long=.010, neck=.94, ear=1.02); O = V(0, 1.965, .012); k = 1.02
+    # a close quilted hood that leaves the upper face bare
+    skull = union(ellipsoid((0, .029, -.004), (.0745, .079, .0945)), ellipsoid((0, .040, .036), (.0585, .050, .053)), ellipsoid((0, .000, .018), (.0680, .060, .062)), cone((0, -.02, -.010), (0, -.16, -.030), .076, .080), k=.03); face_open = lambda p: ellipsoid((0, -.034, .100), (.0660, .0880, .090))(p)
+    def hood(p): y = p[..., 1]; w = np.arctan2(p[..., 0], -p[..., 2]); d = cut(grow(skull, .0135), face_open, .008)(p); return np.maximum(d-.0068*puff((y+.35*p[..., 2])/.036, 2.2), -.150-y)
+    H, I, f = people_head(F, O, k, c, tilt=.03, budget=(120, 560, 620, 60), brow=1.15, lash=.0012, cover=[grow(cut(skull, face_open, .008), .0095)]); hoodw = lambda p: hood(I(p))*k
+    T = union(ellipsoid((0, 1.555, -.018), (.140, .185, .100)), ellipsoid((0, 1.325, -.012), (.120, .16, .088)), cone((-.112, 1.718, -.024), (.112, 1.718, -.024), .052), pair(cone((.02, 1.815, -.032), (.146, 1.750, -.028), .034, .028)), pair(ellipsoid((.060, 1.640, .046), (.070, .056, .036))), k=.06); TF_ = Frame((0, 1.0, -.014), (0, 1.7, -.014), (0, 0, 1), .16); G, Lu, Lv = along(sh, el, wr)
+    def column(p):      # one long tapering fall, elliptical, easing out towards the hem
+        y = p[..., 1]; t = np.clip((1.36-y)/1.06, 0, 1); rx, rz = .128+.106*t**.8, .094+.112*t**.8; q = np.stack([p[..., 0]/rx, (p[..., 2]+.014-.012*t)/rz], -1); r = length(q); return (r-1)*np.minimum(rx, rz)*.93
+    base = union(T, both(column, lambda p: p[..., 1]-1.42, .05), k=.05); waist = 1.345
+    def cloth(p):
+        y = p[..., 1]; w = np.arctan2(p[..., 0], p[..., 2]+.014); t = np.clip((1.36-y)/1.06, 0, 1); d = .0100*(.55+.45*t)*puff(w*11/np.pi/1.+.5, 2.2)*S(np.abs(y-waist), .012, .06); return base(p)-.0185-d-.0110*t*np.sin(w*5+1.1)*S(t, .1, .8)+.0080*np.exp(-((y-waist)/.030)**2)-.0045*np.exp(-((y-waist-.045)/.03)**2)*ridge(w*8)
+    def arm(p):
+        s, w = G(p); b = union(cone(sh, el, .0595, .0520), cone(el, wr-(wr-el)*.06, .0520, .0500), ellipsoid(sh+V(.004, 0, 0), (.063, .065, .064)), k=.022)(p); return b-.0080*puff((s+.02*np.cos(w))/.060, 2.2)*S(s, .02, .08)*(1-.5*np.exp(-((s-Lu)/.07)**2))-bunch(s, w, Lu, .09, .0105, 55)
+    ud = (wr-el)/Lv; armp = pair(cut(both(arm, lambda p: (p-wr)@ud+.004, .006), both(cone(el, wr+ud*.05, .046, .044), lambda p: -.035-(p-wr)@ud, .003), .003)); hd_ = lambda p: np.maximum(hoodw(p), 1.80-p[..., 1]); core = union(cloth, armp, k=.026); whole = union(cut(core, cone((0, 1.79, -.028), (0, 1.95, -.010), .068), .006), hd_, k=.014); hem = lambda p: .300-p[..., 1]; whole = both(whole, hem, .006); whole = cut(whole, both(grow(base, .005), lambda p: p[..., 1]-.40, .004), .004)
+    slit = lambda p: np.maximum(np.maximum(np.abs(p[..., 0]+.045)-.004-.060*S(-p[..., 1], -.72, -.30), -p[..., 2]), p[..., 1]-.72); whole = cut(whole, slit, .006); flap = [(-.045, .80), (-.045, .80), (-.055, .50), (-.045, .20), (-.045, -.72), (-.045, -.72), (.36, -.72), (.36, .82), (.36, .82)]; whole = emboss(whole, TF_, flap, .0066, .0018)
+    y, x = np.array(F.arm_div)[::-1].T; D = lambda p: np.abs(p[..., 0])-(np.interp(p[..., 1], y, x)+.004); C = lambda p: np.where((np.abs(p[..., 0]) < .13) & (p[..., 1] > 1.76), core(p)-hd_(p), -1); low = lambda p: .560+.012*np.cos(4*np.arctan2(p[..., 0], p[..., 2]))-p[..., 1]; cw = skirt_w(F, bw, 1.16, .80, .86, .55); hw = lambda v: neck_w(F, v)
+    def cwh(v): W = cw(v); m = S(v[:, 1], 1.775, 1.815)[:, None]*(np.abs(v[:, 0]) < .125)[:, None]; return W*(1-m)+hw(v)*m
+    A_ = lambda p: np.maximum(D(p), C(p)); garment(F, 'coat', whole, [(CORAL, lambda p: -np.maximum(A_(p), low(p)), 2300), (BONE, low, 620), (BONE, D, 1400), (BONE, lambda p: np.minimum(C(p), -D(p)), 1150)], ((-.68, .26, -.27), (.68, 2.12, .26)), .0046, cwh)
+    belt = lambda p: np.maximum(np.abs(base(p)-.0155)-.0045, np.abs(p[..., 1]-waist)-.019)-.0012; F.add('belt', belt, LEATHER, ((-.18, 1.28, -.16), (.18, 1.42, .14)), .0036, 300, {'spine': .8, 'hips': .2}, hide=[grow(base, .015)], depth=.001)
+    # power pack low on the back, with a lens of its own
+    pc = V(0, 1.565, -.176); pack = union(rbox(pc, (.082, .108, .036), .020), rbox(pc+V(0, .012, -.030), (.052, .062, .016), .010), k=.006); F.add('pack', pack, DARK, (pc-.14, pc+.14), .0040, 420, 'chest', hide=[whole], depth=.003); F.put(*lathe([(0, .024), (.006, .024), (.008, .020), (.008, .0165)], pc+V(0, .022, -.046), V(0, 0, -1), 14), METAL, 'chest', name='pack'); F.put(*lathe([(.006, .0165), (.009, 0)], pc+V(0, .022, -.046), V(0, 0, -1), 14), CORD, 'chest', name='pack')
+    for s in (1, -1): F.inlay(['coat'], [TF_.hit([(s*.055, .725), (s*.070, .66), (s*.092, .58), (s*.125, .50)], whole)], .020, LEATHER, bw, .0022, .03, name='brace')
+    leg = J['legL'], J['shinL'], J['footL']; calf = union(cone(leg[1], leg[2]+V(0, .03, 0), .054, .041), ellipsoid(mix(leg[1], leg[2], .30)+V(.004, 0, -.024), (.049, .11, .049)), k=.03); up = put_boots(F, J, calf, (LEATHER, DARK), 520, METAL, shaft=.360, straps=((.318, 0), (.128, -.28))); pants = both(both(union(trouser_leg(leg, (.080, .056, .047), .32), k=.02), lambda p: .32-p[..., 1], .004), lambda p: p[..., 1]-.66, .004); F.add('pants', pants, DARK, ((-.2, .30, -.12), (.2, .68, .12)), .0050, 360, bw, hide=[pair(up)], depth=.003)
+    hf = hand(.0150, 1.04); g, R, o = put_hand(F, J, hf, LEATHER, 700); 
+    P = lambda rows, m, n=10, b='pole': F.put(*lathe(rows, a, u, n), m, b, name='pole'); P([(-1.10, 0), (-1.10, .010), (-1.06, .019), (-1.03, .019), (-1.03, .0150)], METAL); P([(-1.03, .0150), (-.16, .0150)], DARK, 8); P([(-.16, .0178), (.20, .0178)], LEATHER, 8); P([(.20, .0150), (.93, .0150)], DARK, 8); P([(.90, .0150), (.90, .0205), (1.00, .0205), (1.00, 0)], METAL)
+    for d in (-.16, .20, .62): P([(d-.007, .0150), (d-.007, .0215), (d+.007, .0215), (d+.007, .0150)], PORC)
+    # the searchlight: a drum in a yoke, facing the way the fingers point
+    side = np.cross(u, dn_); q = top+u*.135; L = lambda rows, m, n=18: F.put(*lathe(rows, q, dn_, n), m, 'lamp', name='lamp'); L([(-.105, 0), (-.105, .045), (-.085, .066), (-.030, .096), (.055, .102)], BONE); L([(.055, .102), (.055, .112), (.082, .112), (.082, .098), (.066, .092)], METAL); L([(.066, .092), (.074, .060), (.078, 0)], LENS)
+    for d in (-.070, -.052, -.034): L([(d-.005, .070+(d+.085)*.5), (d-.004, .088+(d+.085)*.42), (d+.004, .089+(d+.085)*.42), (d+.005, .072+(d+.085)*.5)], METAL)
+    yk = [top-u*.012, top-u*.004+side*.060, top+u*.040+side*.124, q+side*.124]
+    for s in (1, -1): v, t, n = tube([top-u*.012+(p-(top-u*.012))@side*side*(s-1)+(p-(top-u*.012)) for p in yk], .0085, 6); F.put(v, orient(v, t, n), n, METAL, 'lamp', name='yoke'); F.put(*lathe([(-.012, .017), (.010, .017), (.014, .012), (.014, 0)], q+side*s*.118, side*s, 10), PORC, 'lamp', name='yoke')
+    pts = TF_.hit([(-.020, z) for z in (.70, .58, .46, .24, .12, .0, -.12)], whole); toggles(F, pts, normals(whole, pts), PORC, cw, .034, .0056); F.inlay(['coat'], [TF_.hit([(np.interp(z, [-.28, .20, .50, .80], [-.045, -.045, -.055, -.045])+.0085, z) for z in np.linspace(.74, -.26, 30)], whole)], .0024, SEAMC, cw, step=.035, name='stitch')
+    F.meta = dict(sockets=dict(lamp=['lamp', (q-top+dn_*.08).round(4).tolist()], beam=['lamp', (q-top+dn_*1.08).round(4).tolist()], poleFoot=['pole', (u*-1.10).round(4).tolist()]), grip={s: rod_side(J, RH, s)[1].round(4).tolist() for s in 'LR'}, carry='R'); F.export(int(os.environ.get('RAYS', 40)))
+
+if __name__ == '__main__':
+    for n in [a for a in sys.argv[1:] if a.startswith('choir')] or ['choir_blade', 'choir_brute', 'choir_lantern']: globals()[n]()

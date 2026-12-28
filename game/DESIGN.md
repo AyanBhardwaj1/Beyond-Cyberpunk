@@ -6,18 +6,22 @@
 Everything here is ours: names, silhouettes, symbols, colours, story, music, levels. Do not
 reference, imitate or lightly rename characters, logos, costumes, gadgets, villains, scenes or
 plots from any existing comic, show, film or game. When a design starts to feel like a known
-character, change its shape, its colours and its reason for existing.
+character, change its shape, its colours and its reason for existing. Pointed helmet fins and wings are
+part of our hero; a bat emblem, scalloped wings or anybody else's logo or suit layout are not.
 
 ## The game
-**Hero.** Mara Quill, 24, night-shift flying rescue medic. She test-piloted the *Catch rig*, a
-suit made to pull falling people out of the air. A tower called Tenfold came down, the company
-that owned it (Meridian Lift) cancelled the rescue programme and sealed the report. Mara kept the
-rig. The street calls her **Halflight**.
+**Hero.** Reid Calloway, 24 (he). Night-shift flying rescue medic and former test pilot of the *Catch
+rig*, a suit made to pull falling people out of the air. A tower called Tenfold came down, the company
+that owned it (Meridian Lift) cancelled the rescue programme and sealed the report. Reid kept the rig.
+The street calls him **Halflight**.
 
-**Look.** Matte ivory shell over midnight-blue under-suit. Solar-orange light runs in thin seams.
-The helmet is a smooth egg with one vertical light line, no eyes, no ears, no horns. On her back
-are six narrow folding fins, like the ribs of a paper kite, that open into a wide
-lozenge-shaped glider of amber hard light. No cape. No chest emblem: the seams are the signature.
+**Look.** White, black swept hair, blue eyes, square jaw, a classic leading-man face. 1.88 m, a gymnast's
+build: broad shoulders, narrow waist, real muscle. The rig is a skin-thin, near-black midnight flight suit,
+sleek and minimal, with fine panel lines and solar-orange light in its seams. The chest line runs straight
+down the breastbone and forks under the ribs: that fork is his mark. The helmet is a smooth dark shell with
+a black glass face, two slim angled lines of light, one vertical line, and two tall pointed fins swept back
+from the temples. On his back three folding kite ribs a side open into faceted wings of amber hard light.
+No cape, no animal emblem, no red.
 
 **City.** Halcyon Reach, built in terraces over a flooded older city. Palette: deep teal night,
 sodium amber, coral and cyan signage, wet stone, warm windows. Not black and red.

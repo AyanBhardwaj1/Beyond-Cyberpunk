@@ -1,0 +1,95 @@
+"""The Catch rig: a thin near-black flight suit over the hero's form, light in its seams, a finned helmet, six folding kite ribs.
+Every part is (name, sdf, box, step, material). Light lines and wing panels are strips and sheets."""
+from hero_form import *
+SUIT, PLATE, GUN, GLOW, GLASS, SKIN, SOLE = range(7)
+G = lambda g: grow(BODY, g)
+def front(pts, g, back=False, r=.0022, n=4):                   # raised panel: an outline seen from the front (|x|, y), laid on the body
+    q = poly(spline(pts, n)); reg = lambda p: q(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); f = both(G(g), reg, r); return both(f, (lambda p: p[..., 2]+.012) if back else (lambda p: .0-p[..., 2]), .004)
+def limb(B, frontdir, R, pts, g, base=None, r=.0022, n=4):
+    F = Frame(B.a, B.b, frontdir, R); q = poly(spline(pts, n)); f = both(grow(base or (ARM if B in (UA, FA) else sm(LEG, FOOT, .02)), g), lambda p: q(F.uv(p)), r); return f
+def bx(pts, m=.02, z=(-.24, .24)): P = np.array(pts); return ((-m if P[:, 0].min() < .001 else 0, P[:, 1].min()-m, z[0]), (P[:, 0].max()+m, P[:, 1].max()+m, z[1]))
+def around(a, b, m=.09): a, b = np.minimum(a, b), np.maximum(a, b); return ((max(a[0]-m, .001), a[1]-m, a[2]-m), (b[0]+m, b[1]+m, b[2]+m))
+COLLAR = lambda p: p[..., 1]-(1.600-.22*(p[..., 2]+.02))
+PARTS = [('suit', both(G(.0020), COLLAR, .003), ((-.42, -.02, -.22), (.42, 1.66, .22)), .0042, SUIT), ('gloves', grow(HAND, .0015), ((.24, .83, -.05), (.42, 1.02, .16)), .0028, SUIT),
+         ('collar', both(both(G(.0070), lambda p: COLLAR(p)-.004, .003), lambda p: -.030-COLLAR(p), .003), ((-.14, 1.53, -.16), (.14, 1.66, .12)), .0030, PLATE)]
+def add(name, pts, g=.0046, back=False, m=PLATE): PARTS.append((name, front(pts, g, back), bx(pts, z=(-.24, .03) if back else (-.03, .24)), .0032, m))
+add('chest', [(.012, 1.512), (.060, 1.532), (.125, 1.540), (.172, 1.500), (.180, 1.440), (.160, 1.384), (.118, 1.352), (.070, 1.343), (.030, 1.350), (.012, 1.366)], .0054)
+for i, (y0, y1) in enumerate(((1.300, 1.246), (1.239, 1.184), (1.177, 1.122))): add(f'abs{i}', [(.0045, y0-.008), (.030, y0), (.063, y0-.002), (.062, y1+.004), (.030, y1), (.0045, y1-.006)], .0036)
+add('low', [(.0045, 1.108), (.030, 1.114), (.058, 1.112), (.054, 1.050), (.030, .985), (.0045, .962)], .0036)
+for i, q in enumerate(([(.074, 1.302), (.122, 1.328), (.146, 1.312), (.140, 1.290), (.076, 1.262)], [(.073, 1.250), (.139, 1.280), (.136, 1.245), (.074, 1.206)], [(.072, 1.194), (.133, 1.234), (.128, 1.194), (.072, 1.150)], [(.070, 1.138), (.126, 1.182), (.130, 1.118), (.076, 1.080)])): add(f'side{i}', q, .0040)
+add('hip', [(.074, 1.066), (.130, 1.104), (.152, 1.030), (.150, .960), (.118, .975), (.070, 1.020)], .0050)
+add('back', [(.026, 1.530), (.110, 1.535), (.172, 1.490), (.176, 1.400), (.150, 1.290), (.110, 1.200), (.070, 1.150), (.026, 1.165)], .0050, True); add('backlow', [(.026, 1.150), (.066, 1.134), (.104, 1.180), (.128, 1.140), (.132, 1.060), (.090, 1.010), (.026, .990)], .0044, True)
+for i in range(9): add(f'spine{i}', [(.0, 1.500-.056*i), (.018, 1.494-.056*i), (.018, 1.454-.056*i), (.0, 1.448-.056*i)], .0085, True, GUN)
+def addl(name, B, d, R, pts, g, m=PLATE, base=None): PARTS.append((name, limb(B, d, R, pts, g, base), around(B.a, B.b, .12), .0034, m))
+addl('shoulder', UA, (1, 0, .15), .06, [(-.088, .010), (-.055, -.040), (0, -.062), (.055, -.040), (.088, .010), (.066, .078), (0, .128), (-.066, .078)], .0075)
+addl('upper', UA, (1, 0, .10), .05, [(-.046, .118), (0, .150), (.046, .118), (.050, .200), (.022, .246), (-.022, .246), (-.050, .200)], .0044)
+addl('gaunt', FA, (1, 0, .1), .045, [(-.104, .070), (-.050, .040), (.050, .040), (.104, .070), (.098, .235), (.050, .246), (-.050, .246), (-.098, .235)], .0070); addl('ridge', FA, (1, 0, .1), .045, [(-.020, .030), (.020, .030), (.028, .120), (.010, .225), (-.010, .225), (-.028, .120)], .0125, GUN)
+addl('thigh', TH, (.7, 0, 1), .08, [(-.050, .110), (.020, .072), (.085, .060), (.120, .110), (.122, .250), (.080, .365), (.014, .385), (-.030, .310), (-.052, .200)], .0050)
+addl('thigh2', TH, (1, 0, .1), .08, [(-.004, .130), (.030, .110), (.036, .270), (.012, .335), (-.012, .250)], .0092, GUN)
+addl('knee', SN, (.05, 0, 1), .05, [(-.034, -.040), (0, -.056), (.034, -.040), (.040, .010), (.020, .050), (0, .058), (-.020, .050), (-.040, .010)], .0100)
+addl('shin', SN, (.05, 0, 1), .05, [(-.050, .070), (0, .078), (.050, .070), (.064, .170), (.048, .320), (.022, .372), (-.022, .372), (-.048, .320), (-.064, .170)], .0064); addl('shin2', SN, (.05, 0, 1), .05, [(-.012, .090), (.012, .090), (.017, .210), (0, .350), (-.017, .210)], .0110, GUN)
+addl('calf', SN, (.05, 0, -1), .05, [(-.056, .060), (0, .040), (.056, .060), (.060, .180), (.030, .290), (0, .310), (-.030, .290), (-.060, .180)], .0050)
+LG = lambda g: grow(sm(LEG, FOOT, .02), g); bt = lambda p: p[..., 1]-(.150+.10*(p[..., 2]+.03)); fb = around(A, T, .10); fb = ((.02, -.02, -.16), (fb[1][0], .27, .24))
+PARTS += [('boot', both(both(LG(.0060), bt, .003), lambda p: .018-p[..., 1], .002), fb, .0036, PLATE), ('sole', both(LG(.0110), lambda p: p[..., 1]-.024, .003), fb, .0036, SOLE), ('toe', both(both(LG(.0095), lambda p: .150-p[..., 2]-.35*p[..., 1], .003), lambda p: .026-p[..., 1], .002), fb, .0034, GUN)]
+
+# ---- helmet, in head space
+def helmet():
+    base = union(ellipsoid((0, .032, -.012), (.0860, .0985, .1110)), ellipsoid((0, -.052, .0240), (.0665, .0730, .0780)), k=.040); base = both(base, lambda p: -.128-.30*(p[..., 2])-p[..., 1], .004); X = ax; P = {}
+    fin = lambda g=0: X(lambda p: _blade(p, g)); shell = union(base, fin(), k=.012)
+    vis = poly(spline([(0, .044), (.026, .038), (.060, .046), (.072, .030), (.066, -.004), (.040, -.030), (.024, -.066), (0, -.074)], 5)); V_ = lambda p: vis(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)); fr = lambda p: .015-p[..., 2]
+    P['shell'] = (cut(shell, both(V_, fr, .001), .0022), GLOW-GLOW+PLATE); P['visor'] = (both(both(grow(base, -.0018), lambda p: V_(p)-.004, .001), fr, .001), GLASS)
+    cheek = poly(spline([(.030, -.074), (.047, -.034), (.071, -.006), (.082, -.010), (.076, -.050), (.050, -.096), (.030, -.104)], 4)); P['cheek'] = (both(both(grow(base, .0040), lambda p: cheek(np.stack([np.abs(p[..., 0]), p[..., 1]], -1)), .002), lambda p: -.004-p[..., 2], .002), GUN); return P, base
+def _blade(p, g):                                              # a tall, thin fin swept up and back from the temple, sharp at the tip
+    a, b = V(.0700, .0300, .0060), V(.0800, .1980, -.0560); z = b-a; L = np.linalg.norm(z); z = z/L; s = V(1, 0, 0)-z*z[0]; s /= np.linalg.norm(s); f = np.cross(z, s); q = p-a; t = np.clip((q@z)/L, -.35, 1); w = np.clip(1-t, 0, 1.2)
+    x, y = q@s, q@f; hw, ht = .0290*w**.85+.0004, .0092*w**.9+.0004; d = np.maximum((np.abs(y)/hw+np.abs(x)/ht-1)*ht*.72, (q@z)-L); return np.maximum(d, -(q@z)-.05)-g
+HELMET, HBASE = helmet()
+
+# ---- light lines: polylines marched onto the body. Returned as (points, normals, width)
+def onto(pts, back=False, lift=.0026, n=10):
+    P = spline(pts, n, False); s = -1 if back else 1; z = np.full(len(P), .30*s); 
+    for _ in range(70): z -= s*np.maximum(BODY(np.stack([P[:, 0], P[:, 1], z], 1)), 1e-5)*.8
+    Q = np.stack([P[:, 0], P[:, 1], z], 1); N = normals(BODY, Q); return Q+N*lift, N
+def online(B, d, R, pts, lift=.0026, n=8):
+    F = Frame(B.a, B.b, d, R); Q = F.hit(spline(pts, n, False), BODY, .16); N = normals(BODY, Q); return Q+N*lift, N
+def lines():
+    L = [(*onto([(0, 1.545), (0, 1.450), (0, 1.352)]), .0062)]; m = lambda q: [(q[0]*V(-1, 1, 1), q[1]*V(-1, 1, 1), q[2]), q]
+    for q in ((*onto([(0, 1.352), (.030, 1.334), (.070, 1.326), (.118, 1.337), (.160, 1.372), (.186, 1.420)]), .0056), (*onto([(.0680, 1.318), (.0680, 1.240), (.0670, 1.170), (.0645, 1.110), (.0640, 1.040), (.0560, .975)]), .0036),
+              (*online(UA, (1, 0, .10), .05, [(0, .132), (0, .145)]), .003), (*online(FA, (1, 0, .1), .045, [(-.036, .060), (-.038, .130), (-.030, .225)], .0080), .0036), (*online(FA, (1, 0, .1), .045, [(.036, .060), (.038, .130), (.030, .225)], .0080), .0036),
+              (*online(TH, (.7, 0, 1), .08, [(-.058, .120), (-.060, .200), (-.040, .310), (.004, .395)]), .0036), (*online(SN, (.05, 0, 1), .05, [(.060, .070), (.072, .170), (.056, .310), (.040, .370)]), .0036), (*onto([(.0215, 1.500), (.0215, 1.250), (.0215, 1.010)], True), .0040)): L += m(q)
+    return L
+def helmet_lines():
+    a = np.linspace(-1.02, 1.75, 40); d = np.stack([0*a, np.sin(a), np.cos(a)], 1); r = np.full(40, .2)
+    for _ in range(60): r -= HBASE(d*r[:, None])*.9
+    P = d*r[:, None]; out = [(P+normals(HBASE, P)*.0006, normals(HBASE, P), .0036)]
+    q = spline([(.004, -.0060), (.026, .0020), (.050, .0140), (.0655, .0290)], 8, False); z = np.full(len(q), .2)
+    for _ in range(60): z -= np.maximum(HBASE(np.stack([q[:, 0], q[:, 1], z], 1)), 1e-6)*.8
+    Q = np.stack([q[:, 0], q[:, 1], z], 1); N = normals(HBASE, Q); w = np.interp(np.linspace(0, 1, len(q)), [0, .5, 1], [.0030, .0100, .0040]); return out+[(Q*V(s, 1, 1)+N*V(s, 1, 1)*.0006, N*V(s, 1, 1), w) for s in (1, -1)]
+
+# ---- wings: three folding ribs a side with sheets of hard light between them
+RIBS = [((.050, 1.470, -.150), (.62, 1.93, -.30), (1.28, 2.26, -.46)), ((.055, 1.420, -.155), (.74, 1.60, -.34), (1.60, 1.58, -.58)), ((.050, 1.365, -.150), (.58, 1.22, -.32), (1.16, .82, -.52))]
+def rib_sdf(i):
+    a, b, c = (V(*q) for q in RIBS[i]); flat = lambda f: f; return union(cone(a, b, .0170, .0125), cone(b, c, .0125, .0022), sphere(b, .0185), k=.006)
+HUB = union(rbox((0, 1.420, -.146), (.040, .100, .022), .012), rbox((0, 1.420, -.160), (.022, .080, .020), .008), k=.01)
+def panel(i, n=14, m=20):                                      # sheet between rib i and i+1 with straight, faceted outer edges
+    pt = lambda R, t: np.where(t[:, None] < .5, V(*R[0])+(V(*R[1])-V(*R[0]))*(t[:, None]*2), V(*R[1])+(V(*R[2])-V(*R[1]))*(t[:, None]*2-1)); t = np.linspace(.07, .985, m); A_, B_ = pt(RIBS[i], t), pt(RIBS[i+1], t); u = np.linspace(0, 1, n)
+    P = A_[None]*(1-u[:, None, None])+B_[None]*u[:, None, None]; P[..., 2] -= (np.sin(u*np.pi)[:, None]*t*.07); uv = np.stack(np.meshgrid(u, t, indexing='ij'), -1); f = [(a*m+b, a*m+b+1, (a+1)*m+b+1, (a+1)*m+b) for a in range(n-1) for b in range(m-1)]; return P.reshape(-1, 3), f, uv.reshape(-1, 2)
+
+MIRROR = {n for n, *_ in PARTS if n not in ('suit', 'collar') and not n.startswith('spine')}
+def jobs(face=False, mask=True):                               # every sculpted piece: name, sdf, box, step, mirrored
+    J = [(n, f, b, st, n in MIRROR) for n, f, b, st, _ in PARTS]+[('suitF', PARTS[0][1], ((-.34, 1.30, -.20), (.34, 1.66, .16)), .0042, False)]
+    J += [('h_'+k, f, ((-.12, -.14, -.14), (.12, .215, .14)), .0018, False) for k, (f, _) in HELMET.items()]+[('hub', HUB, ((-.08, 1.28, -.21), (.08, 1.56, -.09)), .004, False)]
+    for i in range(3): P = np.array(RIBS[i]); J.append((f'rib{i}', rib_sdf(i), ((.02, P[:, 1].min()-.04, P[:, 2].min()-.04), (1.7, P[:, 1].max()+.04, P[:, 2].max()+.04)), .0065, True))
+    for st in (.0013, .0019): J.append(('head', both(sm(HEADF, lambda p: BODY(p+HO), .020), lambda p: -.158-p[..., 1], .001), ((-.13, -.165, -.14), (.13, .13, .125)), st, False))
+    return J
+def bake(j, d):
+    import os
+    n, f, box, st, mir = j; c = f'{d}/{n}_{st}.npz'
+    if os.path.exists(c) and os.path.getmtime(c) > max(os.path.getmtime(q) for q in ('hero_form.py', 'hero_suit.py', 'figure.py')): return c
+    v, t = mesh(f, *box, st); t = t[:, ::-1]; v = snap(f, v, 2, st) if len(v) else v; N = normals(f, v, st*.45) if len(v) else v
+    if mir: k = len(v); v, N, t = np.concatenate([v, v*V(-1, 1, 1)]), np.concatenate([N, N*V(-1, 1, 1)]), np.concatenate([t, t[:, ::-1]+k])
+    np.savez(c, v=v, t=t, n=N); return c
+def _run(a): import time; u = time.time(); J = jobs(); bake(J[a[0]], a[1]); return J[a[0]][0], round(time.time()-u, 1)
+if __name__ == '__main__':                                     # python hero_suit.py <cache dir>: sculpt everything on three processes
+    import sys, time, multiprocessing as mp; t = time.time(); J = jobs(); order = sorted(range(len(J)), key=lambda i: -np.prod(np.array(J[i][2][1])-np.array(J[i][2][0]))/J[i][3]**2)
+    with mp.get_context('fork').Pool(3) as p: r = list(p.imap_unordered(_run, [(i, sys.argv[1]) for i in order]))
+    print('sculpted', len(r), 'pieces in', round(time.time()-t), 's; slowest', sorted(r, key=lambda q: -q[1])[:5])

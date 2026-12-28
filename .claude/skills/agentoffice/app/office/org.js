@@ -25,7 +25,7 @@ export function rundown(n) {     // what everyone underneath is really doing, pr
   const all = below(n), on = all.filter(r => r.a), stuck = stuckBelow(n), free = all.filter(r => !r.a), out = [];
   if (!on.length) return ['Nobody on my side has checked in yet, so there is nothing honest I can tell you.'];
   const done = on.filter(r => r.a.state === 'done').length, h = on.reduce((k, r) => k+r.subs.filter(s => s.state !== 'done').length, 0);
-  out.push(`${plural(on.length-done, 'person is', 'people are')} working${h ? `, with ${plural(h, 'helper', 'helpers')}` : ''}${done ? `, and ${done} ${done === 1 ? 'is' : 'are'} finished` : ''}.`);
+  if (on.length === done) out.push(done === 1 ? 'Nothing is moving right now.' : 'Everyone who checked in is finished.'); else out.push(`${plural(on.length-done, 'person is', 'people are')} working${h ? `, with ${plural(h, 'helper', 'helpers')}` : ''}${done ? `, and ${done} ${done === 1 ? 'is' : 'are'} finished` : ''}.`);
   for (const r of stuck) out.push(`${r.first} is stuck at ${pct(r.a)} percent. ${dot(r.a.blocker || r.a.task)}`);
   for (const r of on) if (!stuck.includes(r)) out.push(r.a.state === 'done' ? `${r.first} is finished: ${dot(r.a.task)}` : `${r.first} is at ${pct(r.a)} percent${r.a.state === 'waiting' ? ' and waiting' : r.a.state === 'reviewing' ? ' and checking the result' : ''}: ${dot(r.a.task || 'still getting set up')}`);
   if (free.length) out.push(`${free.map(r => r.first).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${free.length === 1 ? 'has' : 'have'} a free desk.`);

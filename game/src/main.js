@@ -17,6 +17,7 @@ const canvas = document.getElementById('view'), W = { time: 0, dt: 0, frame: 0, 
 events(W);
 async function boot() {
   const G = W.G = createGL(canvas), load = loader((a, b) => W.ui?.progress?.(a/b)); W.load = load; W.post = createPost(G);
+  { const d = Math.min(devicePixelRatio || 1, 2); W.stats.scale = Math.min(1, Math.sqrt(1.5e6/(innerWidth*innerHeight*d*d))); }      // start near the pixel budget, then adapt
   W.input = createInput(canvas, { onClick: () => W.emit('click'), onLock: l => W.emit('lock', l) }); W.ui = createUI(W); W.light = createLight(W);
   W.figures = await createFigures(W, load); W.city = await createCity(W, load); W.fx = await createFx(W, load); W.sound = await createSound(W, load); W.combat = createCombat(W); W.hero = createHero(W); W.ai = createAI(W); W.emit('ready');
   if (!window.__manual) requestAnimationFrame(tick);
@@ -32,8 +33,9 @@ export function render() {
   const view = m4.view(c.p, f, up); m4.mul(m4.perspective(c.fov, canvas.width/canvas.height, c.near, c.far), view, c.vp); m4.inv(c.vp, c.inv = m4.inv(c.vp)); const right = [view[0], view[4], view[8]], top = [view[1], view[5], view[9]];
   W.city.prepare?.(c); W.post.begin(); W.city.draw(c.vp, c); W.figures.draw(c.vp, W.actors); W.fx.draw(c.vp, right, top); W.post.resolve(); W.city.after?.(c); W.fx.after?.(c); W.post.finish({ time: W.time, exposure: W.cam.exposure ?? 1.5, bloom: .13, vignette: .42, saturation: 1.08, ...W.grade });
 }
-let last = 0, acc = 16; function tick(t) { const real = clamp((t-last)/1000, .001, .05); last = t; const t0 = performance.now(); step(real); render(); acc += (real*1000-acc)*.05; W.stats.fps = 1000/acc; W.stats.ms = performance.now()-t0; autoScale(real); requestAnimationFrame(tick); }
+let last = 0, acc = 16; const seen = new Set(); function tick(t) { requestAnimationFrame(tick); try { frame(t); } catch (e) { if (!seen.has(e.message)) { seen.add(e.message); console.error(e); } } }
+function frame(t) { const real = clamp((t-last)/1000, .001, .05); last = t; const t0 = performance.now(); step(real); render(); acc += (real*1000-acc)*.05; W.stats.fps = 1000/acc; W.stats.ms = performance.now()-t0; autoScale(real); }
 // keep 60 fps by trading resolution, in small steps
-let calm = 0; function autoScale(real) { if (W.settings.scale) { W.stats.scale = W.settings.scale; return; } calm += real; if (calm < 1.2) return; if (W.stats.fps < 54 && W.stats.scale > .45) { W.stats.scale = Math.max(.45, W.stats.scale*.90); calm = 0; } else if (W.stats.fps > 59 && W.stats.ms < 7 && W.stats.scale < 1 && calm > 5) { W.stats.scale = Math.min(1, W.stats.scale*1.06); calm = 0; } }
+let calm = 0, cap = 1, hold = 0, wait = 45; function autoScale(real) { if (W.settings.scale) { W.stats.scale = W.settings.scale; return; } calm += real; hold -= real; if (calm < 1.2) return; const s = W.stats; if (s.fps < 54 && s.scale > .45) { if (hold <= 0) wait = Math.min(600, wait*2); cap = s.scale*.95; hold = wait; s.scale = Math.max(.45, s.scale*.9); calm = 0; } else if (s.fps > 59 && s.ms < 7 && calm > 5) { const n = Math.min(hold > 0 ? cap : 1, s.scale*1.06); if (n > s.scale*1.015) { s.scale = n; calm = 0; } } }
 window.game = { W, step, render, run(n, dt = 1/60) { for (let i = 0; i < n; i++) step(dt); render(); }, press: a => W.input.virtual.add(a), release: a => W.input.virtual.delete(a), tap(a) { W.input.virtual.add(a); step(1/60); W.input.virtual.delete(a); step(1/60); }, move(x, z) { W.input.virtualMove = x === null ? null : [x, z]; } };
 boot().catch(e => { console.error(e); W.ui?.fail ? W.ui.fail(e) : document.body.append(Object.assign(document.createElement('p'), { textContent: e.message, style: 'position:fixed;inset:auto 24px 24px;color:#fff' })); });

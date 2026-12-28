@@ -3,18 +3,22 @@
 // Office doc: {id:'office', project, note, updatedAt}
 import { ORDER } from './cast.js';
 const STALE = 12*3600e3;
+const list = v => Array.isArray(v) ? v : [], str = v => typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '', obj = v => v && typeof v === 'object';
+const TEXT = ['agent', 'title', 'team', 'level', 'reportsTo', 'role', 'project', 'state', 'task', 'detail', 'blocker', 'next', 'note', 'screen', 'updatedAt'];
+// Records are written by other sessions, so tidy them once here and let the rest of the office trust them.
+function clean(d) { const o = { ...d }; for (const k of TEXT) o[k] = str(d[k]); o.log = list(d.log).filter(obj).map(l => ({ at: str(l.at), text: str(l.text) })).filter(l => l.text); o.subs = list(d.subs).filter(obj).map(s => ({ name: str(s.name), task: str(s.task), state: str(s.state) })); o.say = obj(d.say) ? d.say : {}; return o; }
 export async function connectStatus(url, onChange) {
   const st = { agents: {}, office: null, live: false };
-  const put = d => { if (!d?.id) return; if (d.id === 'office') st.office = d; else if (ORDER.includes(d.id)) st.agents[d.id] = d; };
+  const put = d => { if (!d?.id) return; if (d.id === 'office') st.office = clean(d); else if (ORDER.includes(d.id)) st.agents[d.id] = clean(d); };
   try { const r = await fetch(url); if (r.ok) { const s = await r.json(); Object.entries(s.agents || {}).forEach(([id, d]) => put({ ...d, id })); if (s.office) put({ ...s.office, id: 'office' }); } } catch {}
-  onChange(st);
+  onChange(st); setInterval(() => onChange(st), 60000);     // ages move on, and quiet desks become free
   (async () => { try { const db = await window.claude?.use?.('db'); if (!db) return;
     db.collection('agents').onSnapshot(snap => { st.agents = {}; st.office = null; snap.docs.forEach(d => put({ ...d.data() })); st.live = true; onChange(st); }, () => { st.live = false; onChange(st); }); } catch {} })();
   return st;
 }
 // The desk's current record, or null when nobody has reported from it in half a day.
 export const deskOf = (st, id) => { const a = st.agents[id]; return a && Date.now()-Date.parse(a.updatedAt) < STALE ? a : null; };
-export const list = v => Array.isArray(v) ? v : [];
+export { list };
 export const helpers = a => list(a?.subs).slice(0, 5);
 export const busy = a => !!a && a.state !== 'done';
 export const pct = a => Math.min(100, Math.max(0, Math.round(+a?.progress || 0)));

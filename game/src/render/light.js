@@ -12,16 +12,19 @@ vec3 fogged(vec3 c,vec3 p){float d=distance(p,eye),f=1.-exp(-d*fogDen*mix(1.,.35
 `;
 export function createLight(W) {
   const P = new Float32Array(MAXL*4), C = new Float32Array(MAXL*3);
+  const score = new Float32Array(MAXL), U = { lampP: P, lampC: C, lampN: 0 }; let n = 0, fx = 0, fy = 0, fz = 0;
+  // keep the MAXL best: fill first, then replace the weakest
+  const put = (s, p, r, c, k) => { let i = n; if (n < MAXL) n++; else { i = 0; for (let j = 1; j < MAXL; j++) if (score[j] < score[i]) i = j; if (score[i] >= s) return; } score[i] = s; P[i*4] = p[0]; P[i*4+1] = p[1]; P[i*4+2] = p[2]; P[i*4+3] = r; C[i*3] = c[0]*k; C[i*3+1] = c[1]*k; C[i*3+2] = c[2]*k; };
+  const consider = l => { if (l.power <= .01) return; const x = l.p[0]-fx, y = l.p[1]-fy, z = l.p[2]-fz, k = l.power*l.gain; put(k/(x*x+y*y+z*z+4), l.p, l.r, l.color, k); };
   // short-lived lights (sparks, dashes, muzzle light): W.light.flash({p, color, r, power, life})
   const L = { flashes: [], moonDir: [-.42, .80, .43], moonCol: [.16, .24, .34], skyCol: [.030, .055, .085], groundCol: [.022, .020, .026], fogCol: [.020, .040, .058], fogDen: .0042, wet: 1,
     flash: f => { L.flashes.push({ life: .2, age: 0, r: 8, power: 1, color: [1, .6, .25], ...f }); },
     update: dt => { for (const f of L.flashes) f.age += dt; L.flashes = L.flashes.filter(f => f.age < f.life); },
-    // the lamps that matter most around a point, brightest first
+    // the lamps that matter most around a point. Fixed arrays, nothing is allocated here: this runs once per actor per frame
     uniforms(focus) {
-      const list = []; W.city.eachLamp(focus, 34, l => { if (l.power <= .01) return; const d = (l.p[0]-focus[0])**2+(l.p[1]-focus[1])**2+(l.p[2]-focus[2])**2; list.push([l.power*l.gain/(d+4), l.p, l.r, l.color, l.power*l.gain]); });
-      for (const f of L.flashes) { const k = (1-f.age/f.life)*f.power, d = (f.p[0]-focus[0])**2+(f.p[1]-focus[1])**2+(f.p[2]-focus[2])**2; list.push([k*20/(d+4), f.p, f.r, f.color, k]); }
-      list.sort((a, b) => b[0]-a[0]); const n = Math.min(MAXL, list.length); for (let i = 0; i < n; i++) { const [, p, r, c, k] = list[i]; P.set([p[0], p[1], p[2], r], i*4); C.set([c[0]*k, c[1]*k, c[2]*k], i*3); }
-      return { eye: W.cam.p, moonDir: L.moonDir, moonCol: L.moonCol, skyCol: L.skyCol, groundCol: L.groundCol, fogCol: L.fogCol, fogDen: L.fogDen, wet: L.wet, time: W.time, lampP: P, lampC: C, lampN: n };
+      n = 0; fx = focus[0]; fy = focus[1]; fz = focus[2]; W.city.eachLamp(focus, 34, consider);
+      for (let i = 0; i < L.flashes.length; i++) { const f = L.flashes[i], k = (1-f.age/f.life)*f.power, x = f.p[0]-fx, y = f.p[1]-fy, z = f.p[2]-fz; put(k*20/(x*x+y*y+z*z+4), f.p, f.r, f.color, k); }
+      U.eye = W.cam.p; U.fogDen = L.fogDen; U.wet = L.wet; U.time = W.time; U.moonDir = L.moonDir; U.moonCol = L.moonCol; U.skyCol = L.skyCol; U.groundCol = L.groundCol; U.fogCol = L.fogCol; U.lampN = n; return U;
     } };
   return L;
 }

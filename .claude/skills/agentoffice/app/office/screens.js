@@ -24,8 +24,8 @@ export function createScreens(G, meta, ids) {
   make(1200, 360, { kind: 'sign', mask: true, c: [.075, 1.985, -5.6], ux: [0, 0, -1.6], uy: [0, .48, 0], every: 1e9, gain: 2.6, tint: [1, .74, .46] });
   // hanging sign over every desk: team in its colour, then the person. Two faces and two wires.
   for (const id of ids) { const { seat, yaw } = meta.desks[id], f = [-Math.sin(yaw), 0, -Math.cos(yaw)], r = [Math.cos(yaw), 0, -Math.sin(yaw)], at = (k, x, y) => [seat[0]+f[0]*k+r[0]*x, y, seat[2]+f[2]*k+r[2]*x], hw = .46, hh = .115;
-    for (const side of [1, -1]) make(736, 184, { id, kind: 'plate', c: at(1.02-side*.006, 0, 2.42), ux: r.map(v => v*hw*side), uy: [0, hh, 0], every: 1e9, gain: .62 });
-    for (const x of [-.40, .40]) make(8, 8, { kind: 'wire', c: at(1.02, x, (2.42+hh+3.44)/2), ux: r.map(v => v*.003), uy: [0, (3.44-2.42-hh)/2, 0], every: 1e9, gain: .2 }); }
+    for (const side of [1, -1]) make(736, 184, { id, kind: 'plate', c: at(1.02-side*.006, 0, 2.72), ux: r.map(v => v*hw*side), uy: [0, hh, 0], every: 1e9, gain: .62 });
+    for (const x of [-.40, .40]) make(8, 8, { kind: 'wire', c: at(1.02, x, (2.72+hh+3.44)/2), ux: r.map(v => v*.003), uy: [0, (3.44-2.72-hh)/2, 0], every: 1e9, gain: .2 }); }
   const status = (c, w, h, id, st) => { const p = CAST[id], a = deskOf(st, id); c.fillStyle = p.color; c.fillRect(0, 0, w, 6); c.fillStyle = '#fff'; c.font = `700 27px ${F}`; c.fillText(p.name, 24, 46); c.fillStyle = '#93a7ae'; c.font = `500 18px ${F}`; c.textAlign = 'right'; c.fillText(stateText(a), w-24, 44); c.textAlign = 'left';
     if (!a) { c.fillStyle = '#c5d2d4'; c.font = `500 24px ${F}`; wrapText(c, 'Ready for something to do.', 24, 92, w-48, 30, 2); return; }
     let y = 84; const o = buildOrg(st, ids).N[id], sub = [o.title, a.project].filter(Boolean).join(', '); if (sub) { c.fillStyle = p.color; c.font = `500 18px ${F}`; y = wrapText(c, sub, 24, 76, w-48, 24, 1)+12; }

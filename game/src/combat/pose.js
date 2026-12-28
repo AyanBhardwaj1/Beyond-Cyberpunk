@@ -1,0 +1,64 @@
+// Plays clips.js on a Body. A clip is a few key poses on the move's own clock, so every clip stretches with its timing:
+//   phase 0..1 windup, 1 is contact, 1..2 active, 2..3 recover (attacks), or 0..1 over the whole length (reactions).
+// Key poses are flat arrays of numbers mixed on the fly; hands and feet can be placed (IK) or swung (FK), and mixing goes smoothly between the two.
+import { clamp } from '../engine/math.js';
+import { CLIPS, READY } from './clips.js';
+const D = Math.PI/180;
+// layout: hips xyz, hips spine chest head rotations, then hands (weight, xyz, swing out twist bend, wrist xyz), feet (weight, xyz, pitch yaw, swing out twist bend), fins, whole-body spin
+const HIP = 0, ROT = 3, HAND = 15, HN = 11, FOOT = HAND+2*HN, FN = 10, FIN = FOOT+2*FN, SPIN = FIN+1, N = SPIN+3;
+const EASE = { in: t => t*t, in3: t => t*t*t, out: t => 1-(1-t)*(1-t), out3: t => 1-(1-t)**3, io: t => t*t*(3-2*t), lin: t => t, snap: t => 1-(1-t)**4, over: t => { const s = 1.9, u = t-1; return u*u*((s+1)*u+s)+1; } };
+
+const trio = (o, i, v, k = 1) => { o[i] = v[0]*k; o[i+1] = v[1]*k; o[i+2] = v[2]*k; };
+function flatten(k) {                                                              // one authored key pose to numbers; missing limbs come from the ready stance
+  const o = new Float32Array(N), q = { ...READY, ...k }, has = [0, 0, 0, 0]; trio(o, HIP, q.hip); trio(o, ROT, q.hr, D); trio(o, ROT+3, q.sp, D); trio(o, ROT+6, q.ch, D); trio(o, ROT+9, q.hd, D);
+  [q.L, q.R].forEach((h, s) => { const i = HAND+s*HN; if (h.to) { o[i] = 1; trio(o, i+1, h.to); has[s] = 1; } const f = h.fk ?? (Array.isArray(h) ? h : null); if (f) { for (let c = 0; c < 4; c++) o[i+4+c] = (f[c] ?? 0)*D; has[s] |= 2; } if (h.w) trio(o, i+8, h.w, D); });
+  [q.l, q.r].forEach((h, s) => { const i = FOOT+s*FN; if (!Array.isArray(h) && h.at) { o[i] = 1; o[i+1] = h.at[0]; o[i+2] = h.y ?? 0; o[i+3] = h.at[1]; o[i+4] = (h.pitch ?? 0)*D; o[i+5] = (h.yaw ?? 0)*D; has[2+s] = 1; } const f = Array.isArray(h) ? h : h.fk; if (f) { for (let c = 0; c < 4; c++) o[i+6+c] = (f[c] ?? 0)*D; has[2+s] |= 2; } });
+  o[FIN] = q.fin ?? .04; trio(o, SPIN, q.spin ?? [0, 0, 0], D); return { o, has };
+}
+function compile(name) {
+  const src = CLIPS[name], raw = src.keys.map(([p, k, e]) => ({ p, e: EASE[e ?? 'io'], ...flatten(k) }));
+  for (let l = 0; l < 4; l++) for (const [bit, a, n] of [[1, 1, l < 2 ? 3 : 5], [2, l < 2 ? 4 : 6, 4]]) raw.forEach((k, i) => {      // a limb that is placed in one key and swung in the next borrows the missing half from its neighbour
+    if (k.has[l] & bit) return; let best = null, d = 99; raw.forEach((q, j) => { if ((q.has[l] & bit) && Math.abs(j-i) < d) { d = Math.abs(j-i); best = q; } }); if (!best) return; const at = (l < 2 ? HAND+l*HN : FOOT+(l-2)*FN)+a; for (let c = 0; c < n; c++) k.o[at+c] = best.o[at+c]; });
+  return { p: Float32Array.from(raw, k => k.p), e: raw.map(k => k.e), o: raw.map(k => k.o), loop: src.loop ?? 0, shake: src.shake ?? 0 };
+}
+const cache = new Map(), clipOf = n => { let c = cache.get(n); if (!c) { if (!CLIPS[n]) n = 'hurt_front'; cache.set(n, c = compile(n)); } return c; };
+const FLIP = new Float32Array(N).fill(1); for (const i of [HIP, ROT+1, ROT+2, ROT+4, ROT+5, ROT+7, ROT+8, ROT+10, ROT+11, SPIN+1, SPIN+2]) FLIP[i] = -1; for (let s = 0; s < 2; s++) { FLIP[HAND+s*HN+9] = FLIP[HAND+s*HN+10] = -1;  }
+const V = new Float32Array(N), M = new Float32Array(N), P3 = [0, 0, 0], POLE = [0, 0, 1];
+function sample(c, phase) { const p = c.p, n = p.length; let i = 0; while (i < n-1 && phase >= p[i+1]) i++; const a = c.o[i], b = c.o[Math.min(i+1, n-1)]; const k = i >= n-1 ? 0 : c.e[i+1](clamp((phase-p[i])/(p[i+1]-p[i]))); for (let j = 0; j < N; j++) V[j] = a[j]+(b[j]-a[j])*k; return V; }
+function flip() { for (let j = 0; j < N; j++) M[j] = V[j]*FLIP[j]; for (let c = 0; c < HN; c++) { V[HAND+c] = M[HAND+HN+c]; V[HAND+HN+c] = M[HAND+c]; } for (let c = 0; c < FN; c++) { V[FOOT+c] = M[FOOT+FN+c]; V[FOOT+FN+c] = M[FOOT+c]; } for (let j = 0; j < HAND; j++) V[j] = M[j]; V[FIN] = M[FIN]; for (let c = 0; c < 3; c++) V[SPIN+c] = M[SPIN+c]; }
+
+const turn = (c, s) => { const x = P3[0]; P3[0] = x*c+P3[2]*s; P3[2] = P3[2]*c-x*s; };
+// where a shoulder is once hips, spine and chest have turned. Rotations are z, then x, then y, as in body.js
+const S3 = [0, 0, 0], eul = (x, y, z) => { let a = S3[0], b = S3[1], c = S3[2], s = Math.sin(z), k = Math.cos(z), t = a*k-b*s; b = a*s+b*k; a = t; s = Math.sin(x); k = Math.cos(x); t = b*k-c*s; c = b*s+c*k; b = t; s = Math.sin(y); k = Math.cos(y); S3[0] = a*k+c*s; S3[1] = b; S3[2] = c*k-a*s; };
+const step = (J, i, h) => { S3[0] += J[i*3]-J[h*3]; S3[1] += J[i*3+1]-J[h*3+1]; S3[2] += J[i*3+2]-J[h*3+2]; };
+function shoulder(B, n, hx, hy, hz) { const J = B.J, I = B.index, c = I.chest, sp = I.spine, h = I.hips; S3[0] = S3[1] = S3[2] = 0; step(J, I['arm'+n], c); eul(V[ROT+6], V[ROT+7], V[ROT+8]); step(J, c, sp); eul(V[ROT+3], V[ROT+4], V[ROT+5]); step(J, sp, h); eul(V[ROT]+V[SPIN], V[ROT+1]+V[SPIN+1], V[ROT+2]+V[SPIN+2]); S3[0] += J[h*3]+hx; S3[1] += J[h*3+1]+hy; S3[2] += J[h*3+2]+hz; }
+// writes V on the body. In placed hands x is outwards from that shoulder (negative crosses the body), y up, z forward, in arm lengths; feet are in leg-scaled metres
+function apply(R, t, c) {
+  const d = R.dim, k = d.scale, cy = Math.cos(V[SPIN+1]), sy = Math.sin(V[SPIN+1]), hx = V[HIP]*k, hy = V[HIP+1]*k, hz = V[HIP+2]*k; R.hips(hx, hy, hz); const tr = c.tremble ?? 0, sx = tr ? Math.sin(t*61)*tr : 0;
+  R.rot('hips', V[ROT]+V[SPIN], V[ROT+1]+V[SPIN+1], V[ROT+2]+V[SPIN+2]); R.rot('spine', V[ROT+3], V[ROT+4], V[ROT+5]); R.rot('chest', V[ROT+6]+sx, V[ROT+7]+sx*.6, V[ROT+8]); R.rot('neck', V[ROT+9]*.4, V[ROT+10]*.45, V[ROT+11]*.4); R.rot('head', V[ROT+9]*.6, V[ROT+10]*.55, V[ROT+11]*.6);
+  for (let s = 0; s < 2; s++) { const n = s ? 'R' : 'L', m = s ? -1 : 1, i = HAND+s*HN; R.arm(n, V[i+4], V[i+5], V[i+6], V[i+7]); R.rot('hand'+n, V[i+8], V[i+9], V[i+10]);
+    if (V[i] > .002) { shoulder(R.body, n, hx, hy, hz); P3[0] = m*V[i+1]*d.arm; P3[1] = V[i+2]*d.arm; P3[2] = V[i+3]*d.arm; turn(cy, sy); P3[0] += S3[0]; P3[1] += S3[1]; P3[2] += S3[2]; R.hand(n, P3); R.ik('hand'+n, V[i]); }
+    const j = FOOT+s*FN; R.leg(n, V[j+6], V[j+7], V[j+8], V[j+9]); if (V[j] > .002) { P3[0] = V[j+1]*k*m; P3[1] = V[j+2]*k; P3[2] = V[j+3]*k; turn(cy, sy); if (V[SPIN+1]) { const g = V[SPIN+1]+m*(V[j+5]*.6+.1); POLE[0] = Math.sin(g); POLE[2] = Math.cos(g); R.foot(n, P3, V[j+4], V[j+5]*m+V[SPIN+1], POLE); } else R.foot(n, P3, V[j+4], V[j+5]*m); R.ik('foot'+n, V[j]); } }
+  R.fins(clamp(V[FIN]));
+}
+
+export function phaseOf(act) {
+  if (act.react) return clamp(act.t/act.secs); const m = act.move; if (act.hitAt === undefined && m.drop) return act.t < m.windup ? act.t/m.windup*.7 : .9;
+  if (m.name === 'shield') return act.stop === undefined ? 1+Math.min(.99, act.t*2) : 2+clamp((act.t-act.stop)/m.recover); if (m.kind === 'guard') return act.t < m.active ? 1+act.t/m.active : 2+clamp((act.t-m.active)/m.recover);
+  if (act.left > 0) { if (!m.swing) return clamp(1-act.left/act.wind, 0, .999); const rise = Math.min(.36, Math.max(.12, act.wind-m.swing-.04)); return act.left <= m.swing ? .8+.2*(1-act.left/m.swing) : act.t < rise ? .5*act.t/rise : .5+.3*clamp((act.t-rise)/Math.max(.01, act.wind-m.swing-rise)); }
+  const s = -act.left; return s < m.active ? 1+s/m.active : 2+clamp((s-m.active)/m.recover);
+}
+
+export function createPoser(W, C) {
+  const ctx = { tremble: 0 };
+  return {
+    // remember how the body stands now, so the act can blend out of it
+    start(a, act, secs) { const b = a.body; act.blendT = 0; act.blend = secs; if (!b) return; if (!a.poseFrom) a.poseFrom = b.keep(); else a.poseFrom.copy(b.cur); },
+    drive(a, dt) {
+      const b = a.body, act = a.act; if (act.still && act.posed) return; act.blendT = (act.blendT ?? 9)+dt; if (!b) return; const c = clipOf(act.clip); let ph = phaseOf(act); if (c.loop && act.react) ph = (act.t/c.loop)%1;
+      sample(c, ph); if (act.mirror) flip(); ctx.tremble = act.move?.swing && act.left > act.move.swing ? .010*clamp(act.t/act.wind) : c.shake; const p = b.pose(apply, W.time, ctx); act.posed = true;
+      if (act.blend > 0 && act.blendT < act.blend && a.poseFrom) { const k = act.blendT/act.blend; b.blend(a.poseFrom, p, k*k*(3-2*k)); }
+    },
+    preview(b, name, ph, mirror) { sample(clipOf(name), ph); if (mirror) flip(); ctx.tremble = 0; return b.pose(apply, 0, ctx); },
+  };
+}

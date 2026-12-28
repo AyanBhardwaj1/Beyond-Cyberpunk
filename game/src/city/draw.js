@@ -1,0 +1,18 @@
+// COARSE STAGE: draws the collision boxes themselves, in merged cells, so the layout can be played while the finished look is built.
+import { LIGHT } from '../render/light.js';
+const COL = { street: [.12, .13, .14], building: [.17, .15, .14], ledge: [.24, .22, .20], sign: [1, 1, 1], post: [.12, .13, .14], canopy: [.34, .13, .10], bridge: [.20, .19, .18], rail: [.1, .1, .1], water: [.02, .05, .06], crate: [.24, .17, .11] };
+export async function createDraw(W, load, C) {
+  const { G } = W, { gl } = G, cells = new Map(), NB = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], stats = { draws: 0, tris: 0 };
+  const signAt = new Map(); for (const l of C.lamps) if (l.kind === 'sign' || l.kind === 'lantern') { const k = Math.round(l.p[0])+','+Math.round(l.p[2]); signAt.set(k, l); }
+  for (const b of C.solid.boxes) { const k = Math.floor(b.c[0]/48)+','+Math.floor(b.c[2]/48); let e = cells.get(k); if (!e) cells.set(k, e = { v: [], ix: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
+    let lamp = -1; if (b.kind === 'sign') { let d = 9; C.eachLamp(b.c, 4, l => { const q = (l.p[0]-b.c[0])**2+(l.p[1]-b.c[1])**2+(l.p[2]-b.c[2])**2; if (q < d) { d = q; lamp = l.id; } }); }
+    const c = lamp >= 0 ? C.lamps[lamp].color : COL[b.kind]; for (const n of NB) { const u = n[1] ? [1, 0, 0] : [0, 1, 0], w = [n[1]*u[2]-n[2]*u[1], n[2]*u[0]-n[0]*u[2], n[0]*u[1]-n[1]*u[0]], q = e.v.length/10; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const l = [0, 1, 2].map(i => (n[i]+u[i]*s+w[i]*t)*b.h[i]); e.v.push(b.c[0]+l[0]*b.cos+l[2]*b.sin, b.c[1]+l[1], b.c[2]-l[0]*b.sin+l[2]*b.cos, n[0]*b.cos+n[2]*b.sin, n[1], -n[0]*b.sin+n[2]*b.cos, ...c, lamp); } e.ix.push(q, q+1, q+2, q, q+2, q+3); }
+    e.lo = e.lo.map((x, i) => Math.min(x, b.c[i]-[b.ex, b.h[1], b.ez][i])); e.hi = e.hi.map((x, i) => Math.max(x, b.c[i]+[b.ex, b.h[1], b.ez][i])); }
+  const list = [...cells.values()].map(e => ({ lo: e.lo, hi: e.hi, mesh: G.mesh(new Float32Array(e.v), new Uint32Array(e.ix), 40, [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.FLOAT, false, 12], [2, 3, gl.FLOAT, false, 24], [3, 1, gl.FLOAT, false, 36]]) }));
+  const rows = C.lampPower.length/256, tex = G.tex(256, rows, { internal: gl.R8, format: gl.RED, type: gl.UNSIGNED_BYTE, filter: gl.NEAREST, data: C.lampPower });
+  const prog = G.program('coarse', `layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=2) in vec3 C;layout(location=3) in float S;uniform mat4 vp;uniform sampler2D lampTex;out vec3 wp,n,c;out float e;void main(){wp=P;n=N;c=C;int i=int(S);e=i>=0?texelFetch(lampTex,ivec2(i&255,i>>8),0).r:-1.;gl_Position=vp*vec4(P,1.);}`,
+    `${LIGHT}in vec3 wp,n,c;in float e;out vec4 o;void main(){vec3 N=normalize(n),V=normalize(eye-wp);if(e>=0.){o=vec4(fogged(c*(.05+e*3.),wp),1.);return;}vec3 a=c;vec3 q=fract(wp/vec3(3.3,3.4,3.3));if(abs(N.y)<.5)a*=.8+.2*step(.12,q.y);o=vec4(fogged(shade(wp,N,V,a,.55,0.,1.),wp),1.);}`);
+  const seen = (vp, lo, hi) => { for (let p = 0; p < 6; p++) { const a = p >> 1, s = p&1 ? -1 : 1, x = vp[3]+s*vp[a], y = vp[7]+s*vp[4+a], z = vp[11]+s*vp[8+a], w = vp[15]+s*vp[12+a]; if (x*(x > 0 ? hi[0] : lo[0])+y*(y > 0 ? hi[1] : lo[1])+z*(z > 0 ? hi[2] : lo[2])+w < 0) return false; } return true; };
+  return { stats, draw(vp) { if (C.dirty) { gl.bindTexture(gl.TEXTURE_2D, tex.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RED, gl.UNSIGNED_BYTE, C.lampPower); C.dirty = false; }
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); G.use(prog, { vp, lampTex: tex, ...W.light.uniforms(W.hero?.p ?? W.cam.p) }); stats.draws = stats.tris = 0; for (const e of list) if (seen(vp, e.lo, e.hi)) { e.mesh.draw(); stats.draws++; stats.tris += e.mesh.count/3; } }, drawDepth() {} };
+}

@@ -1,0 +1,29 @@
+// How to play, taught one thing at a time: a hint appears when its moment comes and goes for good once it has been done.
+// `when` sees a small picture of the situation, `done` is an event or a test. The order here is the order of importance.
+const HINTS = [
+  { id: 'parry', when: c => c.blow < 1.1, done: 'parry', text: g => `${g('parry')} Parry, just as the falling line turns white` },
+  { id: 'takedown', when: c => c.prey, done: 'takedown', text: g => `They have not seen you. ${g('strike')} takes them down without a sound` },
+  { id: 'strike', when: c => c.fight && c.foe < 7, done: c => c.struck, text: g => `${g('strike')} Strike as the mark closes, right on the beat` },
+  { id: 'move', when: c => c.time > .8, done: c => c.gone > 7, text: (g, d) => d === 'keys' || d === 'pad' ? `${g('move')} Run<br>${g('look')} Look around` : `${g('move')} Run<br>${d === 'mouse' ? 'Move the mouse' : 'Slide on the trackpad'} to look around` },
+  { id: 'jump', needs: 'move', when: c => c.ground && !c.fight, done: 'jump', text: g => `${g('jump')} Jump` },
+  { id: 'launch', needs: 'jump', when: c => c.ground && !c.fight && c.lumen > 20, done: c => c.rise > 14, text: g => `Hold ${g('jump')} until the light gathers, then let go` },
+  { id: 'glide', needs: 'jump', when: c => c.drop > 6 && !c.gliding, done: 'glide', text: (g, d) => d === 'pad' ? `Hold ${g('glide')} in the air to open the fins` : `${g('jump')} again in the air opens the fins` },
+  { id: 'dive', needs: 'glide', when: c => c.gliding && c.drop > 9 && c.air > 1.5, done: c => c.dived, text: g => `Hold ${g('crouch')} to dive. Let go and pull back to climb` },
+  { id: 'skim', needs: 'glide', when: c => c.gliding && c.lumen < 97, done: 'skim', text: () => 'Pass close to a sign or a lamp to drink its light' },
+  { id: 'drain', needs: 'jump', when: c => c.lamp < 11 && c.ground && !c.fight && (c.calm || c.lumen < 45), done: 'drain', text: g => `Hold ${g('drain')} near a lamp to drain it. A dark block is a place to hide` },
+];
+export function createHints(W, hud, keys, store) {
+  const c = { time: 0, gone: 0, blow: 9, foe: 99, fight: false, calm: false, prey: false, ground: true, drop: 0, gliding: false, lumen: 60, rise: 0, lamp: 99, struck: false, dived: false, air: 0 }, last = [0, 0, 0], rest = {}, shows = {}; let now = null, age = 0, gap = 1, poll = 0, dev = '', bye = 0, fresh = true;
+  const learn = h => { if (store.seen.has(h.id)) return; store.learned(h.id); if (h === now) { hud.learned(); bye = .55; } }; for (const h of HINTS) if (typeof h.done === 'string') W.on(h.done, e => { if (W.state !== 'play' || (h.done === 'glide' && !e?.on)) return; learn(h); });
+  W.on('hit', e => { if (e?.from === W.hero) c.struck = true; });
+  const look = () => { const H = W.hero; c.lumen = H.lumen ?? 60; c.ground = !!H.grounded; c.gliding = H.gliding || H.state === 'glide'; c.rise = H.v[1]; c.foe = 99; c.calm = c.prey = false; let near = 99; for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.hidden || a.state === 'down') continue; const dx = a.p[0]-H.p[0], dy = a.p[1]-H.p[1], dz = a.p[2]-H.p[2], d = Math.hypot(dx, dy, dz); if (d < c.foe) c.foe = d; if (d < 30 && (a.alert ?? 0) < .5) c.calm = true; if (W.combat?.prompt === undefined && d < 3.2 && (a.alert ?? 0) < .3 && dx*Math.sin(a.yaw)+dz*Math.cos(a.yaw) > 0) c.prey = true; }
+    if (W.combat?.prompt?.kind?.startsWith('hush')) c.prey = true; c.fight = hud.fighting; c.dived = !!H.diving && c.gliding; c.air = c.gliding ? c.air+.12 : 0; const T = c.foe < 12 ? W.combat?.threats?.(H) : null; c.blow = 9; if (T) for (const t of T) if (t.t < c.blow) c.blow = t.t; W.city.eachLamp?.(H.p, 12, l => { if (l.kind === 'window' || l.charge < .3) return; const d = Math.hypot(l.p[0]-H.p[0], l.p[1]-H.p[1], l.p[2]-H.p[2]); if (d < near) near = d; }); c.lamp = near;
+    c.drop = 0; if (!H.grounded && H.above !== undefined) c.drop = H.v[1] < 2 || c.gliding ? H.above : 0; else if (!H.grounded && H.v[1] < 2) { const g = W.city.solid?.ground?.(H.p[0], H.p[1], H.p[2], 60); const y = typeof g === 'number' ? g : g?.y ?? g?.p?.[1]; c.drop = y === undefined || y === null || !Number.isFinite(y) ? 60 : H.p[1]-y; } };
+  const put = h => { dev = keys.device(); hud.hint(h.text(a => keys.glyph(a, dev), dev), h.id === 'parry' || h.id === 'strike'); };
+  return { get now() { return now?.id ?? ''; }, stop() { now = null; hud.hint(''); gap = 1; fresh = true; },
+    update(dt) { const H = W.hero, d = Math.hypot(H.p[0]-last[0], H.p[2]-last[2]); last[0] = H.p[0]; last[1] = H.p[1]; last[2] = H.p[2]; c.time += dt; if (!fresh && d < 3) c.gone += d; fresh = false; if (!W.settings.hints) { if (now) this.stop(); return; }
+      if (bye > 0) { bye -= dt; if (bye <= 0) { now = null; hud.hint(''); gap = 1.6; } return; } gap -= dt; if ((poll -= dt) > 0) return; poll = .12; look();
+      for (const h of HINTS) if (typeof h.done === 'function' && !store.seen.has(h.id) && h.done(c)) { learn(h); if (bye > 0) return; } c.struck = false;
+      if (now) { age += .12; const keep = age < 1.6 || now.when(c); if (!keep || age > 11) { rest[now.id] = c.time+(shows[now.id] > 3 ? 180 : keep ? 24 : 5); now = null; hud.hint(''); gap = 1; } else if (keys.device() !== dev) put(now); }
+      const urgent = now ? HINTS.indexOf(now) : 99; for (let i = 0; i < HINTS.length; i++) { const h = HINTS[i]; if (i >= urgent || (!now && gap > 0 && i > 2)) break; if (store.seen.has(h.id) || (h.needs && !store.seen.has(h.needs)) || (rest[h.id] ?? 0) > c.time || !h.when(c)) continue; now = h; age = 0; shows[h.id] = (shows[h.id] ?? 0)+1; put(h); break; } } };
+}

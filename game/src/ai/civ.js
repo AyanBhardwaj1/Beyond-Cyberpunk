@@ -1,0 +1,42 @@
+// The people of the ward: they walk, shelter, watch the sky, run from fights and come back to say thank you.
+import { wrap } from '../engine/math.js';
+import { TYPE } from './tune.js';
+const MOST = 9, NEAR = 22, FAR = 66, GONE = 92;
+export function createCivs(X) {
+  const { W, nav, walk, rand, say, brain } = X, T = TYPE.civilian, list = [], city = W.city, q = [0, 0, 0], flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]), pick = l => l[Math.floor(rand()*l.length)];
+  const C = { list, spawnT: 0, thankT: 0, danger: null, dangerR: 0 }, stops = city.points.patrols.flat();
+  C.setup = a => { const n = a.n; n.scared = 0; n.doing = 'idle'; n.doT = 0; n.plan = ''; n.planT = 0; n.thank = false; n.scared0 = 0; };
+  const spot = (r0, r1, from, y) => { for (let k = 0; k < 10; k++) { const p = pick(stops), d = flat(p, from); if (d > r0 && d < r1 && Math.abs(p[1]-y) < 16) return p; } return null; };
+  function plan(a) { // what next
+    const n = a.n, r = rand(); n.planT = 0; n.doing = 'idle'; a.m.face = null; if (r < .60) { const p = spot(12, 58, a.p, a.p[1]); if (p) { n.plan = 'walk'; const o = nav.around(p, 0, 2.4, rand, walk.node(a)); const g = o >= 0 ? nav.pos(o) : p; walk.go(a, g[0], g[1], g[2], T.walk*(.85+(n.seed%10)*.035), .8); return; } }
+    if (r < .84) { for (let i = 0; i < 9; i++) { const c = nav.around(a.p, 2, 20, rand, walk.node(a)); if (c >= 0 && nav.sheltered(c)) { n.plan = 'shelter'; const g = nav.pos(c); walk.go(a, g[0], g[1], g[2], T.walk*1.25, .5); n.stay = 9+rand()*14; return; } } }
+    n.plan = 'stand'; n.stay = 3+rand()*6; walk.stop(a); n.doing = rand() < .4 ? 'rain' : 'look';
+  }
+  const scare = (a, p, secs) => { const n = a.n; if (n.plan === 'captive') return; if (n.scared <= 0) { n.startle = 1; if (rand() < .5) say(a, 'civ_flee', 1); n.plan = 'flee'; n.goT = 0; run(a, p); } n.scared = Math.max(n.scared, secs); n.from = p; };
+  const run = (a, p) => { let best = null, bs = -1e9; for (let i = 0; i < 8; i++) { const c = nav.around(a.p, 14, 34, rand, walk.node(a)); if (c < 0) continue; q[0] = nav.x(c); q[1] = nav.y(c); q[2] = nav.z(c); const v = flat(q, p)-flat(q, a.p)*.3+(nav.sheltered(c) ? 6 : 0); if (v > bs) { bs = v; best = nav.pos(c); } } if (best && bs > flat(a.p, p)*.6) { a.m.face = null; walk.go(a, best[0], best[1], best[2], T.run*(.9+(a.n.seed%10)*.02), .8); } else { walk.stop(a); a.n.plan = 'cower'; } };
+  C.noise = (p, loud) => { if (loud < .55) return; for (const a of list) if (!a.dead && flat(a.p, p) < 9*loud+2) { a.n.startle = Math.max(a.n.startle, .8); brain.look(a, p, 1.5); } };
+  C.thank = p => { let best = null, bd = 34; for (const a of list) { if (a.dead || a.n.plan === 'captive' || a.n.thank) continue; const d = flat(a.p, p); if (d < bd) { bd = d; best = a; } } if (best) { best.n.thank = true; best.n.plan = 'thank'; best.n.scared = 0; best.n.goT = 0; best.n.key = 'civ_thanks'; } };
+  C.free = a => { a.n.plan = 'thank'; a.n.thank = true; a.n.key = 'civ_free'; a.n.goT = 0; a.n.doing = 'idle'; a.mode = 'calm'; if (!list.includes(a)) list.push(a); };
+  // decisions, a few times a second
+  C.think = (a, dt) => {
+    const n = a.n, H = W.hero, dh = Math.hypot(H.p[0]-a.p[0], H.p[1]-a.p[1], H.p[2]-a.p[2]); if (n.plan === 'captive' || a.act) return; n.planT += dt; const F = X.fight.list;
+    for (const f of F) if (flat(f.p, a.p) < 15) { scare(a, f.p, 7); break; }
+    if (n.scared > 0) { n.scared -= dt; if (n.plan === 'flee') { n.goT += dt; if (walk.done(a)) { if (n.from && flat(a.p, n.from) < 13 && n.goT < 14) run(a, n.from); else n.plan = 'cower'; } } if (n.plan === 'cower') { n.doing = 'cower'; if (n.from) a.m.face = Math.atan2(a.p[0]-n.from[0], a.p[2]-n.from[2]); } if (n.scared <= 0) { n.doing = 'idle'; plan(a); } return; }
+    if (n.plan === 'thank') { n.goT += dt; const d = flat(a.p, H.p); if (n.doing !== 'thanks') { if (!H.grounded || Math.abs(H.p[1]-a.p[1]) > 2.5 || n.goT > 16) { if (n.goT > 16) plan(a); else if (walk.done(a) === false && d < 6) walk.stop(a); brain.look(a, H.p, .5); return; } if (d > 2.6) { a.m.face = null; walk.go(a, H.p[0], H.p[1], H.p[2], T.run*.62, 2.1); return; } walk.stop(a); n.doing = 'thanks'; n.doT = 0; say(a, n.key, 2); } a.m.face = Math.atan2(H.p[0]-a.p[0], H.p[2]-a.p[2]); q[0] = H.p[0]; q[1] = H.p[1]+1.5; q[2] = H.p[2]; brain.look(a, q, .4); if (n.doT > 3.4) plan(a); return; }
+    // the hero flies over: stop and look up
+    if (n.plan !== 'watch' && dh < 46 && !H.grounded && H.p[1]-a.p[1] > 5 && Math.hypot(H.v[0], H.v[2]) > 6 && n.watched !== 1 && rand() < .5) { n.watched = 1; n.plan = 'watch'; n.stay = 3.2+rand()*2.5; n.planT = 0; walk.stop(a); if (rand() < .5) say(a, 'civ_watch', 0); }
+    if (n.plan === 'watch') { n.doing = rand() < .5 && n.planT < .3 ? 'look' : n.seed > 45 ? 'watch' : 'look'; q[0] = H.p[0]; q[1] = H.p[1]+1; q[2] = H.p[2]; brain.look(a, q, .5); const y = Math.atan2(H.p[0]-a.p[0], H.p[2]-a.p[2]); if (Math.abs(wrap(y-a.yaw)) > .5) a.m.face = y; if (n.planT > n.stay || dh > 70) { n.doing = 'idle'; plan(a); } return; }
+    if (dh > 60) n.watched = 0; else if (dh < 4 && H.grounded) { q[0] = H.p[0]; q[1] = H.p[1]+1.5; q[2] = H.p[2]; brain.look(a, q, .5); if (!n.greeted && !(H.crouch)) { n.greeted = true; n.watched = 1; if (rand() < .6) say(a, 'civ_watch', 0); } }
+    const b = city.blockAt(a.p); if (b && b.power < .25) { if (!n.inDark) { n.inDark = true; n.startle = .7; n.wary = 12; say(a, 'civ_dark', 0); a.m.speed *= .7; } } else n.inDark = false;
+    for (const g of brain.groups) if (!g.asleep && g.near < 90) for (const o of g.list) if (!o.dead && flat(o.p, a.p) < 4.5) { brain.look(a, o.p, .4); n.wary = 2; if (walk.done(a)) plan(a); else a.m.speed = T.wary*1.2; }      // give the Choir room
+    if (n.plan === 'walk') { if (walk.done(a)) plan(a); else if (rand() < dt*.012) say(a, 'civ_walk', 0); } else if (n.plan === 'shelter') { if (walk.done(a)) { if (n.doing !== 'shelter') { n.doing = 'shelter'; n.planT = 0; } if (n.planT > n.stay) plan(a); } } else if (n.planT > (n.stay ?? 0)) plan(a);
+  };
+  // keep a few people around the hero, always arriving and leaving out of sight
+  C.update = dt => {
+    for (const a of list) a.n.doT += dt; if ((C.spawnT -= dt) > 0) return; C.spawnT = .4; const H = W.hero;
+    for (let i = list.length-1; i >= 0; i--) { const a = list[i], d = flat(a.p, H.p); if (a.n.plan !== 'captive' && (d > GONE || (d > FAR && walk.unseen(a)) || a.m.fails > 5)) { if (d < FAR && !walk.unseen(a)) continue; list.splice(i, 1); X.remove(a); } }
+    if (list.length >= MOST || X.fight.list.length || !X.room(3)) return; const p = spot(NEAR, FAR-6, H.p, H.p[1]); if (!p || (flat(p, H.p) < 45 && !hidden(p))) return; for (const b of W.actors) if (b !== H && flat(b.p, p) < 5) return; const a = X.spawn('civilian', p, { yaw: rand()*6.283 }); plan(a);
+  };
+  const hidden = p => { const c = W.cam, x = p[0]-c.p[0], z = p[2]-c.p[2]; if ((x*c.dir[0]+z*c.dir[2])/(Math.hypot(x, z) || 1) < .3) return true; q[0] = p[0]; q[1] = p[1]+1.2; q[2] = p[2]; return !city.solid.clear(c.p, q); };
+  C.hidden = hidden; return C;
+}

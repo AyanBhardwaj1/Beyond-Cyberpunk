@@ -17,18 +17,22 @@ uniform mat4 vp;uniform vec3 lo,hi;out vec3 P,N;out vec2 U;out vec4 L;flat out i
 const STATIC_FS = `${ROOM}
 uniform sampler2D lm;uniform sampler2DArray surf;uniform samplerCube env;uniform vec4 mA[40],mB[40];uniform vec3 eye,envC;uniform int vlit;uniform float lmax,refl;
 in vec3 P,N;in vec2 U;in vec4 L;flat in int M;out vec4 o;
-void main(){vec4 A=mA[M],B=mB[M];vec3 n=normalize(N),v=normalize(eye-P);if(dot(n,v)<0.)n=-n;
+void main(){vec4 A=mA[M],B=mB[M];vec3 n=normalize(N),v=normalize(eye-P);vec3 g=normalize(cross(dFdx(P),dFdy(P)));if(dot(g,v)<0.)g=-g;if(dot(n,g)<0.)n=-n;
+// thin metal shells are smoothed across their rims; trust the real surface where the two disagree, or reflections fold
+if(B.x>.5)n=normalize(mix(g,n,smoothstep(.45,.92,dot(n,g))));
 vec3 l=vlit==1?L.rgb:texture(lm,vec2(L.x,1.-L.y)).rgb;l=l*l*lmax;
 if(B.y>0.){o=vec4(A.rgb*B.y,1.);return;}
 vec2 W=M==2?U.yx:U;vec2 uv=W/B.w;vec4 s=texture(surf,vec3(uv,B.z));vec3 alb=A.rgb;float rough=A.w;
-if(B.z>.5){alb*=s.r/.7;rough=clamp(rough+(s.a-.5)*.9,.06,1.);
+if(B.z>.5){alb*=s.r/.7;rough=clamp(rough+(s.a-.5)*(M==0?.35:.9),.06,1.);
 vec3 dp1=dFdx(P),dp2=dFdy(P);vec2 d1=dFdx(W),d2=dFdy(W);vec3 a=cross(dp2,n),b=cross(n,dp1);vec3 T=a*d1.x+b*d2.x,Bt=a*d1.y+b*d2.y;float k=inversesqrt(max(max(dot(T,T),dot(Bt,Bt)),1e-12));
-vec2 q=s.gb*2.-1.;float far=1./(1.+dot(eye-P,eye-P)*.035);n=normalize(n+(T*q.x+Bt*q.y)*k*.55*far);rough=mix(clamp(rough+.10,0.,1.),rough,far);}
-float nv=max(dot(n,v),.02);vec3 F0=mix(vec3(.04),alb,B.x);vec3 F=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
+vec2 q=s.gb*2.-1.;float far=1./(1.+dot(eye-P,eye-P)*.035);n=normalize(n+(T*q.x+Bt*q.y)*k*(M==0?.30:.55)*far);rough=mix(clamp(rough+.10,0.,1.),rough,far);}
+// grain finer than a pixel would sparkle, so widen the highlights and reflections by how fast the surface turns
+vec3 dx=dFdx(n),dy=dFdy(n);float a2=min(pow(max(rough,.12),4.)+min(dot(dx,dx)+dot(dy,dy),.30),1.);
+if(B.z>.5)rough=max(rough,pow(a2,.25));float nv=max(dot(n,v),.02);vec3 F0=mix(vec3(.04),alb,B.x);vec3 F=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
 vec3 dif=alb*(1.-B.x)*l;float lum=dot(l,vec3(.3,.6,.1));float occ=clamp(lum*3.2+.04,0.,1.);occ=mix(occ,max(occ,.75),B.x);
-vec3 r=reflect(-v,n);vec3 e=textureLod(env,boxed(P,r,envC),rough*6.5).rgb;
+vec3 r=reflect(-v,n);vec3 e=textureLod(env,boxed(P,r,envC),rough*6.5+(M==0?.9:0.)).rgb;if(M==0)e*=2.2/max(2.2,max(e.r,e.g));
 // direct sun highlight, only where the bake says sun lands
-vec3 h=normalize(SUN+v);float a2=pow(max(rough,.12),4.),nh=max(dot(n,h),0.),nl=max(dot(n,SUN),0.);float D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.));
+vec3 h=normalize(SUN+v);float nh=max(dot(n,h),0.),nl=max(dot(n,SUN),0.);float D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.));
 vec3 sun=SUNC*3.14159*F*D*nl/(4.*max(nv*nl,.05)+.05)*sunAt(P+n*.01);
 o=vec4(dif+refl*(e*F*occ+min(sun,vec3(14.))*step(.12,lum)),1.);}`;
 

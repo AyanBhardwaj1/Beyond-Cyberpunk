@@ -1,0 +1,73 @@
+// The Choir's attacks. The AI asks through W.combat.attack; the beat decides when it lands.
+import { moveActor } from '../engine/solid.js';
+import { clamp, wrap } from '../engine/math.js';
+import { MOVES, FIGURES } from './moves.js';
+import { TUNE } from './player.js';
+const CUE = { yes: [.25, .85, 1], perfect: [1, .86, .55], no: [1, .30, .22] };      // the light on the attacker: cyan can be parried, pale gold needs perfect timing, coral must be evaded
+
+export function createChoir(W, C) {
+  const pend = { from: null, move: null, t: 0, on: false, dx: 0, dz: 0 }; let mercy = -9;
+  const flat = (a, b) => Math.hypot(a[0]-b[0], a[2]-b[2]);
+  C.pending = () => pend.on ? pend : null;
+  C.soonest = (H, within) => { let best = null, l = within; for (const a of W.actors) { const r = a.act; if (r?.move && r.target === H && !r.feint && !r.met && r.left < l && r.left > -r.move.active) { l = r.left; best = a; } } return best; };
+
+  C.attack = (a, name, o) => {
+    const H = W.hero, m = MOVES[name], t = o?.target ?? H; if (a === H) return C.start(name, o?.target ?? null);
+    if (!m || !m.swing || !t || a.dead || a.act || a.stun > 0 || a.blind > 0 || a.grounded === false || t.hp <= 0 || !m.by.includes(a.figure)) return false;
+    const d = flat(a.p, t.p); if (d > m.range[1]+.6 || (!m.ray && Math.abs(a.p[1]-t.p[1]) > 1.6) || (m.ray && !clear(a, t))) return false;
+    let n = 1; while (C.beatIn(n) < m.windup && n < 12) n++;                       // the first beat far enough away
+    for (let tries = 0; ; tries++) { const at = C.beatIn(n); let same = 0; for (const b of W.actors) { const r = b.act; if (r?.move && r.target === t && !r.feint && r.left > 0 && Math.abs(r.left-at) < .22) same++; } if (same < 2) break; if (tries) return false; n++; }      // never more than two on one beat
+    const left = C.beatIn(n), dx = (t.p[0]-a.p[0])/(d || 1), dz = (t.p[2]-a.p[2])/(d || 1);
+    a.lastMove = name; a.seams0 ??= a.seams ?? 1; a.act = { move: m, name, clip: m.clip, mirror: m.mirror ?? false, t: 0, wind: left, left, on: C.beat().count+n, target: t, dx, dz, free: false, feint: !!o?.feint, met: false, hit: false, blow: 0, swung: false, gravity: undefined, missed: false }; a.state = 'attack';
+    C.pose.start(a, a.act, .16); W.emit('tell', { from: a, to: t, t: left, parry: m.parry, move: name, feint: !!o?.feint }); return true;
+  };
+  const eye = [0, 0, 0], aim = [0, 0, 0], thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post';
+  const clear = (a, t) => { eye[0] = a.p[0]; eye[1] = a.p[1]+1.45; eye[2] = a.p[2]; aim[0] = t.p[0]; aim[1] = t.p[1]+1.1; aim[2] = t.p[2]; return W.city.solid.clear(eye, aim, thin); };
+  const stop = a => { a.act = null; a.state = ''; a.seams = a.seams0 ?? 1; }; C.cancel = a => { if (a.act?.move && a !== W.hero) stop(a); };
+
+  C.advanceAttack = (a, dt) => {
+    const r = a.act, m = r.move, t = r.target, dx = t.p[0]-a.p[0], dz = t.p[2]-a.p[2], d = Math.hypot(dx, dz) || 1; r.t += dt; r.left -= dt;
+    if (r.left > 0) {                                                              // stay with the beat, unless the beat itself was broken
+      if (!r.swung) { const e = C.beatIn(r.on-C.beat().count)-r.left; if (Math.abs(e) < .14) { r.left += e*Math.min(1, dt*9); r.wind = r.t+r.left; } }
+      if (t.hp <= 0) return stop(a); const go = r.left <= m.swing;
+      if (r.left > .09) { const w = wrap(Math.atan2(dx, dz)-a.yaw); a.yaw += clamp(w, -dt*(go ? 4 : 8), dt*(go ? 4 : 8)); r.dx = Math.sin(a.yaw); r.dz = Math.cos(a.yaw); }
+      if (!go) { const want = m.reach-.35+m.step*.75, k = m.ray ? 0 : d > want ? Math.min(a.figure === 'choir_brute' ? 3.6 : 5.6, (d-want)*5) : d < 1.05 ? -1.4 : 0; a.v[0] += (dx/d*k-a.v[0])*Math.min(1, dt*9); a.v[2] += (dz/d*k-a.v[2])*Math.min(1, dt*9); a.seams = (a.seams0 ?? 1)*(1+1.8*clamp(r.t/r.wind)); }
+      else {
+        if (!r.swung) { r.swung = true; r.push = clamp((d-(m.reach-.55))/m.swing, 0, m.step/m.swing); const c = CUE[r.feint ? 'yes' : m.parry]; W.light.flash({ p: [a.p[0]+r.dx*.4, a.p[1]+(m.name === 'brute_crush' ? 2.1 : 1.4), a.p[2]+r.dz*.4], color: c, r: m.kind === 'light' ? 4.5 : 7, power: m.kind === 'light' ? 9 : 18, life: m.swing+.1 }); W.emit('swing', { from: a, to: t, t: r.left, parry: m.parry, move: m.name, color: c }); }
+        a.seams = (a.seams0 ?? 1)*4.2; a.v[0] = r.dx*r.push; a.v[2] = r.dz*r.push;
+        if (r.feint && r.left < m.swing*.55) { r.left = -m.active-m.recover*.45; r.met = true; r.missed = true; C.pose.start(a, r, .16); }
+      }
+    } else {
+      const f = Math.exp(-9*dt); a.v[0] *= f; a.v[2] *= f; a.seams = (a.seams0 ?? 1)*(1+2*clamp(1+r.left*3));
+      if (!r.met && r.left > -m.active-dt) { if (touches(a, t, r, m, d, dx, dz)) { r.met = true; meet(a, t, r, m); if (a.act !== r) return; } else if (r.left-dt <= -m.active) { r.missed = true; W.emit('swish', { p: a.p, kind: m.kind }); if (m.quake) quake(a, t, m); } }
+      if (m.blows && r.blow < m.blows.length && r.left < -m.active && t.hp > 0) { let n = m.blows[r.blow++]; while (C.beatIn(n) < m.swing+.14) n++; r.left = C.beatIn(n); r.wind = r.left; r.t = 0; r.on = C.beat().count+n; r.met = r.swung = r.missed = false; r.mirror = !r.mirror; C.pose.start(a, r, .12); }      // the other hand, next beat
+      else if (r.left < -(m.active+m.recover)) return stop(a);
+    }
+    moveActor(W.city.solid, a, dt, { gravity: 21 });
+    if (a.grounded) r.air = 0; else if ((r.air = (r.air ?? 0)+dt) > .3) C.throwBody(a, 1.5, 0, r.dx, r.dz);
+  };
+  const touches = (a, t, r, m, d, dx, dz) => { const dy = t.p[1]-a.p[1]; if (d > m.reach+.12) return false; if (!m.ray && Math.abs(dy) > (m.name === 'blade_low' ? .45 : 1.35)) return false; if (Math.abs(wrap(Math.atan2(dx, dz)-a.yaw)) > m.arc && d > .5) return false; return !m.ray || clear(a, t); };
+  const quake = (a, t, m) => { W.emit('quake', { p: a.p, r: m.quake }); if (t !== W.hero || !t.grounded || flat(a.p, t.p) > m.quake || untouchable(t)) return; const d = flat(a.p, t.p) || 1; hurt(a, m, (t.p[0]-a.p[0])/d, (t.p[2]-a.p[2])/d, .35, true); };
+  const untouchable = H => (H.safe ?? (H.state === 'dash' ? 1 : 0)) > 0 || H.act?.move?.safe || (H.act?.react && !H.act.free) || C.clock < mercy;
+
+  // contact with the hero: evaded, shielded, parried, or about to hurt (held back a few frames so a late parry still counts)
+  function meet(a, H, r, m) {
+    if (H !== W.hero) { const d = flat(a.p, H.p) || 1; H.v[0] += (H.p[0]-a.p[0])/d*m.push; H.v[2] += (H.p[2]-a.p[2])/d*m.push; return; }
+    const g = H.act, dx = r.dx, dz = r.dz; if (m.quake) W.emit('quake', { p: a.p, r: m.quake });
+    if ((H.safe ?? (H.state === 'dash' ? 1 : 0)) > 0) { if (H.state === 'dash') { H.gain?.(4); C.counter.from = a; C.counter.until = C.clock+.8; W.emit('evade', { from: a, to: H, p: [...H.p] }); C.slowmo(.55, .14); } return; }
+    if (untouchable(H)) return;
+    if (g?.name === 'shield' && g.stop === undefined && m.parry !== 'no') { const bad = m.parry === 'perfect'; H.spend?.(Math.min(H.lumen ?? 0, m.damage*.5)); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.7, H.p[1]+1.2, H.p[2]-dz*.7], broken: bad }); W.freeze = Math.max(W.freeze, .05); H.shake?.(bad ? .4 : .18, [dx, 0, dz]); H.v[0] = dx*m.push*.6; H.v[2] = dz*m.push*.6; if (bad) { g.broken = true; hurt(a, m, dx, dz, .2, true); } else { a.v[0] = -dx*4; a.v[2] = -dz*4; a.stun = .7; C.react(a, 'hurt_front', .7*(a.figure === 'choir_brute' ? .5 : 1), -dx, -dz); } return; }
+    if (g?.name === 'guard' && g.t <= g.window && m.parry !== 'no') { const perfect = g.t <= TUNE.perfect; if (perfect || m.parry === 'yes') return C.parry(H, a, m, perfect); W.emit('blocked', { from: a, to: H, p: [H.p[0]-dx*.6, H.p[1]+1.4, H.p[2]-dz*.6], broken: true }); return hurt(a, m, dx, dz, .4, false); }
+    if (pend.on) return; pend.on = true; pend.from = a; pend.move = m; pend.dx = dx; pend.dz = dz; pend.t = m.parry === 'yes' ? TUNE.late : .001;
+  }
+  C.updatePending = dt => { if (!pend.on || (pend.t -= dt) > 0) return; pend.on = false; if (!untouchable(W.hero)) hurt(pend.from, pend.move, pend.dx, pend.dz, 1, false); };
+  C.clearPending = () => { pend.on = false; };
+
+  function hurt(a, m, dx, dz, scale, light) {
+    const H = W.hero, dmg = m.damage*scale, heavy = !light && m.kind !== 'light' && m.kind !== 'burst'; H.hp = Math.max(0, H.hp-dmg); H.flash = .5; C.flow = 0; C.chain.n = 0; C.hurtAt = C.clock; mercy = C.clock+m.stun*scale+TUNE.mercy;
+    const p = [H.p[0]-dx*.3, H.p[1]+1.2, H.p[2]-dz*.3]; C.impact(a, H, { kind: m.kind, move: m.name }, p, dx, dz, dmg, H.hp <= 0); W.emit('hurt', { damage: dmg, from: a });
+    if (H.hp <= 0) { H.dead = true; C.throwBody(H, 4.5, 2.4, dx, dz); C.shield = 0; W.emit('died', { from: a }); C.slowmo(.35, .8); }
+    else if (heavy) { C.throwBody(H, m.push, m.lift || 2.6, dx, dz); if (m.kind === 'throw') a.yaw += .6; } else { H.v[0] = dx*m.push; H.v[2] = dz*m.push; C.stagger(H, Math.max(.26, m.stun*(light ? .7 : 1)), dx, dz); }
+  }
+  C.setup = a => { const f = FIGURES[a.figure]; if (!f) return; a.maxHp = f.hp*(a.tough ?? 1); a.hp = a.maxHp; a.weight = f.weight; a.poise = 0; a.stun = 0; a.blind = 0; a.dead = false; a.act = null; };
+}
