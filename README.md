@@ -8,7 +8,11 @@ You are **Reid Calloway**, a night-shift flying rescue medic. A tower came down,
 
 <p align="center"><em>Blackline over the canal. A picture from the running game.</em></p>
 
-**On this page:** [The game](#the-game) · [Play it](#play-it) · [How it works](#how-it-works) · [Speed](#speed-before-and-after) · [Find your way around the code](#find-your-way-around-the-code) · [Where it stands](#where-it-stands) · [The office next door](#the-office-next-door)
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/clips/launch_still.webp"><source media="(max-width: 700px)" srcset="docs/clips/launch_small.webp"><img src="docs/clips/launch.webp" alt="Clip from the running game: Blackline gathers light in a street at night, shoots up between the houses, opens twelve blades of light and glides down the canal" width="100%"></picture>
+
+<p align="center"><em>Hold jump, let go, open the wings. This and every other clip on this page was filmed in the running game.</em></p>
+
+**On this page:** [The game](#the-game) · [Play it](#play-it) · [How it works](#how-it-works) · [New moves](#fifteen-new-blows) · [The first two gangs](#the-first-two-gangs) · [Speed](#speed-before-and-after) · [Find your way around the code](#find-your-way-around-the-code) · [Where it stands](#where-it-stands) · [The office next door](#the-office-next-door)
 
 ## The game
 
@@ -26,8 +30,8 @@ Everything runs on one resource, **Lumen**.
 |---|---|
 | **Movement** | Run, climb, wall-run and swing on a line of light, and then one of four ways to get around: a cape, wings, your own feet, or thrusters that simply fly. There is also a flying skiff, the Lark. |
 | **Combat** | Strikes, bursts, throws, parries and finishers. The Choir, a gang that shares one nervous system, attacks in rhythm, so you fight on the beat. |
-| **Fighting styles** | [Six](#combat-on-the-beat), chosen apart from the suit: street, boxing, Muay Thai, karate, Wing Chun and wrestling. Each has its own stance, blows and finishers. |
-| **Enemies** | The Choir's blades, brutes and lanterns, and five machines that were all built to help somebody: the Warden, the Mule, the Needle, the Cradle and the Conductor. 26 more kinds of enemy are being built and are not in the game yet. |
+| **Fighting styles** | [Six](#combat-on-the-beat), chosen apart from the suit: street, boxing, Muay Thai, karate, Wing Chun and wrestling. Each has its own stance, blows and finishers, and since build 20 [fifteen more blows](#fifteen-new-blows) between them. |
+| **Enemies** | The Choir's blades, brutes and lanterns, and five machines that were all built to help somebody: the Warden, the Mule, the Needle, the Cradle and the Conductor. The first two [street gangs](#the-first-two-gangs) have arrived too: the Scuffler of Loose Change, and the Gate of the Tollmen, who carries a lift door for a shield. 24 more kinds are being built and are not in the game yet. |
 | **Gadgets** | [Eleven](#eleven-gadgets), from quick bolts of light to a laser on the forearm and three darts that find their own way. They run on Lumen. |
 | **Free roam** | Walk the city at any hour and in any weather. Let the clock stand still, or let a whole day pass in 24 minutes. A radar shows robberies, getaways, hostages, gang fights, duels and boss hunts nearby, sixteen kinds of event in all. |
 | **Loadout** | One page for suit, fighting style and gadgets. Reid stands beside it and wears or does what you are looking at. Press `L` on the title, in the pause menu or while you walk. |
@@ -35,9 +39,9 @@ Everything runs on one resource, **Lumen**.
 
 ### The twenty suits
 
-<img src="docs/images/suits.webp" alt="Twelve pictures from the running game, one for each suit: Mantle, Ashen, Tideline, Blackline, Longwatch, Quickstep, Rime, Ironwake, Nightglass, Plumbline, Murmur and First Night" width="100%">
+<img src="docs/images/suits.webp" alt="Twenty pictures from the running game by daylight, one for each suit, all from behind: Mantle, Ashen, Eavesdrop, Portcullis, Tideline, Stormcoat, Blackline, Curfew, Overcast, Longwatch, Quickstep, Rime, Ironwake, Nightglass, Plumbline, Murmur, First Night, Soot, Pilot Light and Kiln" width="100%">
 
-<p align="center"><em>Twelve of the twenty. Pictures from the running game.</em></p>
+<p align="center"><em>All twenty, from the running game: same street, same hour, same camera.</em></p>
 
 A suit is a style, never an upgrade. Six get around by cape and line, three have wings, nine trust the line and their own feet, and two fly on thrusters.
 
@@ -73,6 +77,10 @@ Some suits load a gadget with something else:
 - **Blaster.** *Quiet bolts:* Nobody hears them. People who have not noticed you fall asleep, all but the biggest. *Cold bolts:* Whoever is hit stands stiff for a moment, after a charged shot for three seconds. The biggest half as long, machines never. *Scatter:* Five short bolts in a fan. Strong up close, nothing beyond nine metres. *Slow heavy bolts:* Less than half as many bolts, but each one pushes them back.
 - **Launcher.** *Threads:* The darts pull threads behind them and tie people up for two and a half seconds. *Bright heads:* They burst into light. Whoever stands close by sees nothing for two seconds.
 - **Laser.** *Full circle:* The line runs once all the way round you and hits everybody within nine metres.
+
+<img src="docs/images/loadout.webp" alt="The Loadout page: Reid stands in Blackline on the left, and beside him are the list of suits, the fighting styles, the gadgets and what the suit can do" width="100%">
+
+<p align="center"><em>The Loadout. Press <code>L</code>, pick a suit, a way of fighting and your gadgets, and see him wear it.</em></p>
 
 ### Eleven gadgets
 
@@ -116,6 +124,10 @@ Teo, a dry and very tired dispatcher, is in your ear for all of them.
     <td width="50%"><img src="docs/images/street.webp" alt="A wet stone street in Lantern Ward with lit windows and signs"></td>
   </tr>
 </table>
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/clips/market_still.webp"><source media="(max-width: 700px)" srcset="docs/clips/market_small.webp"><img src="docs/clips/market.webp" alt="Clip from the running game: a walk down the aisle of the market in the late afternoon, with stalls on both sides and people shopping and talking" width="100%"></picture>
+
+<p align="center"><em>The market at five in the afternoon. Everybody in it has somewhere to be.</em></p>
 
 ## Play it
 
@@ -254,6 +266,10 @@ Soft light in games is often baked, and baked light cannot be switched off. Here
 
 A wet surface asks for a mirror by writing `alpha = 1 - mirror`. Nothing else is needed: people and effects write 1 and stay dry. Reflections are then traced through the finished picture at a third of its size, ten steps a ray, longer the farther it goes. Where the ray leaves the picture it falls back on a painted sky and the signs nearby. Puddles come from noise, and raindrops draw rings in them ([`wet.js`](game/src/render/wet.js)).
 
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/clips/rain_still.webp"><source media="(max-width: 700px)" srcset="docs/clips/rain_small.webp"><img src="docs/clips/rain.webp" alt="Clip from the running game: rain on a stone street at night. Lamps and signs are mirrored in the wet ground, and drops draw rings in the puddles" width="100%"></picture>
+
+<p align="center"><em>The same mirror at work: rain, half past ten at night.</em></p>
+
 The haze has layers: clear air in the street, a band between about 45 and 70 m that is lit from below, cold air above it, low cloud from about 200 m. How much haze lies between two heights has an exact formula, so nothing has to march through it ([`haze.js`](game/src/render/haze.js)).
 
 ### A day laid over the night
@@ -328,6 +344,10 @@ So a dive is a loan, and pulling up pays it back. New energy has a price in ligh
 
 Pilot Light and Kiln do not glide. Four nozzles, two at the shoulder blades and two at the hips, carry them wherever you look, and their hands stay free ([`thrust.js`](game/src/hero/thrust.js)). Fly past a lamp slowly and it fills the rig. With an empty rig there is no boost, but nobody falls out of the sky.
 
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/clips/takeoff_still.webp"><source media="(max-width: 700px)" srcset="docs/clips/takeoff_small.webp"><img src="docs/clips/takeoff.webp" alt="Clip from the running game: Pilot Light rises from a street on blue flames, hangs in the air for a moment and shoots off over the roofs" width="100%"></picture>
+
+<p align="center"><em>Pilot Light takes off, stops in the air and goes.</em></p>
+
 | | Pilot Light | Kiln |
 |---|---|---|
 | Straight up | 13 m/s | 22 m/s |
@@ -366,6 +386,43 @@ Most changes take .075 to .24 s, a hit .045 s. Strides follow the distance cover
 
 Weight comes on top, on small springs of its own. When he lands, half of his falling speed runs on into the legs. On the line he hangs from one hand: where it pulls hardest he draws knees and belly together, on the way out he gets long again, and when he lets go he stays stretched for .3 s before he gathers himself ([`swing.js`](game/src/motion/swing.js)).
 
+### Twenty suits you can tell apart
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/clips/suits_night_still.webp"><source media="(max-width: 700px)" srcset="docs/clips/suits_night_small.webp"><img src="docs/clips/suits_night.webp" alt="Animation: the twenty suits, five at a time, seen from behind while the street turns from day into night" width="100%"></picture>
+
+<p align="center"><em>Five at a time, from noon to night. Same street, same camera.</em></p>
+
+You look at his back for the whole game, so the back is where a suit has to be itself. Each one has a shape of its own, colours of its own, and at most one thing that glows.
+
+| | You know him by |
+|---|---|
+| **Mantle** | A fire blanket with pale stripes over one shoulder |
+| **Ashen** | A pale grey coat with an orange seam |
+| **Eavesdrop** | An olive cape, split up to the shoulders, and a listening dish at one ear |
+| **Portcullis** | A square hood and a stiff grey cape |
+| **Tideline** | Sea green with a yoke in the colour of rope |
+| **Stormcoat** | Brown oilskin, a row of insulators down the spine and a ringed hat |
+| **Blackline** | Black, slate and grey canvas, pale rescue bands and his call number, 41 |
+| **Curfew** | Two brass shutters with a gap between them |
+| **Overcast** | Three greys that never quite line up |
+| **Longwatch** | A short grey coat with a hood and red seams |
+| **Quickstep** | Violet with a cream band across the back |
+| **Rime** | Cold grey, a cooling pack and shards of ice on one shoulder |
+| **Ironwake** | Dark red, pipes over the shoulders and hands made for lifting |
+| **Nightglass** | Facets of glass: bronze by day, black by night |
+| **Plumbline** | Blue, a brass spine and six small weights at the belt that glow |
+| **Murmur** | A swarm of small lights that rests on one side |
+| **First Night** | Green overalls with a rope across the back |
+| **Soot** | A ragged coat in layers, the colour of ash |
+| **Pilot Light** | Blue with an orange yoke |
+| **Kiln** | Dark plates and pale firebricks behind the neck |
+
+The light of the street at night is blue. It eats red and brown, and a coat that looks right in the Loadout can be a black hole outside. That happened to Mantle and Ashen. So a script puts on every suit, walks to the same spot at the same hour, and measures the back in the finished picture ([`cape_night.js`](game/test/scenarios/cape_night.js)). A cape or a long coat below 24 of 255 fails. Eavesdrop, the darkest cape, sits right on that line.
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/backs.svg"><img src="docs/anim/backs.svg" alt="Animated chart. A bar for each of the twenty suits: the measured brightness of his back in a street at night, on a scale from 0 to 255. A line marks 24, the least a cape or a long coat may have. Mantle had 19 and Ashen 23 before they were changed; now every cape and coat is at the line or past it. Each bar has the colour that was measured." width="100%"></picture>
+
+Two more scripts watch over the wardrobe. [`colours.js`](game/test/scenarios/colours.js) changes the hour, the mode and the suit, 250 checks in all, and wants every suit to keep its own colours. [`stage_pose.js`](game/test/scenarios/stage_pose.js) stands all twenty on the Loadout stage and looks for a number that is not a number: one missing value once made four suits invisible there.
+
 ### People near and far
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/levels.svg"><img src="docs/anim/levels.svg" alt="Animated diagram: the same enemy with 11,900, 5,600, 2,400 and 600 triangles. How tall he is in the picture decides which one is drawn" width="100%"></picture>
@@ -391,6 +448,10 @@ At most two ever land on the same beat. The light on the attacker says what to d
 | Perfect parry | .105 s |
 | Finishers | after 8 and 16 blows in an unbroken flow |
 
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/clips/fight_still.webp"><source media="(max-width: 700px)" srcset="docs/clips/fight_small.webp"><img src="docs/clips/fight.webp" alt="Clip from the running game: Reid fights a group of the Choir in Muay Thai, with elbows, knees and shins, and ends it with a finisher" width="100%"></picture>
+
+<p align="center"><em>Muay Thai against a group of the Choir, played by a script, with the finisher that ends a long flow.</em></p>
+
 A fighting style is one file: a stance, a chain of light blows, the heavy one, the answer to a parry, two finishers, and the poses for all of them ([`styles.js`](game/src/combat/styles.js)). Every pose lists only what differs from the stance. The suit adds its weight and its power on top, so style and suit can be chosen apart.
 
 | Style | How it looks | Good at | Bad at |
@@ -401,6 +462,46 @@ A fighting style is one file: a stance, a chain of light blows, the heavy one, t
 | **Karate** | A long low stance, one fist in front and one at the hip. Few blows, every one of them whole | Long reach and hard single blows. One of them can end it | Slower than the others: whoever misses stands there |
 | **Wing Chun** | Upright and very near, always up the middle. One hand holds their arm, the other one is already there | The most blows in a second, and the best answer to a parry. Made for one or two of them | One blow alone does little, and the heavy ones hardly feel it |
 | **Wrestling** | Low, wide, hands open. He gets hold of somebody, and then they go where he wants | The hardest single blows, and one of them thrown takes the next one along | Slow hands, and while he holds somebody the others can hit him |
+
+#### Fifteen new blows
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/clips/moves_still.webp"><source media="(max-width: 700px)" srcset="docs/clips/moves_small.webp"><img src="docs/clips/moves.webp" alt="Six short clips from the running game at reduced speed: the low circle, off the line, led round, the hook kick, the wing and past him" width="100%"></picture>
+
+<p align="center"><em>Six of the fifteen, slowed down so that you can see the feet.</em></p>
+
+A string that always ends the same way gets old. So each style has a second answer: a small list called `set` says which known blow a new one takes turns with, and it comes every second time ([`more.js`](game/src/combat/styles/more.js)). You press nothing new.
+
+```js
+set: { counter: 'st_wrist', both_palms: 'st_circle' }   // Street: after a parry, and at the end of a string
+```
+
+| Style | At the end of a string | On the beat | After a parry |
+|---|---|---|---|
+| **Street** | Low circle: down on one foot, once round, and the long leg takes the ankles | | Over the wrist: under their arm and down along it |
+| **Boxing** | The long way round: up under the ribs | Off the line: turns out of the way and hooks | Off the shoulder |
+| **Muay Thai** | Change of feet | Led round: by the neck, half a circle | Under the standing leg |
+| **Karate** | Hook kick | Folding screen | Under the arm: one blow, on one knee |
+| **Wing Chun** | Circling step: both palms | | The wing |
+| **Wrestling** | | | Past him |
+
+Wrestling has one more that starts from a step away: Ankle.
+
+### The first two gangs
+
+The Choir is one nervous system. These are people, and each kind asks for another answer ([`crews`](game/src/crews)).
+
+| | Gang | What to know |
+|---|---|---|
+| **Scuffler** | Loose Change | Swings too far. Step off and they fall over their own fist. When their friends go down, the rest run. |
+| **Gate** | The Tollmen | A lift door for a shield. Nothing gets through from the front: go round, over, burst it, or parry the shove and it swings open. |
+
+26 kinds and 18 mixes of them are written down in [`kinds.js`](game/src/crews/kinds.js). Two kinds are switched on, and one line decides it:
+
+```js
+const TODAY = ['scuffler', 'gate'];
+```
+
+A new kind gets its word in that list when its fight has passed its test, not earlier. At most eight of them stand at once, which keeps a gang fight cheap to draw.
 
 ### One nerve for the whole gang
 
@@ -446,13 +547,13 @@ node test/unit.mjs           # collision and maths against brute force
 node test/sim.mjs story      # the missions, played by a script
 ```
 
-78 scenarios stand ready in [`test/scenarios`](game/test/scenarios). Garbage has limits as well: one test plays a fight, a run, a flight and a ride, and fails when a picture throws away more memory than [`limits.json`](game/test/limits.json) allows. The limits only ever go down. What a simulator cannot see, such as looks, sound and real WebGL, goes through a browser script that draws and saves pictures.
+89 scenarios stand ready in [`test/scenarios`](game/test/scenarios). Garbage has limits as well: one test plays a fight, a run, a flight and a ride, and fails when a picture throws away more memory than [`limits.json`](game/test/limits.json) allows. The limits only ever go down. What a simulator cannot see, such as looks, sound and real WebGL, goes through a browser script that draws and saves pictures.
 
 ### Speed, before and after
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/speed.svg"><img src="docs/anim/speed.svg" alt="Animated bar chart: build 15 at 100 percent, build 16 at about half, build 17 between 20 and 28 percent of the drawing time, in software drawing on our build machine, not measured on a Mac" width="100%"></picture>
 
-Build 17 brought the same street and the same fight, seen from the same camera, down to **between 20 and 28 percent of the drawing time of build 15**. Build 18 costs the same. That is software drawing on our build machine, which is busy with other work, so a range is the honest answer. It is not measured on a Mac, and it says nothing about pictures a second.
+Build 17 brought the same street and the same fight, seen from the same camera, down to **between 20 and 28 percent of the drawing time of build 15**. Builds 18 to 20 cost about the same, with twenty suits, two gangs and fifteen blows more on board. That is software drawing on our build machine, which is busy with other work, so a range is the honest answer. It is not measured on a Mac, and it says nothing about pictures a second.
 
 | | Build 15 | Build 16 | Build 17 |
 |---|---|---|---|
@@ -471,7 +572,8 @@ It has a price. Houses more than about 40 m away have lost their window frames a
 | [`game/src/engine`](game/src/engine) | WebGL, the passes after the scene, picture size, input, collision, maths |
 | [`game/src/city`](game/src/city), [`render`](game/src/render) | The ward, light, figures, water, haze, sky |
 | [`game/src/hero`](game/src/hero), [`motion`](game/src/motion) | Movement, gliding, tether, camera, animation |
-| [`game/src/combat`](game/src/combat), [`ai`](game/src/ai), [`foes`](game/src/foes) | Blows and beats, senses and the nerve, machines and bosses |
+| [`game/src/combat`](game/src/combat), [`ai`](game/src/ai), [`foes`](game/src/foes), [`crews`](game/src/crews) | Blows and beats, senses and the nerve, machines and bosses, street gangs |
+| [`game/src/suits`](game/src/suits) | The twenty suits: what each can do, how it is worn and how it looks |
 | [`game/src/folk`](game/src/folk), [`life`](game/src/life) | People, crowd, trams, boats, traffic |
 | [`game/src/story`](game/src/story), [`roam`](game/src/roam), [`world`](game/src/world) | Missions, free roam, things to find |
 | [`game/src/sound`](game/src/sound), [`ui`](game/src/ui) | Sound bank, music, interface |
@@ -485,7 +587,21 @@ It has a price. Houses more than about 40 m away have lost their window frames a
 
 The game is playable and still in development. A steady 60 fps on an M1 MacBook Air is the goal, and speed comes before everything else.
 
-Coming next, and not in the game yet: gangs with their own ways of fighting.
+**New in build 20**
+
+- Suits you can tell apart from behind, by day and by night. Mantle, Ashen, Blackline, Tideline, Curfew and others got new shapes or colours.
+- Fifteen more blows, so that a string does not always end the same way.
+- The first two street gangs.
+- The key hints now fit how the suit you wear moves: one that flies tells you how to fly.
+- Mission nine no longer hangs when you play it in Soot.
+
+**Coming next, and not in the game yet**
+
+- More gangs, each switched on when its fight is good
+- Landings that hold on narrow ledges
+- Reactions that show where a blow has landed
+- A better face for Reid, and new outlines for Soot, Curfew and Overcast
+- Finer daylight
 
 ## The office next door
 
