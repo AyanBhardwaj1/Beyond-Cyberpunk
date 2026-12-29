@@ -124,7 +124,7 @@ export default async X => {
     for (let i = 0; i < 5; i++) X.sound?.('ice', { p: [cx, y+1, cz], gain: .32, rate: .75*2**(SCALE[i]/12), wet: .5, at: i*.06 }); X.sound?.('fold', { p: H.p, gain: .5, rate: 1.2 }); W.light.flash({ p: [cx, y+1.4, cz], color: OCHRE, r: 12, power: 26, life: .5 }); W.emit('thread', { kind: 'warp', p: [cx, y+1, cz] }); return true; };
 
   const gait = {
-    idle(r, t, c, also) { const s = Math.sin(t*.9), k = .4+.6*c.guard; also('hips', .05, -.24*k, .025*s); also('chest', .02, .10*k, -.03*s); also('head', -.03, .16*k, 0); r.arm('L', -.78+.05*s, .16, .1, .74); r.arm('R', -.34-.05*s, .34, .3, 1.18); r.rot('handL', 0, 0, .3); r.rot('handR', 0, 0, -.3); r.fins(0); },
+    idle(r, t, c, also) { const s = Math.sin(t*.9), k = .4+.6*(c.guard ?? 0); also('hips', .05, -.24*k, .025*s); also('chest', .02, .10*k, -.03*s); also('head', -.03, .16*k, 0); r.arm('L', -.78+.05*s, .16, .1, .74); r.arm('R', -.34-.05*s, .34, .3, 1.18); r.rot('handL', 0, 0, .3); r.rot('handR', 0, 0, -.3); r.fins(0); },
     walk(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', .06, 0, .04*s); also('chest', .02, .06*s, -.05*s); r.arm('L', -.40+.24*s, .22, .2, .80); r.arm('R', -.40-.24*s, .22, .2, .80); r.fins(0); },
     // bent low, arms trailing behind him: the thread runs out between them
     run(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', .16, 0, .03*s); also('chest', .06, .08*s, 0); also('neck', -.12, 0, 0); also('head', -.12, 0, 0); r.arm('L', .72+.16*s, .30, .2, .34); r.arm('R', .72-.16*s, .30, .2, .34); r.fins(0); },

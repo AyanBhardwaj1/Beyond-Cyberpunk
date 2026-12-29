@@ -22,7 +22,7 @@ export default async X => {
     r.arm('L', .22*h-.20*c-.16*b+1.05*k+w, .46*h+.40*c+.20*b+.42*k, .2, .78*h+.38*c+.14*b+.85*k); r.arm('R', .16*h-.20*c-.16*b+1.05*k-w, .46*h+.40*c+.20*b+.42*k, .2, .84*h+.38*c+.14*b+.85*k); r.rot('handL', 0, 0, 0); r.rot('handR', 0, 0, 0); r.fist?.('L', 1); r.fist?.('R', 1); };
   return {
     lamp: [11], wear: { glide: false, wings: false, thrust: false, flames: true, noise: 1.4, seen: 1.2, frail: .84, parry: .92, breaks: 1.35, light: [1, .50, .12], clips: { thrust: heavy } },
-    tune: { thrust: { ramp: x(1.4), push: x(.80), slam: x(.70), turn: x(.70), turnFast: x(.70), cruise: x(.96), grip: x(.80), up: x(1.45), lift: x(1.2), brake: x(.65), stop: x(.65) }, ground: { run: x(.93), sprint: x(.94), accel: x(.88) } },
+    tune: { thrust: { ramp: x(1.4), push: x(.80), slam: x(.70), turn: x(.70), turnFast: x(.70), cruise: x(.96), grip: x(.80), up: x(1.45), lift: x(1.2), brake: x(.65), stop: x(2.4) }, ground: { run: x(.93), sprint: x(.94), accel: x(.88) } },
     scale: { all: { windup: 1.12, recover: 1.08, damage: 1.10, push: 1.2, stun: 1.1 } },
     clips: CLIPS, ability, stats: ev,
     on() { F.on(); }, off() { stop(); act = null; st.fill(0); }, dress() { F.on(); },

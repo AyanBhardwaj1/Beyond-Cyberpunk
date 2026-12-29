@@ -71,8 +71,8 @@ export async function createLook(W, load, X) {
     free(); const mesh = upload(v, ix, stride, middle(all, d)), id = 'suit_'+r.id, def = F.defs[id] = { ...base, ...d, ...fr, id, fins: base.fins, props: [] }, body = new F.Body(def); frame = fr; F.meshes[id] = mesh; const far = F.far && d.far ? cut(all, d.far) : null, low = far && upload((remap(far, to), far.v), far.ix, stride); if (low) F.far[id] = low; extras = ex; order = list;
     links = (d.links ?? []).filter(l => ex[l.cyl] && ex[l.rod]).map(l => ({ c: ex[l.cyl], r: ex[l.rod], a: at(l.from[0]), p: rest(d, l.from), b: at(l.to[0]), q: rest(d, l.to) })); for (const l of links) l.d = unit([0, 1, 2].map(i => l.q[i]-l.p[i])); const write = body.write; body.write = function (M, out) { const q = write.call(this, M, out); place(out); return q; };
     L.held = { id: r.id, figure: id, def, mesh, low, body, small: Object.fromEntries(Object.entries(small).map(([n, q]) => [n, { data: open(q), bones: d.parts[n].bones ?? 1, docks: d.parts[n].docks ?? d.docks ?? null, made: [] }])), finish: -1, pal: null, glow: null, kinds: null, tris: ix.length/3 }; };
-  // fetched for a suit he chose, or for one he wants to try on (X.wanted): what neither of the two asks for any more is let go when it comes
-  const asked = id => X.S.chosen === id || X.wanted === id, here = r => { if (spare?.held.id === r.id || mine?.held?.id === r.id || has(r)) return true; return !!came[r.id]; };
+  // fetched for a suit he chose, for one he wants to try on (X.wanted), or for the two beside that one (X.ahead): what nobody asks for any more is let go when the next one comes, or by drop() when play begins
+  const asked = id => X.S.chosen === id || X.wanted === id || X.ahead.includes(id), here = r => { if (spare?.held.id === r.id || mine?.held?.id === r.id || has(r)) return true; return !!came[r.id]; };
   L.fetch = r => { const id = 'suit_'+r.id, d = defs[id]; if (!d) { L.failed = r.id; return; } if (here(r)) return; if (loads[r.id]) return loads[r.id]; L.failed = null; L.fetched++; const get = (q, n) => !W.ready ? load.bytes(URL+q, n ?? 1e5) : fetch(URL+q).then(a => { if (!a.ok) throw new Error(`${q}: status ${a.status}`); return a.arrayBuffer(); }), bits = Object.entries(d.parts ?? {});
     return loads[r.id] = Promise.all([get(d.mesh ?? id+'.bin', d.size), ...bits.map(([, p]) => get(p.mesh, p.size ?? p.bytes))]).then(([b, ...rest]) => { delete loads[r.id]; for (const n in came) if (!asked(n)) delete came[n]; if (!asked(r.id)) return; came[r.id] = { r, d, all: open(b), small: Object.fromEntries(rest.map((q, i) => [bits[i][0], q])) }; X.arrived(r); })
       .catch(e => { delete loads[r.id]; L.failed = r.id; console.warn(`suits: no model for ${r.name}, he keeps the stand-in (${e.message})`); }); };
@@ -86,7 +86,9 @@ export async function createLook(W, load, X) {
   L.try = (on, k, f) => { if (!own) return; if (!k || k === on) { const away = home(); if (!away && L.held?.finish === (f ?? on.row.finish)) return; if (away) jobs.length = 0; const h = put(on, f ?? on.row.finish); if (away) on.dress?.(!!h); return; }
     if (!mine) mine = lay(); model(k.row); const h = put(k, f ?? k.row.finish); k.dress?.(!!h); };
   L.tidy = id => { if (spare && spare.held.id !== id) { scrap(spare); spare = null; } };      // play has begun: the one he only tried is given back, unless it is the one he is about to put on
-  L.real = has; L.ready = here; L.extra = n => extras[n] ?? none; L.every = fn => { jobs.push(fn); }; L.bone = n => { const i = at(n); return i < 0 ? -1 : i*16; }; L.joint = n => extras[n]?.J ?? frame.joints[frame.bones.indexOf(n)];
+  L.drop = () => { for (const n in came) if (!asked(n)) delete came[n]; };
+  L.real = has; L.ready = here; L.extra = n => extras[n] ?? none; L.every = fn => { if (!jobs.includes(fn)) jobs.push(fn); };      // once each: a kit asks from on() and again from dress(), and cloth that runs twice a picture is thrown forward over his head
+  L.bone = n => { const i = at(n); return i < 0 ? -1 : i*16; }; L.joint = n => extras[n]?.J ?? frame.joints[frame.bones.indexOf(n)];
 
   // ---- moving parts, once a picture, after his own bones
   const place = out => { const dt = Math.min(.05, Math.max(0, W.time-then)); then = W.time; for (let i = 0; i < jobs.length; i++) jobs[i](dt, out); for (let i = 0; i < links.length; i++) solve(links[i], out);

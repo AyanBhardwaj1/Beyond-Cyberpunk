@@ -93,6 +93,6 @@ export default async X => {
       if (K.hold && (!act || act.phase > .75) && inHand()) D.solid(vp, K.hold.mesh, model, LOOK, 1, H.p);
       const o = fly.o; if (fly.q && o?.on) { const s = Math.sin(fly.a), c = Math.cos(fly.a), l = hyp(o.v[0], o.v[2]) || 1, fx = o.on === 1 ? o.v[0]/l : o.n[0], fz = o.on === 1 ? o.v[2]/l : o.n[2]; model[0] = fz; model[1] = 0; model[2] = -fx; model[3] = 0; model[4] = fx*s; model[5] = c; model[6] = fz*s; model[7] = 0; model[8] = fx*c; model[9] = -s; model[10] = fz*c; model[11] = 0; const k = fly.q.long*.4; for (let i = 0; i < 3; i++) { at3[i] = o.p[i]-model[4+i]*k; model[12+i] = at3[i]; } model[15] = 1; D.solid(vp, fly.q.mesh, model, LOOK, 1, o.p); }
     },
-    stand: { colours: { 'midnight suit': [.050, .075, .125, .92, 0], panel: [.070, .100, .155, .90, 0], gunmetal: [.30, .17, .07, .80, 0], 'black glass': [.10, .095, .09, .38, .1], sole: [.09, .055, .03, .88, 0] }, lights: { 'solar seam': [.02, .018, .015], 'helmet line': [.05, .045, .04] }, build: { chest: [1.02, 1, 1.02], hips: [1.05, 1, 1.05], legL: [1, 1.08], legR: [1, 1.08] } },
+    stand: { colours: { 'midnight suit': [.038, .049, .037, .92, 0], panel: [.064, .084, .061, .90, 0], gunmetal: [.25, .066, .015, .80, 0], 'black glass': [.10, .095, .09, .38, .1], sole: [.09, .055, .03, .88, 0] }, lights: { 'solar seam': [.02, .018, .015], 'helmet line': [.05, .045, .04] }, build: { chest: [1.02, 1, 1.02], hips: [1.05, 1, 1.05], legL: [1, 1.08], legR: [1, 1.08] } },
   };
 };

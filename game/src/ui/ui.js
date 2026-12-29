@@ -93,7 +93,8 @@ export function createUI(W) {
 
   return { camera, front, room: front.room, hud, speed, radar, dials, hints, keys, store, words, progress: p => front.progress(p), loading: () => front.loading(), fail: e => front.fail(e),
     boss: d => hud.boss(d),
-    prompt(action, text, p) { hud.ask(words2(action, text), p); },
+    prompt(action, text, p) { if (action === 'use' && W.hero) W.hero.useNear = .2;      // beside something he can use he does not go off to perch on an edge: hero/move.js counts it down
+      hud.ask(words2(action, text), p); },
     update(dt) { run(dt); speed.done(); } };
   function run(dt) {
       follow(); front.pad(dt); front.loadout_.update(); reach(dt); if (dials.on) { if (W.input.any('pause') || W.input.any('city')) dials.shut(); } else if (W.input.any('pause')) { if (W.state === 'play') pause(); else if (W.state === 'pause') front.panel ? front.close() : go(); }

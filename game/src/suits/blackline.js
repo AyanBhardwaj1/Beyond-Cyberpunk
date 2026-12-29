@@ -67,7 +67,8 @@ export default async X => {
       H.seams = H.seams*(1-now[1])+H.charge*2.2*now[1]+now[2]*(W.settings?.reduceMotion ? .7 : 2.4);
     },
     glow() {
-      const p = (.8+.2*clamp((H.lumen ?? 60)/30))*(1-clamp((H.faded ?? 0)*1.6))*(REST+(1-REST)*Math.max(now[3], fly[1])); if (!real || now[0] < .01 || H.hidden || p < .02) return;
+      if (!real || now[0] < .01 || H.hidden) return;      // first of all: shut wings cost nothing
+      const p = (.8+.2*clamp((H.lumen ?? 60)/30))*(1-clamp((H.faded ?? 0)*1.6))*(REST+(1-REST)*Math.max(now[3], fly[1])); if (p < .02) return;
       Q[12] = .30; Q[13] = 4; Q[15] = .6;
       const eye = W.cam.p; for (let i = 0; i < 12; i++) { const b = all[i], m = b.e.m, J = b.J, d = b.d, w = b.w, L = b.long*now[0]; Q[14] = i+1;
         // in the world: O the joint, D3 along the blade, W3 across it

@@ -8,7 +8,7 @@ import { LOADOUT, createLoadout, dressed, about, news } from './loadout.js';
 import { createRoom } from './room.js';
 import { esc } from './suits.js';
 const PICTURE = { auto: 'Smooth comes first. Gets sharper when this computer has room.', sharp: 'The sharpest picture with every effect. May drop frames.', fast: 'Softer picture, lightest work.' };
-const TELL = 'Numbers for the people who make this. The page sends nothing.';
+const TELL = 'Play a minute on Auto first, best with a fight and a glide. The page sends nothing.';
 const SETS = [
   ['Looking', [['sensitivity', 'Look speed', 'slide', .3, 2.5, .1, v => v.toFixed(1)], ['invertY', 'Flip up and down', 'yes'], ['fov', 'Field of view', 'slide', .85, 1.3, .05, v => Math.round(v*60)+'\u00b0'], ['cameraMotion', 'Camera motion', 'pick', [[1, 'Full'], [.5, 'Gentle'], [0, 'Still']]], ['reduceMotion', 'Reduce motion', 'yes', 'No flashes or sliding light.']]],
   ['Reading', [['subtitles', 'Subtitles', 'pick', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']]], ['hints', 'Hints while playing', 'yes'], ['radar', 'Radar', 'yes'], ['pointer', 'Pointer', 'pick', [['auto', 'Auto'], ['trackpad', 'Trackpad'], ['mouse', 'Mouse']]]]],
@@ -32,7 +32,7 @@ const SET = `<div class="top"><h2>Settings</h2><button class="act" data-do="back
 <div class="last"><button class="act" data-do="full">Full screen</button><button class="act" data-do="reset">Put everything back</button></div>`;
 
 // what jump does depends on the suit he wears
-const jumps = H => { const { launch: up, wings, climb } = can(H); return `<b>Jump is ${up && wings ? 'three moves' : 'more than a hop'}.</b> Tap to hop. ${up ? 'Hold it, then let go, to launch. ' : ''}${wings ? 'Press it again in the air to glide.' : 'This suit does not glide.'}${climb > CLIMB ? ' Tap it at a wall and keep running at it to climb.' : ''}`; };
+const jumps = H => { const { launch: up, line, wings, climb } = can(H); return `<b>Jump is ${up && wings ? 'three moves' : 'more than a hop'}.</b> Tap to hop. ${up ? 'Hold it, then let go, to launch. ' : line ? 'To get up high, use your line. ' : H?.suit?.fly === 'thrust' ? 'Hold it to take off. ' : ''}${wings ? 'Press it again in the air to glide.' : 'This suit does not glide.'}${climb > CLIMB ? ' Tap it at a wall and keep running at it to climb.' : ''}`; };
 export function createFront(W, root, keys, store, on) {
   const el = document.createElement('div'); el.className = 'front'; el.dataset.mode = 'load';
   el.innerHTML = `<div class="veil"></div><div class="beam"><div class="fill" style="transform:scaleY(.02)"></div><div class="spark"></div></div>

@@ -1,10 +1,10 @@
-// 6 Nightglass. Dark bottle glass, cut into facets that show something else from every side. Narrow, upright, hardly armoured: he is not where the blow lands.
+// 6 Nightglass. Brown bottle glass and smoke, cut into facets that show something else from every side. Narrow, upright, hardly armoured: he is not where the blow lands.
 // Moves: no glide. Short dashes, cheap and close together, on the ground and in the air; each leaves his image standing where he was. A dash at one of his own reflections changes places with it.
 // Fights: waits, parries, and goes straight through whoever he parried. His own blows are quick and light, his ripostes are not. He takes more damage than anybody else.
 // Own ability: three reflections that stand round him, draw the blows, and each give one back.
 import { clamp, wrap } from '../engine/math.js';
 import { hyp } from './parts/len.js';
-const LIGHT = [.66, 1.70, 1.02], GLASS = [...LIGHT], PALE = [1.10, 1.70, 1.30], TINT = [.46, 1.19, .71], TAU = Math.PI*2, TRAIL = 9;
+const LIGHT = [1.70, 1.12, .50], GLASS = [...LIGHT], PALE = [1.80, 1.46, .98], TINT = [1.19, .78, .35], TAU = Math.PI*2, TRAIL = 9;
 // side on, high on the back foot, one hand as an edge before him, the other out of sight
 const ST = { hip: [0, -.08, -.05], hr: [0, -62, 0], sp: [0, 8, 0], ch: [-4, 12, 0], hd: [0, 40, 0], fin: 0, L: { to: [-.04, .08, .72], w: [-50, 0, 0] }, R: { to: [.02, -.48, -.24], w: [0, 0, 0] }, l: { at: [.07, .28], pitch: 14, yaw: 4 }, r: { at: [.11, -.22], yaw: 62 } };
 const AIR = { l: [30, 6, 0, 60], r: [4, 6, 0, 50] };
@@ -82,7 +82,7 @@ export default async X => {
 
   const gait = {
     // almost nothing moves. Now and then the hand turns, as if to see the light on it
-    idle(r, t, c, also) { const k = Math.sin(t*.55), w = Math.max(0, Math.sin(t*.31))**6, g = c.guard; also('hips', -.02, -.30-.30*g, 0); also('chest', -.05, .10+.10*g, 0); also('head', .02, .18+.18*g, 0); r.arm('L', -.55-.65*g+.02*k, .06, .10+.7*w, 1.15-.45*g); r.rot('handL', -.3*g, .5*w, 0); r.arm('R', .30, .10, .5, .95); r.fins(0); },
+    idle(r, t, c, also) { const k = Math.sin(t*.55), w = Math.max(0, Math.sin(t*.31))**6, g = c.guard ?? 0; also('hips', -.02, -.30-.30*g, 0); also('chest', -.05, .10+.10*g, 0); also('head', .02, .18+.18*g, 0); r.arm('L', -.55-.65*g+.02*k, .06, .10+.7*w, 1.15-.45*g); r.rot('handL', -.3*g, .5*w, 0); r.arm('R', .30, .10, .5, .95); r.fins(0); },
     walk(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', -.03, 0, 0); also('chest', -.05, .03*s, 0); r.arm('L', -.05+.20*s, .06, .05, .35); r.arm('R', .30, .10, .5, .95); r.fins(0); },
     // upright, one arm still behind him: the legs hurry, he does not
     run(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', -.05, -.08, 0); also('spine', -.02, 0, 0); also('chest', -.04, .06+.05*s, 0); r.arm('L', -.20+.55*s, .08, .05, .85); r.arm('R', .55-.18*s, .16, .3, .70); r.fins(0); },
@@ -101,7 +101,7 @@ export default async X => {
     set: { palm: 'nig_point', palm_off: 'nig_edge', turn: 'nig_facet', reap: 'nig_low', elbow_back: 'nig_glance', heel_back: 'nig_spur', step_palm: 'nig_pass', leap_knee: 'nig_lunge', both_palms: 'nig_split', wall_throw: 'nig_split', over: 'nig_shatter', ledge_throw: 'nig_shatter', lift_palm: 'nig_rise', air_palm: 'nig_air', air_turn: 'nig_wheel', air_drive: 'nig_drop', counter: 'nig_riposte', hush_back: 'nig_hush' },
     hit: (h, t, a, m) => hit[m.name]?.(h, t, a, m),
     ability: { name: 'THREE OF HIM', cost: 32, wait: 14, use() { if (H.act && !H.act.free || !H.grounded) return false; let n = 0; const y0 = H.yaw; for (let i = 0; i < 3; i++) { const g = y0+(i-1)*2.094, x = H.p[0]+Math.sin(g)*2.3, z = H.p[2]+Math.cos(g)*2.3; one[0] = H.p[0]; one[1] = H.p[1]+1; one[2] = H.p[2]; two[0] = x; two[1] = H.p[1]+1; two[2] = z; if (!S.clear(one, two, thin)) continue; one[0] = x; one[1] = H.p[1]; one[2] = z; if (image(one, g, { secs: 11, clip: 'nig_stand', blow: ANSWER, lure: true, seek: 1.7 })) n++; } if (!n) return false; for (let i = 0; i < 3; i++) X.sound?.('glass', { p: H.p, gain: .4, rate: 1+.26*i, wet: .5, at: i*.08 }); W.light.flash({ p: [H.p[0], H.p[1]+1.2, H.p[2]], color: GLASS, r: 11, power: 30, life: .5 }); W.fx?.wave?.([H.p[0], H.p[1]+1, H.p[2]], 3, 12, GLASS); return true; } },
-    stand: { cloth: [.012, .040, .031], edge: [.050, .200, .140], light: LIGHT },
+    stand: { cloth: [.046, .042, .040], edge: [.120, .058, .012], light: LIGHT },
     on() { on = true; }, off() { on = false; slip = pane = null; cutN = 0; }, get images() { return images; }, get slid() { return slid; }, image, parts: { decoys: Q },
     // the quiet takedown: his reflection steps in front of them
     at(h, a, m) { if (m.name === 'nig_hush' && a.target) image([a.target.p[0]+a.dx*1.3, a.target.p[1], a.target.p[2]+a.dz*1.3], Math.atan2(-a.dx, -a.dz), { secs: .8, clip: 'nig_stand', lure: false }); },

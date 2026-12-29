@@ -80,7 +80,7 @@ export default async X => {
   const dark = l => { if (l.charge > .98) return; const d = hyp(l.p[0]-H.p[0], (l.p[1]-H.p[1])*.5, l.p[2]-H.p[2]); if (d < pour) { pour = d; near = l; } };
 
   const gait = {
-    idle(r, t, c, also) { const b = Math.sin(t*1.1), g = c.guard; also('hips', -.01, -.06, 0); also('chest', -.06+.02*b, .04, 0); also('head', -.02, .06*Math.sin(t*.33), 0); r.arm('L', -.12-.50*g, .20, .1, .34+.30*g); r.arm('R', -.06-.30*g, .20, .1, .30+.30*g); r.rot('handL', -.3*g, .3, 0); r.rot('handR', -.3*g, -.3, 0); r.fins(0); },
+    idle(r, t, c, also) { const b = Math.sin(t*1.1), g = c.guard ?? 0; also('hips', -.01, -.06, 0); also('chest', -.06+.02*b, .04, 0); also('head', -.02, .06*Math.sin(t*.33), 0); r.arm('L', -.12-.50*g, .20, .1, .34+.30*g); r.arm('R', -.06-.30*g, .20, .1, .30+.30*g); r.rot('handL', -.3*g, .3, 0); r.rot('handR', -.3*g, -.3, 0); r.fins(0); },
     walk(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', -.02, 0, 0); also('chest', -.06, .05*s, 0); r.arm('L', .02+.26*s, .16, .05, .22); r.arm('R', .02-.26*s, .16, .05, .22); r.fins(0); },
     // tall, the chest first, the arms low and wide behind him: about to take off
     run(r, t, c, also) { const s = Math.sin(c.phase*TAU), k = clamp((c.speed-5)/6); also('hips', .04, .05*s, 0); also('chest', -.08*k, -.10*s, 0); also('head', .02, 0, 0); r.arm('L', .25*k+.55*s, .26+.24*k, .1, .55-.25*k); r.arm('R', .25*k-.55*s, .26+.24*k, .1, .55-.25*k); r.fins(0); },

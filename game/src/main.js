@@ -16,7 +16,7 @@ import { createFx } from './fx/fx.js';
 import { createSound } from './sound/sound.js';
 import { createUI } from './ui/ui.js';
 const canvas = document.getElementById('view'), W = { time: 0, dt: 0, frame: 0, slow: 1, freeze: 0, actors: [], state: 'title', settings: { scale: 0, quality: 'auto' }, cam: { p: [0, 3, 0], dir: [0, 0, 1], fov: 1.05, near: .12, far: 900, roll: 0, vp: m4.id(), inv: m4.id() }, stats: { fps: 60, ms: 16, scale: 1 } };
-for (const n of ['heights', 'life', 'folk', 'foes', 'suits', 'gear', 'skiff', 'motion', 'world', 'story', 'roam']) W[n] = { update() {} }; events(W);
+for (const n of ['heights', 'life', 'folk', 'foes', 'crews', 'suits', 'gear', 'skiff', 'motion', 'world', 'story', 'roam']) W[n] = { update() {} }; events(W);
 // A part that breaks must not take the picture with it: it is told once, everything else goes on. In tests it throws as ever, so that nothing hides there
 const told = W.faults = new Set(), fault = W.fault = (who, e) => { if (window.__manual) throw e; const k = who+e?.message; if (told.has(k) || told.size > 40) return; told.add(k); console.error(`${who} broke, the rest goes on:`, e); };
 const move = (n, dt, real) => { try { W[n].update(dt, real); } catch (e) { fault(n, e); } }, show = (n, what, a, b, c) => { try { W[n][what]?.(a, b, c); } catch (e) { fault(n, e); } };
@@ -33,7 +33,7 @@ async function boot() {
 }
 // systems the game can run without: one that fails to load or start is left out, and says so
 async function extras(load) {
-  const parts = { heights: import('./heights/heights.js'), life: import('./life/life.js'), folk: import('./folk/folk.js'), foes: import('./foes/foes.js'), suits: import('./suits/suits.js'), gear: import('./gear/gear.js'), skiff: import('./skiff/skiff.js'), motion: import('./motion/motion.js'), world: import('./world/world.js'), story: import('./story/story.js'), roam: import('./roam/roam.js') }; for (const n in parts) parts[n].catch(() => {}); 
+  const parts = { heights: import('./heights/heights.js'), life: import('./life/life.js'), folk: import('./folk/folk.js'), foes: import('./foes/foes.js'), crews: import('./crews/crews.js'), suits: import('./suits/suits.js'), gear: import('./gear/gear.js'), skiff: import('./skiff/skiff.js'), motion: import('./motion/motion.js'), world: import('./world/world.js'), story: import('./story/story.js'), roam: import('./roam/roam.js') }; for (const n in parts) parts[n].catch(() => {}); 
   for (const n in parts) { await paint(); try { W[n] = await (await parts[n])['create'+n[0].toUpperCase()+n.slice(1)](W, load); } catch (e) { console.warn(`${n} is not running: ${e.message}`); } }
 }
 // one simulation step. hit-stop sets W.freeze (seconds), slow motion sets W.slow (1 = normal). left: how many steps of this picture are still to come; W.last says that this one is drawn
@@ -43,7 +43,7 @@ export function step(real, left = 0) {
   W.input.whole = true; try { W.ui.update(shown); } catch (e) { fault('ui', e); } finally { W.input.whole = false; shown = 0; }      // the interface runs once a picture, just before it is drawn. It hears a press from any of the steps
 }
 let shown = 0;
-const ORDER = ['heights', 'life', 'folk', 'ai', 'foes', 'hero', 'suits', 'gear', 'skiff', 'combat', 'motion', 'world', 'story'], SOLID = ['heights', 'life', 'folk'], LIT = ['foes', 'suits', 'gear', 'skiff', 'world', 'story', 'roam'], GLOW = [...SOLID, ...LIT];
+const ORDER = ['heights', 'life', 'folk', 'ai', 'foes', 'crews', 'hero', 'suits', 'gear', 'skiff', 'combat', 'motion', 'world', 'story'], SOLID = ['heights', 'life', 'folk'], LIT = ['foes', 'crews', 'suits', 'gear', 'skiff', 'world', 'story', 'roam'], GLOW = [...SOLID, ...LIT];
 export function render() {
   W.pace.size(); if (W.ui?.room?.on) { try { W.ui.room.draw(); } catch (e) { W.ui.room.on = false; fault('room', e); } return; }      // the menu's own small room in place of the city, see ui. If it breaks, the city is back
   const c = W.cam, f = v3.norm(c.dir); let up = [0, 1, 0]; if (c.roll) { const r = v3.norm(v3.cross(f, up)), u = v3.cross(r, f); up = v3.add(v3.mul(u, Math.cos(c.roll)), v3.mul(r, Math.sin(c.roll))); }

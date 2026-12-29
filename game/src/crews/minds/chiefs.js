@@ -1,7 +1,7 @@
 // The eight who roam. Each is a person with a reason, one rule nobody else has, and an end that is not a knock-out.
 // Chief is what they share: the bar, the turns, the ending. Three of them borrow the minds of the kinds (part) and add to them.
 import { Mind, held, clamp, wrap, len, YES, NO, PERFECT, NONE } from './base.js';
-import { Veil } from './blades.js'; import { Answer, Reel, Longstaff } from './masters.js'; import { Fuse } from './tech.js';
+import * as people from './people.js'; const { Veil, Answer, Reel, Longstaff, Fuse } = people;
 const H0 = [0, 0, 0], A0 = [0, 0, 0], B0 = [0, 0, 0], M = new Float32Array(16), V0 = [0, 1, 0];
 class Chief extends Mind {
   constructor(a, kind, K, level, S) { super(a, kind, K, level, S); this.phase = 1; this.bar = { name: K.title, hp: 1, phases: K.marks.length+1, phase: 1, marks: K.marks, open: 0 }; this.begun = false; this.ended = false; this.part = null; this.count_ = 0; this.v = 0; this.on = false; this.nerve = 0; }
@@ -13,7 +13,7 @@ class Chief extends Mind {
   turn() {} play() {}
   // a part is another mind in the same body: its clocks run here
   borrow(Part, kind) { const S = this.S, p = new Part(this.a, kind, S.kindOf(kind), this.level, S); p.group = this.group; p.nerve = 0; p.yield = () => {}; p.born?.(); return p; }
-  tick(p, dt) { p.t += dt; p.stT += dt; if (p.open > 0) p.open -= dt; if (p.wait > 0) p.wait -= dt; p.shown = this.shown; p.live(dt); }
+  tick(p, dt) { p.t += dt; if (p.open > 0) p.open -= dt; if (p.wait > 0) p.wait -= dt; p.shown = this.shown; p.live(dt); }
   // the last blow does not put them down. It makes them stop
   struck(from, o, dx, dz) { if (this.ended) return false; const r = this.meets(from, o, dx, dz); if (r !== undefined) return r; if ((o.damage ?? 0)*(o.scale ?? 1)*(o.beat ? 1.5 : 1) >= this.a.hp) { this.over(); return true; } return undefined; }
   meets() { return undefined; }
@@ -177,3 +177,5 @@ export class Quill extends Chief {
   signs(L) { const a = this.a, r = a.act; if (r?.name === 'crew_levy' && r.left > -.1) L.ring(a.p, r.move.reach, NO, Math.min(1, r.t*4), 1-Math.max(0, r.left)/r.wind); this.joint('chest', H0, 0); for (let i = 0; i < this.has.length; i++) { const t = this.t*1.6+i*2.094; L.dot(H0[0]+Math.sin(t)*.55, H0[1]+.1, H0[2]+Math.cos(t)*.55, .24, INK, .9); } }
   finishing() { while (this.has.length) this.give(); this.S.taken.clear(); } leave() { this.has.length = 0; this.S.taken.clear(); }
 }
+// everybody by the name of the kind, small letters
+export const MINDS = {}; for (const m of [people, { Dunmore, Orrell, Corrow, Voss, Adaeze, Marit, Auctioneer, Quill }]) for (const n in m) MINDS[n.toLowerCase()] = m[n];

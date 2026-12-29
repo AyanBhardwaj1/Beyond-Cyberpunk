@@ -16,7 +16,8 @@ export function createRide(H, S, M) {
   R.off = () => { if (!R.box) return; for (let i = 0; i < 3; i++) H.v[i] += R.v[i]; S.drift[0] = R.v[0]; S.drift[1] = R.v[2]; last[0] = R.v[0]; last[1] = R.v[1]; last[2] = R.v[2]; since = 0; R.box = null; };
   // called whenever what he stands on may have changed: before a landing takes speed away, and at the end of the frame
   R.sync = dt => { const b = moves(support()); if (H.state !== 'air') S.drift[0] = S.drift[1] = 0; if (b === R.box) return; R.off(); if (!b) return; R.box = b; mark(b); speedOf(b, dt, R.v); fresh = !b.vel; const all = !H.grounded; H.v[0] -= R.v[0]; H.v[2] -= R.v[2]; if (all) H.v[1] -= R.v[1]; if (H.state === 'wall' && !S.wallUp) S.runV = Math.max(S.runV-R.v[0]*S.tan[0]-R.v[2]*S.tan[1], 3); };
-  R.carry = (dt, solid) => { const b = R.box; if (!b) return; if (!moves(b)) return R.off(); const p = H.p, c = mid(b), d = wrap(turnOf(b)-yaw), x = p[0], y = p[1], z = p[2];
+  R.carry = (dt, solid) => { const b = R.box; if (!b) return; if (Math.hypot(H.p[0]-S.was[0], H.p[2]-S.was[2]) > 1.5) { R.v[0] = R.v[1] = R.v[2] = S.drift[0] = S.drift[1] = 0; R.box = null; return; }      // he was put somewhere else, a scene or a swap with his image: the thing keeps its speed
+    if (!moves(b)) return R.off(); const p = H.p, c = mid(b), d = wrap(turnOf(b)-yaw), x = p[0], y = p[1], z = p[2];
     if (Math.hypot(c[0]-at[0], c[1]-at[1], c[2]-at[2]) > 70*dt+.3) { R.v[0] = R.v[1] = R.v[2] = 0; R.box = null; return; }      // it was put somewhere else, not moved there
     C = Math.cos(d); N = Math.sin(d); shift(p, 0, 1, 2); shift(S.was, 0, 1, 2); const k = S.kin, e = H.edge, t = S.tether;
     if (k) { shift(k, 'x0', 'y0', 'z0'); shift(k, 'x1', 'y1', 'z1'); } if (e) shift(e, 'x', 'y', 'z'); if (t && H.state === 'tether') { shift(t.p, 0, 1, 2); shift(t.o, 0, 1, 2); }

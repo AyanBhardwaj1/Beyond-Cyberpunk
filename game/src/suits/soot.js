@@ -89,7 +89,7 @@ export default async X => {
 
   const gait = {
     // he sinks, a little, and turns his head without the shoulders
-    idle(r, t, c, also) { const k = Math.sin(t*.9), g = c.guard; also('hips', .06+.10*g, .10+.16*g, 0); also('chest', .08+.02*k, -.04, 0); also('head', -.12-.08*g, -.10-.14*g+.16*Math.sin(t*.37), 0); r.arm('R', -.10-.46*g, .16, .1, .45+.5*g); r.arm('L', -.16-.60*g, .14, .1, .50+.5*g); r.fins(0); },
+    idle(r, t, c, also) { const k = Math.sin(t*.9), g = c.guard ?? 0; also('hips', .06+.10*g, .10+.16*g, 0); also('chest', .08+.02*k, -.04, 0); also('head', -.12-.08*g, -.10-.14*g+.16*Math.sin(t*.37), 0); r.arm('R', -.10-.46*g, .16, .1, .45+.5*g); r.arm('L', -.16-.60*g, .14, .1, .50+.5*g); r.fins(0); },
     walk(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', .07, 0, 0); also('chest', .09, .03*s, 0); also('head', -.14, 0, 0); r.arm('R', -.12-.14*s, .16, .1, .55); r.arm('L', -.12+.14*s, .16, .1, .55); r.fins(0); },
     // bent forward, arms behind him, hardly any up and down
     run(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', .16, 0, 0); also('chest', .12, .05*s, 0); also('head', -.26, 0, 0); r.arm('R', .62-.12*s, .22, .1, .30); r.arm('L', .62+.12*s, .22, .1, .30); r.fins(0); },

@@ -1,4 +1,4 @@
-// Pilot Light: midnight blue and gas blue, no cape, one low crest, four slim nozzles at shoulder blades and hips that swivel with the push. He flies.
+// Pilot Light: midnight blue and copper, no cape, one low crest, four slim nozzles at shoulder blades and hips that swivel with the push. He flies.
 // Gets around: thrusters (`fly`, src/hero/thrust.js). Light and quick: turns tighter than anybody, but brakes late and burns more. He lies on the push of his back, arms free. Fights in the style chosen in the loadout.
 // Overburn (Z): three seconds at more than two hundred and fifty kilometres an hour, wherever he looks, through whoever stands in the way. Nothing touches him meanwhile. Z again ends it early.
 import { clamp, lerp } from '../engine/math.js';
@@ -26,6 +26,6 @@ export default async X => {
         const c = W.cam.dir, d = clamp(dir[0]*c[0]+dir[1]*c[1]+dir[2]*c[2], -1, 1), a = Math.acos(d), k = a > 1e-3 ? Math.min(1, TURN*dt/a) : 1; let l = 0; for (let i = 0; i < 3; i++) { dir[i] += (c[i]-dir[i])*k; l += dir[i]*dir[i]; } l = Math.sqrt(l) || 1; const s = Math.sqrt(H.v[0]*H.v[0]+H.v[1]*H.v[1]+H.v[2]*H.v[2]), v = Math.min(V, s+160*dt), g = 1-Math.exp(-7*dt);
         for (let i = 0; i < 3; i++) { dir[i] /= l; H.v[i] += (dir[i]*v-H.v[i])*g; } ev.metres += s*dt; H.safe = Math.max(H.safe, .12); H.flare = Math.max(H.flare, .5); } }
       st[1] += ((ability.on ? .8 : 0)-st[1])*(1-Math.exp(-(ability.on ? 12 : 4)*dt)); F.update(dt, st[1]); },
-    stand: { colours: { 'midnight suit': [.013, .017, .029, .86, 0], panel: [.019, .025, .043, .5, .1], gunmetal: [.045, .085, .16, .42, .4], 'black glass': [.004, .005, .008, .3, .6], sole: [.012, .012, .014, .85, 0] }, lights: { 'solar seam': [.9, 2.4, 5], 'helmet line': [1.6, 4.4, 9] } },
+    stand: { colours: { 'midnight suit': [.013, .017, .029, .86, 0], panel: [.019, .025, .043, .5, .1], gunmetal: [.290, .118, .056, .42, .4], 'black glass': [.004, .005, .008, .3, .6], sole: [.012, .012, .014, .85, 0] }, lights: { 'solar seam': [.9, 2.4, 5], 'helmet line': [1.6, 4.4, 9] } },
   };
 };
