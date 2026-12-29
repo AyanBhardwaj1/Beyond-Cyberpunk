@@ -1,4 +1,5 @@
-// 13 Soot. Matte grey that swallows the lamps, a hem in rags, one small blue flame at the throat. Something was here a moment ago.
+// 13 Soot. Matte grey that swallows the lamps, a hem in rags, a seam of embers under it. Something was here a moment ago.
+// The embers are his one light: they go down with the light he has left, glow up when his power is ready, and sink while he stands in smoke.
 // Moves: every dash leaves a cloud. A dash towards one of his own clouds is a step into it and out of it, however far (16 m). Hardly heard, and in smoke hardly seen.
 // Fights: fear. Whoever stands near when one of them goes down loses the thread for a moment; the ending makes one disappear, and he is found somewhere else. Out of smoke his first blow counts double.
 //         In smoke they cannot see him: whoever is blind can be put to sleep from behind, in the middle of the fight.
@@ -6,7 +7,7 @@
 // Own ability: fills a block with smoke, eight seconds.
 import { clamp } from '../engine/math.js';
 import { hyp } from './parts/len.js';
-const FLAME = [.55, 1.05, 1.65], GREY = [.62, .64, .70], TAU = Math.PI*2, PUFFS = 6, BLOCK = 7;
+const EMBER = [1.65, .62, .18], SEAM = 5, FIGURE = 'suit_soot', GREY = [.62, .64, .70], TAU = Math.PI*2, PUFFS = 6, BLOCK = 7;
 // low, loose, the arms hanging and a little apart, the head forward: he listens more than he looks
 const ST = { hip: [0, -.20, -.02], hr: [16, 34, 0], sp: [8, -4, 0], ch: [8, -8, 0], hd: [-22, -22, 0], fin: 0, R: { to: [.10, -.36, .44], w: [0, 0, 0] }, L: { to: [.02, -.22, .56], w: [0, 0, 0] }, r: { at: [.15, -.26], pitch: 18, yaw: 46 }, l: { at: [.13, .30], yaw: 8 } }, AIR = { l: [46, 10, 0, 90], r: [10, 10, 0, 80] };
 const LOW = { r: { at: [.18, -.42], pitch: 34, yaw: 40 }, l: { at: [.13, .58], yaw: 4 } }, SWAP = { r: { at: [.12, .44], yaw: 6 }, l: { at: [.16, -.30], pitch: 26, yaw: 40 } };
@@ -47,39 +48,43 @@ const by = ['halflight'], MOVES = {
   soo_heel:   { by, place: 'mid', limb: 'footL', windup: .11, active: .06, recover: .25, free: .06, reach: 1.50, arc: 1.0, damage: 11, push: 4.6, lift: 0,   stun: .65, kind: 'light', effect: 'stagger', back: true },
   soo_lunge:  { by, place: 'mid', limb: 'hands', windup: .14, active: .07, recover: .23, free: .07, reach: 1.70, arc: 1.0, damage: 13, push: 4.0, lift: .6,  stun: .80, kind: 'light', effect: 'stagger' },
   soo_drop:   { by, place: 'high', limb: 'hands', windup: .20, active: .08, recover: .27, free: .08, reach: 1.50, arc: 1.2, damage: 14, push: 2.6, lift: 0,   stun: .95, kind: 'light', effect: 'stagger', leap: 1 },
-  soo_gone:   { by, place: 'mid', limb: 'hands', windup: .18, active: .10, recover: .33, free: .11, reach: 1.45, arc: 1.2, damage: 22, push: .8,  lift: 0,   stun: 1.8, kind: 'heavy', effect: 'down', safe: true, dust: true },
-  soo_under:  { by, limb: 'handR', windup: .20, active: .10, recover: .33, free: .13, reach: 1.55, arc: 1.3, damage: 24, push: 2,   lift: 2.4, stun: 1.7, kind: 'heavy', effect: 'down', safe: true, dust: true },
+  soo_gone:   { by, place: 'mid', limb: 'hands', windup: .18, active: .10, recover: .33, free: .11, reach: 1.45, arc: 1.2, damage: 22, push: .8,  lift: 0,   stun: 1.8, kind: 'heavy', effect: 'down', safe: true, dust: true, gone: 1 },
+  soo_under:  { by, limb: 'handR', windup: .20, active: .10, recover: .33, free: .13, reach: 1.55, arc: 1.3, damage: 24, push: 2,   lift: 2.4, stun: 1.7, kind: 'heavy', effect: 'down', safe: true, dust: true, behind: 1 },
   soo_lift:   { by, place: 'high', limb: 'hands', windup: .17, active: .07, recover: .29, free: .09, reach: 1.40, arc: 1.1, damage: 12, push: .8,  lift: 8.2, stun: 1.4, kind: 'heavy', effect: 'launch', rise: 6.8 },
   soo_air:    { by, place: 'high', limb: 'handR', windup: .10, active: .06, recover: .21, free: .06, reach: 1.50, arc: 1.4, damage: 9,  push: 1.0, lift: 3.0, stun: .80, kind: 'light', effect: 'launch', air: true },
   soo_airturn: { by, place: 'high', limb: 'hands', windup: .12, active: .07, recover: .23, free: .07, reach: 1.60, arc: 6.3, damage: 11, push: 1.4, lift: 3.4, stun: .80, kind: 'light', effect: 'launch', air: true },
   soo_fall:   { by, limb: 'hands', windup: .15, active: .08, recover: .29, free: .11, reach: 1.60, arc: 1.4, damage: 20, push: 1.6, lift: -13, stun: 1.5, kind: 'heavy', effect: 'fling', air: true, dust: true },
-  soo_answer: { by, limb: 'handR', windup: .15, active: .08, recover: .29, free: .10, reach: 1.70, arc: 1.6, damage: 28, push: 1.2, lift: 0,   stun: 1.6, kind: 'heavy', effect: 'stagger', safe: true, dust: true },
+  soo_answer: { by, limb: 'handR', windup: .15, active: .08, recover: .29, free: .10, reach: 1.70, arc: 1.6, damage: 28, push: 1.2, lift: 0,   stun: 1.6, kind: 'heavy', effect: 'stagger', safe: true, dust: true, answers: 1 },
   soo_hush:   { by, limb: 'hands', windup: .42, active: .55, recover: .34, free: .50, reach: 1.0, arc: 3.2, damage: 999, kind: 'takedown', effect: 'out', hold: .58, safe: true, loud: 0, how: 'behind', dust: true },
 };
 
 export default async X => {
-  const { W, H } = X, C = () => W.combat, S = W.city.solid, D = await X.part('draw'), at_ = (await X.part('limbs')).at, one = [0, 0, 0], two = [0, 0, 0], probe = [0, 0, 0], tone = [...FLAME], smoke = { color: GREY, seed: 0 }, block = { t: 99, secs: 8, p: [0, 0, 0] }, ev = { steps: 0, shadows: 0, scared: 0, gone: 0, blinded: 0 };
-  const puffs = Array.from({ length: PUFFS }, () => ({ t: 99, life: 1, r: 1.5, p: [0, 0, 0], seed: 0 })), lost = [], thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post' || q.kind === 'canopy'; let on = false, step = null, bright = 0, tick = 0, count = 0, fresh = 0, inside = false;
+  const { W, H, S: S_ } = X, C = () => W.combat, S = W.city.solid, D = await X.part('draw'), at_ = (await X.part('limbs')).at, rags = (await X.part('cloth')).make([1, 2, 3, 4, 5].map(i => ({ names: [`rag${i}A`, `rag${i}B`], tip: i === 3 ? .435 : .35, back: 0, free: i === 1 || i === 5 })), { g: 11, air: 3.2, lift: .5, bend: 1, top: -.1, floor: true }), one = [0, 0, 0], two = [0, 0, 0], probe = [0, 0, 0], smoke = { color: GREY, seed: 0 }, block = { t: 99, secs: 8, p: [0, 0, 0] }, ev = { steps: 0, shadows: 0, scared: 0, gone: 0, blinded: 0 };
+  const puffs = Array.from({ length: PUFFS }, () => ({ t: 99, life: 1, r: 1.5, p: [0, 0, 0], seed: 0 })), lost = [], thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post' || q.kind === 'canopy'; const step = { on: false, t: 0, secs: 1, from: [0, 0, 0], to: [0, 0, 0], hid: false }, seams = new Map(); let on = false, bright = 0, warm = 0, tick = 0, count = 0, fresh = 0, inside = false;
   const snd = (n, p, gain, rate, wet = .2) => X.sound?.(n, { p, gain, rate, wet });
   const puff = (p, r = 1.6, life = 4) => { let q = puffs[0]; for (let i = 0; i < PUFFS; i++) { const e = puffs[i]; if (e.t >= e.life) { q = e; break; } if (e.life-e.t < q.life-q.t) q = e; } q.t = 0; q.life = life*(1-.45*bright); q.r = r; q.seed = ++count%97; for (let i = 0; i < 3; i++) q.p[i] = p[i]; return q; };
   const covers = p => { if (block.t < block.secs && Math.abs(p[1]-block.p[1]) < 5 && hyp(p[0]-block.p[0], p[2]-block.p[2]) < 10.5) return true; for (let i = 0; i < PUFFS; i++) { const e = puffs[i]; if (e.t < e.life-.5 && Math.abs(p[1]-e.p[1]) < 2 && hyp(p[0]-e.p[0], p[2]-e.p[2]) < e.r) return true; } return false; };
   // one goes down, the others count again
   const scare = (p, r, secs) => { const all = W.actors; for (let i = 0; i < all.length; i++) { const a = all[i]; if (a.team !== 'choir' || a.dead || !a.n || Math.abs(a.p[1]-p[1]) > 3 || hyp(a.p[0]-p[0], a.p[2]-p[2]) > r) continue; const big = a.figure === 'choir_brute' || a.figure === 'choir_conductor'; a.n.nerves = 1; a.n.flinch = 1; a.n.lost = Math.max(a.n.lost ?? 0, big ? secs*.4 : secs); ev.scared++; } };
   const place = (p, x, z, out) => { two[0] = p[0]; two[1] = p[1]+1; two[2] = p[2]; probe[0] = x; probe[1] = p[1]+1; probe[2] = z; if (!S.clear(two, probe, thin)) return false; const g = S.ground(x, p[1]+.6, z, 1.2); if (!g || g.box.kind === 'water') return false; out[0] = x; out[1] = g.p[1]+.01; out[2] = z; return true; };
-  const slip = (to, secs) => { step = { t: 0, secs, from: [...H.p], to: [...to], hid: false }; H.safe = Math.max(H.safe ?? 0, secs+.1); };
+  const slip = (to, secs) => { for (let i = 0; i < 3; i++) { step.from[i] = H.p[i]; step.to[i] = to[i]; } step.on = true; step.t = 0; step.secs = secs; step.hid = false; H.safe = Math.max(H.safe ?? 0, secs+.1); };
 
   // out of the smoke the first blow counts double
   const struck = (h, t, a, m) => { if (m.kind === 'takedown') return; snd('fan', t.p, .3, 1.5); const surprise = fresh > 0 || t.blind > 0; fresh = 0;
     if (surprise && !t.dead) { ev.shadows++; if (C().strike(H, t, { move: 'soo_shadow', kind: 'burst', effect: 'stagger', damage: 10, push: 1, lift: 0, stun: .9, quiet: true }, a.dx, a.dz)) C().count(H); }
-    if (m.name === 'soo_gone') { puff(t.p, 1.9, 3.2); snd('gasp', t.p, .5, .9); if (t.dead) { ev.gone++; lost.push({ a: t, t: 0 }); t.hidden = true; scare(t.p, 11, 2.6); W.emit('vanish', { actor: t, p: t.p }); } else t.blind = Math.max(t.blind ?? 0, 1.8); }
-    else if (m.name === 'soo_under') { puff(t.p, 1.5, 2.2); if (place(t.p, t.p[0]+a.dx*1.2, t.p[2]+a.dz*1.2, one)) { slip(one, .08); a.dx = -a.dx; a.dz = -a.dz; } if (!t.dead) t.blind = Math.max(t.blind ?? 0, 1.2); }
-    else if (m.name === 'soo_answer') { W.freeze = Math.max(W.freeze ?? 0, .07); C().slowmo?.(.4, .16); puff(H.p, 1.6, 3); if (place(H.p, t.p[0]+a.dx*1.3, t.p[2]+a.dz*1.3, one)) { slip(one, .09); a.dx = -a.dx; a.dz = -a.dz; } if (!t.dead) t.blind = Math.max(t.blind ?? 0, 1.8); H.gain?.(6); } };
+    const own = m.name.charCodeAt(0) === 115 && m.name.startsWith('soo_');      // in another fighting style he holds them or is in the middle of his own turn: the smoke comes, he stays where he is
+    if (m.gone) { puff(t.p, 1.9, 3.2); snd('gasp', t.p, .5, .9); if (t.dead) { ev.gone++; lost.push({ a: t, t: 0 }); t.hidden = true; scare(t.p, 11, 2.6); W.emit('vanish', { actor: t, p: t.p }); } else t.blind = Math.max(t.blind ?? 0, 1.8); }
+    else if (m.behind) { puff(t.p, 1.5, 2.2); if (own && place(t.p, t.p[0]+a.dx*1.2, t.p[2]+a.dz*1.2, one)) { slip(one, .08); a.dx = -a.dx; a.dz = -a.dz; } if (!t.dead) t.blind = Math.max(t.blind ?? 0, 1.2); }
+    else if (m.answers) { W.freeze = Math.max(W.freeze ?? 0, .07); C().slowmo?.(.4, .16); puff(H.p, 1.6, 3); if (own && place(H.p, t.p[0]+a.dx*1.3, t.p[2]+a.dz*1.3, one)) { slip(one, .09); a.dx = -a.dx; a.dz = -a.dz; } if (!t.dead) t.blind = Math.max(t.blind ?? 0, 1.8); H.gain?.(6); } };
   const fan = (h, a, m) => { if (m.dust && (m.name === 'soo_coil' || m.name === 'soo_fall' || m.name === 'soo_hush')) puff(H.p, m.name === 'soo_coil' ? 1.3 : 1.7, m.name === 'soo_coil' ? 1.4 : 3); };
   for (const n in MOVES) { MOVES[n].hit = struck; MOVES[n].at = fan; }
   W.on('down', e => { if (on && e.from === H && e.actor) scare(e.p ?? e.actor.p, 8, 1.3); });
 
+  // the seam of embers: the share of light he has left; brighter while his power is ready, low in the smoke; it breathes a little, like something that has burnt down
+  const embers = dt => { const g = H.glow, p = S_.power; if (!g || H.figure !== FIGURE) return; let b = seams.get(g); if (!b) seams.set(g, b = [g[SEAM*4], g[SEAM*4+1], g[SEAM*4+2]]); const u = clamp(H.lumen/H.tune.lumen.max), ready = p && p.ready >= 1 && H.lumen >= p.cost ? 1 : 0; warm += (ready-warm)*(1-Math.exp(-4*dt)); const k = (.10+.60*u*u)*(1+.75*warm)*(inside ? .45 : 1)*(1+.10*Math.sin(W.time*1.7)+.06*Math.sin(W.time*4.3)); for (let i = 0; i < 3; i++) g[SEAM*4+i] = b[i]*k; };
+
   // a dash leaves a cloud. Towards one of his own it is a step into it and out of it
-  W.on('dash', e => { if (!on || H.hp <= 0 || step) return; const dx = e.dir[0], dz = e.dir[2]; let best = null, r = 16; for (let i = 0; i < PUFFS; i++) { const q = puffs[i]; if (q.t >= q.life-.2) continue; const x = q.p[0]-H.p[0], z = q.p[2]-H.p[2], l = hyp(x, z); if (l < 2.6 || l > r || (x*dx+z*dz)/l < .84 || Math.abs(q.p[1]-H.p[1]) > 6) continue; one[0] = H.p[0]; one[1] = H.p[1]+1; one[2] = H.p[2]; two[0] = q.p[0]; two[1] = q.p[1]+1; two[2] = q.p[2]; if (S.clear(one, two, thin)) { r = l; best = q; } }
+  W.on('dash', e => { if (!on || H.hp <= 0 || step.on) return; const dx = e.dir[0], dz = e.dir[2]; let best = null, r = 16; for (let i = 0; i < PUFFS; i++) { const q = puffs[i]; if (q.t >= q.life-.2) continue; const x = q.p[0]-H.p[0], z = q.p[2]-H.p[2], l = hyp(x, z); if (l < 2.6 || l > r || (x*dx+z*dz)/l < .84 || Math.abs(q.p[1]-H.p[1]) > 6) continue; one[0] = H.p[0]; one[1] = H.p[1]+1; one[2] = H.p[2]; two[0] = q.p[0]; two[1] = q.p[1]+1; two[2] = q.p[2]; if (S.clear(one, two, thin)) { r = l; best = q; } }
     puff(H.p, 1.5, 4.5); if (best) { ev.steps++; fresh = 1.4; best.t = Math.min(best.t, best.life*.4); slip(best.p, .11); snd('fan', H.p, .5, .8); snd('swell', H.p, .15, 1.6); W.emit('smokestep', { p: H.p, to: best.p }); } else snd('fan', H.p, .25, 1.3); });
 
   const gait = {
@@ -93,28 +98,25 @@ export default async X => {
   // the great finisher of the fight, in his own way: three puffs over the heap, and nobody in it sees him any more
   W.on('burst', e => { if (!on || e.kind !== 'undertow') return; one[1] = H.p[1]; for (let i = 0; i < 3; i++) { one[0] = H.p[0]+Math.sin(i*2.094)*2; one[2] = H.p[2]+Math.cos(i*2.094)*2; puff(one, 1.9, 3.6); } const all = W.actors; for (let i = 0; i < all.length; i++) { const a = all[i]; if (a.team === 'choir' && !a.dead && !a.hidden && hyp(a.p[0]-H.p[0], a.p[2]-H.p[2]) < 5 && Math.abs(a.p[1]-H.p[1]) < 2.4) a.blind = Math.max(a.blind ?? 0, 2.4); } });
   return {
-    dress() { const l = H.suit?.light ?? FLAME, m = Math.max(l[0], l[1], l[2]) || 1; for (let i = 0; i < 3; i++) tone[i] = l[i]/m*1.65; },
-    wear: { glide: false, wings: false, noise: .35, seen: .75, parry: 1, frail: 1.1, gait, light: FLAME }, moves: MOVES, clips: CLIPS,
+    dress() { rags.on(); },
+    wear: { glide: false, wings: false, noise: .35, seen: .75, parry: 1, frail: 1.1, gait, light: EMBER }, moves: MOVES, clips: CLIPS,
     tune: { ground: { run: v => v*1.02, accel: v => v*1.1 }, dash: { cost: v => v*.5, wait: v => v*.7, dryWait: v => v*.8 }, launch: { vMax: v => v*.75, vMin: v => v*.85 } },
     set: { palm: 'soo_rake', palm_off: 'soo_back', turn: 'soo_coil', reap: 'soo_ankle', elbow_back: 'soo_elbow', heel_back: 'soo_heel', step_palm: 'soo_lunge', leap_knee: 'soo_drop', both_palms: 'soo_gone', wall_throw: 'soo_gone', over: 'soo_under', ledge_throw: 'soo_under', lift_palm: 'soo_lift', air_palm: 'soo_air', air_turn: 'soo_airturn', air_drive: 'soo_fall', counter: 'soo_answer', hush_back: 'soo_hush' },
     ability: { name: 'NOBODY HOME', cost: 42, wait: 22, use() { if (H.act && !H.act.free || !H.grounded) return false; block.t = 0; for (let i = 0; i < 3; i++) block.p[i] = H.p[i]; H.act = { name: 'soo_fill', clip: 'soo_fill', phase: 0, free: false, fill: true }; snd('fan', H.p, .8, .6, .4); snd('swell', H.p, .4, .7, .5); W.emit('smokefill', { p: H.p }); return true; } },
-    stand: { cloth: [.030, .030, .034], edge: [.10, .10, .115], light: FLAME },
-    on() { on = true; }, off() { on = false; step = null; H.hidden = false; block.t = 99; fresh = 0; for (let i = 0; i < PUFFS; i++) puffs[i].t = 99; for (let i = 0; i < lost.length; i++) lost[i].a.hidden = false; lost.length = 0; if (H.act?.fill) H.act = null; }, stats: ev, covers,
+    stand: { cloth: [.030, .030, .034], edge: [.10, .10, .115], light: EMBER },
+    on() { on = true; rags.on(); }, off() { on = false; if (step.on) H.hidden = false; step.on = false; block.t = 99; fresh = 0; for (let i = 0; i < PUFFS; i++) puffs[i].t = 99; for (let i = 0; i < lost.length; i++) lost[i].a.hidden = false; lost.length = 0; if (H.act?.fill) H.act = null; }, stats: ev, covers,
     update(dt) {
       const a = H.act; fresh -= dt; if (a?.name === 'soo_fall' && a.struck && !a.fell) { a.fell = true; H.v[1] = -7; }
       if (a?.fill) { a.phase = Math.min(3, a.phase+dt*5.5); if (a.phase > 1.4) a.free = true; if (a.phase >= 3) H.act = null; }
       // into one cloud and out of the other
-      if (step) { const q = step; q.t += dt; if (H.hp <= 0) { step = null; H.hidden = false; } else { if (!q.hid) { q.hid = true; H.hidden = true; } const k = clamp(q.t/q.secs), e = k*k*(3-2*k); for (let i = 0; i < 3; i++) { H.p[i] = q.from[i]+(q.to[i]-q.from[i])*e; H.v[i] = 0; } if (k >= 1) { step = null; H.hidden = false; } } }
+      if (step.on) { const q = step; q.t += dt; if (H.hp <= 0) { q.on = false; H.hidden = false; } else { if (!q.hid) { q.hid = true; H.hidden = true; } const k = clamp(q.t/q.secs), e = k*k*(3-2*k); for (let i = 0; i < 3; i++) { H.p[i] = q.from[i]+(q.to[i]-q.from[i])*e; H.v[i] = 0; } if (k >= 1) { q.on = false; H.hidden = false; } } }
       // whoever vanished is found somewhere else
       for (let i = lost.length-1; i >= 0; i--) { const q = lost[i]; if ((q.t += dt) < .5) continue; const t = q.a; if (!t.gone) { for (let k = 0; k < 6; k++) { const g = q.a.p[0]*3.1+k*1.047, r = 5.5-k*.5; if (place(t.p, t.p[0]+Math.sin(g)*r, t.p[2]+Math.cos(g)*r, one)) { for (let c = 0; c < 3; c++) t.p[c] = one[c]; break; } } } t.hidden = false; lost[i] = lost[lost.length-1]; lost.pop(); }
       if ((tick -= dt) <= 0) { tick = .12; probe[0] = H.p[0]; probe[1] = H.p[1]+1; probe[2] = H.p[2]; bright += (clamp((W.city.lightAt(probe)-.30)/.40)-bright)*.35; inside = covers(H.p); const w = H.suit; w.seen = inside ? .12 : .75+.35*bright; w.frail = (inside ? .9 : 1.05)+.32*bright;
         if (block.t < block.secs) { const all = W.actors; for (let i = 0; i < all.length; i++) { const t = all[i]; if (t.team !== 'choir' || t.dead || !covers(t.p)) continue; const big = t.figure === 'choir_brute' || t.figure === 'choir_conductor'; if (big && (W.time+(t.n?.seed ?? 0))%3 > 1.7) continue; if (!(t.blind > 0)) ev.blinded++; t.blind = Math.max(t.blind ?? 0, .4); if (t.n) t.n.nerves = 1; } } }
+      embers(dt);
       // the clouds are asked for again every step
       const F = W.fx; if (block.t < block.secs) { block.t += dt*(1+.5*bright); const k = clamp(block.t*2.2)*clamp((block.secs-block.t)*.9), r = 4.5*(.55+.45*clamp(block.t*1.4)); for (let i = 0; i < BLOCK; i++) { const g = i*1.0472, d = i ? 6.6*clamp(block.t*1.9) : 0; one[0] = block.p[0]+Math.sin(g)*d; one[1] = block.p[1]-.3; one[2] = block.p[2]+Math.cos(g)*d; smoke.seed = 40+i; F?.smoke?.(one, r, k*.95, smoke); } }
       const most = block.t < block.secs ? 3 : PUFFS; let n = 0; for (let i = 0; i < PUFFS; i++) { const q = puffs[i]; if (q.t >= q.life) continue; q.t += dt; if (n++ >= most) continue; smoke.seed = q.seed; F?.smoke?.(q.p, q.r*(.6+.4*clamp(q.t*4)+.06*q.t), clamp(q.t*12+.3)*clamp((q.life-q.t)*1.1), smoke); } },
-    glow() {
-      // the pilot flame at the throat: three little panes that never stand quite still. It ducks when he moves fast and burns up when he strikes
-      if (!D || !H.body || H.hidden || W.state === 'title') return; at_('neck', one); const hot = H.act?.move && H.act.left < .1 && H.act.left > -.15 ? 1.6 : 1, k = (H.seams ?? 1)*(inside ? .55 : 1)*hot, s = Math.sin(H.yaw), c = Math.cos(H.yaw), T = W.time, x = one[0]+s*.12, y = one[1]-.02, z = one[2]+c*.12, lean = Math.min(.05, (H.speed ?? 0)*.006);
-      for (let i = 0; i < 3; i++) { const h = (.075+.025*Math.sin(T*(17+i*5)+i*2))*(i ? .7 : 1)*hot, w = .017*(i ? .8 : 1), o = (i-1)*.016+.004*Math.sin(T*23+i), g = k*(i ? 1.6 : 3); D.tri(x+c*(o-w), y, z-s*(o-w), x+c*(o+w), y, z-s*(o+w), x+c*o-s*lean, y+h, z-s*o-c*lean, tone[0]*g, tone[1]*g, tone[2]*g, .02, 3, i, 0); } },
   };
 };

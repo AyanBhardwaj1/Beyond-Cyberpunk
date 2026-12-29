@@ -2,6 +2,7 @@
 // The model and its bones come from tools/skiff_build.py. Trails, flame, spray and sparks are W.fx's.
 import { LIGHT } from '../render/light.js';
 import { clamp, damp, lerp, smooth, wrap } from '../engine/math.js';
+import { rows } from '../engine/bones.js';
 import { createLines } from './lines.js';
 const { sin, cos, hypot, abs, max, min, PI } = Math;
 const VS = `layout(location=0) in vec3 P;layout(location=1) in vec3 N;layout(location=5) in float A;layout(location=2) in uvec4 M;layout(location=3) in uvec4 B;uniform mat4 vp;uniform mat4 bones[16];out vec3 wp,n,rp,k;out float ao;flat out int mat;
@@ -81,6 +82,6 @@ export default async function (X, load) {
     pn.vp = vp; pn.eye = W.cam.p; pn.T = W.time; pn.sag = 1+V.sweep; pn.power = .85*V.power; pn.flare = V.flare+F.brake*.35; pn.fogDen = W.light.fogDen ?? .004; G.use(panes, pn); gl.bindVertexArray(G.empty); gl.drawArrays(gl.TRIANGLES, 0, 324); st.draws++; st.tris += 108;
     L.begin(vp, right, up); for (const e of edges) { const o = V.open[e.s > 0 ? 0 : 1]; L.seg(e.a, e.b, .0045, 1, .46, .10, (.9+1.6*V.flare)*V.power*(.4+.6*o), .35); } X.canopy?.show(L, base, away); X.uses?.lines?.(L); st.draws += L.end() ? 1 : 0; gl.disable(gl.BLEND); gl.depthMask(true); };
   // its shadow in the moonlight, with everybody else's
-  { const fig = W.figures, was = fig?.drawDepth, sh = { vp: null, bones: M }; if (was) fig.drawDepth = (vp, l) => { was(vp, l); if (!S.seen || !fig.depth || hypot(F.p[0]-W.hero.p[0], F.p[1]-W.hero.p[1], F.p[2]-W.hero.p[2]) > 30) return; sh.vp = vp; G.use(fig.depth, sh); far.draw(); }; }
+  { const fig = W.figures, was = fig?.drawDepth, sh = { vp: null, rows: null }; if (was) fig.drawDepth = (vp, l) => { was(vp, l); if (!S.seen || !fig.depth || hypot(F.p[0]-W.hero.p[0], F.p[1]-W.hero.p[1], F.p[2]-W.hero.p[2]) > 30) return; sh.vp = vp; sh.rows = rows(M); G.use(fig.depth, sh); far.draw(); }; }
   D.info = info; return D;
 }

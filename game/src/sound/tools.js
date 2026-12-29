@@ -1,10 +1,10 @@
 // The gadgets. Events: gear { id, kind, p, ... } as listed at the top of each file in src/gear. Every tone is taken from the chord of the moment.
 // HEARS lists the tools covered here; src/gear keeps its own stand-in sounds quiet for those.
 import { clamp } from '../engine/math.js';
-export const HEARS = { ring: true, lure: true, snare: true, kite: true, blaster: true, laser: true, launcher: true };
+export const HEARS = { ring: true, lure: true, snare: true, kite: true, blaster: true, laser: true, launcher: true, chain: true };
 export function createTools(W, M, mus, rig) {
   const { ctx, bus } = M, K = mus.K, now = () => ctx.currentTime, vary = (a = .05) => 1+(Math.random()-.5)*2*a, X = { heard: {}, wire: false }, C = rig.chime, hum = rig.hum, pan = p => p ? M.spot(p, 12)[0]*.6 : 0, no = () => { M.shot('tick', { gain: .26, rate: .6 }); M.shot('tick', { gain: .20, rate: .5, at: now()+.07 }); };
-  const SLOT = ['lure', 'snare', 'kite', 'prism', 'overdrive', 'listener', 'breaker', 'fade', 'shards', 'heel', 'blaster', 'laser', 'launcher'], arms = createArms(W, M, mus, rig), FAST = { blaster: .03, laser: .02, launcher: .03 };
+  const SLOT = ['lure', 'snare', 'kite', 'prism', 'overdrive', 'listener', 'breaker', 'fade', 'shards', 'heel', 'blaster', 'laser', 'launcher', 'chain'], arms = createArms(W, M, mus, rig), FAST = { blaster: .03, laser: .02, launcher: .03, chain: .04 };
   const ANY = {
     pick: (e, i) => { M.shot('tick', { gain: .24, rate: 1.2+.06*i, wet: .1 }); C(i % 6, .13, (i % 5-2)*.2, .01, .3); }, locked: no, wait: no, nohold: no, miss: () => M.shot('tick', { gain: .28, rate: .7 }), none: () => { no(); hum(K.near(50), K.near(45), .3, .04, { up: .2, open: 2 }); }, ready: (e, i) => { C(2, .10, -.2, 0, .5); C(4, .10, .2, .07, .5); },
     on: e => { M.shot('fold', { gain: .42, wet: .3 }); hum(K.near(57), K.near(64), .4, .06, { a: .05, up: .06, open: 5 }); }, off: () => { M.shot('fold', { gain: .26, rate: .72, wet: .3 }); hum(K.near(64), K.near(57), .25, .04, { up: .08, open: 3 }); }, use: () => M.shot('fold', { gain: .34, wet: .3 }), end: e => { C(1, .10, pan(e.p), 0, .6); hum(K.near(60), K.near(53), .3, .03, { up: .12, open: 2.5, pan: pan(e.p) }); },
@@ -42,6 +42,13 @@ function createArms(W, M, mus, rig) {
       // everybody the line meets is one note further up the chord
       hit(e) { note = now()-first > .9 ? 0 : note+1; first = now(); M.shot('zap', { p: e.p, ref: 14, gain: .8, rate: 1.25, wet: .25 }); M.shot('ice', { p: e.p, ref: 14, gain: .34, rate: K.hz(K.chordTone(note, 69))/880, wet: .4 }); },
       stop: e => back(e.p), wall: e => M.shot('ignite2', { p: e.p, ref: 11, gain: .30, rate: 1.6*vary(.1), lp: 5000, wet: .3 }), cut(e) { M.shot('rail1', { p: e.p, ref: 14, gain: .7, rate: 1.3, wet: .4 }); M.shot('ignite0', { p: e.p, ref: 13, gain: .4, wet: .4 }); } },
+    // light left on people by a tool, set off by the next blow: it jumps from one to the next, and every jump is one note of the chord higher
+    chain: {
+      line(e) { M.shot('snap1', { p: e.p, ref: 14, gain: 1.0, rate: 1.35, wet: .3 }); M.shot('rail1', { p: e.p, ref: 14, gain: .68, rate: 1.7*vary(.05), wet: .5 }); hum(K.near(74), K.near(50), .30, .06, { a: .005, up: .22, open: 6, pan: pan(e.p) }); },
+      lure(e) { M.shot('wave', { p: e.p, ref: 15, gain: .52, rate: 1.35, wet: .5 }); M.shot('zap', { p: e.p, ref: 14, gain: .7, rate: .8, wet: .3 }); hum(K.near(50), K.near(69), .26, .06, { a: .01, up: .2, open: 6, pan: pan(e.p) }); },
+      pins: e => M.shot('ice', { p: e.p, ref: 11, gain: .20, rate: K.hz(K.near(86))/880, wet: .4 }),
+      hop(e) { const n = Math.max(1, Math.min(12, e.n ?? 1)), first = n === 1, s = pan(e.p); M.shot('ice', { p: e.p, ref: 15, gain: first ? .62 : .54, rate: K.hz(K.chordTone(n-1, 62))/880, wet: .5 }); M.shot('zap', { p: e.p, ref: 14, gain: first ? .9 : .62, rate: (first ? .72 : .95+.05*n)*vary(.03), wet: .25 }); if (first) { M.shot('snap0', { p: e.p, ref: 13, gain: .55, rate: .8, wet: .25 }); M.duck('music', .6, .12, .4); M.duck('world', .5, .15, .4); } else M.shot('dash1', { p: e.p, ref: 13, gain: .22, rate: 1.4+.06*n, hp: 600, wet: .2 }); if (n > 2) C(n, .07, s, .02, .8); },
+      close(e) { const n = Math.min(5, e.n ?? 1); if (n < 2) return; for (let i = 0; i < n; i++) M.shot('ice', { p: e.p, ref: 18, gain: .30, rate: K.hz(K.chordTone(i, 62))/880, at: now()+.03*i, wet: .8 }); hum(K.near(57), K.near(45), .6, .05+.012*n, { a: .02, up: .2, open: 5, pan: pan(e.p), wet: .7 }); } },
     launcher: {
       shot(e) { darts = e.load ?? 'dart'; const n = Math.min(5, e.n ?? 3); M.shot('clamp', { gain: .20, rate: 2.1, dur: .08, wet: .1 }); for (let i = 0; i < n; i++) M.shot('dart', { gain: .82, rate: (1+.05*i)*vary(.03), pan: (i-(n-1)/2)*.18, at: now()+.055*i, wet: .2 }); if (darts === 'net') M.shot('dash1', { gain: .24, rate: 1.7, hp: 700, wet: .3 }); if (darts === 'frost') M.shot('ice', { gain: .18, rate: K.hz(K.near(81))/880, wet: .4 }); },
       hit(e) { M.shot('dartHit', { p: e.p, ref: 14, gain: 1.25, rate: vary(.07), wet: .2 }); if (darts === 'net') { M.shot('swing1', { p: e.p, ref: 11, gain: .5, rate: 1.4, wet: .2 }); hum(K.near(69), K.near(57), .16, .04, { up: .03, open: 5, pan: pan(e.p) }); } else if (darts === 'frost') M.shot('ice', { p: e.p, ref: 13, gain: .4, rate: K.hz(K.near(74))/880, wet: .4 }); },

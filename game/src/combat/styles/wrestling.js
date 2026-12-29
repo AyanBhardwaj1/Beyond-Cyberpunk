@@ -71,6 +71,11 @@ Object.assign(GRIP, {
   wr_quake: [[[-0.049, 0.424, 0.542], [-0.102, -0.406, 0.701]], [[-0.163, 0.768, 0.504], [-0.035, -0.379, 0.315]], [[0.248, -0.067, 0.788], [0.318, 0.163, 0.907]], [[0.101, 0.761, 0.211], [-0.04, 0.812, 0.277]], [[0.118, 0.849, -0.231], [-0.04, 0.882, -0.164]], [[0.064, 0.814, 0.243], [-0.032, 0.918, 0.31]], [[0.216, 0.299, 0.226], [-0.081, 0.212, 0.293]], [[0.31, -1.05, 1.016], [-0.137, -1.05, 1.05]]],
 });
 /*END*/
+/*BIG*/
+Object.assign(GRIP, {
+  wr_topple: [[[0.203, 0.29, 0.817], [-0.138, 0.086, 0.515]], [[0.02, -0.1, 0.62], [0.2, -0.2, 0.4]], [[0.06, -0.02, 0.6], [0.06, -0.16, 0.56]], [[0.1, 0.02, 0.56], [0.1, -0.34, 0.64]], [[0.017, -0.02, 0.172], [0.017, -0.083, 0.154]], [[-0.171, -0.181, 0.893], [0.179, -0.199, 0.302]], [[-0.152, -0.432, 0.768], [-0.144, -0.409, 0.055]], [[0.172, -0.346, 0.515], [-0.297, -0.37, 0.35]]],
+});
+/*BIGEND*/
 const hold = (name, before, keys, after, o) => {
   const g = GRIP[name], n = keys.length, row = new Float64Array(n*7), foe = 'wr_foe_'+name.slice(3), mine = [], theirs = [];
   keys.forEach(([s, e, his, at, pose], i) => { row.set([s, EASE[e], at[0], at[1]-1-at[4], at[2], at[3]*D, 0], i*7); const k = g?.[i]; mine.push([1+s, k ? { ...his, L: { to: k[0], w: his.L?.w ?? F }, R: { to: k[1], w: his.R?.w ?? F } } : his, i ? e : 'whip']); theirs.push([s, { fin: .02, ...pose, hip: [0, at[4], 0] }, e]); });
@@ -148,6 +153,19 @@ hold('wr_quake', reachIn, [
   [1, 'lin', { hip: [0, -.48, -.10], hr: [66, 0, 0], sp: [16, 0, 0], ch: [10, 0, 0], hd: [-60, 0, 0], l: { at: [.38, .10], yaw: 34 }, r: { at: [.38, .02], yaw: 36 } }, [-.06, .17, .86, 270, -.74], { hr: [-88, 0, 0], sp: [0, 0, 0], ch: [0, 0, 0], hd: [10, 0, 0], L: [24, 74, 10, 20], R: [14, 74, 10, 24], l: [10, 12, 0, 16], r: [4, 12, 0, 14] }],
 ], [[2.5, { hip: [0, -.44, -.08], hr: [54, 0, 0], sp: [12, 0, 0], hd: [-52, 0, 0], L: { to: [.10, -.70, .44], w: F }, R: { to: [.10, -.70, .44], w: F }, l: { at: [.38, .10], yaw: 34 }, r: { at: [.38, .02], yaw: 36 } }, 'out'], [3, {}]], { plant: true, high: 2.1, jump: .46 });
 
+// the same for somebody too big to lift, and nobody lifts them: low into the front knee, round behind them, the other knee, both arms round the body, and laid on the ground in one long movement. No lift, no fall from high up, and his knee is never under them
+const kneel = { hr: [10, 0, 0], sp: [10, 0, 0], ch: [8, 0, 0], hd: [6, 0, 0], L: [30, 30, 0, 40], R: [26, 34, 0, 46], l: [84, 10, 0, 92], r: [4, 8, 0, 96] }, both = { hr: [6, 0, 0], sp: [10, 0, 0], ch: [8, 0, 0], hd: [10, 0, 0], L: [36, 34, 0, 60], R: [36, 34, 0, 60], l: [22, 12, 0, 112], r: [22, 12, 0, 112] };
+hold('wr_topple', [[0, {}], [.5, { hip: [0, -.48, -.02], hr: [44, 0, 0], sp: [10, 0, 0], ch: [6, 0, 0], hd: [-48, 0, 0], L: wideL, R: { to: [.30, -.30, .20], w: F }, l: { at: [.23, .30], yaw: 12 }, r: { at: [.22, -.34], pitch: 44, yaw: 14 } }, 'out']], [
+  [0, 'lin', { hip: [0, -.54, .16], hr: [52, -14, 0], sp: [10, -6, 0], ch: [6, -6, 0], hd: [-50, 16, 0], L: { to: [.06, -.40, .66], w: F }, R: { to: [-.06, -.46, .70], w: F }, l: { at: [.22, .44], yaw: 8 }, r: { at: [.21, -.36], pitch: 60, yaw: 12 } }, [.08, 1.0, .86, 180, 0], { ...stiff, r: [-18, 8, 0, 34], hr: [16, 0, 0] }],
+  [.14, 'out', { hip: [.02, -.46, .08], hr: [36, 10, 0], sp: [8, 4, 0], ch: [4, 4, 0], hd: [-34, -10, 0], L: { to: [.02, -.10, .62], w: F }, R: { to: [.20, -.20, .40], w: F }, l: { at: [.24, .28], yaw: 20 }, r: { at: [.24, -.22], pitch: 34, yaw: 24 } }, [.16, .66, .86, 196, -.34], kneel],
+  [.28, 'lin', { hip: [0, -.36, .04], hr: [28, 0, 0], sp: [8, 0, 0], ch: [4, 0, 0], hd: [-26, 20, 0], L: { to: [.06, -.02, .60], w: F }, R: { to: [.06, -.16, .56], w: F }, l: { at: [.20, -.10], pitch: 30, yaw: 16 }, r: { at: [.24, .26], yaw: 20 } }, [.10, .66, .80, 276, -.34], kneel],
+  [.40, 'lin', { hip: [0, -.44, .06], hr: [38, 0, 0], sp: [8, 0, 0], ch: [4, 0, 0], hd: [-36, 0, 0], L: { to: [.10, .02, .56], w: F }, R: { to: [.10, -.34, .64], w: F }, l: { at: [.23, .28], yaw: 14 }, r: { at: [.23, -.24], pitch: 36, yaw: 18 } }, [.02, .65, .74, 356, -.35], { ...kneel, hr: [16, 0, 0], r: [16, 10, 0, 108], l: [40, 10, 0, 104] }],
+  [.54, 'out', { hip: [0, -.50, .12], hr: [30, 0, 0], sp: [10, 0, 0], ch: [8, 0, 0], hd: [-26, 30, 0], L: { to: [-.16, -.16, .56], w: F }, R: { to: [-.16, -.20, .56], w: F }, l: { at: [.25, .32], yaw: 16 }, r: { at: [.23, -.26], pitch: 52, yaw: 16 } }, [0, .62, .46, 360, -.38], both],
+  [.74, 'lin', { hip: [0, -.46, .02], hr: [12, 8, 0], sp: [4, 8, 0], ch: [0, 8, 0], hd: [-10, 20, 0], L: { to: [-.16, -.12, .54], w: F }, R: { to: [-.16, -.16, .54], w: F }, l: { at: [.25, -.16], pitch: 62, yaw: 14 }, r: { at: [.23, -.38], pitch: 74, yaw: 12 } }, [-.10, .66, .52, 330, -.34], { ...both, hr: [-24, 0, 0], sp: [4, 0, 0], ch: [2, 0, 0], hd: [14, 0, 0], l: [58, 12, 0, 106], r: [50, 12, 0, 110] }],
+  [.88, 'lin', { hip: [0, -.48, .06], hr: [36, 4, 0], sp: [12, 4, 0], ch: [6, 4, 0], hd: [-34, 10, 0], L: { to: [.0, -.36, .60], w: F }, R: { to: [.0, -.36, .56], w: F }, l: { at: [.21, -.36], pitch: 78, yaw: 10 }, r: { at: [.20, -.42], pitch: 80, yaw: 10 } }, [-.10, .43, .74, 296, -.57], { hr: [-58, 0, 0], sp: [4, 0, 0], ch: [2, 0, 0], hd: [16, 0, 0], L: [30, 56, 10, 40], R: [26, 56, 10, 40], l: [58, 12, 0, 78], r: [50, 12, 0, 84] }],
+  [1, 'in', { hip: [0, -.47, .06], hr: [56, 0, 0], sp: [18, 0, 0], ch: [10, 0, 0], hd: [-50, 0, 0], L: { to: [.04, -.58, .62], w: F }, R: { to: [.04, -.58, .62], w: F }, l: { at: [.19, -.40], pitch: 80, yaw: 8 }, r: { at: [.19, -.44], pitch: 80, yaw: 8 } }, [-.06, .30, .80, 270, -.70], { hr: [-88, 0, 0], sp: [0, 0, 0], ch: [0, 0, 0], hd: [10, 0, 0], L: [24, 70, 10, 20], R: [14, 70, 10, 24], l: [10, 10, 0, 16], r: [4, 12, 0, 14] }],
+], [[2.45, { hip: [0, -.50, .02], hr: [40, 0, 0], hd: [-42, 0, 0], L: { to: [.06, -.56, .56], w: F }, R: { to: [.14, -.50, .50], w: F }, l: { at: [.21, .14], yaw: 14 }, r: { at: [.20, -.40], pitch: 74, yaw: 10 } }, 'io'], [3, {}]], { plant: true, lay: [.56, .98, 48] });
+
 // ---- how they move while he has them. One function for all holds: numbers in, numbers out, nothing made
 const G = new Float64Array(12), P = new Float64Array(4);      // G: 0..2 where they stood from him (x, height over him, z), 3 how they were turned, 4 his direction then, 5 how far he turns, 6 the ground under him, 7 how much taller they are than the man the holds were written for, 8 9 the place they are thrown at: whoever stands there, else 2.6 m on
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
@@ -155,6 +173,14 @@ function path(h, s) { const r = h.row; let i = 0; while (i < h.n-2 && s >= r[(i+
 const rise = (h, s) => { const u = clamp((s-h.jump)/(1-h.jump)); return h.high*(u < .56 ? 1-(1-u/.56)**2 : 1-((u-.56)/.44)**2); };
 // the place they fly to, so that the way from his hands leads there: whoever the frame has chosen (act.towards), where they stand now, else 2.6 m on
 const aim = (t, a) => { const e = a.towards; if (e && e !== t && !e.dead) { G[8] = e.p[0]; G[9] = e.p[2]; } };
+// somebody too heavy to be carried: they stay where they are, he goes round them, and at the end he lays them down. `lay`: from, to, how far they turn on the ground (degrees)
+const circled = name => (H, a, m, s, dt) => {
+  const h = HOLD[name], t = a.grip, w = a.mirror ? -1 : 1;
+  if (t.act.clip !== h.foe) { const x = t.p[0]-H.p[0], z = t.p[2]-H.p[2], c = Math.cos(H.yaw), n = Math.sin(H.yaw); G[0] = x*c-z*n; G[2] = x*n+z*c; G[3] = wrap(t.yaw-H.yaw); G[4] = t.yaw; G[6] = H.p[1]; G[8] = t.p[0]; G[9] = t.p[2]; G[10] = t.p[1]; t.act.clip = h.foe; t.act.mirror = a.mirror; t.act.phase = 0; }
+  path(h, s); const k = smooth(s/.14), l = h.lay; t.yaw = wrap(G[4]+l[2]*D*w*smooth((s-l[0])/(l[1]-l[0]))); H.yaw = wrap(t.yaw-G[3]-wrap(P[3]*w-G[3])*(s < .14 ? k : 1));
+  const x = G[0]+(P[0]*w-G[0])*k, z = G[2]+(P[2]-G[2])*k, c = Math.cos(H.yaw), n = Math.sin(H.yaw); let vx = (G[8]-x*c-z*n-H.p[0])/Math.max(dt, .004), vz = (G[9]-z*c+x*n-H.p[2])/Math.max(dt, .004); const q = Math.sqrt(vx*vx+vz*vz); if (q > 7.5) { vx *= 7.5/q; vz *= 7.5/q; } H.v[0] = vx; H.v[2] = vz;
+  t.p[0] = G[8]; t.p[2] = G[9]; t.p[1] = Math.max(G[6], G[10]+P[1]); t.act.phase = s; t.grounded = false; if (s > .9) { a.ux = -Math.sin(t.yaw); a.uz = -Math.cos(t.yaw); }
+};
 const carry = name => (H, a, m, s, dt) => {
   const h = HOLD[name], t = a.grip, w = a.mirror ? -1 : 1;
   if (t.act.clip !== h.foe) {      // the first moment
@@ -199,7 +225,10 @@ export default {
     wr_chop: { like: 'both_palms', kind: 'heavy', effect: 'down', limb: 'elbowR', fist: .6, place: 'low', windup: .20, active: .08, recover: .34, free: .12, reach: 1.25, damage: 22, push: 4, lift: 2.2, stun: 2.0 },
     wr_guard: { kind: 'guard', windup: 0, active: .24, recover: .18, free: .24 }, wr_drag: { kind: 'guard', windup: 0, active: .11, recover: .26, free: .06, safe: true }, wr_duck: { kind: 'guard', windup: 0, active: .14, recover: .26, free: .07, safe: true },
     wr_wheel: { ...throws, say: 'Shoulder wheel', big: 'wr_fell', windup: .18, active: 1.30, recover: .34, free: 1.38, reach: 1.05, damage: 56, push: 13, lift: 2.4, stun: 1.8, safe: true, group: 1, sweep: { r: 2.1, from: .26, to: .94, damage: 22, push: 7, lift: 2.8, stun: 1.4 }, carry: carry('wr_wheel') },
-    wr_quake: { ...drops, say: 'Down with me', big: 'wr_fell', windup: .18, active: 1.34, recover: .40, free: 1.46, reach: 1.05, damage: 44, stun: 2.0, safe: true, group: 2, ring: { r: 5.4, damage: 34, push: 4.5, lift: 3.4, stun: 1.7 }, carry: carry('wr_quake') },
+    wr_quake: { ...drops, say: 'Down with me', big: 'wr_topple', windup: .18, active: 1.34, recover: .40, free: 1.46, reach: 1.05, damage: 44, stun: 2.0, safe: true, group: 2, ring: { r: 5.4, damage: 34, push: 4.5, lift: 3.4, stun: 1.7 }, carry: carry('wr_quake') },
+    // somebody too big to lift, and the crowd near them: he brings them to their knees and lays them down. A foe with a will of its own (`foe`) is never held, there the three steps count
+    wr_topple: { ...drops, big: undefined, like: 'undertow', say: 'To the ground', windup: .20, active: 1.50, recover: .36, free: 1.60, reach: 1.15, damage: 122, stun: 3, safe: true, group: 2, ring: { r: 4.2, damage: 22, push: 4, lift: 2.6, stun: 1.4 }, jolts: [{ s: .01, damage: 24, place: 'low' }, { s: .40, damage: 26, place: 'low' }, { s: .54, damage: 8, place: 'mid' }], carry: circled('wr_topple'),
+      steps: [{ t: 0, who: 'same', damage: 34 }, { t: .60, who: 'same', damage: 40 }, { t: 1.42, who: 'same', damage: 106, push: 5, lift: 2.4, stun: 3, kind: 'heavy', effect: 'down' }] },
     // somebody too big to lift: three times at the same knee, and the third time they go down
     wr_fell: { like: 'carousel', say: 'Three to the knee', kind: 'heavy', effect: 'stagger', limb: 'elbowR', fist: .6, place: 'low', windup: .20, active: .86, recover: .34, free: .96, reach: 1.25, damage: 20, push: 1.0, stun: 1.4, safe: true, group: 1, steps: [{ t: 0, who: 'same' }, { t: .36, who: 'same' }, { t: .72, who: 'same', damage: 38, push: 6, lift: 2.6, stun: 3, kind: 'heavy', effect: 'down' }] },
   }, clips, HOLD,

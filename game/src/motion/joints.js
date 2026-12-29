@@ -21,7 +21,7 @@ export class Joints {
   constructor(b) {
     const n = this.n = b.count; this.b = b; this.q1 = new Float32Array(n*4); this.q2 = new Float32Array(n*4); this.s1 = new Float32Array(n*4); this.was = new Float32Array(n);      // last two results, last source, how far each source joint went
     this.x = new Float32Array(n*3); this.v = new Float32Array(n*3); this.rate = new Float32Array(n); this.on = new Uint8Array(n); this.late = new Uint8Array(n); this.force = new Float32Array(n);
-    this.hx = new Float64Array(3); this.hv = new Float64Array(3); this.h1 = new Float64Array(3); this.h2 = new Float64Array(3); this.hs = new Float64Array(3); this.hr = .5; this.hr = 60; this.hon = false; this.hlate = false; this.hwas = .5; this.hwas = 0; this.k1 = new Float32Array(n); this.kx = new Float32Array(n); this.seen = 0; this.dt1 = 1/60; this.longest = .5; this.root = b.hipsI === 1 ? 0 : -1; this.sum = new Float64Array(1);
+    this.hx = new Float64Array(3); this.hv = new Float64Array(3); this.h1 = new Float64Array(3); this.h2 = new Float64Array(3); this.hs = new Float64Array(3); this.hp = new Float64Array(3); this.hr = .5; this.hr = 60; this.hon = false; this.hlate = false; this.hwas = .5; this.hwas = 0; this.k1 = new Float32Array(n); this.kx = new Float32Array(n); this.seen = 0; this.dt1 = 1/60; this.longest = .5; this.root = b.hipsI === 1 ? 0 : -1; this.sum = new Float64Array(1); this.cut = false;
   }
   reset() { this.x.fill(0); this.v.fill(0); this.on.fill(0); this.late.fill(0); this.force.fill(0); this.kx.fill(0); this.hx.fill(0); this.hv.fill(0); this.hon = this.hlate = false; this.seen = 0; }
   /** adds what is still being carried for a joint, in radians, to sum[0] */
@@ -48,7 +48,7 @@ export class Joints {
         if (far < 1e-6 && fast < 4e-3) { on[i] = 0; x[r] = x[r+1] = x[r+2] = v[r] = v[r+1] = v[r+2] = 0; O[q] = S[q]; O[q+1] = S[q+1]; O[q+2] = S[q+2]; O[q+3] = S[q+3]; } else turnBy(O, q, x, r, S, q);
       } else { O[q] = S[q]; O[q+1] = S[q+1]; O[q+2] = S[q+2]; O[q+3] = S[q+3]; }
     }
-    NOW[CUT] = cut; this.longest = longest; this.hips(src, out);
+    NOW[CUT] = cut; this.cut = cut > 0 && seen > 0; this.longest = longest; this.hips(src, out);
     const K = src.k, k1 = this.k1, kx = this.kx, y = END/max(cut || .1, .1), e = exp(-y*real); for (let i = 0; i < n; i++) { if (seen && cut) kx[i] = k1[i]-K[i]; if (kx[i]) { kx[i] *= e; if (abs(kx[i]) < 1e-3) kx[i] = 0; } out.k[i] = K[i]+kx[i]; }
   }
   // a pose maker that fades out of body.cur starts from what was shown, with the carried difference already in it: then nothing may be carried twice
@@ -63,8 +63,8 @@ export class Joints {
       else if (this.hlate) { this.hlate = false; const g = exp(-this.hr*real)/real; for (let c = 0; c < 3; c++) hv[c] -= min(4, max(-4, (h[c]-hs[c])*g)); }
     }
     if (this.hon) { const y = this.hr, e = exp(-y*real); let s = 0; for (let c = 0; c < 3; c++) { const j = hv[c]+hx[c]*y; hx[c] = e*(hx[c]+j*real); hv[c] = e*(hv[c]-j*y*real); s += abs(hx[c])+abs(hv[c])*.05; } if (s < 2e-3) { this.hon = false; hx[0] = hx[1] = hx[2] = hv[0] = hv[1] = hv[2] = 0; } }
-    for (let c = 0; c < 3; c++) out.hips[c] = h[c]+hx[c];
+    for (let c = 0; c < 3; c++) this.hp[c] = out.hips[c] = h[c]+hx[c];      // hp: before the weight, the stairs and the feet add theirs. Those go on by themselves over a change, so they must not be carried as well
   }
   /** after everything else has been laid on top: this is what was shown */
-  remember(src, out) { const real = NOW[REAL], t = this.q2; this.q2 = this.q1; this.q1 = t; t.set(out.q); this.s1.set(src.q); this.k1.set(out.k); for (let c = 0; c < 3; c++) { this.h2[c] = this.h1[c]; this.h1[c] = out.hips[c]; this.hs[c] = src.hips[c]; } this.dt1 = real; if (this.seen < 2) this.seen++; }
+  remember(src, out) { const real = NOW[REAL], t = this.q2; this.q2 = this.q1; this.q1 = t; t.set(out.q); this.s1.set(src.q); this.k1.set(out.k); for (let c = 0; c < 3; c++) { this.h2[c] = this.h1[c]; this.h1[c] = this.hp[c]; this.hs[c] = src.hips[c]; } this.dt1 = real; if (this.seen < 2) this.seen++; }
 }

@@ -42,6 +42,7 @@ export function createListener(X) {
       for (const r of rings) if (r.t < 1.2) r.t += dt; if (state === 'fly') { fly.t += dt; const m = Math.min(fly.l, fly.t*TUNE.throw); for (let i = 0; i < 3; i++) fly.p[i] = from[i]+fly.d[i]*m; if (m >= fly.l) settle(end.p, end.n); return; }
       left -= dt; open = Math.min(1, open+dt*3.2); if (left <= 0) return gone('off'); listen(dt); if (!state) return;
       if (api.down) { held += real; if (!W.input.down(api.key) && !(api.key !== 'aim' && W.input.down('aim'))) { api.down = false; if (looking) unlook(); else if (held < .22) gone('off'); } else if (held >= .22 && !looking) eye(); } if (looking && (H.act !== act || H.hp <= 0)) unlook(); },
+    warm(D) { mesh ??= D.mesh(model()); },
     draw(vp) { if (state !== 'on' && state !== 'fly' && !(aim > 0)) return; if (looking && lens > .5) return; mesh ??= D.mesh(model()); const p = state === 'on' ? L.p : state === 'fly' ? fly.p : X.body.hand('R', q), n = state === 'on' ? L.n : [0, 1, 0]; if (state === 'on') stand(mat, p, Math.abs(n[1]) > .9 ? 1 : 0, Math.abs(n[1]) > .9 ? 0 : 1, 0, n[0], n[1], n[2], 1+.6*open); else stand(mat, p, Math.sin(W.time*20), 0, Math.cos(W.time*20), 0, 1, 0, 1.2); D.solid(vp, mesh, mat, LOOK, 1+heat*3, p); },
     glow() {
       if (aim > 0 && X.E.aiming === api) { X.body.hand('R', q); X.gem?.(q, .045*aim, 1.4); if (end.ok) { mark(end.p, end.n, .16+.03*Math.sin(W.time*6), HOT, aim); D.line(q, end.p, 1.2, GOLD, .15, .1, .7*aim, .5, 5, .4); } }

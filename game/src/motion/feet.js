@@ -1,11 +1,9 @@
 // Planted feet. The clip says where a foot would stand; here it gets a place in the world, stays there while it carries weight,
 // and stands on the kerb, the stair or the deck that is really under it. Works on the ground points in pose.ik (see R.foot in body.js).
-import { T, NOW, DT, REAL, CUT, SPEED, DROP, YAW, COS, SIN, SCALE } from './tune.js';
+import { T, NOW, DT, REAL, CUT, SPEED, DROP, YAW, COS, SIN, SCALE, IS, ACT, LOOSE, LIES, RIDES } from './tune.js';
 import { rateFor } from './joints.js';
 import { bend, aim, TO } from './limb.js';
 const { sin, cos, exp, sqrt, abs, atan2, min, max, round, PI } = Math, TAU = PI*2, wrap = a => a-TAU*round(a/TAU), IKN = 12;
-// moves in which nothing is planted: he steps on the spot while his body whirls, runs in, or comes off a wall
-const LOOSE = { wall_spring: 1, air_wheel: 1, close_in: 1 }, loose = c => !!c && (LOOSE[c.name] === 1 || c.name === 'slam' && !c.struck || c.name === 'carousel' && c.left <= 0 && c.left > -(c.move?.active ?? 0));
 const SKIP = { water: 1, rail: 1, post: 1, sign: 1 };
 
 // highest walkable top under a point, no garbage: one function for all, with its arguments in these variables
@@ -24,11 +22,9 @@ export class Feet {
 
   // decides who is on the ground, before the joints are carried: a leg that is let go must be carried from where it was
   plan(st, a, src) {
-    const lying = a.act?.react && !(a.act.name === 'falter' || a.act.name === 'parried' || a.act.name === 'dazzled' || a.act.name === 'rise' || a.act.name.charCodeAt(0) === 104 /* hurt_ */), ok = a.grounded && !lying && a.state !== 'ledge' && a.state !== 'wall' && !(a.act && a.act.ride); const v = a.v; this.y0 = a.p[1]; this.sc = NOW[SCALE]; this.floor = a.grounded && !(a.act && a.act.ride) && a.state !== 'wall' && a.state !== 'ledge' ? (v[0]*v[0]+v[2]*v[2] > T.skate*T.skate ? T.clear : 0) : -1;
+    const rides = IS[RIDES] === 1, ok = a.grounded && !IS[LIES] && a.state !== 'ledge' && a.state !== 'wall' && !rides; const v = a.v; this.y0 = a.p[1]; this.sc = NOW[SCALE]; this.floor = a.grounded && !rides && a.state !== 'wall' && a.state !== 'ledge' ? (v[0]*v[0]+v[2]*v[2] > T.skate*T.skate ? T.clear : 0) : -1;
     for (let i = 0; i < 2; i++) { const F = this.f[i], o = (2+i)*IKN; F.use = ok && src.ik[o] > .5 && src.ik[o+2] < .45*this.b.dim.scale; if (F.on && !F.use) { F.on = F.lock = false; F.u = 0; for (const j of this.I[i]) st.J.force[j] = .11; } }
   }
-  // Setting off: one foot has to push. With both on the ground it is the one further back, and the last one stays until the stride lifts it or its leg runs out
-  last(F, O, v) { return !O.lock || O.u > 0 || (F.lx-O.lx)*v[0]+(F.lz-O.lz)*v[2] < 0; }
   // the thing he stands on took the feet with it
   ride(a) {
     const b = a.floor?.moving && a.grounded ? a.floor : null; if (b && b === this.box) { const d = wrap((b.yaw || 0)-this.ba), c = cos(d), s = sin(d); for (const F of this.f) if (F.on) { let x = F.lx-this.bx, z = F.lz-this.bz; F.lx = b.c[0]+x*c+z*s; F.lz = b.c[2]+z*c-x*s; F.la += d; x = F.x-this.bx; z = F.z-this.bz; F.x = b.c[0]+x*c+z*s; F.z = b.c[2]+z*c-x*s; F.yaw += d; x = F.sx-this.bx; z = F.sz-this.bz; F.sx = b.c[0]+x*c+z*s; F.sz = b.c[2]+z*c-x*s; x = F.fx-this.bx; z = F.fz-this.bz; F.fx = b.c[0]+x*c+z*s; F.fz = b.c[2]+z*c-x*s; F.g += b.c[1]-this.by; } }
@@ -56,14 +52,14 @@ export class Feet {
   }
   // writes the targets into out.ik, and how far the hips go down into NOW[DROP]
   place(a, src, out, solid, full, turned) {
-    const dt = NOW[DT], real = NOW[REAL], cut = NOW[CUT], speed = NOW[SPEED], { b, f } = this, k = b.dim.scale, sc = NOW[SCALE], yaw = NOW[YAW], c = NOW[COS], s = NOW[SIN], acts = !!a.act, stand = acts || speed < .25, leap = acts && speed > T.skate, free = loose(a.act), v = a.v; let low = 0; this.calm = speed < 2 ? .5 : 0; this.go = speed < .25 && !acts ? T.launch : max(0, this.go-dt); const sets = this.go > 0 && !stand;      // he is setting off
+    const dt = NOW[DT], real = NOW[REAL], cut = NOW[CUT], speed = NOW[SPEED], { b, f } = this, k = b.dim.scale, sc = NOW[SCALE], yaw = NOW[YAW], c = NOW[COS], s = NOW[SIN], acts = IS[ACT] === 1, stand = acts || speed < .25, leap = acts && speed > T.skate, free = IS[LOOSE] === 1, v = a.v; let low = 0; this.calm = speed < 2 ? .5 : 0; this.go = speed < .25 && !acts ? T.launch : max(0, this.go-dt); const sets = this.go > 0 && !stand;      // he is setting off
     this.whirl(a, turned); { const h = abs(a.p[1]-this.high); this.high = a.p[1]; this.rough = h > .02 && h < .6 ? 1 : max(0, this.rough-dt); } const rough = full && this.rough > 0; const spins = this.spin > 0 && a.grounded;      // while he whips round, a foot that stands is the one he turns on
 
     for (let i = 0; i < 2; i++) {
       const F = f[i], O = f[1-i], o = (2+i)*IKN, I = src.ik, K = out.ik; if (!F.use) continue;
       const lx = I[o+1]*sc, lz = I[o+3]*sc, ty = I[o+2]*sc, wx = a.p[0]+lx*c+lz*s, wz = a.p[2]+lz*c-lx*s, wa = yaw+I[o+9], tilt = I[o+8], first = !F.on; if (first) { AT[0] = wx; AT[1] = a.p[1]; AT[2] = wz; if (full) groundAt(solid); F.g = AT[1]; F.sx = wx; F.sz = wz; F.mx = v[0]; F.mz = v[2]; }
       const mx = (wx-F.sx)/dt, mz = (wz-F.sz)/dt, odd = !first && sqrt((mx-F.mx)**2+(mz-F.mz)**2)*dt > (sets ? .05 : .10)+speed*dt*.6, own = first || odd ? 0 : sqrt(mx*mx+mz*mz); F.sx = wx; F.sz = wz; F.mx = odd || first ? v[0] : mx; F.mz = odd || first ? v[2] : mz; let wy = F.g+ty; WA[0] = wx; WA[1] = wy; WA[2] = wz; WA[3] = wa; WA[4] = tilt; WA[5] = max(.12, cut);
-      if (first) { F.on = true; F.up = F.tip = F.skid = 0; F.rel = 0; this.fresh(F); }
+      if (first) { F.on = true; F.up = F.tip = F.skid = 0; F.rel = 0; this.fresh(F); if (F.shown && speed < 9) F.ot = max(-.15, min(T.toes, F.tilt-tilt)); }      // out of the air: the ball of the foot comes first, then the heel
       else if ((cut || turned) && (abs(F.y-wy) > T.lift || (F.x-wx)**2+(F.z-wz)**2 > 1.2)) this.fresh(F);
       else if (cut || odd || turned) { this.part(F, v); if (F.lock && !turned && !F.u && !(spins && ty < .028*k) && !(sets && this.last(F, O, v))) F.lock = false; } else F.re = 0;      // the clip changed under it: go on from where the foot is
       { const y = F.rate, e = exp(-y*real); let j = F.vx+F.ox*y; F.ox = e*(F.ox+j*real); F.vx = e*(F.vx-j*y*real); j = F.vy+F.oy*y; F.oy = e*(F.oy+j*real); F.vy = e*(F.vy-j*y*real); j = F.vz+F.oz*y; F.oz = e*(F.oz+j*real); F.vz = e*(F.vz-j*y*real); const h = exp(-F.ra*real); F.oa *= h; F.ot *= h; }
@@ -95,7 +91,7 @@ export class Feet {
         const hx = out.hips[0]*sc, hz = out.hips[2]*sc, up = max(0, tilt+F.ot+F.tip), cu = cos(up), su = sin(up), fw = (b.ball*(1-cu)+b.ankle*su)*sc, w = wa+F.oa, X = x+sin(w)*fw-(a.p[0]+hx*c+hz*s), Z = z+cos(w)*fw-(a.p[2]+hz*c-hx*s), L = b.limb[2+i], m = (L.la+L.lb)*sc*.985, h = b.J[L.A*3+1]*sc+out.hips[1]*sc-(b.ankle*cu+b.ball*su)*sc-ty, dg = a.p[1]-F.g; low = min(low, -min(dg, max(0, h+dg-sqrt(max(.04, m*m-X*X-Z*Z))))); } wy = max(F.g+(planted ? 0 : min(.05, max(0, own-2)*.012)*k), F.g+ty+F.oy+F.up);      // a foot that swings clears the edge of the next stair
       const px = x-a.p[0], pz = z-a.p[2]; K[o] = I[o]; K[o+1] = (px*c-pz*s)/sc; K[o+2] = (wy-a.p[1])/sc; K[o+3] = (px*s+pz*c)/sc; K[o+8] = tilt+F.ot+F.tip; K[o+9] = wrap(wa+F.oa-yaw);
     }
-    const y = rateFor(spins ? .11 : .17), e = exp(-y*dt), want = max(-T.sink, low), x = this.drop-want, j = this.dropV+x*y; this.drop = want+e*(x+j*dt); this.dropV = e*(this.dropV-j*y*dt); NOW[DROP] = this.drop/sc;
+    const y = rateFor(!a.grounded ? .09 : spins ? .11 : .17), e = exp(-y*dt), want = max(-T.sink, low), x = this.drop-want, j = this.dropV+x*y; this.drop = want+e*(x+j*dt); this.dropV = e*(this.dropV-j*y*dt); NOW[DROP] = this.drop/sc;
   }
   // Going down, a foot may come down so close to the stair behind it that its heel would be inside: then it stands a little further out, and gets there in the first pictures, just above the ground
   heel(F, solid) { CL[0] = F.lx; CL[1] = F.lz; CL[2] = F.la; this.clear(solid); const d = CL[3], k = this.b.dim.scale; if (d > 0) { F.hx = sin(F.la)*d; F.hz = cos(F.la)*d; F.lx += F.hx; F.lz += F.hz; F.gx = F.hx; F.gz = F.hz; F.up = max(F.up, .02*k); F.held = true; } }
@@ -103,13 +99,15 @@ export class Feet {
   clear(solid) {
     const x = CL[0], z = CL[1], c = cos(CL[2]), s = sin(CL[2]), y0 = this.y0, h = this.b.heel*this.sc; CL[3] = 0; AT[0] = x; AT[1] = y0; AT[2] = z; const g = groundAt(solid) ? AT[1] : y0-T.reachUp-.05; for (let n = 0; n < 8; n++) { const d = n*.02; AT[0] = x+s*(d-h); AT[1] = y0; AT[2] = z+c*(d-h); if (!groundAt(solid) || !(AT[1] > g+.03 && AT[1] < g+.40)) { CL[3] = d; return; } }
   }
+  // Setting off: one foot has to push. With both on the ground it is the one further back, and the last one stays until the stride lifts it or its leg runs out
+  last(F, O, v) { return !O.lock || O.u > 0 || (F.lx-O.lx)*v[0]+(F.lz-O.lz)*v[2] < 0; }
   stuck(F, solid) { CL[0] = F.lx; CL[1] = F.lz; CL[2] = F.la; this.clear(solid); return CL[3] > .03; }
   // where the feet are shown now, in the world: a foot that is taken into care begins there
   note(a) {
     const dt = NOW[DT], v = a.v, { b, f } = this, wq = b.wq, wp = b.wp, sc = NOW[SCALE], turned = NOW[YAW], c = NOW[COS], s = NOW[SIN]; b.fk(b.cur, b.hipsI);
     for (let i = 0; i < 2; i++) {
       const F = f[i], I = this.I[i], K = b.cur.ik, o = (2+i)*IKN; let x, y, z, yaw, tilt; if (F.use && F.in >= 1) { x = K[o+1]; y = K[o+2]; z = K[o+3]; yaw = K[o+9]; tilt = K[o+8]; } else {
-        b.fk(b.cur, I[0]); b.fk(b.cur, I[1]); b.fk(b.cur, I[2]); const q = I[2]*4, p = I[2]*3, qx = wq[q], qy = wq[q+1], qz = wq[q+2], qw = wq[q+3], h = b.ankle, fx = 2*(qx*qz+qw*qy), fy = 2*(qy*qz-qw*qx), fz = 1-2*(qx*qx+qy*qy); yaw = atan2(fx, fz); tilt = Math.asin(max(-1, min(1, -fy)));
+        b.fk(b.cur, I[0]); b.fk(b.cur, I[1]); b.fk(b.cur, I[2]); const q = I[2]*4, p = I[2]*3, qx = wq[q], qy = wq[q+1], qz = wq[q+2], qw = wq[q+3], h = b.ankle, fx = 2*(qx*qz+qw*qy), fy = 2*(qy*qz-qw*qx), fz = 1-2*(qx*qx+qy*qy); yaw = atan2(fx, fz); tilt = Math.asin(max(-1, min(1, -fy))); if (1-2*(qx*qx+qz*qz) < 0) { yaw += PI; tilt = (tilt > 0 ? PI : -PI)-tilt; } if (abs(tilt) > 1.35 && abs(tilt) < 1.8) yaw = K[o+9];      // the back foot of a runner tips over the upright: read as it is, it would seem to point backwards, 40 cm from where it is
         const t = max(-.9, min(1.2, tilt)), C = cos(t), S = sin(t), r = t > 0 ? b.ball : -b.heel, m = r+h*S-r*C; x = wp[p]-sin(yaw)*m; y = wp[p+1]-h*C-r*S; z = wp[p+2]-cos(yaw)*m; }
       x *= sc; y *= sc; z *= sc; const X = a.p[0]+x*c+z*s, Y = a.p[1]+y, Z = a.p[2]+z*c-x*s; if (F.shown && dt > 1e-3) { F.wx = (X-F.x)/dt; F.wy = (Y-F.y)/dt; F.wz = (Z-F.z)/dt; const m = 9+sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]), l = sqrt(F.wx*F.wx+F.wy*F.wy+F.wz*F.wz); if (l > m) { F.wx *= m/l; F.wy *= m/l; F.wz *= m/l; } } else if (!F.shown) { F.wx = a.v[0]; F.wy = a.v[1]; F.wz = a.v[2]; } F.x = X; F.y = Y; F.z = Z; F.yaw = turned+yaw; F.tilt = tilt; F.shown = true;
     }
