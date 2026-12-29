@@ -16,6 +16,7 @@
 //            lift_palm (the launcher: the press held back), counter (after a parry), pin (somebody on the ground), guard parry_side parry_over parry_back parry_two, carousel (finisher at 8), undertow (finisher at 16), wall_throw wall_turn ledge_throw prop_throw rail_fold. Without a line for the walls the heavy does it
 //   table    the blows, as in moves.js without `by`. In addition:
 //     fist     1 closed (the default here), 0 loose, -1 flat        limb  also footL kneeL elbowL        big  the blow used instead on a brute or a machine
+//     dust     .2 to 1: his feet raise dust (or spray) at contact, event 'stamp'. A pivot .2, a sweep .35, a stamp .5. With `low` it gets a direction. Not for holds and slams, those have their own
 //     carry(H, act, move, s, dt)   he takes hold at contact instead of striking; s runs 0..1 over `active` and the function places act.grip (p, yaw, act.clip, act.phase), and moves and turns him: H.v and H.yaw are its own meanwhile.
 //              act.ux, act.uz is where they will fly, known from contact on; what carry writes there counts. Then the blow lands, with damage, push and lift as always
 //     jolts    [{ s, damage, place }]  blows during a hold, at s of it: knees in the clinch
@@ -27,13 +28,17 @@ import { MOVES } from './moves.js';
 import { CLIPS } from './clips.js';
 import boxing from './styles/boxing.js';
 import muaythai from './styles/muaythai.js';
+import karate from './styles/karate.js';
+import wingchun from './styles/wingchun.js';
 import wrestling from './styles/wrestling.js';
 
 const STREET = { id: 'street', name: 'Street', line: 'Open hands, turns and trips. He moves people more than he hits them.', good: 'Everything a little, throwing one into another most.', bad: 'Nothing it does is the best of its kind.',
   moves: [['Palm, turn, reap', 'three open blows, the last takes the legs away', ['palm', 'turn', 'reap']], ['Both palms', 'the push that ends a string', ['both_palms']], ['Over the hip', 'on the beat: a throw into whoever stands near', ['over']], ['Rising palm', 'wait a moment, then up into the air', ['lift_palm']], ['Whirl', 'finisher: one of them round through the others', ['carousel']]], stance: {}, bob: [.012, .9], fist: .3 };
+// What a suit's blow does at contact always comes along, whatever limb strikes: often it is the suit's rule. If something only fits a hand, such as a line, the suit looks at H.act.move.limb itself
+const legs = m => /foot|feet|knee/i.test(m.limb ?? '');
 // What a suit writes on its blows for itself, such as the cold of Rime: every field combat does not know. It goes along with the style's blow, numbers always, a shape or a blade only with the same kind of limb
-const legs = m => /foot|feet|knee/i.test(m.limb ?? ''), KNOWN = new Set(['at', 'hit', 'own', 'name', 'clip', 'by', 'like', 'say', 'fist', 'fistL', 'fistR', 'snap', 'group', 'big', 'steps', 'jolts', 'ring', 'sweep', 'carry']); for (const n in MOVES) for (const k in MOVES[n]) KNOWN.add(k);
-const KEY = 'beyond-halflight-style', OWN = ['style'], LIKE = ['palm', 'palm_off', 'turn', 'palm', 'turn'], ALL = [STREET, boxing, muaythai, wrestling], BASE = {}, PACE = { soon: .085, keep: 1, stride: 15, leap: 19 };
+const KNOWN = new Set(['at', 'hit', 'own', 'name', 'clip', 'by', 'like', 'say', 'fist', 'fistL', 'fistR', 'snap', 'group', 'big', 'steps', 'jolts', 'ring', 'sweep', 'carry']); for (const n in MOVES) for (const k in MOVES[n]) KNOWN.add(k);
+const KEY = 'beyond-halflight-style', OWN = ['style'], LIKE = ['palm', 'palm_off', 'turn', 'palm', 'turn'], ALL = [STREET, boxing, muaythai, karate, wingchun, wrestling], BASE = {}, PACE = { soon: .085, keep: 1, stride: 15, leap: 19 };
 for (const n in MOVES) BASE[n] = { ...MOVES[n] };
 // the heavy blow, given to a wall, over an edge or into a crate: harder pushed, nothing else
 const WALLS = { wall_throw: { push: 13, lift: 1.8 }, wall_turn: { push: 13, lift: 1.4 }, ledge_throw: { push: 9, lift: 3 }, prop_throw: { push: 11, lift: 1.6 } };
@@ -53,7 +58,7 @@ export function createStyles(W, C) {
     const d = S.now, w = S.weight, of = S.of = {}, off = S.off = {}; suit = W.hero?.suit; palm = MOVES.palm; w.power = clamp(both('damage')**.6, .9, 1.22); w.push = clamp(both('push')**.4, .85, 1.3); w.slow = clamp(1+(both('windup')-1)*.12, .95, 1.18);
     for (const n in d.table) {
       const m = d.table[n], own = worn(m.like), v = MOVES[n] = { stun: .5, push: 0, lift: 0, damage: 0, arc: 1.2, reach: 1.25, ...m, name: n, clip: m.clip ?? n, by: OWN, style: d.id, windup: m.windup*(m.kind === 'guard' ? 1 : w.slow), damage: (m.damage ?? 0)*w.power, push: (m.push ?? 0)*w.push, fist: m.fist ?? 1 };
-      if (own?.own) for (const k in own) if (!KNOWN.has(k) && v[k] === undefined && (typeof own[k] === 'number' || legs(own) === legs(m))) v[k] = own[k];
+      v.raise = m.dust; v.dust = undefined; if (own?.own) for (const k in own) if (!KNOWN.has(k) && v[k] === undefined && (typeof own[k] === 'number' || legs(own) === legs(m))) v[k] = own[k];
       if (own?.own) { const at = own.at, hit = own.hit; if (at) v.at = (H, a) => { at(H, a, own); m.at?.(H, a, v); }; if (hit) v.hit = (H, t, a) => { hit(H, t, a, own); m.hit?.(H, t, a, v); }; }      // what the suit's blow does on top, it does here too
     }
     for (const r in d.set) names(d.set[r]).forEach((n, i) => { const v = MOVES[n]; if (!v?.style) return console.warn(`styles: ${d.id} has no ${n}`); (i ? off : of)[r] = v.like === r ? v : { ...v, like: r }; });

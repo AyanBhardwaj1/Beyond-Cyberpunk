@@ -37,6 +37,8 @@ Everything runs on one resource, **Lumen**.
 
 <img src="docs/images/suits.webp" alt="Twelve pictures from the running game, one for each suit: Mantle, Ashen, Tideline, Blackline, Longwatch, Quickstep, Rime, Ironwake, Nightglass, Plumbline, Murmur and First Night" width="100%">
 
+> **Build 19: all twenty suits are in.** New are Curfew and Overcast (wings), Eavesdrop, Portcullis and Stormcoat (cape and line), Soot (line and feet), and Pilot Light and Kiln, which fly on thrusters alone. Wing Chun and Karate join the fighting styles. The table and pictures below still show the first twelve suits.
+
 A suit is a style, never an upgrade. Three get around by cape and line, one has wings, and eight trust the line and their own feet.
 
 | Suit | How he gets around | His own power | His blaster |

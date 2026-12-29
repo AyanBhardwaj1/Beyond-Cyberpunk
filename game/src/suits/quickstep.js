@@ -3,6 +3,7 @@
 // Never-ending line (Z): for a while the swing cannot run out, and whoever stands in his way goes down. Every one of them gives him more time. Z again ends it in a spin.
 import { clamp } from '../engine/math.js';
 import { hyp } from './parts/len.js';
+import { Q, stroke } from './parts/pen.js';
 const x = k => v => v*k, by = ['halflight'];
 const roll = { l: { at: [.12, .30], yaw: 8 }, r: { at: [.14, -.26], pitch: 6, yaw: 26 } }, wide = { l: { at: [.30, .24], yaw: 30 }, r: { at: [.32, -.26], pitch: 4, yaw: 50 } }, stand1 = { at: [.06, .02], yaw: 14 }, arms = { L: { to: [.52, .10, .10] }, R: { to: [.52, .10, .02] } };
 
@@ -45,7 +46,7 @@ const clips = {
 const m = (o, q) => ({ by, active: .07, arc: 1.3, lift: 0, ...o, ...q }), light = { kind: 'light', effect: 'stagger', windup: .095, recover: .26, free: .07, reach: 1.40, damage: 12.5, push: 4.5, stun: .62 }, heavy = { kind: 'heavy', effect: 'down', windup: .16, recover: .36, free: .12, reach: 1.45, damage: 23, push: 7, lift: 2.6, stun: 1.35, arc: 1.5 };
 
 export default async X => {
-  const { W, H, C, T, M } = X, D = await X.part('draw'), areas = await X.part('areas'), rails = await X.part('rails'); let on = false, act = null, last = null, spun = 0, heel = 0, toe = 0, flows = 0;
+  const { W, H, C, T, M } = X, D = await X.part('draw'), areas = await X.part('areas'), rails = await X.part('rails'); const st = new Float64Array(5); let on = false, act = null, last = null;      // st: how far the drives, the big and the small wheels have turned, metres since the last count, time to the next point of the trail
   const K = { swing: 0, t: 0, speed: 0, s: 0, wait: 0, hops: 0 }, line = rails.line(), next = rails.line(), at = [0, 0, 0], v0 = [0, 0, 0], base = {}, by2 = (h, a, r, blow) => areas.hit(h.p, r, (e, d, ux, uz) => { if (e !== a.target && C.strike(h, e, { move: 'qs_by', quiet: true, ...blow }, ux, uz)) C.count(H); });
   const moves = {
     qs_toe: m(light, { limb: 'footR' }), qs_heel: m(light, { limb: 'footL', reach: 1.5, push: 6 }), qs_spin: m(light, { limb: 'footR', windup: .12, active: .10, reach: 1.55, arc: 3, damage: 13, push: 5.5, at: (h, a) => by2(h, a, 1.8, { damage: 9, push: 4.5, lift: 0, stun: .6, kind: 'light', effect: 'stagger' }) }),
@@ -75,8 +76,8 @@ export default async X => {
   const pass = (e, d, ux, uz) => { if (ability.seen.includes(e)) return; ability.seen.push(e); const s = Math.sin(H.yaw), c = Math.cos(H.yaw), side = ux*c-uz*s > 0 ? 1 : -1; if (C.strike(H, e, { move: 'qs_check', damage: 14, push: 8.5, lift: 3, stun: 1.3, kind: 'heavy', effect: 'down' }, s*.6+c*side*.6, c*.6-s*side*.6)) { C.count(H); ability.got++; ability.t = Math.min(7, ability.t+.8); H.shake?.(.2, [s, 0, c]); } };
 
   // ---- the light his wheels leave: the last forty places of both boots
-  const N = 24, trail = new Float32Array(N*3); let head = 0, full = 0, put = 0;
-  const drawTrail = () => { const a = clamp((K.swing-.25)*1.6), c = H.suit.light; if (a <= 0 || full < 2) return; for (let i = 1; i < full; i++) { const p = ((head-i+N)%N)*3, q = ((head-i-1+N*2)%N)*3, f = (1-i/N)**2*a; if (Math.abs(trail[p]-trail[q])+Math.abs(trail[p+2]-trail[q+2]) > 4) continue; D.seg(trail[p], trail[p+1], trail[p+2], trail[q], trail[q+1], trail[q+2], -.045*(1-i/N)-.01, c[0]*3.2*f, c[1]*3.2*f, c[2]*3.2*f, 0); } };
+  const N = 24, trail = new Float32Array(N*3); let head = 0, full = 0;
+  const drawTrail = () => { const a = clamp((K.swing-.25)*1.6), c = H.suit.light; if (a <= 0 || full < 2) return; for (let i = 1; i < full; i++) { const p = ((head-i+N)%N)*3, q = ((head-i-1+N*2)%N)*3, f = (1-i/N)**2*a; if (Math.abs(trail[p]-trail[q])+Math.abs(trail[p+2]-trail[q+2]) > 4) continue; Q[0] = trail[p]; Q[1] = trail[p+1]; Q[2] = trail[p+2]; Q[3] = trail[q]; Q[4] = trail[q+1]; Q[5] = trail[q+2]; Q[6] = -.045*(1-i/N)-.01; Q[7] = c[0]*3.2*f; Q[8] = c[1]*3.2*f; Q[9] = c[2]*3.2*f; Q[10] = 0; stroke(D); } };
   return {
     line, swing: () => K.swing,
     // forward on his wheels, hips swaying; standing, one boot rolls to and fro
@@ -97,12 +98,12 @@ export default async X => {
       // a tight turn costs speed, as on real wheels. Without it he would circle whatever he wants to reach
       if (H.state === 'ground' && !H.act && s > 7 && M.len > .3) { const dot = (H.v[0]*M.wish[0]+H.v[2]*M.wish[1])/(s*M.len); if (dot < .8) { const k = Math.min(.5, (.8-dot)*2.8*dt); H.v[0] *= 1-k; H.v[2] *= 1-k; if (M.S) M.S.ramp = Math.max(0, M.S.ramp-(.8-dot)*3.5*dt); } }
       // swing: comes with speed, stays through a fight, goes when he stands about
-      K.swing = clamp(K.swing+(ability.on ? 1 : s > 8 ? .16+.02*(s-8)+(act ? .15 : 0) : fight || H.fighting > .3 ? -.035 : -.22)*dt); if (s > 9 && (flows += s*dt) > 26) { flows = 0; if (C.flow > 0 || H.fighting > .2) C.count(H); }
+      K.swing = clamp(K.swing+(ability.on ? 1 : s > 8 ? .16+.02*(s-8)+(act ? .15 : 0) : fight || H.fighting > .3 ? -.035 : -.22)*dt); if (s > 9 && (st[3] += s*dt) > 26) { st[3] = 0; if (C.flow > 0 || H.fighting > .2) C.count(H); }
       const a = H.act; if (a !== last) { last = a; const n = a?.move?.name; if (n && base[n] && base[n].damage < 900) { const k = .78+.62*Math.max(K.swing, clamp((s-6)/11)); moves[n].damage = base[n].damage*k; moves[n].push = base[n].push*(.7+.5*k); } }
       if (ability.on) { ability.t -= dt; if (s > 6) areas.hit(H.p, 1.35, pass); if (ability.seen.length && W.frame%50 === 0) ability.seen.shift(); if (ability.t <= 0) stop(false); }
       // wheels and brake flaps
-      { const d = s*dt; X.extra('wheelL1').turn = X.extra('wheelR1').turn = heel = (heel+d/.084)%6.2832; X.extra('wheelL2').turn = X.extra('wheelR2').turn = toe = (toe+d/.024)%6.2832; X.extra('driveL').turn = X.extra('driveR').turn = spun = (spun+d/.050)%6.2832; } const f = X.extra('flapL'), g = X.extra('flapR'), w = s > 5 && M.len < .2 || H.state === 'air' ? 1 : 0; f.turn += (w*(f.open ?? 0)-f.turn)*Math.min(1, dt*10); g.turn += (w*(g.open ?? 0)-g.turn)*Math.min(1, dt*10);
-      put -= dt; if (put <= 0 && (H.grounded || act)) { put = .042; head = (head+1)%N; full = Math.min(N, full+1); trail[head*3] = H.p[0]; trail[head*3+1] = H.p[1]+.05; trail[head*3+2] = H.p[2]; }
+      { const d = s*dt; X.extra('wheelL1').turn = X.extra('wheelR1').turn = st[1] = (st[1]+d/.084)%6.2832; X.extra('wheelL2').turn = X.extra('wheelR2').turn = st[2] = (st[2]+d/.024)%6.2832; X.extra('driveL').turn = X.extra('driveR').turn = st[0] = (st[0]+d/.050)%6.2832; } const f = X.extra('flapL'), g = X.extra('flapR'), w = s > 5 && M.len < .2 || H.state === 'air' ? 1 : 0; f.turn += (w*(f.open ?? 0)-f.turn)*Math.min(1, dt*10); g.turn += (w*(g.open ?? 0)-g.turn)*Math.min(1, dt*10);
+      st[4] -= dt; if (st[4] <= 0 && (H.grounded || act)) { st[4] = .042; head = (head+1)%N; full = Math.min(N, full+1); trail[head*3] = H.p[0]; trail[head*3+1] = H.p[1]+.05; trail[head*3+2] = H.p[2]; }
     },
     glow() { drawTrail(); },
     stand: { colours: { 'midnight suit': [.155, .022, .045, .42, 0], panel: [.72, .61, .44, .50, 0], gunmetal: [.30, .29, .28, .30, .9], 'black glass': [.06, .035, .02, .12, .2], sole: [.05, .045, .045, .8, 0] }, lights: { 'solar seam': [2.3, 1.7, .95], 'helmet line': [8, 5.6, 3] }, build: { chest: [.97, 1, .95], legL: [1, 1.04], legR: [1, 1.04], shinL: [1, 1.10], shinR: [1, 1.10], footL: [1.08, 1.05, 1.08], footR: [1.08, 1.05, 1.08] } },

@@ -7,7 +7,7 @@
 //   W.suits.set(id)     -> true if the change starts: .75 s, he can go on moving, no loading stop      W.suits.can(id) -> bool; when false W.suits.why is a sentence for the player
 //   W.suits.finish(id, n)   W.suits.favourites (ids for H, at most eight)   W.suits.favour(id, on)   W.suits.all, W.suits.openAll(on)   W.suits.unlock(id)
 //   W.suits.try(id, n)  only his looks, for the loadout: model, colours and moving parts of that suit in finish n (none: the chosen one), as soon as it is loaded; the newest call wins. Numbers, power, now and chosen stay. try(null) puts his own back at once. Not in play: there it ends by itself
-//   W.suits.tried       the id he has been put into by try and really has on now, else null. When it fails: W.suits.why
+//   W.suits.tried       the id he has been put into by try and really has on now, else null. When it fails: W.suits.failed is that id until the next try, and W.suits.why says it in words
 //   W.suits.power       the ability of the suit he wears { name, cost, wait, ready 0..1, on } or null. Key 'power', on the pad drain held and burst
 //   W.suits.change      0, or 0..1 while the light runs over him
 //   W.suits.peek(true)  for testing: unfinished suits (wip in list.js) are listed and can be worn too, until the page is loaded again
@@ -81,9 +81,9 @@ export async function createSuits(W, load) {
   S.finish = (id, n) => { const r = by[id]; if (!r?.finishes[n]) return no('There is no such finish.'); if (r.finish === n) return true; r.finish = n; save.finish[id] = n; keep(); X.arrived(r); return true; };
   // ---- trying on, in the title and in the pause
   let tries = 0; X.wanted = S.tried = null;
-  S.try = (id, n) => { tries++; S.why = ''; if (id === null || id === undefined) { X.wanted = S.tried = null; look.try(on, null); return true; } const r = by[id], me = tries; if (hidden(r)) return no('There is no such suit yet.'); if (W.state === 'play') return no('Not now.'); const f = r.finishes[n] ? n : undefined; X.wanted = id;
+  S.try = (id, n) => { tries++; S.why = ''; S.failed = null; if (id === null || id === undefined) { X.wanted = S.tried = null; look.try(on, null); return true; } const r = by[id], me = tries; if (hidden(r)) return no('There is no such suit yet.'); if (W.state === 'play') return no('Not now.'); const f = r.finishes[n] ? n : undefined; X.wanted = id;
     if (r === S.now) { look.try(on, on, f); S.tried = id; return true; } if (kits[id]?.failed) delete kits[id]; const k = kit(r); if (k.ready && look.ready(r)) { look.try(on, k, f); S.tried = id; return true; }
-    Promise.all([k, look.fetch(r)]).then(([q]) => { if (me !== tries || W.state === 'play') return; if (!q?.ready || !look.ready(r)) { S.why = 'It could not be loaded.'; return; } look.try(on, q, f); S.tried = id; }); return true; };
+    Promise.all([k, look.fetch(r)]).then(([q]) => { if (me !== tries || W.state === 'play') return; if (!q?.ready || !look.ready(r)) { S.why = 'It could not be loaded.'; S.failed = id; return; } look.try(on, q, f); S.tried = id; }); return true; };
   S.favour = (id, yes = true) => { const i = S.favourites.indexOf(id); if (yes && i < 0) { if (hidden(by[id])) return no('There is no such suit yet.'); if (S.favourites.length >= 8) return no('Eight at most. Take one out first.'); S.favourites.push(id); } else if (!yes && i >= 0) S.favourites.splice(i, 1); save.fav = [...S.favourites]; keep(); return true; };
   S.openAll = yes => { S.all = !!yes; keep(); }; S.unlock = id => { const r = by[id]; if (!r || r.free || save.open[id]) return false; save.open[id] = 1; keep(); if (!r.wip && !S.all) W.emit('suitopen', { id, suit: r }); return true; };
 

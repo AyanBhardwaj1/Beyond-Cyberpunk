@@ -1,0 +1,19 @@
+// Stiff wings: two or three panels a side that fold on his back and snap open for the glide. They are moving bones of the model (look.js), so they cost no draw, and they follow the same number as the fins of the first suit: what the pose opens, they open.
+//   const K = (await X.part('wings')).make({ names: ['wingL', 'wingR'], see: .20, most: .5 })      names: the joints are wingL1, wingL2 .. from the root outwards; what each does stands in the model, moves: { wingL1: { axis, open: radians, slide: metres along the axis } }
+//   K.on()  from the suit's dress (reads the model; does nothing without one)     K.trail(i, out)  the tip of the left (0) or right (1) wing in the world, or false while they are shut     K.v  how far open, 0..1
+//   see, most: how the open wing leans towards the eye behind him, parts/lean.js. A wing whose panels are tilted already needs less
+// Each panel is a spring that follows the one before it: the root opens first, the tip last and a little too far; a sixth one lies between the first two and comes with the second. Shut they lie still.
+import { lean } from './lean.js';
+export default (W, X) => { const P = {}, MOST = 6;
+  P.make = (o = {}) => { const S = [[], []], N = o.names ?? ['wingL', 'wingR'], a = new Float64Array(MOST*2), v = new Float64Array(MOST*2), st = new Float64Array(2), lie = lean({ see: o.see ?? .20, most: o.most ?? .5 }), K = { v: 0, real: false }; let c = -1;
+    // his root joints are turned about their own axis, then the whole wing about the axis through his shoulders; the others hang on them
+    const root = (e, M, t) => { const m = e.m, J = e.J, x = e.axis[0], y = e.axis[1], z = e.axis[2], s = Math.sin(e.turn), k = Math.cos(e.turn), q = 1-k, p = e.from*16, ct = Math.cos(t), sn = Math.sin(t), cy = 1.40, cz = -.12;
+      const a0 = q*x*x+k, a1 = q*x*y+s*z, a2 = q*x*z-s*y, b0 = q*x*y-s*z, b1 = q*y*y+k, b2 = q*y*z+s*x, c0 = q*x*z+s*y, c1 = q*y*z-s*x, c2 = q*z*z+k, dx = J[0]-(a0*J[0]+b0*J[1]+c0*J[2]), dy = J[1]-(a1*J[0]+b1*J[1]+c1*J[2])-cy, dz = J[2]-(a2*J[0]+b2*J[1]+c2*J[2])-cz;
+      for (let i = 0; i < 3; i++) { const p0 = M[p+i], p1 = M[p+4+i]*ct+M[p+8+i]*sn, p2 = M[p+8+i]*ct-M[p+4+i]*sn; m[i] = p0*a0+p1*a1+p2*a2; m[4+i] = p0*b0+p1*b1+p2*b2; m[8+i] = p0*c0+p1*c1+p2*c2; m[12+i] = p0*dx+p1*dy+p2*dz+M[p+4+i]*cy+M[p+8+i]*cz+M[p+12+i]; } m[3] = m[7] = m[11] = 0; m[15] = 1; };
+    const run = (dt, M) => { const H = X.H, open = H.body?.cur?.open?.[0] ?? 0, want = open < .12 ? 0 : open > .72 ? 1 : (open-.12)/.6, h = Math.min(.05, dt || 0), n = h > .02 ? 3 : 2, bank = H.gliding ? Math.max(-1, Math.min(1, H.bank ?? 0)) : 0, t = want > .05 && W.cam?.p && c >= 0 ? -lie(M, c, W.cam.p, dt)*want : 0; st[0] += (t-st[0])*(1-Math.exp(-9*h));
+      for (let s = 0; s < 2; s++) for (let j = 0; j < S[s].length; j++) { const i = s*MOST+j, e = S[s][j], to = !j ? want : (j === 5 ? a[i-5] : a[i-1])*.9+want*.1, k = want > .5 ? 190 : 120; for (let q = 0; q < n; q++) { v[i] += ((to-a[i])*k-v[i]*k*(.092+.012*j))*h/n; a[i] += v[i]*h/n; } if (a[i] < 0) { a[i] = 0; if (v[i] < 0) v[i] = 0; }
+        e.turn = e.open*(a[i]*(1-.10*bank*(s ? -1 : 1))+(a[i] > .5 ? Math.sin(W.time*(9+j*4)+s*1.7)*.008*Math.min(1, (H.speed ?? 0)/24)*(j+1) : 0)); if (e.out) e.slide = e.out*Math.min(1, a[i]); if (!j) root(e, M, st[0]); } K.v = a[0]; };
+    K.on = () => { K.real = false; for (let s = 0; s < 2; s++) { S[s].length = 0; for (let j = 0; j < MOST; j++) { const e = X.extra(N[s]+(j+1)); if (e.slot === undefined) break; S[s].push(e); if (!j) e.m = new Float32Array(16); } } if (!S[0].length || !S[1].length) return false; c = X.bone('chest'); a.fill(0); v.fill(0); st.fill(0); K.v = 0; K.real = true; X.every(run); return true; };
+    K.trail = (i, out) => { if (!K.real || K.v < .6) return false; if (X.H.body) W.figures.matrices(X.H); return X.socket(i ? 'tipR' : 'tipL', out); };
+    return K; };
+  return P; };

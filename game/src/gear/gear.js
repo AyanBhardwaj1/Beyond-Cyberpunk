@@ -31,6 +31,7 @@
 //   X = { W, H (the hero), D (draw.js: seg line arc flat face text tri quad mesh solid ghost), body (body.js: reach(side, point, weight), cock(side, weight) the arm drawn back to throw, hold(side, x, y, z, weight), ribs(open), own(fn) / free(), hand(side, out)),
 //     aim (aim.js), pay(tool, n), tell(id, kind, p, more), shot(name, opt) hum(a, b, secs, vol) chime(i, vol) for sound, flash(p, reach, power, secs, color), foes(fn), once(key, secs), sign(id, p, size, color), layer.tag }
 //   have is W.story.has(id); give the tool its own `earned: () => true` if the story does not know it.
+import { createParts, LOOK, stand } from './parts.js';
 import { KEYS } from '../engine/input.js';
 import { createDraw } from './draw.js';
 import { createBody } from './body.js';
@@ -38,6 +39,8 @@ import { createRing, SIGN, strokes } from './ring.js';
 import { createLayer } from './layer.js';
 import { createAim } from './aim.js';
 import { createBlaster } from './blaster.js';
+import { createLaser } from './laser.js';
+import { createLauncher } from './launcher.js';
 import { createLure } from './lure.js';
 import { createSnare } from './snare.js';
 import { createKite } from './kite.js';
@@ -46,7 +49,7 @@ import { createListener } from './listener.js';
 import { createOver } from './over.js';
 import { createBreaker } from './breaker.js';
 // the places on the ring, in the order in which he starts. A place without a maker is not built yet: it shows as locked and nothing else happens
-const LIST = [['blaster', 'BLASTER', '', createBlaster], ['lure', 'LURE', '', createLure], ['snare', 'SNARE', '', createSnare], ['kite', 'KITE', '', createKite], ['prism', 'PRISM', '', createPrism], ['fade', 'FADE', 'Light bends round you for 8 seconds. Rain and haste betray you.'], ['shards', 'SHARDS', 'Discs of hard light that bounce. Hold to mark up to three.'], ['heel', 'HEEL JETS', 'Thrust from the boots: jump again, sprint on walls, slam.'], ['listener', 'LISTENER', '', createListener]];
+const LIST = [['blaster', 'BLASTER', '', createBlaster], ['lure', 'LURE', '', createLure], ['snare', 'SNARE', '', createSnare], ['kite', 'KITE', '', createKite], ['prism', 'PRISM', '', createPrism], ['fade', 'FADE', 'Light bends round you for 8 seconds. Rain and haste betray you.'], ['shards', 'SHARDS', 'Discs of hard light that bounce. Hold to mark up to three.'], ['heel', 'SIDE BURST', 'A burst from the belt: jump again, sprint on walls, slam.'], ['listener', 'LISTENER', '', createListener], ['laser', 'LASER', '', createLaser], ['launcher', 'LAUNCHER', '', createLauncher]];
 const SAVE = 'beyond-halflight-gear', FIRST = LIST.map(q => q[0]);
 export function createGear(W, load) {
   const H = W.hero, D = createDraw(W), X = { W, H, D, load, real: 0 }, tools = [], KEY = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'].filter(k => KEYS[k]), places = [], slots = [], extra = [], kinds = {}; let order = FIRST; try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s?.v === 1 && Array.isArray(s.order)) order = s.order.filter(id => typeof id === 'string'); } catch {}
@@ -61,7 +64,7 @@ export function createGear(W, load) {
   X.flash = (p, r, power, life, color = [1, .62, .26]) => W.light.flash({ p: [p[0], p[1], p[2]], color, r, power, life });
   X.foes = fn => { for (const a of W.actors) if (a.team === 'choir' && !a.dead && !a.hidden) fn(a); };
   X.look = secs => { eyeT = Math.max(eyeT, secs); };      // a free shot: the camera stays over his shoulder for that long
-  X.body = createBody(W, H); X.aim = createAim(X); E.beam = X.aim.beam; E.ray = X.aim.ray;
+  X.parts = { createParts, LOOK, stand }; X.body = createBody(W, H); X.aim = createAim(X); E.beam = X.aim.beam; E.ray = X.aim.ray;
   // what the suit he wears loads a tool with
   E.kindOf = (id, suit = H.suit) => { const w = suit?.gear?.[id]; return (w && kinds[id]?.[w]) || null; }; X.kind = id => E.kindOf(id);
   X.ring = createRing(X); X.layer = createLayer(X); E.ring = X.ring; E.tag = X.layer.tag;
@@ -99,9 +102,9 @@ export function createGear(W, load) {
   E.update = safe(dt => {
     const real = X.real = Math.min(.05, dt/(W.slow*(W.freeze > 0 ? .02 : 1))); if ((upT -= real) <= 0) { upT = .5; improve(); } hands(real, dt); who = 'ring'; X.ring.update(real, dt); for (let i = 0; i < tools.length; i++) { const t = tools[i]; who = t.id; if (t.wait > 0) t.wait = Math.max(0, t.wait-dt/t.cool); t.update(dt, real); } { if (eyeT > 0) eyeT -= real; const on = E.aiming?.quick && held > .1 || eyeT > 0; if (on || E.eye) { E.eye += ((on ? 1 : 0)-E.eye)*Math.min(1, real*(on ? 9 : 4)); if (E.eye < .004) E.eye = 0; } } X.aim.update(dt); X.layer.update(dt, real); X.body.update(dt, real); });
   E.draw = safe((vp, right, top) => { X.body.draw(D, vp); for (let i = 0; i < tools.length; i++) tools[i].draw?.(vp, right, top); });
-  E.glow = safe((vp, right, top) => { X.ring.dark(); D.begin(vp, right, top); for (let i = 0; i < tools.length; i++) tools[i].glow?.(vp); X.aim.glow(); X.layer.glow(vp); X.body.glow(D); X.ring.glow(vp); D.end(vp); });
+  E.glow = safe((vp, right, top) => { X.ring.dark(); D.begin(vp, right, top); W.suits?.rays?.(vp); for (let i = 0; i < tools.length; i++) tools[i].glow?.(vp); X.aim.glow(); X.layer.glow(vp); X.body.glow(D); X.ring.glow(vp); D.end(vp); });
   { const cam = H.camera; H.camera = real => { if (!off && (X.kite.flying && X.kite.camera(real) || X.listener.looking && X.listener.camera(real))) return; cam(real); if (!off) { X.kite.after?.(); X.listener.after?.(); } }; }      // while he flies the kite or looks through the listener
   // everything that is needed to draw is made now, while the game loads: made at the first use it would be a hitch in the middle of a fight
-  const warm = () => { D.warm(); X.body.warm(D); }; if (W.warm?.add) W.warm.add(warm); else try { warm(); } catch (e) { console.warn('gear: '+e.message); }
+  const warm = () => { D.warm(); X.body.warm(D); for (const t of tools) t.warm?.(D); }; if (W.warm?.add) W.warm.add(warm); else try { warm(); } catch (e) { console.warn('gear: '+e.message); }
   return E;
 }

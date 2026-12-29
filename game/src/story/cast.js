@@ -1,7 +1,7 @@
 // People and things the story directs by hand: somebody falling, somebody carried, somebody walking a line that was written for them.
 //   civ(p, opt) foe(figure, p, opt)   spawned hands off; free(a) gives them back to the ward
 //   walk(a, to, speed)  go(a, points, speed)  stop(a)   doing(a, clip)   look(a, p)
-//   course(a, points, speed())       a runner over the roofs, with leaps of any length at points marked .leap
+//   course(a, points, speed())       a runner over the roofs, with leaps of any length at points marked .leap. A point counts when he has landed on it, so what is left (live.get(a): pts from i on) begins with the leap under way
 //   hang(a, p, yaw)     holding on with both hands        drop(a, {floor, near})  falls, and falls so that he can be there in time
 //   carry(a)  lay(a, p) taken up by the catch line, and set on their feet. Setting down happens by itself when he stands still
 // Nobody lands hard: a fall that is missed ends the stage before the ground does.
@@ -33,7 +33,11 @@ export function createCast(W, X) {
   // find the way first; the promise of a straight line if the map has none
   C.walk = (a, to, speed = 1.4, near = .5, opt) => { C.stop(a); const m = a.m, job = m.job = W.ai.nav.path(a.p, to, pts => { if (m.job !== job || a.gone) return; m.job = null; follow(a, pts?.length ? pts : [[...to]], speed, near); }, opt); m.goal[0] = to[0]; m.goal[1] = to[1]; m.goal[2] = to[2]; m.speed = speed; m.near = near; m.mode = 1; m.path = null; };
   // a runner's line: points on roofs; the ones marked leap are jumped to, over any gap. speed() is asked every frame
-  C.course = (a, pts, speed) => { C.stop(a); live.set(a, { how: 'course', pts, i: 0, speed, t: 0, done: !pts.length }); a.scripted = true; };
+  // up: a leap to the point is under way, and nobody has looked yet where it ended. miss: how often it did not get there
+  C.course = (a, pts, speed) => { C.stop(a); const m = a.m, q = pts[0]; live.set(a, { how: 'course', pts, i: 0, speed, t: 0, done: !pts.length, up: !!q && m.hx === q[0] && m.hz === q[2], miss: 0, way: null, wayT: 0 }); a.scripted = true; };
+  // after a leap that failed: is there something over him or against him, a sign, a sill? Then the nearest spot beside him where there is not, with an arm's length of room if possible. null when there is none, or none is needed
+  const HIGH = [.9, 1.7, 2.6, 3.6], under = (a, x, y, z, room = 0) => { for (const up of HIGH) { at[0] = x; at[1] = y+up+room; at[2] = z; if (solid.push(at, a.r+room, a.h).length) return true; } return false; };
+  const aside = a => { const p = a.p, wet = a.floor?.kind === 'water'; if (!under(a, p[0], p[1], p[2])) return null; for (const room of [.9, 0]) for (let r = 1; r < 10; r++) for (let k = 0; k < 16; k++) { const x = p[0]+Math.sin(k*Math.PI/8)*r, z = p[2]+Math.cos(k*Math.PI/8)*r, g = solid.ground(x, p[1]+.9, z, 1.3); if (!g || Math.abs(g.p[1]-p[1]) > .5 || g.box.kind === 'water' && !wet || under(a, x, g.p[1], z, room)) continue; a3[0] = p[0]; a3[1] = p[1]+.5; a3[2] = p[2]; b3[0] = x; b3[1] = g.p[1]+.5; b3[2] = z; if (solid.clear(a3, b3)) return [x, g.p[1], z]; } return null; };
   C.there = a => a.m.mode !== 1 && !a.m.job;
   C.free = a => { live.delete(a); if (a.gone) return; let1(a); a.scripted = false; if (a.team === 'civ') { a.n.plan = 'stand'; a.n.stay = 6; a.n.planT = 0; a.n.scared = 0; a.n.doing = 'look'; if (!W.ai.civs.list.includes(a)) W.ai.civs.list.push(a); } };
   C.remove = a => { live.delete(a); if (C.carried === a) C.carried = null; if (C.falling === a) C.falling = null; if (!a.gone) a.foe ? W.foes?.remove?.(a) : W.ai.remove(a); };
@@ -55,9 +59,16 @@ export function createCast(W, X) {
     for (const [a, s] of live) {
       if (a.gone) { live.delete(a); continue; } s.t += dt;
       if (s.how === 'hang') { act(a, 'hoisted', .5+.5*Math.sin(s.t*2.1)); a.p[0] = s.p[0]; a.p[1] = s.p[1]-(a.h ?? 1.7)*1.17; a.p[2] = s.p[2]; a.yaw = s.yaw+Math.sin(s.t*1.3)*.07; a.v[0] = a.v[1] = a.v[2] = 0; }
-      else if (s.how === 'course') { const m = a.m; if (a.act || m.hop > 0 || s.done) continue; const q = s.pts[s.i], dx = q[0]-a.p[0], dz = q[2]-a.p[2], d = hyp(dx, dz), sp = s.speed(); // held up by something for a second: over it, as over a gap
-        if (s.i !== s.wi || d < s.wd-.35 || sp < .1) { s.wi = s.i; s.wd = d; s.wt = 0; } else s.wt += dt; if ((q.leap || s.wt > 1) && a.grounded) { s.wt = 0; const T = clamp(d/8.7, .45, 2.1); a.v[1] = (q[1]+.1-a.p[1]+11*T*T)/T; a.v[0] = dx/T; a.v[2] = dz/T; a.grounded = false; m.mode = 0; m.path = null; m.hop = T; m.hopT = 0; m.hx = q[0]; m.hz = q[2]; m.face = Math.atan2(dx, dz); s.i++; }
-        else if (d < 1.1) s.i++; else if (sp < .1) { m.mode = 0; m.wx = m.wz = 0; } else { m.face = null; m.mode = 2; m.trust = true; m.wx = dx/d*sp; m.wz = dz/d*sp; } if (s.i >= s.pts.length) { s.done = true; if (!(m.hop > 0)) { m.mode = 0; m.wx = m.wz = 0; } } }
+      else if (s.how === 'course') { const m = a.m; if (a.act || m.hop > 0 || s.done) continue; const q = s.pts[s.i], dx = q[0]-a.p[0], dz = q[2]-a.p[2], d = hyp(dx, dz), dy = q[1]-a.p[1], level = Math.abs(dy) < 2.5, sp = s.speed(); let next = false;
+        // a leap is over: is he there? A blow can end it in the air and a sign over his head at the start. Then once more, higher, from a spot with nothing above it. After four he goes on without it
+        if (s.up) { if (!a.grounded) continue; s.up = false; next = level && (d < 2.2 || hyp(a.p[0]-m.hx, a.p[2]-m.hz) < 2.2) || ++s.miss > 3; if (!next) { s.way = aside(a); s.wayT = 1.8; } }
+        if (s.way) { const x = s.way[0]-a.p[0], z = s.way[2]-a.p[2], l = hyp(x, z); if (l < .4 || (s.wayT -= dt) < 0) s.way = null; else { m.face = null; m.mode = 2; m.trust = true; m.wx = x/l*4; m.wz = z/l*4; continue; } }
+        // held up by something for a second: over it, as over a gap. Upwards long enough to come down on it, and after a failed try steeply, so that it does not end under the edge
+        if (s.i !== s.wi || d < s.wd-.35 || sp < .1) { s.wi = s.i; s.wd = d; s.wt = 0; } else s.wt += dt;
+        if (next) { s.miss = 0; if (++s.i >= s.pts.length) { s.done = true; m.mode = 0; m.wx = m.wz = 0; } }
+        else if ((q.leap || s.wt > 1 || s.miss > 0) && a.grounded) { s.wt = 0; s.up = true; const T0 = clamp(Math.max(d/8.7, dy > 0 ? Math.sqrt(dy/11)*1.25 : 0)*(1+.25*s.miss), .45, 2.1), T = s.miss && dy > 1.5 ? Math.max(T0, Math.min(2.1, 1.2+.3*s.miss)) : T0; a.v[1] = (dy+.1+11*T*T)/T; a.v[0] = dx/T; a.v[2] = dz/T; a.grounded = false; m.mode = 0; m.path = null; m.hop = T; m.hopT = 0; m.hx = q[0]; m.hz = q[2]; m.face = Math.atan2(dx, dz); }
+        else if (d < 1.1 && level) { if (++s.i >= s.pts.length) { s.done = true; m.mode = 0; m.wx = m.wz = 0; } }
+        else if (sp < .1) { m.mode = 0; m.wx = m.wz = 0; } else { const l = d || 1; m.face = null; m.mode = 2; m.trust = true; m.wx = dx/l*sp; m.wz = dz/l*sp; } }
       else if (s.how === 'fall') {
         // the fall keeps an eye on him: slower while he is far, faster when he is under it, so that they meet. It never stops and never hovers
         const dx = H.p[0]-a.p[0], dz = H.p[2]-a.p[2], d = hyp(dx, dz) || .01, toward = Math.max(.5, -((H.v[0]*dx+H.v[2]*dz)/d)), eta = clamp(d/toward, .3, 6), want = clamp((a.p[1]-(H.p[1]+H.v[1]*eta*.5+.6))/eta, s.least, s.most); s.v = Math.min(s.v+11*dt, damp(s.v, want, 1.6, dt));

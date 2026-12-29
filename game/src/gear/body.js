@@ -22,7 +22,7 @@ export function createBody(W, H) {
   };
   // three plates one behind the other, each a long six-sided shell with a line of light down its middle and a dark lip at the back. One mesh, laid out for a forearm of LONG_ARM metres: folded together at the elbow it is pressed short, so an arm is one call
   const LONG_ARM = .27, mat = new Float32Array(16), MID = [0, 0, 0]; let plates = null; const shell = () => { const S = createParts(); for (let j = 0; j < 3; j++) S.at(0, .054-.004*j, (.20+j*.38)*LONG_ARM, 0, 0, 0, 1.06-.08*j).plate([[-.034, -.048], [.034, -.048], [.046, -.012], [.036, .062], [-.036, .062], [-.046, -.012]], 0, .014, .006, 0).plate([[-.022, -.030], [.022, -.030], [.026, .0], [.014, .048], [-.014, .048], [-.026, .0]], .012, .021, .004, 1).bar([0, .022, -.026], [0, .022, .044], .0042, .0022, 2, .5); return S; };
-  const P = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], A = [0, 0, 0], ax = [0, 0, 0], s1 = [0, 0, 0], far = [0, 0, 0];
+  const P = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], A = [0, 0, 0], ax = [0, 0, 0], s1 = [0, 0, 0], far = [0, 0, 0], w0 = [0, 0, 0], w1 = [0, 0, 0];
   const joint = (name, o) => { const B = H.body, i = B.index[name]*3, w = B.wp, M = B.world; if (!M) return false; const x = w[i], y = w[i+1], z = w[i+2]; o[0] = M[0]*x+M[4]*y+M[8]*z+M[12]; o[1] = M[1]*x+M[5]*y+M[9]*z+M[13]; o[2] = M[2]*x+M[6]*y+M[10]*z+M[14]; return true; };
   // a place fixed to a bone, in the world, without making anything new
   const point = (name, x, y, z, o) => { const B = H.body, i = B?.index[name], M = B?.world; if (i === undefined || !M) return false; B.evaluate(); const w = B.wq, k = i*4, a = w[k], b = w[k+1], c = w[k+2], d = w[k+3], tx = 2*(b*z-c*y), ty = 2*(c*x-a*z), tz = 2*(a*y-b*x), X = x+d*tx+b*tz-c*ty+B.wp[i*3], Y = y+d*ty+c*tx-a*tz+B.wp[i*3+1], Z = z+d*tz+a*ty-b*tx+B.wp[i*3+2]; o[0] = M[0]*X+M[4]*Y+M[8]*Z+M[12]; o[1] = M[1]*X+M[5]*Y+M[9]*Z+M[13]; o[2] = M[2]*X+M[6]*Y+M[10]*Z+M[14]; return true; };
@@ -43,6 +43,9 @@ export function createBody(W, H) {
     own(fn) { const B = H.body; whole = fn; wholeT = 0; fade = 0; if (B) from = from ? from.copy(B.cur) : B.keep(); }, free() { whole = null; },
     // where a palm is right now, in the world. With the arm raised by the gear it is taken from the bones: H.hands is from before that
     hand(n, out, off = 0) { if (arm[n].k > .05 && !off && point(n === 'L' ? 'handL' : 'handR', 0, -.10, .02, out)) return out; const h = H.hands?.[n === 'L' ? 0 : 1]; if (h && Number.isFinite(h[0]) && !off) { out[0] = h[0]; out[1] = h[1]; out[2] = h[2]; return out; } const m = n === 'L' ? 1 : -1, s = Math.sin(H.yaw), c = Math.cos(H.yaw), x = m*.3, z = .35+off; out[0] = H.p[0]+c*x+s*z; out[1] = H.p[1]+1.25; out[2] = H.p[2]-s*x+c*z; return out; },
+    // the front end of the plates, on the back of the forearm just before the wrist: here bolts, darts and the laser come out, never out of the palm
+    wrist(n, o) {
+      const B = H.body, b = BONES[n]; if (!B?.world || !B.wp) return K.hand(n, o); B.evaluate?.(); if (!joint(b[2], w0) || !joint(b[3], w1)) return K.hand(n, o); const x = w1[0]-w0[0], y = w1[1]-w0[1], z = w1[2]-w0[2], l = Math.sqrt(x*x+y*y+z*z) || 1, m = n === 'L' ? 1 : -1, ox = Math.cos(H.yaw)*m*.55-Math.sin(H.yaw)*.35, oz = -Math.sin(H.yaw)*m*.55-Math.cos(H.yaw)*.35, d = (ox*x+.8*y+oz*z)/l, ux = ox-x/l*d, uy = .8-y/l*d, uz = oz-z/l*d, r = .068/(Math.sqrt(ux*ux+uy*uy+uz*uz) || 1); o[0] = w0[0]+x*.90+ux*r; o[1] = w0[1]+y*.90+uy*r; o[2] = w0[2]+z*.90+uz*r; return o; },
     clear() { arm.L.k = arm.R.k = arm.L.want = arm.R.want = rib.k = rib.want = twist = 0; whole = null; },
     update(dt) {
       const l = arm.L, r = arm.R; if (!whole && !twist && !(l.k || r.k || rib.k || l.want || r.want || rib.want)) return;      // nothing raised: nearly always

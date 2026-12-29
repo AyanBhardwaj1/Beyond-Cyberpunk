@@ -44,6 +44,9 @@ export const T = {
   pivotSink: .13,    // how far the hips go down over a foot he turns on
   whirl: 7,          // radians a second: turning faster than this, he turns on the foot that stands
   look: .13,         // seconds ahead at which he sees the next stair
+  give: .5,          // share of the falling speed that runs on into the legs when he lands,
+  giveMost: 10,      // and the fastest fall that counts for it, metres a second
+  toes: .5,          // how far a foot out of the air may still point down when it touches, radians
   climb: .75,        // share of a steady climb that the hips go along with at once
 
   // hands and feet that strike
@@ -62,9 +65,13 @@ export const T = {
   acc: 38,           // more than this many m/s2 count as this many
   hero: .55,         // share of the torso's lean for the hero, whose clips lean already
   shift: { side: .016, sink: .006, fore: .007, roll: .018, slow: .85, fast: 2.1, ease: 2.5 },      // standing: metres and radians the weight goes from leg to leg, radians a second
+  away: 14,          // how quickly he comes out of standing: his weight must be over his feet again when they set off
   breath: { slow: 1.6, fast: 4.2, chest: .040, arms: .035, tire: .055, rest: .075 },
 };
 // this figure, this step: seconds, seconds without the hit-stop, seconds of a wanted cut, its speed over the ground, how much the left and the right hand are held. In an array, because decimals given to a function become objects
+// What he is busy with, 0 or 1 each, read once per body by busy() in motion.js: blows and reactions come in many shapes, and a big function that looks into them itself falls out of compiled code each time a new shape comes by.
+//   ACT any act.  STRIKES a blow of his own.  SUFFERS a reaction.  FRESH the first moment of a hit.  LOOSE a movement in which no foot is planted.  LIES on the ground or in the air, his feet carry nothing.  RIDES on something
+export const IS = new Uint8Array(7), ACT = 0, STRIKES = 1, SUFFERS = 2, FRESH = 3, LOOSE = 4, LIES = 5, RIDES = 6;
 export const NOW = new Float64Array(13), DT = 0, REAL = 1, CUT = 2, SPEED = 3, HL = 4, HR = 5, DROP = 6, RY = 7, BY = 8, YAW = 9, COS = 10, SIN = 11, SCALE = 12;      // YAW, COS, SIN, SCALE: of the actor, read once, because every reading of a.yaw makes an object where actors of several kinds come by.  DROP: how far the hips go down for the feet.  RY: how far the body is still turned back.  BY: seconds until his blow lands
 
 // How each suit stands. In this order: seconds on one leg, how quickly the weight goes over, metres to the side and down, radians of the hips' tilt, of their turn, of the head's look,
@@ -83,3 +90,6 @@ export const STAND = {
   firstnight: row(5, 4.0, .054, .016, .080, .07, .80, 1.8, 10, 1.9, .028), vesper:     row(9, 3.0, .058, .012, .090, .08, .50, 3.0, 8, 1.4, .014),        // the first suit: no armour to hide his nerves
   plumbline:  row(8, 3.2, .046, .012, .065, .05, .60, 2.8, 8, 1.5, .018),  rime:       row(12, 2.6, .034, .008, .045, .03, .45, 4.0, 6, 1.1, .024),
 };
+
+// On the line (swing.js). from, full: the pull at which he begins to draw himself together and has done so. in, out, reach: how quickly. long: seconds he stays stretched after letting go. open, wide: metres a second upwards at which he begins to open again, and how many more until he is long. rising: share of the stretch he has then. The rest: radians
+export const SWING = { from: .36, full: .72, in: 13, out: 9, open: 0, wide: 8, reach: 12, long: .30, rising: .8, spine: .12, chest: .10, thigh: .34, knee: .55, arm: .22, arch: .22, back: .16, straight: .30 };

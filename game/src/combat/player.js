@@ -74,6 +74,7 @@ export function createPlayer(W, C) {
   const choose = (H, t, beat) => {
     const c = chain, n = c.n, dx = t.p[0]-H.p[0], dz = t.p[2]-H.p[2], d = len(dx, dz), dy = t.p[1]-H.p[1], turn = Math.abs(wrap(Math.atan2(dx, dz)-H.yaw));
     if (lying(t) && H.grounded && Math.abs(dy) < .9) return d > 3.5 ? MOVES.leap_knee : MOVES.pin;
+    if (H.flying && !H.grounded) return d > 3 || Math.abs(dy) > 2.2 || n > 2 ? MOVES.swoop : n === 2 ? MOVES.air_wheel : MOVES.air_turn;      // on thrusters only the legs strike, never an open palm
     if (!H.grounded || dy > .9 || t.act?.float && t.v[1] > -2) return d > 3 || Math.abs(dy) > 2.2 ? MOVES.swoop : n === 0 ? MOVES.air_palm : n === 1 ? MOVES.air_turn : n === 2 && (beat || crowd(H, 2.3) > 1) ? MOVES.air_wheel : MOVES.air_drive;
     if (H.state === 'slide' || (W.input.down('crouch') && (H.speed ?? len(H.v[0], H.v[2])) > 5)) return MOVES.sweep;
     if (C.counter.until > clock && C.counter.from === t) return MOVES.counter;
@@ -107,7 +108,7 @@ export function createPlayer(W, C) {
     if (clock > chain.until) chain.n = 0;
     const beat = buf.good, air = !H.grounded, high = air && (H.above ?? 9) > 1.6 || HOLDS[H.state] === 1 && (H.state !== 'perch' || !!edge(H)), t = high && H.state === 'perch' ? C.pick(H, 4) : air && W.input.down('crouch') ? null : C.pick(H, air ? TUNE.airReach : TUNE.reach) ?? (high ? null : C.pick(H, TUNE.rush));
     // The blow that closes a string in the air also ends it: he comes down first, and the press waits for the ground. Only somebody who is still flying is followed at once
-    if (chain.land > clock && air && !high && t && !lying(t) && t.p[1]-H.p[1] < .9 && !(t.act?.float && t.v[1] > -2)) { if (H.act) done(H); H.v[1] = Math.min(H.v[1], -TUNE.land); buf.strike = clock; return; }
+    if (chain.land > clock && air && !high && !H.flying && t && !lying(t) && t.p[1]-H.p[1] < .9 && !(t.act?.float && t.v[1] > -2)) { if (H.act) done(H); H.v[1] = Math.min(H.v[1], -TUNE.land); buf.strike = clock; return; }
     chain.land = -9; if (!t) return astray(H, high);
     const m = suited(H, choose(H, t, beat), t), k = roleOf(m), d = flat(t.p, H.p), dy = t.p[1]-H.p[1]; let wind = Math.max(m.windup, (len(d, dy)-(m.reach ?? 1)*.8)/(m.air ? 23 : m.leap ? PACE.leap : PACE.stride));
     if (wind < .4 && W.beat) { const g = 30/W.beat.bpm, x = C.beatIn(1)-wind, e = x-Math.round(x/g)*g; if (Math.abs(e) < TUNE.magnet && wind+e > m.windup*.8) wind += e; }      // close to the beat or the half beat: exactly on it
@@ -117,7 +118,7 @@ export function createPlayer(W, C) {
   };
   // Nobody he can reach. He does not strike the air while there is a fight: he waits for whoever is getting up, or closes in and strikes then
   const astray = (H, high) => {
-    if (high) { drop(H); return; }
+    if (high) { if (H.flying && !W.input.down('crouch')) return; drop(H); return; }      // with thrusters a press into empty air does nothing; with C it is still the drop
     const near = C.nearest(H, 2.6), e = C.nearest(H, 18); if (near?.act?.pinned || near?.act?.name === 'hanging') { if (clock-buf.last < .3) buf.strike = buf.last; return; }
     if (stick(dir) > .25) H.yaw = Math.atan2(dir[0], dir[2]); else if (e) H.yaw = Math.atan2(e.p[0]-H.p[0], e.p[2]-H.p[2]);
     const over = edge(H); if (over && below(H, over)) { drop(H); return; }                 // at the edge of a roof with somebody down there
@@ -229,7 +230,7 @@ export function createPlayer(W, C) {
     if (d > .1) { a.dx = dx/d; a.dz = dz/d; } let ux = a.dx, uz = a.dz; if (a.from) { a.gravity = undefined; H.v[0] = a.dx*1.5; H.v[1] = 2.2; H.v[2] = a.dz*1.5; } if (k === 'air_wheel') a.seen.push(t);
     a.ux = ux; a.uz = uz; if (m.effect === 'fling' && !m.how && k !== 'wall_throw' && k !== 'ledge_throw' && k !== 'air_drive') whither(a, t);
     if (m.carry && !t.foe) { take(H, t, a); m.carry(H, a, m, 0, 0); return; }
-    land(H, t, a, m, a.ux, a.uz); if (m.ring) around(H, t, m); if (m.air) H.v[1] = 3.2;
+    if (m.raise) W.emit('stamp', { p: H.p, k: m.raise, dir: m.low ? [a.dx, 0, a.dz] : null, move: a.name }); land(H, t, a, m, a.ux, a.uz); if (m.ring) around(H, t, m); if (m.air) H.v[1] = 3.2;
   };
   // throws go where the stick points, else at the nearest other target
   const whither = (a, t) => { const k = stick(dir); if (k > .4) { a.ux = dir[0]/k; a.uz = dir[2]/k; return; } let best = null, c = 7; for (const e of W.actors) if (e !== t && e.team === 'choir' && !e.dead && standing(e)) { const q = flat(e.p, t.p); if (q < c && q > .8) { c = q; best = e; } } a.towards = best; if (best) { a.ux = (best.p[0]-t.p[0])/c; a.uz = (best.p[2]-t.p[2])/c; } };
