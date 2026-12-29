@@ -8,7 +8,7 @@
 // Events: jam { on } he stands in the circle of a Jammer, crew { id, name, state, p }, gaveup { actor, how }, boss { id, phase, state: 'start'|'phase'|'done' and a few of their own }, seized { what, on } Quill took or gave back an ability, clang { p, force, actor } a door or plate took a blow, shatter { p, what }. Whoever is beaten or gives up also sends combat's `down`.
 // People are actors of W.ai with a.deaf (the Choir's nerve is not theirs) and a.crew, an object of minds/ that combat and the ring ask before they use their own rules.
 // WHO IS IN THE GAME TODAY. One word in or out of this list is all it takes: spawn, groups, mixes, bosses and what free roam is told all follow it. The others stay built and tested
-const TODAY = ['scuffler', 'gate', 'breacher'];      // next, each as soon as its fight test is green: 'hive', 'veil', 'answer'
+const TODAY = ['scuffler', 'gate'];      // next, each as soon as its fight test is green: 'hive', 'veil', 'answer'
 import { rng } from '../engine/math.js';
 import { KINDS, MIXES } from './kinds.js';
 import { BOSSES } from './bosses.js';
@@ -20,7 +20,7 @@ import { createShots } from './shots.js';
 import { createLooks, MORE } from './looks.js';
 import { announce } from './roam.js';
 import { len, cueOf, blow } from './minds/base.js';
-import { MINDS } from './minds/all.js';
+import { MINDS } from './minds/chiefs.js';
 const HP = [.7, .85, 1, 1.15, 1.3], HURT = [.6, .8, 1, 1.12, 1.25], MOST = [1, 1, 2, 2, 2], GAP = [1.9, 1.4, 1.0, .75, .55], EMPTY = [], TOOLS = new Set(['bolt', 'charge', 'beam', 'dart']), SIGHT = 90;      // SIGHT: beyond this nobody sees what they carry
 export async function createCrews(W, load) {
   const C = W.combat, AI = W.ai, solid = W.city.solid, list = [], groups = [], rand = rng(9173), lists = {}, subs = {}, scaled = new Map(), off = [], put = []; let jamAt = -9, jammed = false, boosted = null, serial = 0, lastTurn = -9, said = -9, busyAt = -1, busyN = 0;
@@ -82,7 +82,7 @@ export async function createCrews(W, load) {
     spawn(kind, p, o = {}) {
       const K = ALL[kind], M = K && MINDS[K.mind ?? kind]; if (!M || X.only && !X.only.includes(kind) || X.up() >= X.most || !AI.room(1)) return null; const lv = Math.max(1, Math.min(5, Math.round(o.level ?? K.level ?? 2))); const fig = S.looks.figure(kind, K);
       const g = o.group ?? null, a = AI.spawn(fig, p, { yaw: o.yaw ?? 0, group: g?.sol ?? g, deaf: true, type: K.type }); if (!a) return null; const c = new M(a, kind, K, lv, S); c.group = g ? g.sol ? g : crowd(g, a) : null;
-      a.crew = c; c.no = serial; S.looks.wear(a); a.voice = K.names[serial++%K.names.length]; a.maxHp = a.hp = Math.round(K.hp*HP[lv-1]); a.weight = K.weight ?? 1; a.poise = 0; a.scale = K.scale ?? 1; a.faded = 0; a.boss = K.role === 'boss'; a.firm = 0; list.push(c); c.born?.(); const own = c.struck; c.struck = (from, o, dx, dz) => { if (TOOLS.has(o.by)) return c.T.slipT > 0 ? false : c.tooled(from, o, dx, dz); if (c.slips(from, o, dx, dz)) return false; const r = own.call(c, from, o, dx, dz); if (r === undefined) c.brace(o); else if (r === false && from === S.H && o.damage && !o.beat) c.rang(); return r; };
+      a.crew = c; c.no = serial; fresh = true; S.looks.wear(a); a.voice = K.names[serial++%K.names.length]; a.maxHp = a.hp = Math.round(K.hp*HP[lv-1]); a.weight = K.weight ?? 1; a.poise = 0; a.scale = K.scale ?? 1; a.faded = 0; a.boss = K.role === 'boss'; a.firm = 0; list.push(c); c.born?.(); const own = c.struck; c.struck = (from, o, dx, dz) => { if (TOOLS.has(o.by)) return c.T.slipT > 0 ? false : c.tooled(from, o, dx, dz); if (c.slips(from, o, dx, dz)) return false; const r = own.call(c, from, o, dx, dz); if (r === undefined) c.brace(o); else if (r === false && from === S.H && o.damage && !o.beat) c.rang(); return r; };
       if (!g && o.calm !== false) { const q = AI.group({ home: [...p], loop: o.loop ?? undefined }); AI.brain.join(a, q); } if (o.calm === false) X.wake(a); return a;
     },
     // one of the eight. They walk about by themselves until they see him, or until wake
@@ -94,7 +94,8 @@ export async function createCrews(W, load) {
     group(name, p, level = 2, o = {}) {
       const mix = typeof name === 'string' ? MIXES[name] : { title: '', who: name }; if (!mix) return null; const who = []; for (const k in mix.who) for (let i = 0; i < mix.who[k]; i++) who.push(k); if (!X.fits(mix.who) || X.up()+who.length > X.most || !AI.room(who.length)) return null;
       const g = { id: 'crew'+(++serial), name: typeof name === 'string' ? name : 'crew', title: mix.title, level, list: [], left: 0, state: 'calm', p: [...p], sol: AI.group({ home: [...p], loop: o.loop, pause: o.calm === false ? 0 : 6, activity: 'talk', centre: [...p] }), size: who.length, remove() { for (const a of [...g.list]) X.remove(a); g.list.length = 0; g.state = 'done'; const i = groups.indexOf(g); if (i >= 0) groups.splice(i, 1); } }, at = AI.nav.node(p, 4, 3);
-      who.forEach((k, i) => { let q = p; if (i) { const an = i*2.4, r = 1.1+.55*Math.sqrt(i), n = AI.nav.node([p[0]+Math.sin(an)*r, p[1], p[2]+Math.cos(an)*r], 2, 1.5), m = n >= 0 ? n : at >= 0 ? AI.nav.around(p, 1, 4, rand, at) : -1; if (m >= 0) q = AI.nav.pos(m); else q = [p[0]+Math.sin(an)*r, p[1], p[2]+Math.cos(an)*r]; } const a = X.spawn(k, q, { yaw: o.yaw ?? rand()*6.28, level, group: g }); if (a) { g.list.push(a); a.crew.group = g; } });
+      who.forEach((k, i) => { let q = p; if (!i && at >= 0 && !solid.ground(p[0], p[1]+.6, p[2], 1.4)) q = AI.nav.pos(at);      // nothing to stand on just there
+        if (i) { const an = i*2.4, r = 1.1+.55*Math.sqrt(i), n = AI.nav.node([p[0]+Math.sin(an)*r, p[1], p[2]+Math.cos(an)*r], 2, 1.5), m = n >= 0 ? n : at >= 0 ? AI.nav.around(p, 1, 4, rand, at) : -1; if (m >= 0) q = AI.nav.pos(m); else q = [p[0]+Math.sin(an)*r, p[1], p[2]+Math.cos(an)*r]; } const a = X.spawn(k, q, { yaw: o.yaw ?? rand()*6.28, level, group: g }); if (a) { g.list.push(a); a.crew.group = g; } });
       g.left = g.list.length; for (const a of g.list) a.crew.met?.(); groups.push(g); W.emit('crew', { id: g.id, name: g.name, state: g.state, p: g.p, group: g }); if (o.calm === false) for (const a of g.list) X.wake(a); return g;
     },
     pick(level, seed = Math.floor(rand()*1e6)) { const l = []; for (const n in MIXES) if (MIXES[n].level <= level && X.fits(n)) l.push(n); const near = l.filter(n => MIXES[n].level >= level-2), q = near.length ? near : l; return q.length ? q[Math.abs(seed)%q.length] : { scuffler: 3 }; },
@@ -105,13 +106,16 @@ export async function createCrews(W, load) {
       for (let i = 0; i < patches.length; i++) if (patches[i].on) burn(patches[i]); S.shots.update(dt); for (let i = 0; i < things.length; i++) if (!things[i].down) fall(things[i], dt); else if (things[i].t > 37.5) things[i].t += dt;
       if (jammed !== W.time-jamAt < .3) { jammed = !jammed; if (!jammed) W.emit('jam', { on: false }); } if ((NUM[1] -= dt) < 0) { NUM[1] = .25; for (let i = 0; i < things.length; i++) if (things[i].down && things[i].t <= 37.5) things[i].t += .25; while (things.length && things[0].t > 40) things.shift(); for (let i = groups.length-1; i >= 0; i--) headcount(groups[i], i); }
     },
-    draw(vp) { const P = S.props; P.begin(); for (let i = 0; i < list.length; i++) { const c = list[i]; if ((c.inView || c.wide) && !c.a.hidden && !c.a.gone) c.carry?.(P); } S.shots.draw(P); for (let i = 0; i < things.length; i++) { const q = things[i]; if (q.lies && q.t <= 38) P.put(q.form, q.lies, 0, null, 0); else { P.at(q.form, q.p[0], q.p[1], q.p[2], q.yaw, q.pitch, 0, q.t > 38 ? Math.max(.01, (40-q.t)/2) : 1, null, 0); if (q.down && !q.lies) q.lies = P.last(); } } P.draw(vp); },
+    draw(vp) { const P = S.props; if (fresh) heat(P); P.begin(); for (let i = 0; i < list.length; i++) { const c = list[i]; if ((c.inView || c.wide) && !c.a.hidden && !c.a.gone) c.carry?.(P); } S.shots.draw(P); for (let i = 0; i < things.length; i++) { const q = things[i]; if (q.lies && q.t <= 38) P.put(q.form, q.lies, 0, null, 0); else { P.at(q.form, q.p[0], q.p[1], q.p[2], q.yaw, q.pitch, 0, q.t > 38 ? Math.max(.01, (40-q.t)/2) : 1, null, 0); if (q.down && !q.lies) q.lies = P.last(); } } P.draw(vp); },
     glow(vp, right, up) { const L = S.glow; L.begin(); L.look(right, up); for (let i = 0; i < list.length; i++) { const c = list[i]; if (!c.a.dead && !c.a.hidden && !c.a.asleep) c.signs?.(L); } S.shots.glow(L); for (let i = 0; i < patches.length; i++) { const q = patches[i]; if (!q.on) continue; const k = Math.min(1, q.t*3, (q.secs-q.t)*1.5); L.ring(q.p, q.r, HOT, k*(.8+.2*Math.sin(W.time*9+q.p[0])), .99); L.dot(q.p[0], q.p[1]+.12, q.p[2], q.r*1.2, HOT, k*.6); } L.draw(vp); },
     stop() { for (const f of off) f?.(); X.clear(); for (const [o, n, was] of put) o[n] = was; },      // and everything is as it was before the crews came
   };
   // ---- one picture of one person, in small pieces. They are small and take no fractional numbers so that the browser compiles them early: a long function that runs once a picture never gets there,
   // and until then every number in it is a new object. What they share lies in NUM. 0: the length of this picture, 1: until groups are counted again
   const NUM = new Float64Array(2); let tick = 0;
+  // Whoever is seen for the first time carries their thing through a few hundred rounds on paper, spread over eight pictures: then the browser compiles that code now and not half a minute into the fight, and stops making an object of every number. carry() only calculates, it changes nobody
+  const warm = {}; let fresh = false;
+  function heat(P) { fresh = false; for (let i = 0; i < list.length; i++) { const c = list[i], n = warm[c.kind] ?? 0; if (n >= 8 || !c.carry) continue; fresh = true; if (!c.a.body || c.a.dead || c.a.hidden || !(c.inView || c.wide)) continue; warm[c.kind] = n+1; for (let k = 0; k < 200; k++) { P.begin(); c.carry(P); } return; } }
   // in the picture or close to it: only then are the arms laid over the legs and the things in the hands drawn
   function seen(c) { const p = c.a.p, q = W.cam.p, d = W.cam.dir, x = p[0]-q[0], z = p[2]-q[2], s = x*x+z*z, e = x*d[0]+z*d[2]; c.inView = s < 144 || s < SIGHT*SIGHT && e > 0 && e*e > s*.0625*(d[0]*d[0]+d[2]*d[2]); }
   function near(c) { const p = c.a.p, h = S.H.p, x = p[0]-h[0], z = p[2]-h[2]; c.byHim = x*x+z*z < 625; }

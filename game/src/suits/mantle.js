@@ -1,4 +1,4 @@
-// Mantle: slate plates, a closed helmet with one level band, and a cape of five stiff boards, cork and slate by turns inside, cut off in steps and longest on his left. His wings do not beat: in the glide he only sinks, or falls on purpose:
+// Mantle: warm dark iron, a closed helmet with one level band, and two stiff boards of an old fire blanket on his left shoulder, copper with two pale bands, cut straight at the knee; the right arm is free. His wings do not beat: in the glide he only sinks, or falls on purpose:
 // the steepest dive, the heaviest blow, and a cape that turns shots aside. Up is by hand: long climbs straight up a wall.
 // Bulwark (Z): the cape closes round him. While it is closed nothing reaches him, and all of it goes out again when it opens: by itself after 1.7 s, or earlier with a second press.
 import { hyp } from './parts/len.js';
@@ -111,7 +111,7 @@ const moves = {
 };
 
 export default async X => {
-  const { W, H, S, C } = X, areas = await X.part('areas'), cape = (await X.part('cape')).make([1, 2, 3, 4, 5].map(i => [`cape${i}A`, `cape${i}B`]), { tip: [.728, .629, .535, .450, .371], back: .08, fan: .42, corner: [[.383, .215, -.084], [-.336, .575, -.112]] });      // tip and corner: of the cape on the model, from the light artist
+  const { W, H, S, C } = X, areas = await X.part('areas'), cape = (await X.part('cape')).make([1, 2, 3, 4, 5].map(i => [`cape${i}A`, `cape${i}B`]), { tip: [.443, .429, .535, .450, .371], back: .08, fan: .42, corner: [[.360, .50, -.092], [.070, .50, -.185]] });      // only the first two carry cloth;      // tip and corner: of the cape on the model, from the light artist
   const B = { t: 0, open: 0, kept: 0, fell: 0 }; let on = false, act = null;
   // what the dive does when it lands: more than anybody else's. The first ring is the combat module's, this one goes further
   W.on('land', e => { if (!on || !e.dive || e.slam || !(e.ring > 0)) return; const k = clamp((B.fell-H.p[1])/60); areas.ring(H.p, { r: 5+5*k, secs: .55, high: .8+.6*k, width: .07 }); if (k > .15) { areas.push(H.p, 4.5+3.5*k, { move: 'mn_fall', damage: 14+26*k, push: 7+4*k, lift: 3+2*k, stun: 1.5, kind: 'heavy', effect: 'down' }, { quiet: true }); H.shake?.(.35+.4*k, [0, -1, 0]); W.freeze = Math.max(W.freeze, .05+.04*k); } });
@@ -147,6 +147,6 @@ export default async X => {
       cape.update(dt, B.t > 0 ? 3 : B.open > .2 ? 4 : 0);
     },
     // his figure until the model is there: the same man in the colours of the suit, broader in chest and arms. By name of the palette entry in cast.json: [r, g, b, rough, metal] and light
-    stand: { colours: { 'midnight suit': [.060, .072, .088, .66, 0], panel: [.105, .125, .150, .42, .15], gunmetal: [.235, .150, .090, .55, 0], 'black glass': [.05, .055, .062, .30, .6], sole: [.030, .032, .036, .85, 0] }, lights: { 'solar seam': [1.7, 2.0, 2.2], 'helmet line': [7, 8.4, 9] }, build: { chest: [1.10, 1, 1.14], armL: [1, 1.12], armR: [1, 1.12], foreL: [1, 1.18], foreR: [1, 1.18], shinL: [1, 1.10], shinR: [1, 1.10] } },
+    stand: { colours: { 'midnight suit': [.030, .023, .019, .66, 0], panel: [.060, .046, .037, .42, .15], gunmetal: [.235, .150, .090, .55, 0], 'black glass': [.05, .055, .062, .30, .6], sole: [.030, .032, .036, .85, 0] }, lights: { 'solar seam': [1.7, 2.0, 2.2], 'helmet line': [7, 8.4, 9] }, build: { chest: [1.10, 1, 1.14], armL: [1, 1.12], armR: [1, 1.12], foreL: [1, 1.18], foreR: [1, 1.18], shinL: [1, 1.10], shinR: [1, 1.10] } },
   };
 };

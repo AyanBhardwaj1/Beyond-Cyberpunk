@@ -80,10 +80,13 @@ export async function createSuits(W, load) {
   X.arrived = r => { if (S.now !== r || !run.done) return; if (W.state === 'play' && !H.hidden) { run.t = SECS*PEAK*.55; run.from = H.suit.light; run.to = r; run.done = false; run.held = 0; } else { look.wear(on); S.tried = X.wanted = null; } };
   S.finish = (id, n) => { const r = by[id]; if (!r?.finishes[n]) return no('There is no such finish.'); if (r.finish === n) return true; r.finish = n; save.finish[id] = n; keep(); X.arrived(r); return true; };
   // ---- trying on, in the title and in the pause
-  let tries = 0; X.wanted = S.tried = null;
-  S.try = (id, n) => { tries++; S.why = ''; S.failed = null; if (id === null || id === undefined) { X.wanted = S.tried = null; look.try(on, null); return true; } const r = by[id], me = tries; if (hidden(r)) return no('There is no such suit yet.'); if (W.state === 'play') return no('Not now.'); const f = r.finishes[n] ? n : undefined; X.wanted = id;
-    if (r === S.now) { look.try(on, on, f); S.tried = id; return true; } if (kits[id]?.failed) delete kits[id]; const k = kit(r); if (k.ready && look.ready(r)) { look.try(on, k, f); S.tried = id; return true; }
-    Promise.all([k, look.fetch(r)]).then(([q]) => { if (me !== tries || W.state === 'play') return; if (!q?.ready || !look.ready(r)) { S.why = 'It could not be loaded.'; S.failed = id; return; } look.try(on, q, f); S.tried = id; }); return true; };
+  let tries = 0, turns = 0; X.wanted = S.tried = null; X.ahead = [];
+  // the two beside him on the page are fetched ahead, one after the other, so that the next click finds its suit ready: in the order of the cards, and only while the page is open (W.ui.room). What has come stays until play begins
+  const WAYS = ['cape', 'wings', 'line', 'thrust'], beside = async id => { const me = ++turns, stop = () => me !== turns || W.state === 'play' || !W.ui?.room?.on; await new Promise(r => setTimeout(r, 150)); if (stop()) return; const l = WAYS.flatMap(f => ROWS.filter(r => r.fly === f && !hidden(r))), i = l.findIndex(r => r.id === id); if (i < 0) return;
+    const two = [l[i+1], l[i-1]].filter(Boolean); X.ahead = two.map(r => r.id); for (const r of two) { if (kits[r.id]?.failed) continue; await Promise.all([kit(r), look.fetch(r)]); if (stop()) return; } };
+  S.try = (id, n) => { tries++; S.why = ''; S.failed = null; if (id === null || id === undefined) { X.wanted = S.tried = null; look.try(on, null); beside(S.now.id); return true; } const r = by[id], me = tries; if (hidden(r)) return no('There is no such suit yet.'); if (W.state === 'play') return no('Not now.'); const f = r.finishes[n] ? n : undefined; X.wanted = id;
+    if (r === S.now) { look.try(on, on, f); S.tried = id; beside(id); return true; } if (kits[id]?.failed) delete kits[id]; const k = kit(r); if (k.ready && look.ready(r)) { look.try(on, k, f); S.tried = id; beside(id); return true; }
+    Promise.all([k, look.fetch(r)]).then(([q]) => { if (me !== tries || W.state === 'play') return; if (!q?.ready || !look.ready(r)) { S.why = 'It could not be loaded.'; S.failed = id; return; } look.try(on, q, f); S.tried = id; beside(id); }); return true; };
   S.favour = (id, yes = true) => { const i = S.favourites.indexOf(id); if (yes && i < 0) { if (hidden(by[id])) return no('There is no such suit yet.'); if (S.favourites.length >= 8) return no('Eight at most. Take one out first.'); S.favourites.push(id); } else if (!yes && i >= 0) S.favourites.splice(i, 1); save.fav = [...S.favourites]; keep(); return true; };
   S.openAll = yes => { S.all = !!yes; keep(); }; S.unlock = id => { const r = by[id]; if (!r || r.free || save.open[id]) return false; save.open[id] = 1; keep(); if (!r.wip && !S.all) W.emit('suitopen', { id, suit: r }); return true; };
 
@@ -105,7 +108,7 @@ export async function createSuits(W, load) {
 
   // ---- every step
   S.update = dt => {
-    if (W.state === 'play') { if (X.wanted || S.tried) S.try(null); look.tidy(S.chosen); }
+    if (W.state === 'play') { if (X.wanted || S.tried) S.try(null); if (X.ahead.length) { turns++; X.ahead = []; look.drop(); } look.tidy(S.chosen); }
     if (run.t === 0 && !run.done && waits(dt)) S.change = 0; else if (run.t >= 0) { const real = dt/Math.max(.15, W.slow || 1)/(W.freeze > 0 ? .02 : 1), at = SECS*PEAK; run.t += real;      // slow motion and hit-stop do not hold the light up
       if (!run.done && run.t >= at) { const k = kit(run.to); if (k.ready && (!alone || look.ready(run.to))) { run.done = true; if (S.now === run.to) look.wear(k); else wear(k); } else if (k.failed || (run.held += real) > HOLD) { run.done = true; run.to = S.now; S.chosen = S.now.id; S.why = 'It could not be loaded.'; keep(); } else run.t = at; }
       if (run.t >= SECS && run.done) run.t = -1; S.change = run.t < 0 ? 0 : run.t/SECS; }

@@ -7,6 +7,7 @@ export function createProbe(W) {
   const solid = W.city.solid, o = [0, 0, 0], d = [0, 0, 0], q = [0, 0, 0], P = {};
   const ray = (x, y, z, dx, dy, dz, len, skip) => { o[0] = x; o[1] = y; o[2] = z; d[0] = dx; d[1] = dy; d[2] = dz; return solid.ray(o, d, len, skip); };
   const thin = b => THIN[b.kind] === 1;
+  const slim = b => b.kind !== 'rail' && THIN[b.kind] === 1;      // for whoever glides over something: a rail counts, a post or a line does not
   P.ray = ray;
   // metres to the first floor under the feet, up to `max`
   P.above = (p, max = 60) => { const h = ray(p[0], p[1]+.3, p[2], 0, -1, 0, max+.3); return h ? Math.max(0, h.t-.3) : max; };
@@ -25,14 +26,20 @@ export function createProbe(W) {
   P.fits = (x, y, z, r, h) => { Q[0] = x; Q[1] = y+.03; Q[2] = z; Q[6] = r-.02; Q[9] = h-.05; free = true; solid.near(x, z, r+.1, test); return free; };
   // top of whatever stands in front, between lo and hi above the feet. Edge point, height and outward normal.
   const top = { x: 0, y: 0, z: 0, nx: 0, nz: 0, rise: 0, box: null, dist: 0 }, LOOK = [.55, 1.05, 1.55, .3, 2.0];
-  P.top = (p, dx, dz, len, lo, hi) => {
-    let w = null; for (let i = 0; i < 5 && !w; i++) { if (LOOK[i] > hi) continue; const h = ray(p[0], p[1]+LOOK[i], p[2], dx, 0, dz, len, thin); if (h && Math.abs(h.n[1]) < .3 && -(h.n[0]*dx+h.n[2]*dz) > .35) w = h; } if (!w) return null;
-    let nl = Math.hypot(w.n[0], w.n[2]), nx = w.n[0]/nl, nz = w.n[2]/nl, ex = w.p[0], ez = w.p[2], dist = w.t, box = w.box;
-    const f = ray(ex-nx*.16, p[1]+hi+.05, ez-nz*.16, 0, -1, 0, hi-lo+.05, thin); if (!f || f.n[1] < .5) return null; const y = f.p[1];
-    const lip = ray(p[0], y-.06, p[2], dx, 0, dz, dist, thin); if (lip && lip.t < dist-.02 && Math.abs(lip.n[1]) < .3 && -(lip.n[0]*dx+lip.n[2]*dz) > .35) { nl = Math.hypot(lip.n[0], lip.n[2]); nx = lip.n[0]/nl; nz = lip.n[2]/nl; ex = lip.p[0]; ez = lip.p[2]; dist = lip.t; }      // the ledge sticks out over the wall that was seen: its lip is the edge
-    const c = ray(p[0], y+.14, p[2], dx, 0, dz, dist+.5); if (c) return null;                                  // something still stands above that floor
-    const u = ray(p[0], p[1]+1, p[2], 0, 1, 0, Math.max(.1, y+.35-p[1]-1)); if (u && y > p[1]+1) return null;     // a roof between me and the edge
-    top.x = ex; top.y = y; top.z = ez; top.nx = nx; top.nz = nz; top.rise = y-p[1]; top.box = f.box ?? box; top.dist = dist; return top; };
+  // a free hanging rail ahead of the feet: too thin for a ray to find, so it is worked out from the box. Gives the same as P.top, or null. BAR: x, y, z, way x, way z, length, highest, best
+  const BAR = new Float64Array(8); let bar = null; const barAt = b => { const h = b.h; if (b.kind !== 'rail' || h[1] > .13 || b.moving) return; const long = h[0] >= h[2], thick = long ? h[2] : h[0]; if (thick > .2) return; const rise = b.c[1]+h[1]-BAR[1]; if (rise < .02 || rise > BAR[6]) return;
+    const nx = long ? b.sin : b.cos, nz = long ? b.cos : -b.sin, wx = b.c[0]-BAR[0], wz = b.c[2]-BAR[2], dn = BAR[3]*nx+BAR[4]*nz; if (Math.abs(dn) < .5) return; const t = (wx*nx+wz*nz)/dn; if (t < .05 || t > BAR[7]) return; if (Math.abs((BAR[3]*t-wx)*nz-(BAR[4]*t-wz)*nx) > (long ? h[0] : h[2])+.2) return; BAR[7] = t; bar = b; };
+  P.bar = (p, dx, dz, len, hi) => { BAR[0] = p[0]; BAR[1] = p[1]; BAR[2] = p[2]; BAR[3] = dx; BAR[4] = dz; BAR[5] = BAR[7] = len; BAR[6] = hi; bar = null; solid.near(p[0]+dx*len*.5, p[2]+dz*len*.5, len*.5+.3, barAt); if (!bar) return null; const h = bar.h, long = h[0] >= h[2], nx = long ? bar.sin : bar.cos, nz = long ? bar.cos : -bar.sin, dn = dx*nx+dz*nz, s = dn > 0 ? -1 : 1, t = Math.max(0, BAR[7]-(long ? h[2] : h[0])/Math.abs(dn));
+    top.x = p[0]+dx*t; top.z = p[2]+dz*t; top.y = bar.c[1]+h[1]; top.nx = nx*s; top.nz = nz*s; top.rise = top.y-p[1]; top.box = bar; top.dist = t; return top; };
+  const INTO = [.16, .10, .04, .28];      // how far behind the face its top is looked for. A rail is thinner than the first: whoever only glides over it (rail) also looks nearer and further
+  P.top = (p, dx, dz, len, lo, hi, rail) => { const skip = rail ? slim : thin;
+    let w = null; for (let i = 0; i < 5 && !w; i++) { if (LOOK[i] > hi) continue; const h = ray(p[0], p[1]+LOOK[i], p[2], dx, 0, dz, len, skip); if (h && Math.abs(h.n[1]) < .3 && -(h.n[0]*dx+h.n[2]*dz) > .35) w = h; } if (!w) return null;
+    const l0 = Math.hypot(w.n[0], w.n[2]), nx0 = w.n[0]/l0, nz0 = w.n[2]/l0, ex0 = w.p[0], ez0 = w.p[2], dist0 = w.t, box = w.box;
+    for (let i = 0; i < (rail ? 4 : 1); i++) { let nl = l0, nx = nx0, nz = nz0, ex = ex0, ez = ez0, dist = dist0; const f = ray(ex-nx*INTO[i], p[1]+hi+.05, ez-nz*INTO[i], 0, -1, 0, hi-lo+.05, skip); if (!f || f.n[1] < .5) continue; const y = f.p[1], on = f.box;
+      const lip = ray(p[0], y-.06, p[2], dx, 0, dz, dist+(rail ? .3 : 0), skip); if (lip && (rail || lip.t < dist-.02) && Math.abs(lip.n[1]) < .3 && -(lip.n[0]*dx+lip.n[2]*dz) > .35) { nl = Math.hypot(lip.n[0], lip.n[2]); nx = lip.n[0]/nl; nz = lip.n[2]/nl; ex = lip.p[0]; ez = lip.p[2]; dist = lip.t; }      // the ledge sticks out over the wall that was seen: its lip is the edge
+      const c = ray(p[0], y+.14, p[2], dx, 0, dz, dist+.5); if (c) continue;                                  // something still stands above that floor
+      const u = ray(p[0], p[1]+1, p[2], 0, 1, 0, Math.max(.1, y+.35-p[1]-1)); if (u && y > p[1]+1) continue;     // a roof between me and the edge
+      top.x = ex; top.y = y; top.z = ez; top.nx = nx; top.nz = nz; top.rise = y-p[1]; top.box = on ?? box; top.dist = dist; return top; } return null; };
   // nearest roof edge around a standing point, preferring the way he faces: { x, z, nx, nz } with the drop outside it
   const edge = { x: 0, y: 0, z: 0, nx: 0, nz: 0, drop: 0 };
   P.edge = (p, yaw, reach, drop) => { let best = 1e9;

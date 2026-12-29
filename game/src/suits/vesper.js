@@ -92,7 +92,7 @@ export default async X => {
 
   const gait = {
     // the cane taps the floor once, he looks at his glove
-    idle(r, t, c, also) { const k = Math.max(0, Math.sin(t*.7))**8, g = c.guard; also('hips', -.02, .20+.40*g, 0); also('chest', -.05, -.08, 0); also('head', .02+.10*k, -.12-.24*g, 0); r.arm('R', -.30-.62*g+.12*k, .10, .1, .62-.10*g); r.rot('handR', .3-.2*g, 0, 0); r.arm('L', .34, .12, .55, .95); r.fins(0); },
+    idle(r, t, c, also) { const k = Math.max(0, Math.sin(t*.7))**8, g = c.guard ?? 0; also('hips', -.02, .20+.40*g, 0); also('chest', -.05, -.08, 0); also('head', .02+.10*k, -.12-.24*g, 0); r.arm('R', -.30-.62*g+.12*k, .10, .1, .62-.10*g); r.rot('handR', .3-.2*g, 0, 0); r.arm('L', .34, .12, .55, .95); r.fins(0); },
     walk(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', -.03, .04*s, .02*s); also('chest', -.05, 0, 0); r.arm('R', -.06-.30*s, .10, .05, .24); r.arm('L', .34, .12, .55, .95); r.fins(0); },
     // on his toes, quick, the cane under the arm
     run(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', .02, .06*s, 0); also('chest', -.02, -.10*s, 0); also('head', -.02, 0, 0); r.arm('R', .30-.22*s, .12, .1, 1.25); r.arm('L', -.10+.80*s, .14, .05, .90); r.fins(0); },

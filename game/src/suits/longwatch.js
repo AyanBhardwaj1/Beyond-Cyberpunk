@@ -1,4 +1,4 @@
-// 8 Longwatch. Dark green and bone, one large lens, a launcher as long as his leg. One look, five answers.
+// 8 Longwatch. An ash-brown coat with wine, one large lens, a launcher as long as his leg. One look, five answers.
 // Moves: a line from perch to perch. Looks at an edge, up to 120 m away, presses the line, and is on it. Jump lets go on the way.
 // Fights: distance. Strike at somebody further off than three steps is a shot: pins that nail a sleeve or a boot for a moment, every third one a net, on the beat a slug that carries them off.
 //         Five in the magazine, then he needs a breath. Whoever has not seen him yet, far enough away, gets a dart and goes to sleep. From above everything lands harder.
@@ -7,7 +7,7 @@
 import { clamp } from '../engine/math.js';
 import { hyp } from './parts/len.js';
 import { Q, stroke } from './parts/pen.js';
-const GREEN = [.95, 1.60, .85], BONE = [1.55, 1.40, 1.10], TAU = Math.PI*2, FAR = 45, NEAR = 3.2, MAG = 5, LINE = 122, NETS = 6;
+const LENS = [1.12, 1.28, 1.60], BONE = [1.55, 1.40, 1.10], TAU = Math.PI*2, FAR = 45, NEAR = 3.2, MAG = 5, LINE = 122, NETS = 6;
 // side on, the long thing low across the hip, both hands on it, the lens over the front shoulder
 const ST = { hip: [0, -.10, -.03], hr: [2, 48, 0], sp: [2, -6, 0], ch: [4, -10, 0], hd: [-4, -32, 0], fin: 0, R: { to: [.02, -.36, .30], w: [0, 0, 0] }, L: { to: [-.12, -.24, .58], w: [0, 0, 0] }, r: { at: [.10, -.30], pitch: 6, yaw: 56 }, l: { at: [.09, .30], yaw: 10 } }, AIR = { l: [36, 8, 0, 70], r: [6, 8, 0, 60] };
 const AIM = { R: { to: [-.04, .04, .62], w: [0, 0, 0] }, L: { to: [-.20, -.04, .64], w: [0, 0, 0] } }, WIDE = { r: { at: [.14, -.44], pitch: 12, yaw: 56 }, l: { at: [.10, .46], yaw: 6 } };
@@ -67,7 +67,7 @@ const SHOT = {
 };
 
 export default async X => {
-  const { W, H } = X, C = () => W.combat, S = W.city.solid, T = await X.part('throws'), D = await X.part('draw'), at_ = (await X.part('limbs')).at, one = [0, 0, 0], two = [0, 0, 0], tone = [...GREEN], ev = { shots: 0, landed: 0, nets: 0, darts: 0, lines: 0, marked: 0, metres: 0 };
+  const { W, H } = X, C = () => W.combat, S = W.city.solid, T = await X.part('throws'), D = await X.part('draw'), at_ = (await X.part('limbs')).at, one = [0, 0, 0], two = [0, 0, 0], tone = [...LENS], ev = { shots: 0, landed: 0, nets: 0, darts: 0, lines: 0, marked: 0, metres: 0 };
   const hand = new Float64Array(4);      // the launcher in his hand 0..1, seconds it stays there, the kick of a shot, how far the lens is open
   const nets = Array.from({ length: NETS }, () => ({ a: null, t: 9 })), marks = [], flash = { t: 9, p: [0, 0, 0], big: 1 }, aim = { who: null, t: 0, far: 0 }; let on = false, mag = MAG, load = 0, third = 0, line = null, five = null, dartT = 0, close = 0, tick = 0, model = false, back = null, gun = null, barrel = null, iris = null, reel = null;
   const thin = q => q.kind === 'rail' || q.kind === 'sign' || q.kind === 'post' || q.kind === 'canopy', snd = (n, p, gain, rate, wet = .2) => X.sound?.(n, { p, gain, rate, wet }), foe = a => a.team === 'choir' && !a.dead && !a.hidden && a.hp > 0, aware = a => (a.alert ?? 1) >= .6 && !(a.blind > 0);
@@ -102,7 +102,7 @@ export default async X => {
     if (!model) return; back.show = out ? 0 : 1; gun.show = barrel.show = out ? 1 : 0; barrel.slide = .22*clamp(hand[0]*1.3-.2)*(1-.6*hand[2]); iris.turn = 1.2*hand[3]; if (line) reel.turn += dt*line.v*2.2; };
   const mix = (a, b) => a+(b-a)*hand[0];
   const gait = {
-    idle(r, t, c, also) { const g = c.guard, s = Math.sin(t*.6); also('hips', 0, .24+.24*g, 0); also('chest', .02+.012*s, -.06, 0); also('head', .0, -.16-.22*g+.20*Math.sin(t*.23)*(1-g), 0); r.arm('R', mix(.04, -.10-.30*g), .12, .15, mix(.28, 1.15)); r.arm('L', mix(.02, -.62-.30*g), mix(.10, .02), mix(.1, .5), mix(.32, .85)); r.fins(0); },
+    idle(r, t, c, also) { const g = c.guard ?? 0, s = Math.sin(t*.6); also('hips', 0, .24+.24*g, 0); also('chest', .02+.012*s, -.06, 0); also('head', .0, -.16-.22*g+.20*Math.sin(t*.23)*(1-g), 0); r.arm('R', mix(.04, -.10-.30*g), .12, .15, mix(.28, 1.15)); r.arm('L', mix(.02, -.62-.30*g), mix(.10, .02), mix(.1, .5), mix(.32, .85)); r.fins(0); },
     walk(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', -.01, .10, 0); also('chest', .02, .03*s, 0); r.arm('R', mix(-.30*s, -.05-.05*s), .12, .15, mix(.35, 1.15)); r.arm('L', mix(.30*s, -.60+.05*s), mix(.10, .02), mix(.1, .5), mix(.35, .85)); r.fins(0); },
     run(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', .04, .08*s, 0); also('chest', .04, .06, 0); also('head', -.06, 0, 0); r.arm('R', mix(-.70*s, .02-.16*s), .14, .1, mix(1.05, 1.2)); r.arm('L', mix(.70*s, -.50+.14*s), mix(.12, .04), mix(.1, .5), mix(1.05, .95)); r.fins(0); },
     crouch(r) { r.arm('R', -.10, .14, .2, 1.1); r.arm('L', -.74, .04, .5, .8); r.fins(0); }, sneak(r) { r.arm('R', -.05, .14, .2, 1.1); r.arm('L', -.70, .04, .5, .8); r.fins(0); } };
@@ -114,12 +114,12 @@ export default async X => {
   // the great finisher of the fight, in his own way: time enough for a full magazine
   W.on('burst', e => { if (!on || e.kind !== 'undertow') return; mag = MAG; load = 0; });
   return {
-    dress(real) { model = !!real; if (real) { back = X.extra('launcher'); gun = X.extra('launcherH'); barrel = X.extra('barrelH'); iris = X.extra('iris'); reel = X.extra('reel'); X.every(carry); } const l = H.suit?.light ?? GREEN, m = Math.max(l[0], l[1], l[2]) || 1; for (let i = 0; i < 3; i++) tone[i] = l[i]/m*1.6; },
-    wear: { glide: false, wings: false, noise: .8, seen: .9, parry: .9, frail: 1, gait, light: GREEN }, moves: MOVES, clips: CLIPS,
+    dress(real) { model = !!real; if (real) { back = X.extra('launcher'); gun = X.extra('launcherH'); barrel = X.extra('barrelH'); iris = X.extra('iris'); reel = X.extra('reel'); X.every(carry); } const l = H.suit?.light ?? LENS, m = Math.max(l[0], l[1], l[2]) || 1; for (let i = 0; i < 3; i++) tone[i] = l[i]/m*1.6; },
+    wear: { glide: false, wings: false, noise: .8, seen: .9, parry: .9, frail: 1, gait, light: LENS }, moves: MOVES, clips: CLIPS,
     tune: { launch: { vMax: v => v*.7, vMin: v => v*.85 }, dash: { cost: v => v*.8 } },
     set: { palm: 'lon_butt', palm_off: 'lon_bar', turn: 'lon_barrel', reap: 'lon_hook', elbow_back: 'lon_behind', heel_back: 'lon_mule', step_palm: 'lon_boot', leap_knee: 'lon_vault', both_palms: 'lon_recoil', wall_throw: 'lon_recoil', over: 'lon_nail', ledge_throw: 'lon_nail', lift_palm: 'lon_lift', air_palm: 'lon_air', air_turn: 'lon_airturn', air_drive: 'lon_stamp', counter: 'lon_answer', hush_back: 'lon_hush' },
     strike, ability,
-    stand: { cloth: [.022, .050, .034], edge: [.66, .60, .48], light: GREEN },
+    stand: { cloth: [.118, .104, .092], edge: [.090, .022, .030], light: LENS },
     on() { on = true; mag = MAG; load = 0; }, off() { on = false; stop(); if (H.act?.name === 'lon_line' || H.act?.shot) H.act = null; line = null; aim.who = null; for (let i = 0; i < NETS; i++) { nets[i].a = null; nets[i].t = 9; } }, stats: ev, parts: { throws: T },
     update(dt) {
       if (!model) carry(dt); const a = H.act; dartT -= dt; flash.t += dt; if (a?.name === 'lon_stamp' && a.struck && !a.fell) { a.fell = true; H.v[1] = -7; } ride(dt); for (let i = 0; i < NETS; i++) { const q = nets[i]; if (q.a && ((q.t += dt) > 2.6 || q.a.gone)) q.a = null; }

@@ -1,0 +1,92 @@
+// The Catch rig: feet, fins, light. Its tones are always taken from the chord the band is on.
+import { clamp, smooth } from '../engine/math.js';
+const NOBODY = {};
+export function createRig(W, M, mus) {
+  const { ctx, bus } = M, K = mus.K, R = { chain: 0, chainT: -9, top: 0 }, v4 = n => n+(Math.random()*4 | 0), vary = (a = .06) => 1+(Math.random()-.5)*2*a, now = () => ctx.currentTime, H0 = () => W.hero ?? NOBODY;
+  // the rig's own voice: two reeds a fifth apart. glides from one pitch to another
+  const hum = (from, to, len, v, { a = .02, pan = 0, wet = .4, open = 5, up = .12, layer = bus.fx } = {}) => { const t = now(), V = M.voice(), lp = V.filt('lowpass', 400, .9), g = V.gain(), p = V.pan(pan), w = V.gain(wet), f0 = K.hz(from), f1 = K.hz(to); for (const [k, c, wv] of [[1, -5, mus.BRASS], [1, 6, mus.REED], [1.4983, 0, mus.REED]]) { const o = V.osc(wv, f0*k, c); o.frequency.setValueAtTime(f0*k, t); o.frequency.setTargetAtTime(f1*k, t, up); o.connect(lp); } lp.frequency.setValueAtTime(f0*1.5, t); lp.frequency.linearRampToValueAtTime(Math.max(f0, f1)*open, t+a+.05); lp.frequency.setTargetAtTime(f1*1.4, t+a+.05, len*.5); lp.connect(g); g.connect(p); p.connect(layer); p.connect(w); w.connect(bus.wet); V.start(t).end(M.env(g.gain, t, a, v, len*.6, .5, t+len, len*.18)); };
+  const chime = (i, v, pan = 0, at = 0, wet = .5) => { const m = K.ladder(i, 69); M.shot('spark', { gain: v, rate: K.hz(m)/784, pan, wet, at: now()+at }); if (i > 4) M.shot('spark', { gain: v*.35, rate: K.hz(m-12)/784, pan, wet, at: now()+at }); };
+  // his own breath, close and dry, never twice in quick succession
+  const effort = (v = .6, at = 0) => { if (!M.gate('effort', .55)) return; M.shot(v < .35 ? 'exhale' : 'effort'+(Math.random()*3 | 0), { gain: .20+.46*v, rate: vary(.05), at: now()+at, bus: 'voice', wet: .12, lp: 5200 }); }; R.effort = effort;
+  // ---- loops that follow the hero
+  const follow = (name, ...fx) => { const s = M.loop(name), g = M.gain(0); let n = s; for (const f of fx) { n.connect(f); n = f; } n.connect(g); g.connect(bus.fx); const w = M.gain(.25); g.connect(w); w.connect(bus.wet); return { g: M.knob(g.gain, 0), rate: M.knob(s.playbackRate, 1) }; };
+  const pf = M.filt('bandpass', 1800, .8), pk = M.knob(pf.frequency), pull = follow('pull', pf), slide = follow('scrape'), charge = follow('charge'), line = follow('lamp', M.filt('highpass', 180, .7));
+  const tone = M.gain(0), toneK = M.knob(tone.gain, 0), to1 = M.keep(ctx.createOscillator()), toF = M.filt('lowpass', 900, 2), tk = M.knob(to1.frequency, 110); to1.setPeriodicWave(mus.BRASS); M.chain(to1, toF, tone, bus.fx); to1.start();
+  let drainT = -9, drainLamp = null, drainLevel = 0, dipped = 0, wasHeld = 0, landT = -9, dashT = -9, beatN = 0, lastFall = 0;
+
+  const E = {
+    step(e = {}) { const H = W.hero, p = e.p ?? H.p, mine = !e.p || p === H.p || Math.hypot(p[0]-H.p[0], p[2]-H.p[2]) < .6, l = clamp(e.loud ?? .5, .05, 1.4); if (!M.gate(mine ? 'mystep' : 'step', mine ? .07 : .035)) return;
+      if (e.skid) M.shot('scrape', { gain: .22, dur: .16, from: Math.random(), wet: .2 }); if (e.line) { const zip = e.mode === 'zip', pole = e.mode === 'whirl'; M.shot('dash1', { gain: zip ? .30 : .22, rate: zip ? 1.7 : pole ? 1.25 : 1.5, hp: 600, wet: .3 }); if (pole) M.shot('rail1', { gain: .20, rate: .9, wet: .4 }); hum(K.near(45), K.near(zip ? 64 : pole ? 52 : 57), zip ? .24 : .16, .05, { up: zip ? .08 : .03, open: 5 }); return; }      // the line takes hold: a fast pull climbs further, round a lamp post the iron answers
+      if (e.hand) { M.shot('step'+(Math.random()*5 | 0), { gain: .13, rate: 1.35, wet: .2 }); return; } if (e.slide) { M.shot('swing2', { gain: .2, rate: 1.1, wet: .2 }); }
+      const g = (mine ? .48 : .62)*(.35+.65*l)*(mine && H.crouch ? .55 : 1), kind = mine ? H.floor?.kind : null, ring = kind === 'rail' || kind === 'bridge' || kind === 'canopy'; M.shot('step'+(Math.random()*5 | 0), { p: mine ? null : p, ref: 5, gain: g, rate: vary(.09)*(ring ? 1.22 : 1), pan: mine ? ((R.foot = !R.foot) ? .1 : -.1) : 0, wet: .22, lp: l < .2 ? 1800 : 0 }); if (ring) M.shot('rail'+(Math.random()*3 | 0), { gain: g*.14, rate: .8*vary(.1), wet: .3 }); if (H.floor?.kind === 'water' && mine) M.shot('land1', { gain: g*.5, rate: 1.4, hp: 900 }); },
+    jump(e = {}) { if (e.flap) { M.shot('swing2', { gain: .42, rate: .86, wet: .3 }); M.shot('finsClose', { gain: .16, rate: 1.1 }); hum(K.near(52), K.near(59), .22, .07, { up: .05, open: 5 }); return; } if (H0().state === 'thrust') return; if (e.launch > 0) return E.launch(e.launch); const dry = e.launch === 0; M.shot('step'+(Math.random()*5 | 0), { gain: .46, rate: e.wall ? 1.05 : .85, wet: .25 }); M.shot('swing'+(Math.random()*2 | 0), { gain: .26, rate: vary(), wet: .1 }); hum(K.near(50), K.near(dry ? 47 : 57), .12, dry ? .06 : .05, { up: .05 }); },
+    launch(k) { const p = clamp(typeof k === 'number' ? k : k?.power ?? .8, .15, 1); if (!M.gate('launch', .12)) return; M.shot('launch', { gain: .36+.44*p, rate: 1.14-.2*p, wet: .5 }); hum(K.near(43), K.near(p > .6 ? 62 : 57), .45+.45*p, .10+.07*p, { up: .10, open: 7 }); chime(p > .8 ? 6 : 4, .07+.05*p, .2, .06); M.duck('world', .55, .12, .3); },
+    land(e = {}) { const s = Math.abs(e.speed ?? 6), k = smooth(4, 40, s), t = now(), hard = e.slam || e.dive || s > 16; if (t-landT < .06) return; landT = t; if (e.wall) { M.shot('land0', { gain: .3+.4*k, rate: 1.1, wet: .3 }); M.shot('shell1', { gain: .2, rate: .9, wet: .3 }); return; }
+      if (!hard) { M.shot('land'+(Math.random()*2 | 0), { gain: .38+.75*k, rate: vary(.05), wet: .3 }); if (e.roll) M.shot('scrape', { gain: .16, dur: .2, from: Math.random(), wet: .2 }); return; }
+      M.shot('slam'+(Math.random()*2 | 0), { gain: .5+.45*k, rate: vary(.04), wet: .6 }); M.shot('boom', { gain: .16+.24*k, wet: .2 }); M.shot('debris', { gain: .10+.18*k, wet: .4 }); if (e.roll) M.shot('scrape', { gain: .2, dur: .25, from: Math.random(), wet: .2 }); if (s > 24) effort(.7, .05); if (e.dive || e.slam) hum(K.near(50), K.near(38), .5, .05+.08*k, { up: .12, open: 3 }); M.duck('world', .5, .1, .4); M.duck('music', .75, .08, .3); },
+    dash(e = {}) { if (H0().state === 'thrust') { R.flight?.roll(); return; } if (!M.gate('dash', .08)) return; if (e.paid === false) { M.shot('swing2', { gain: .3, rate: 1.1, wet: .2 }); return; } M.shot('dash'+(Math.random()*2 | 0), { gain: .62, rate: vary(.05), wet: .3 }); hum(K.near(57), K.near(69), .14, .10, { up: .035, open: 6 }); },
+    // asked for light that is not there: a dry relay and a note that gives up
+    empty() { if (!M.gate('empty', .2)) return; M.shot('tick', { gain: .3, rate: .6 }); M.shot('ignite1', { gain: .14, rate: 1.3, wet: .2 }); hum(K.near(55), K.near(48), .18, .05, { up: .07, open: 2 }); },
+    glide(e = {}) { const on = e.on ?? e === true; if (H0().suit?.fly === 'cape') { if (on) { M.shot('capeOpen', { gain: .85, rate: vary(.04), wet: .3 }); hum(K.near(45), K.near(50), .5, .035, { a: .12, up: .1, open: 3 }); M.duck('world', .7, .10, .3); } else M.shot('capeShut', { gain: .5, rate: vary(.06), wet: .2 }); return; } if (on) { M.shot('finsOpen', { gain: .62, rate: vary(.03), wet: .3 }); hum(K.near(50), K.near(57), .7, .075, { a: .10, up: .08, open: 4 }); } else { M.shot('finsClose', { gain: .56, rate: vary(.03), wet: .25 }); hum(K.near(57), K.near(50), .16, .035, { up: .05, open: 2.5 }); } },
+    // each sign in a run rings one step higher; break the run and the song starts over
+    skim(e = {}) { const t = now(); if (t-R.chainT < .05) return; R.chain = e.chain === 1 || t-R.chainT > 4 ? 0 : R.chain+1; R.chainT = t; R.top = Math.max(R.top, R.chain); const i = R.chain < 11 ? R.chain : 7+(R.chain-7) % 4, l = e.lamp, s = l?.p ? M.spot(l.p, 8) : null, pan = s ? s[0]*.7 : 0; chime(i, .42+.018*Math.min(12, i), pan); if (R.chain > 2 && R.chain % 4 === 3) chime(i+2, .16, -pan, .07); M.shot('swing1', { gain: .13, rate: 1.25+.03*i, pan, hp: 900, wet: .1 }); R.note = K.ladder(i, 69); },
+    drain(e = {}) { const t = now(); if (t-drainT > .4) { drainLevel = 0; M.shot('ignite'+(Math.random()*3 | 0), { p: e.lamp?.p, ref: 9, gain: .22, rate: .7 }); } if (e.lamp && e.lamp !== drainLamp) { drainLamp = e.lamp; if (M.gate('thread', .09)) M.shot('spark', { p: e.lamp.p, ref: 12, gain: .16, rate: K.hz(K.near(69-(dipped++ % 5)*2))/784, wet: .5 }); } drainT = t; },
+    blackout(e = {}) { const t = now(), p = e.block?.c; const far = p ? Math.hypot(p[0]-M.ear.p[0], p[2]-M.ear.p[2]) : 0; if (far > 140) return; R.sunk = far < 80 ? t : -99; const s = p ? M.spot([p[0], M.ear.p[1], p[2]], 60) : [0, 1]; M.shot('powerdown', { gain: .8*Math.max(.5, s[1]), wet: .9, bus: 'over' }); M.shot('boom', { gain: .55, at: t+.33, rate: .8, bus: 'over', wet: .3 }); drainT = -9; },
+    objective(e = {}) { if (!e.text || e.back) return; chime(0, .22, -.15, 0, .8); chime(3, .22, .15, .16, .8); },
+    rescued() { [50, 57, 62, 69].forEach((m, i) => hum(K.near(m-2), K.near(m), 1.6-.15*i, .05, { a: .12+.09*i, up: .12, open: 5, pan: (i-1.5)*.4, wet: .9 })); [0, 2, 3, 5].forEach((i, k) => chime(i, .16, (k-1.5)*.3, .25+.12*k, .9)); },
+    // the story: a mission done opens up, one lost sinks, something found is a small bright pair
+    story(e = {}) { if (e.kind === 'done') { if (!M.gate('sdone', 2)) return; [45, 57, 64, 69].forEach((m, i) => hum(K.near(m-3), K.near(m), 2-.2*i, .06, { a: .1+.1*i, up: .14, open: 6, pan: (i-1.5)*.4, wet: .9 })); [0, 2, 4, 6].forEach((i, k) => chime(i, .2, (k-1.5)*.3, .3+.14*k, .9)); }
+      else if (e.kind === 'fail') { if (M.gate('sfail', 2)) { hum(K.near(57), K.near(45), 1.5, .08, { a: .06, up: .5, open: 2.5, wet: .8 }); hum(K.near(53), K.near(41), 1.8, .06, { a: .2, up: .5, open: 2, wet: .8 }); } }
+      else if ((e.kind === 'cells' || e.kind === 'log') && M.gate('sfind', .2)) { chime(3, .16, -.1, 0, .6); chime(5, .16, .1, .09, .6); } },
+    crate(e = {}) { M.shot('swing'+(Math.random()*2 | 0), { p: e.p, ref: 8, gain: .55, rate: .62, wet: .2 }); effort(.6, .01); },
+    taken() { hum(K.near(53), K.near(45), 1.3, .08, { a: .08, up: .4, open: 2.5, wet: .8 }); },
+    relight(e = {}) { const p = e.block?.c, far = p ? Math.hypot(p[0]-M.ear.p[0], p[2]-M.ear.p[2]) : 0; if (far > 130) return; R.sunk = -99; for (let i = 0; i < 5; i++) M.shot('ignite'+(i % 3), { p: p ? [p[0]+(Math.random()-.5)*40, 8, p[2]+(Math.random()-.5)*40] : null, ref: 22, gain: .52, rate: vary(.12), at: now()+i*.11+Math.random()*.08, wet: .5 }); M.shot('swell', { gain: .20, rate: 2.4, wet: .4 }); [50, 57, 62, 66].forEach((m, i) => hum(K.near(m-2), K.near(m), 1.1-.1*i, .068, { a: .18+.05*i, up: .2, open: 5, pan: (i-1.5)*.4, wet: .7 })); },
+    hurt(e = {}) { const d = clamp((e.damage ?? 10)/28, .2, 1.2); if (!M.gate('hurt', .05)) return; const s = e.from?.p ? M.spot(e.from.p, 40) : [0, 1]; M.shot('shell'+(Math.random()*3 | 0), { gain: .66+.4*d, pan: s[0]*.5, rate: vary(.05), wet: .3 }); M.shot('heavy'+(Math.random()*3 | 0), { gain: .38+.36*d, rate: .85, wet: .2 }); hum(K.near(58)+1, K.near(46), .22, .06*d, { up: .06, open: 3 }); M.duck('music', .5, .05+.1*d, .25); M.duck('world', .5, .05+.1*d, .25); R.dazed = Math.max(R.dazed ?? 0, .25*d); effort(.55+.4*d, .02); },
+    died() { if (!M.gate('died', 1)) return; M.shot('exhale', { gain: .34, rate: .9, bus: 'voice', wet: .3 }); M.shot('powerdown', { gain: .7, rate: .72, wet: .8, bus: 'over' }); hum(K.near(57), K.near(45), 1.6, .09, { up: .6, open: 2, layer: bus.over }); },
+    respawn(e = {}) { if (e.fall) { if (e.wet) { M.shot('slam1', { gain: .4, rate: 1.2, lp: 1500, wet: .5 }); M.shot('land1', { gain: .4, rate: .7, hp: 500, wet: .5 }); } hum(K.near(50), K.near(57), .7, .06, { a: .2, up: .15, open: 4, wet: .6 }); return; } if (!M.gate('respawn', .8)) return; hum(K.near(45), K.near(57), 1.4, .08, { a: .5, up: .3, open: 5, wet: .7 }); chime(2, .12, -.2, .5); chime(4, .12, .2, .75); } };
+  R.on = E; R.hum = hum; R.chime = chime;
+  // a warm two-note rise once when the light comes back to full, a sinking one when it is gone
+  let full = true, empty = false;
+  R.update = (dt, G) => {
+    const H = W.hero, t = now(); if (!H || !G.playing) { for (const l of [pull, slide, charge, line]) l.g.to(0, .05); toneK.to(0, .05); return; }
+    const d = H.draining || t-drainT < .14 ? 1 : 0; drainLevel += ((d ? 1 : 0)-drainLevel)*Math.min(1, dt*(d ? 1.6 : 9)); pull.g.to(d ? .16+.34*drainLevel : 0, d ? .08 : .05); pk.to(3400-2300*drainLevel, .1); pull.rate.to(1.15-.45*drainLevel, .1);
+    const sl = H.state === 'slide' || (H.state === 'wall' && H.v[1] < -1) ? clamp(G.speed/14) : 0; slide.g.to(sl*.34, sl ? .04 : .07); slide.rate.to(.7+.5*sl, .08);
+    const c = clamp(+(H.charge ?? H.launchCharge ?? 0) || 0); charge.g.to(c > .03 ? .05+.22*c : 0, .05); charge.rate.to(.7+.9*c, .06); const te = H.state === 'tether' || R.wire ? 1 : 0, held = c > .03; line.g.to(te*(.10+.012*G.speed), .06); line.rate.to(1+G.speed*.022, .08);
+    if (held || te) { const base = K.hz(K.near(te ? 45 : 38)); tk.to(held ? base*2**(c*7/12) : base, .06); } toneK.to(held ? .05+.09*c : te ? .035+.0015*G.speed : 0, held || te ? .05 : .03);
+    const L = H.lumen ?? 50; if (L > 99.5 && !full) { full = true; chime(2, .13, -.15); chime(4, .13, .15, .09); } else if (L < 92) full = false; if (L < 4 && !empty) { empty = true; hum(K.near(57), K.near(50), .3, .05, { up: .1, open: 2 }); } else if (L > 14) empty = false;
+    if (H.maxHp && H.hp > 0 && H.hp < H.maxHp*.3) { beatN -= dt; if (beatN < 0) { beatN = .92; M.shot('kick', { gain: .30, rate: .62, wet: 0, bus: 'over' }); M.shot('kick', { gain: .20, rate: .56, at: t+.17, wet: 0, bus: 'over' }); } } if (R.dazed) R.dazed = Math.max(0, R.dazed-dt);
+  };
+  return R;
+}
+
+// How he gets around in suits without wings: thrusters (H.suit.fly 'thrust', read from H.thrust) and the cape ('cape'). The wings are in rig.js.
+// Both voices are only made while they are heard, and nothing is made per frame.
+export function createFlight(W, M, mus, rig) {
+  const { ctx, bus } = M, K = mus.K, F = {}, now = () => ctx.currentTime, vary = (a = .05) => 1+(Math.random()-.5)*2*a; const N = new Float64Array(3), TONE = 0, ROOT = 1, QUIET = 2; let J = null, C = null, kickT = -9;      // decimals that change every frame live in N: as plain variables each change would leave an object behind
+  // ---- the burn: a torn roar, a hiss on top for boost and brake, and the rig's two reeds inside it, in key
+  const light = () => {
+    const V = M.voice(), sum = V.gain(1), pan = V.pan(0), w = V.gain(.22), lp = V.filt('lowpass', 500, .8), gb = V.gain(), hp = V.filt('highpass', 2600, .6), gh = V.gain(), tl = V.filt('lowpass', 520, 1.1), gt = V.gain(), jet = V.air('jet', .8), air = V.air('air', 1.3), a = V.osc(mus.HOLLOW, 110), b = V.osc(mus.REED, 165, 4), lfo = V.osc('sine', 6.8), depth = V.gain();
+    jet.connect(lp); lp.connect(gb); gb.connect(sum); air.connect(hp); hp.connect(gh); gh.connect(sum); a.connect(tl); b.connect(tl); tl.connect(gt); gt.connect(sum); lfo.connect(depth); V.mod(depth, sum.gain); sum.connect(pan); pan.connect(bus.fx); pan.connect(w); w.connect(bus.wet); V.start(now()); N[TONE] = 0;
+    return { V, burn: M.knob(gb.gain, 0), lp: M.knob(lp.frequency, 500), rate: M.knob(jet.playbackRate, .8), hiss: M.knob(gh.gain, 0), tone: M.knob(gt.gain, 0), tl: M.knob(tl.frequency, 520), a: M.knob(a.frequency, 110), b: M.knob(b.frequency, 165), pan: M.knob(pan.pan, 0), depth: M.knob(depth.gain, 0) }; };
+  const out = (o, secs) => { const t = now(); for (const k of ['burn', 'hiss', 'tone', 'depth', 'gain']) o[k]?.to(0, secs); o.V.end(t+secs*7); };
+  F.on = {
+    thrust(e = {}) {
+      if (e.boost) { if (now()-kickT < .3) return; kickT = now(); M.shot('jetKick', { gain: .80, rate: vary(.04), wet: .4 }); M.shot('boom', { gain: .24, rate: 1.05, wet: .2 }); rig.hum(K.near(45), K.near(62), .55, .10, { a: .01, up: .09, open: 7 }); M.duck('world', .5, .12, .4); M.duck('music', .80, .06, .25); return; }
+      if (e.on) { M.shot('ignite1', { gain: .34, rate: 1.15, wet: .3 }); M.shot('jetKick', { gain: .42, rate: .82, wet: .35 }); rig.hum(K.near(38), K.near(50), .7, .085, { a: .05, up: .16, open: 5 }); return; }
+      M.shot('jetOff', { gain: .46, rate: vary(.05), wet: .3 }); rig.hum(K.near(50), K.near(38), .3, .045, { up: .10, open: 2.5 }); } };
+  // the same step that starts a boost also says 'dash'; a roll says only 'dash'
+  F.roll = () => { if (now()-kickT < .05) return; M.shot('swing2', { gain: .52, rate: 1.15, wet: .25 }); M.shot('jetOff', { gain: .34, rate: 1.5, wet: .2 }); rig.hum(K.near(52), K.near(57), .18, .05, { up: .04, open: 5 }); };
+  F.update = (dt, G) => {
+    const H = W.hero, T = H?.thrust, kind = H?.suit?.fly, on = G.playing && !G.dead && H && !H.dead;
+    if (on && T?.on) {
+      if (!J) J = light(); const b = T.boost, k = T.brake, h = T.hover, c = clamp(1-b-k-h), p = .5+.5*clamp(T.power*1.5), f = T.kick, sp = G.speed;
+      if ((N[TONE] -= dt) <= 0) { N[TONE] = .25; N[ROOT] = K.hz(K.near(45)); }
+      J.burn.to((.62*h+1.05*c+1.75*b+1.35*k+.7*f)*p, .05); J.lp.to(900*h+(900+14*sp)*c+3300*b+2500*k+900*f, .06); J.rate.to(.78*h+1.0*c+1.34*b+.9*k+.18*f, .09); J.hiss.to((.06*h+.14*c+.46*b+.62*k+.2*f)*p, .05);
+      const u = N[ROOT]*(h+1.4983*c+2*b+.749*k)/(h+c+b+k || 1); J.a.to(u, .10); J.b.to(u*1.4983, .10); J.tone.to((.13*h+.07*c+.10*b+.06*k)*p, .08); J.tl.to(760*h+1000*c+1900*b+700*k, .08); J.depth.to(.15*h+.05*c, .15); J.pan.to(clamp(Math.sin(H.bank ?? 0)*.35, -.4, .4), .08);
+    } else if (J) { out(J, on ? .09 : .03); J = null; }
+    // ---- the cape: how it beats in the wind. Slow and heavy when it is open and he hangs, tight and fast in the dive
+    const v = G.speed, open = kind === 'cape' && H.gliding, loose = kind === 'cape' && !H.grounded && !open, want = !on ? 0 : open ? .30+.95*smooth(8, 45, v) : loose ? .85*smooth(9, 40, v) : 0;
+    if (want > .02) { N[QUIET] = 0; if (!C) { const V = M.voice(), lp = V.filt('lowpass', 900, .6), g = V.gain(), w = V.gain(.2), n = V.air('cloth', 1); n.connect(lp); lp.connect(g); g.connect(bus.fx); g.connect(w); w.connect(bus.wet); V.start(now()); C = { V, gain: M.knob(g.gain, 0), rate: M.knob(n.playbackRate, 1), lp: M.knob(lp.frequency, 900) }; } }
+    if (C) { const dive = clamp(-(H?.v[1] ?? 0)/Math.max(6, v)); C.gain.to(want, want > .02 ? .07 : .12); C.rate.to(clamp(.62+v*.022+.35*dive*smooth(15, 45, v), .6, 2.1), .10); C.lp.to(700+v*75+1600*dive, .08); if (want <= .02 && (N[QUIET] += dt) > .9 || !on) { out(C, .06); C = null; } } };
+  F.live = () => (J ? 1 : 0)+(C ? 2 : 0); return F;
+}

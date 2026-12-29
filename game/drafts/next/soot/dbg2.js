@@ -1,0 +1,3 @@
+const { kit } = await import('/test/lib/kit.js'), T = kit(game, W, shot), H = W.hero, S = W.suits, wait = () => new Promise(r => setTimeout(r, 0)); T.play(); T.calm(.5); S.peek?.(true); S.set('soot'); for (let i = 0; i < 900 && (S.now.id !== 'soot' || S.change); i++) { T.step(1); if (i%4 === 0) await wait(); }
+const L = S.look, o = T.open(W.city.spawn.p, 14, 200, 40).p, out = [], q = b => { const a = W.figures.matrices(H), i = L.bone(b); return [a[i+12], a[i+13], a[i+14]].map(x => +x.toFixed(2)); };
+{ const real = game.step; game.step = (...a) => { const r = real(...a); W.figures.matrices(H); return r; }; } T.put([o[0], o[1]+26, o[2]], [0, 0, 0], 0); T.step(50); W.DBG = []; T.step(5); console.log(W.DBG.join("\n")); return T.done();

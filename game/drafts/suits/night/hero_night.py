@@ -181,8 +181,9 @@ def light(F, p, d, L_, b, w0=.046, w1=.060, n=4):              # one slat of lig
         a, c = e[i]+(g if i else 0), e[i+1]; quad([at(a, -.86), at(c, -.86), at(c, .86), at(a, .86)], m, 0)
         for y0, y1 in ((-1, -.90), (.90, 1)) if i < 3 else ((.90, 1),): quad([at(a, y0), at(c, y0), at(c, y1), at(a, y1)], CORE, 0)
         quad([at(a+.02, .20), at(c-.02, .20), at(c-.02, .20+.045), at(a+.02, .20+.045)], CORE if i == 0 else HOT, -.0015)
-def digit(F, c, r, up, n, h, lines, w):                        # one figure of the call number out of straight strokes, h high, around c: r points to the right for somebody who reads it
-    s = .0092; a, b = .0410-s, h*.5-s; g = s*1.22; box = dict(t=(-a-s, a+s, b-s, b+s), m=(-a+g, a-g, -s, s), b=(-a-s, a+s, -b-s, -b+s), tr=(a-s, a+s, g, b+s), br=(a-s, a+s, -b-s, -g), tl=(-a-s, -a+s, -s, b+s), bl=(-a-s, -a+s, -b+g, -g), r=(a-s, a+s, -b-s, b+s), c=(-s, s, -b-s, b+s))
+DIGIT = None                                                   # None: 41 between the straps of the pack; or (height, half a stroke, half a figure, how far off the lid, how far the 1 moves to the 4): over the straps, as large as the lids
+def digit(F, c, r, up, n, h, lines, w, s=.0092, half=.0410):                        # one figure of the call number out of straight strokes, h high, around c: r points to the right for somebody who reads it
+    a, b = half-s, h*.5-s; g = s*1.22; l = -h*.13 if DIGIT else 0.; box = dict(t=(-a-s, a+s, b-s, b+s), m=(-a+g, a-g, l-s, l+s), b=(-a-s, a+s, -b-s, -b+s), tr=(a-s, a+s, g, b+s), br=(a-s, a+s, -b-s, -g), tl=(-a-s, -a+s, l-s, b+s), bl=(-a-s, -a+s, -b+g, -g), r=(a-s, a+s, -b-s, b+s), c=(-s, s, -b-s, b+s))
     for k in lines: x0, x1, y0, y1 = box[k]; v = np.array([c+r*x+up*y for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]); t = np.array([(0, 1, 2), (0, 2, 3)]); N = np.tile(n, (4, 1)); F.put(v, orient(v, t, N), N, NUMBER, w, False, False, 'mark')
 def wings(F, open_):
     """Six blades a side, one bone each. Shut they are a flat rescue pack: a lid on each side of the spine with two straps across it, five shorter blades straight under it, a handle to grab him by between the shoulders. Open the metal stands out hard and light shoots out of it, straight to the end."""
@@ -200,7 +201,7 @@ def wings(F, open_):
     H = np.array([(-.0520, 1.500, -.150), (-.0500, 1.530, -.178), (-.0400, 1.546, -.188), (.0400, 1.546, -.188), (.0500, 1.530, -.178), (.0520, 1.500, -.150)]); plank(F, 'wing', H, np.array([(-.5, .1, -1), (-.4, .4, -1), (0, .7, -1), (0, .7, -1), (.4, .4, -1), (.5, .1, -1)]), .0150, .0110, 'chest', KNIT if NUMBER is None else SCAR, e=EDGE if NUMBER is None else SCAR, slant=(0, 0), b=.0028, mirror=False)
     if NUMBER is not None and not open_:
         p, d, u, L_ = shut(0)
-        for x, w_, k in ((1, 'bladeL1', ('tl', 'm', 'r')), (-1, 'bladeR1', ('c',))): digit(F, (p+d*L_*.50+u*.0162)*V(x, 1, 1), V(-1, 0, 0), -d, u, .118, k, w_)      # 41, one figure on each lid, as large as the room between the straps
+        for x, w_, k in ((1, 'bladeL1', ('tl', 'm', 'r')), (-1, 'bladeR1', ('c',))): h, s, half, off, near = DIGIT or (.118, .0092, .0410, .0162, 0.); digit(F, (p+d*L_*.50+u*off)*V(x, 1, 1)+V(near if x < 0 else 0, 0, 0), V(-1, 0, 0), -d, u, h, k, w_, s, half)      # 41, one figure on each lid, as large as the room between the straps
     hard(F, 'mount', [(.036, 1.520, -.112), (.120, 1.510, -.108), (.128, 1.360, -.110), (.038, 1.345, -.115), (.042, 1.512, -.146), (.106, 1.490, -.144), (.104, 1.380, -.134), (.044, 1.374, -.134)], 'chest', UNDER, bevel=0)
 
 # ---------------------------------------------------------------- hands and feet

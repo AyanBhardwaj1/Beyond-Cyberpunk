@@ -65,17 +65,17 @@ export async function boot(app, was = {}) {
 
   // ---------------- walking by itself
   const place = q => { me.p[0] = q.x; me.p[2] = q.z; me.v = [0, 0]; me.amp = 0; if (q.yaw !== undefined) { me.yaw = q.yaw; me.pitch = q.pitch ?? 0; } cam.p = [...me.p]; cam.yaw = me.yaw; cam.pitch = me.pitch; fadeIn = 0; };
-  // to: {x, z, yaw, pitch}. name: who it is, for the note at the bottom. act: what happens on arrival. stopped: the person took over.
-  function walk(to, { name = '', act, stopped } = {}) { stopWalk(); if (Math.hypot(to.x-me.p[0], to.z-me.p[2]) < .3 && (act || to.yaw === undefined)) { act?.(); return; }
+  // to: {x, z, yaw, pitch}. name: who it is, for the note at the bottom. act: what happens on arrival. stopped: the person took over. speed: slower or faster than usual.
+  function walk(to, { name = '', act, stopped, speed = 1 } = {}) { stopWalk(); if (Math.hypot(to.x-me.p[0], to.z-me.p[2]) < .3 && (act || to.yaw === undefined)) { act?.(); return; }
     const route = calm() ? null : floor.route([me.p[0], me.p[2]], [to.x, to.z]); if (!route) { if (calm() || to.yaw !== undefined) { const end = to.yaw === undefined ? { ...to, yaw: me.yaw, pitch: me.pitch } : to; if (floor.space(end.x, end.z) >= -.01) { place(end); act?.(); } } return; }
-    way = { go: follow(route, prefs.all.walk), to, act, stopped, hands: 0, name }; app.walking(name || true); }
+    way = { go: follow(route, prefs.all.walk*speed), to, act, stopped, hands: 0, name }; app.walking(name || true); }
   function stopWalk(byHand) { if (!way) { if (byHand) lift.cancel(); return; } const w = way; way = null; app.walking(null); if (byHand) w.stopped?.(); }
   const arrive = f => () => { app.arrived(); f?.(); };
   // Over to somebody's desk. o.then: 'look' leans in (with tab, sub, pic, file), 'talk' starts a conversation, 'stand' does neither.
   function go(id, o = {}) { const p = byId[id]; if (!p) { if (S.floorOf(id) !== null) lift.to(id).then(ok => ok && byId[id] ? go(id, o) : o.stopped?.()); return; } if (talk.now) talk.end(false); if (lean) { after = () => go(id, o); stepBack(); return; } p.recall(); const to = standAt(p.c.desk, floor), s = mainScreen(id), then = o.then ?? 'look'; if (!to) return;
     walk(to, { name: CAST[id].name, stopped: o.stopped, act: then === 'talk' ? arrive(() => startTalk(p)) : then === 'look' && seen(s) ? arrive(() => { leanIn(s, o); place0(to); }) : then === 'look' ? arrive(() => { place0(to); o.done?.(); }) : undefined }); }
   const place0 = to => { me.yaw = to.yaw; me.pitch = to.pitch; };
-  function goPoint(x, z) { const n = floor.space(x, z) >= .03 ? [x, z] : null, c = n ?? (r => r && r.at(-1))(floor.route([me.p[0], me.p[2]], [x, z], .9)); if (c) walk({ x: c[0], z: c[1] }); return !!c; }
+  function goPoint(x, z, o) { const n = floor.space(x, z) >= .03 ? [x, z] : null, c = n ?? (r => r && r.at(-1))(floor.route([me.p[0], me.p[2]], [x, z], .9)); if (c) walk({ x: c[0], z: c[1], yaw: o?.yaw, pitch: o?.pitch }, o); return !!c; }
 
   // ---------------- input
   const hint = () => { const show = started && idle() && !locked && !app.touch, short = looked > 1.2 && moved > 1.2; $('hint').textContent = noLock ? 'Drag to look around, click the floor to walk, H shows all keys.' : short ? 'Click to look around' : 'Click to look around, or hold and drag. WASD walks, E talks, F looks at a screen, H shows all keys.'; $('hint').classList.toggle('on', show && !(noLock && short) && !(noLock && t-since > 25)); }; let since = 0;
@@ -90,7 +90,7 @@ export async function boot(app, was = {}) {
     tap: e => { if (!idle()) return; const q = tap(...ndc(e)), finger = e.pointerType === 'touch'; if (q && (finger || noLock || q.kind !== 'floor')) { app.ping(e.clientX, e.clientY); q.do(); } else if (!finger) lock(); } });
   const rest = () => { for (const k in keys) keys[k] = false; hands.letGo(); }; listen(window, 'blur', rest); listen(window, 'keyup', e => { keys[e.code] = false; });
   // the keys that mean something while you are on your feet
-  function key(e) { if (started && lift.riding && !panels.modal && /^(KeyE|Space|Enter)$/.test(e.code)) { if (!e.repeat) lift.hurry(); return true; } if (!started || !idle()) return false; if (/^(Key[WASD]|Arrow\w+|Shift\w+)$/.test(e.code)) { keys[e.code] = true; return /^Arrow/.test(e.code); } if (e.repeat) return false; if (you.key(e)) return true; if (e.code === 'KeyE') { if (near) startTalk(near); else if (lift.near) lift.open(); return true; } if (e.code === 'KeyF') { if (aim) leanIn(aim); return true; } if (e.code === 'Space') return true; if (/^Digit[1-9]$/.test(e.code)) { const id = ids[+e.code[5]-1]; if (id) go(id, { then: 'look' }); return true; } return false; }
+  function key(e) { if (started && lift.riding && !panels.modal && /^(KeyE|Space|Enter)$/.test(e.code)) { if (!e.repeat) lift.hurry(); return true; } if (!started || !idle()) return false; if (/^(Key[WASD]|Arrow\w+|Shift\w+)$/.test(e.code)) { keys[e.code] = true; return /^Arrow/.test(e.code); } if (e.repeat) return false; if (you.key(e)) return true; if (e.code === 'KeyE') { if (near) startTalk(near); else if (lift.near) lift.open(); else S.place?.lead?.(); return true; } if (e.code === 'KeyF') { if (aim) leanIn(aim); return true; } if (e.code === 'Space') return true; if (/^Digit[1-9]$/.test(e.code)) { const id = ids[+e.code[5]-1]; if (id) go(id, { then: 'look' }); return true; } return false; }
 
   // ---------------- looking at screens
   const seen = s => S.place ? false : s.kind === 'over' || !!deskOf(app.status, s.id), mainScreen = id => screens.list.find(s => s.id === id && (s.kind === 'work' || s.kind === 'both'));

@@ -12,7 +12,7 @@
 //   rhythm   { soon, keep, stride, leap }  seconds after contact at which the next press goes on, seconds a chain stays open, metres a second into a blow and into a leap. What is missing stays as it is
 //   chain    four or five light blows in order, each a name or [name, name on the beat].   chain2  the same for every second round
 //   swap     true: every second round is the mirror image of the first, he changes his leading side
-//   set      { role: name } or { role: [name, name for every second round] }. Roles: elbow_back heel_back (somebody behind him), step_palm (2 to 3.5 m away), leap_knee (further), both_palms (the heavy at the end), over (the heavy on the beat),
+//   set      { role: name } or { role: [name, name for every second time] }, null for the first: what the suit has there. Roles: elbow_back heel_back (somebody behind him), step_palm (2 to 3.5 m away), leap_knee (further), both_palms (the heavy at the end), over (the heavy on the beat),
 //            lift_palm (the launcher: the press held back), counter (after a parry), pin (somebody on the ground), guard parry_side parry_over parry_back parry_two, carousel (finisher at 8), undertow (finisher at 16), wall_throw wall_turn ledge_throw prop_throw rail_fold. Without a line for the walls the heavy does it
 //   table    the blows, as in moves.js without `by`. In addition:
 //     fist     1 closed (the default here), 0 loose, -1 flat        limb  also footL kneeL elbowL        big  the blow used instead on a brute or a machine
@@ -31,6 +31,7 @@ import muaythai from './styles/muaythai.js';
 import karate from './styles/karate.js';
 import wingchun from './styles/wingchun.js';
 import wrestling from './styles/wrestling.js';
+import MORE from './styles/more.js';
 
 const STREET = { id: 'street', name: 'Street', line: 'Open hands, turns and trips. He moves people more than he hits them.', good: 'Everything a little, throwing one into another most.', bad: 'Nothing it does is the best of its kind.',
   moves: [['Palm, turn, reap', 'three open blows, the last takes the legs away', ['palm', 'turn', 'reap']], ['Both palms', 'the push that ends a string', ['both_palms']], ['Over the hip', 'on the beat: a throw into whoever stands near', ['over']], ['Rising palm', 'wait a moment, then up into the air', ['lift_palm']], ['Whirl', 'finisher: one of them round through the others', ['carousel']]], stance: {}, bob: [.012, .9], fist: .3 };
@@ -44,8 +45,10 @@ for (const n in MOVES) BASE[n] = { ...MOVES[n] };
 const WALLS = { wall_throw: { push: 13, lift: 1.8 }, wall_turn: { push: 13, lift: 1.4 }, ledge_throw: { push: 9, lift: 3 }, prop_throw: { push: 11, lift: 1.6 } };
 
 export function createStyles(W, C) {
-  const by = {}, S = { id: 'street', now: STREET, list: [], why: '', of: {}, off: {}, chain: null, chain2: null, near: 1.95, pace: { ...PACE }, weight: { power: 1, push: 1, slow: 1 } }; let suit, palm;
+  const by = {}, S = { id: 'street', now: STREET, list: [], why: '', of: {}, off: {}, second: {}, chain: null, chain2: null, near: 1.95, pace: { ...PACE }, weight: { power: 1, push: 1, slow: 1 } }; let suit, palm;
   const names = v => Array.isArray(v) ? v : [v];
+  // the blows of styles/more.js come every second time in the place of the one that is there. In Street that is the suit's own blow
+  for (const d of ALL) { const x = MORE[d.id]; if (!x || d.more) continue; d.more = true; d.clips = { ...d.clips, ...x.clips }; d.table = { ...d.table, ...x.table }; d.set = { ...d.set }; for (const r in x.set) d.set[r] = [names(d.set[r])[0] ?? null, x.set[r]]; d.moves = [...d.moves, ...x.moves]; }
   for (const d of ALL) {
     by[d.id] = d; S.list.push({ id: d.id, name: d.name, line: d.line, good: d.good, bad: d.bad, moves: d.moves.map(r => [r[0], r[1]]), demo: d.moves.map(r => r[2]?.map(n => { const m = d.table?.[n] ?? MOVES[n]; if (!m) { console.warn(`styles: ${d.id} shows ${n}, which is missing`); return null; } return { clip: m.clip ?? n, windup: m.windup, active: m.active, recover: m.recover, mirror: !!m.mirror }; }).filter(Boolean) ?? null) });
     for (const n in d.clips) { CLIPS[n] = d.clips[n]; CLIPS[n].stance = d.stance; }
@@ -55,13 +58,13 @@ export function createStyles(W, C) {
   const worn = r => MOVES[W.hero?.suit?.set?.[r]] ?? MOVES[r], part = (r, k) => (worn(r)?.[k] ?? 1)/(BASE[r][k] || 1), both = k => (part('palm', k)+part('both_palms', k))/2;
   // his blows for this style in this suit. Made anew when one of the two changes, never while he fights
   const build = () => {
-    const d = S.now, w = S.weight, of = S.of = {}, off = S.off = {}; suit = W.hero?.suit; palm = MOVES.palm; w.power = clamp(both('damage')**.6, .9, 1.22); w.push = clamp(both('push')**.4, .85, 1.3); w.slow = clamp(1+(both('windup')-1)*.12, .95, 1.18);
+    const d = S.now, w = S.weight, of = S.of = {}, off = S.off = {}; S.second = {}; suit = W.hero?.suit; palm = MOVES.palm; w.power = clamp(both('damage')**.6, .9, 1.22); w.push = clamp(both('push')**.4, .85, 1.3); w.slow = clamp(1+(both('windup')-1)*.12, .95, 1.18);
     for (const n in d.table) {
       const m = d.table[n], own = worn(m.like), v = MOVES[n] = { stun: .5, push: 0, lift: 0, damage: 0, arc: 1.2, reach: 1.25, ...m, name: n, clip: m.clip ?? n, by: OWN, style: d.id, windup: m.windup*(m.kind === 'guard' ? 1 : w.slow), damage: (m.damage ?? 0)*w.power, push: (m.push ?? 0)*w.push, fist: m.fist ?? 1 };
       v.raise = m.dust; v.dust = undefined; if (own?.own) for (const k in own) if (!KNOWN.has(k) && v[k] === undefined && (typeof own[k] === 'number' || legs(own) === legs(m))) v[k] = own[k];
       if (own?.own) { const at = own.at, hit = own.hit; if (at) v.at = (H, a) => { at(H, a, own); m.at?.(H, a, v); }; if (hit) v.hit = (H, t, a) => { hit(H, t, a, own); m.hit?.(H, t, a, v); }; }      // what the suit's blow does on top, it does here too
     }
-    for (const r in d.set) names(d.set[r]).forEach((n, i) => { const v = MOVES[n]; if (!v?.style) return console.warn(`styles: ${d.id} has no ${n}`); (i ? off : of)[r] = v.like === r ? v : { ...v, like: r }; });
+    for (const r in d.set) names(d.set[r]).forEach((n, i) => { if (!n) return; const v = MOVES[n]; if (!v?.style) return console.warn(`styles: ${d.id} has no ${n}`); (i ? off : of)[r] = v.like === r ? v : { ...v, like: r }; });
     const line = l => l?.map(e => ({ move: MOVES[names(e)[0]], beat: MOVES[names(e)[1]] ?? null })) ?? null; S.chain = line(d.chain); S.chain2 = line(d.chain2) ?? S.chain;
     if (S.chain) { of.palm ??= S.chain[0].move; of.palm_off ??= S.chain[1].move; S.near = S.chain[0].move.reach+.7; const h = of.both_palms; if (h && !h.carry) for (const r in WALLS) of[r] ??= { ...h, like: r, effect: 'fling', how: BASE[r].how, ...WALLS[r] }; } else S.near = 1.95;
     Object.assign(S.pace, PACE, d.rhythm);

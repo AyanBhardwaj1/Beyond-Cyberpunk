@@ -1,6 +1,6 @@
 # Crews: who he meets in the streets
 
-Folder `src/crews/**`, builder `tools/crews_*.py`, models `assets/crews/**`, test `test/scenarios/crews.js`. All of it is ours: names, looks, reasons. Nobody here is a copy or a cousin of a character from a comic, show, film or game; a design that starts to feel like one gets changed.
+Folder `src/crews/**`, builder `tools/crews_*.py`, models `assets/crews/**`, test `test/scenarios/crews.js`. The minds stand in three files: `minds/base.js` (what everybody shares), `minds/people.js` (the six groups), `minds/chiefs.js` (the bosses and the table of all). Near and far of a body are one file, `tools/crews_pack.py` is the last step. All of it is ours: names, looks, reasons. Nobody here is a copy or a cousin of a character from a comic, show, film or game; a design that starts to feel like one gets changed.
 
 **The rule for every kind:** it asks one question nobody else asks. If the answer to two kinds is the same, one of them goes. Health is never the difference.
 **The rule for every blow:** the body tells first, then a light at the weapon. Cyan: parry it. Pale gold: only a perfect parry. Coral: get out of the way. Nobody strikes from off screen without a sound and a mark on the ground. At most two blows land on one beat, and one of those can always be parried.

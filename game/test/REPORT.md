@@ -1,9 +1,45 @@
 # Test report
 
-Kept by Pax (Quality). Nothing is listed as passing unless it was run. Times are UTC on 28 December 2026.
+Kept by Pax (Quality). Nothing is listed as passing unless it was run. Times are UTC, December 2026.
 "Simulator" means `sim.mjs`: the real hero, city, combat and enemies in Node, without a browser.
 
-## State at 06:12
+## State on 29 December, 08:40
+
+**Build 19 is online, build 19.1 has my yes.** Build 20 is being put together on top of it, part by part.
+
+| Build 19.1, folder compared file by file with 19 | Result | Where it ran |
+|---|---|---|
+| Static check | 50 of 50, 3 to look at | files |
+| Every suit stands on the Loadout stage with whole numbers (`stage_pose`, new) | 20 of 20. Build 19: 5 suits broken (Longwatch, Rime, Nightglass, Murmur, Soot) | simulator |
+| Suits: change, move, fight, powers | 187 of 191, the same four red as on 19, see below | simulator |
+
+Run on build 19 or on the base of 20, which has the same game code apart from the eight repaired stands:
+
+| What | Result | Where it ran |
+|---|---|---|
+| Story in Mantle, eight missions from start to end in one run | 17 of 17 | simulator |
+| Mission nine in Mantle, Portcullis and Ashen | played to the end | simulator |
+| Every dash with every power inside it, 20 suits (`steps`) | 40 of 40 | simulator |
+| Gadgets 165 of 165, styles 73 of 73, free roam 91 of 91, movement 24 of 24 | run by the main session on the closed 19 | simulator |
+
+Red or open:
+
+| What | With |
+|---|---|
+| Needle does not carry the hero over with its last line: 20 m short | machines |
+| A flight throws away 88 to 99 kB a frame in Mantle, limit 85. Build 18.2: 78 kB, but there he does not stay in the glide, so the two are not the same flight. The camera makes 12 to 14 kB in both | movement |
+| Small memory notes: Longwatch 0.7 kB, Quickstep 0.65 kB, Blackline 0.2 kB a frame, limit 0.12 | suits |
+
+Corrected in the tests, not in the game: the scripted player launched from held jump in cape suits, which cannot do that since 19 (mission nine looked stuck); Overburn was tested with nobody in its way; a boost was tested with a second opponent in line; Portcullis raises his gate only standing.
+
+Not tested: speed on a real Mac, a real phone, real speakers.
+
+## Builds 18.1 and 18.2, 28 December
+
+From my notes: the full sections were lost when the tests of build 19 were copied over this file.
+Build 18.2, closed 10:56, online 11:06. All twelve suits finished missions one, three, five and nine, Mantle all nine. Gadgets 146 of 146, movement 24 of 24, dashes 6 of 6, colours 102 of 102. Started without test mode. Known then: Rime wins unhurt by mashing, Mantle announces one blow only 0.23 s ahead, an upright phone showed 6 of 12 suits.
+
+## Build 15, state on 28 December at 06:12
 
 **Build 15 is online since 06:05.** Its copy was frozen at 05:34:39. Two files changed after that: one line in the motion layer (fight, movement and mission 1 were repeated on it) and the Mule, which went back to the file of build 14 (its own checks and missions 1 and 2 were repeated).
 

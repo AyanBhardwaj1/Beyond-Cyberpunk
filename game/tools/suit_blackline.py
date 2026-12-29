@@ -3,8 +3,8 @@ Writes suit_blackline.bin, _far.bin, .json. Only the thread and its pilot lamp s
 import hero_night as hn, hero_heads as heads, suit_flesh as sf
 from hero_night import *
 def build(keep=False):
-    hn.SEAM, hn.NUMBER = hn.DIM, hn.BLADE; hn.PAL = [*hn.PAL[:10], mat('call number', (.36, .175, .085), .90), hn.PAL[11], mat('visor light', (1, .42, .08), .4, 0, (1.5, .47, .05)), mat('copper seam', (.078, .042, .025), .68, .30), mat('mask graphite', (.040, .040, .042), .86), {**mat('lamp', (.46, .47, .46), .18, 0, (.10, .10, .09)), 'kind': 'gloss'}]; hn.helmet = heads.rescue; hn.HEADCUT = ((-.046, .112, .10), (-.074, .062, .06), .0052)
-    F = hn.build(False, keep); F.id = 'suit_blackline'; sf.unseen(F, hn.WHOLE+('recess', 'mark')); hn.share(F); F.buf.sort(key=on_head); return F
+    hn.SEAM, hn.NUMBER = hn.DIM, hn.BLADE; hn.DIGIT = (.226, .0140, .0495, .0192, .0150); hn.PAL = [*hn.PAL[:10], mat('call number', (.56, .270, .115), .90), hn.PAL[11], mat('visor light', (1, .42, .08), .4, 0, (1.5, .47, .05)), mat('copper seam', (.078, .042, .025), .68, .30), mat('mask graphite', (.040, .040, .042), .86), mat('pale cloth', (.50, .48, .42), .80)]; hn.helmet = heads.rescue; hn.HEADCUT = ((-.046, .112, .10), (-.074, .062, .06), .0052)
+    F = hn.build(False, keep); import suit_joints; suit_joints.rescue(F); F.id = 'suit_blackline'; sf.unseen(F, hn.WHOLE+('recess', 'mark')); hn.share(F); F.buf.sort(key=on_head); return F
 TAKEN = ('helmet', 'hood', 'visor', 'mask', 'gauge', 'hinge', 'filter', 'lamp', 'recess')
 def on_head(q): return q[6] in TAKEN or q[6] in ('light', 'scar') and q[0][:, 1].mean() > 1.592      # what he takes off for a talk: helmet, mask, lamp and the thread as far as the neck. It lies at the end of the file, so that the game can leave it out
 def note(F):                                                   # suit_blackline.json: helmet = [first index, number of indices] in the near triangles

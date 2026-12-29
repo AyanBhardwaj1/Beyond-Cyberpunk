@@ -30,7 +30,7 @@ export function createMap(app) {
   plan.addEventListener('click', e => { if (e.target.closest('button') || own === null) return; const b = plan.getBoundingClientRect(); app.point((e.clientX-b.left)/b.width*W, (e.clientY-b.top)/b.height*D-D); });
   const close = () => { if (root.hidden) return; root.hidden = true; app.panels.shut(root); app.dock(); };
   $('mapclose').onclick = close;
-  return { draw, close, get open() { return !root.hidden; }, toggle() { root.hidden ? this.show() : close(); }, show() { at = null; root.hidden = false; app.room?.unlock?.(); app.panels.open(root, { modal: false, close, focus: root }); draw(); app.dock(); },
+  return { draw, close, get open() { return !root.hidden; }, toggle() { root.hidden ? this.show() : close(); }, show() { at = null; root.hidden = false; app.room?.unlock?.(); app.panels.open(root, { modal: false, close, focus: root }); draw(); bar.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); app.dock(); },
     // you changed floors: the plan follows
     floor() { at = null; draw(); },
     here(p) { last = p; if (root.hidden || !me) return; const n = here()?.n; if (n !== this.was) { this.was = n; at = null; draw(); } if (!me.hidden) put(p); } };

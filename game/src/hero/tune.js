@@ -159,7 +159,9 @@ export const T = {
   slide: { under: .34,      // seconds ahead that he looks for something to slide under by himself
     from: 5.5, v: 11.6, brake: 6.4, end: 3.6, steer: 1.9, time: 1.25, wait: .7, jump: 1.06 },
 
-  wall: {
+  wall: { eave: 1.4, eaveV: 6.6, eaveUp: 4, eaveIn: 3,      // an eave or a balcony no deeper than this (m) does not end the way up: he goes round it at this speed. Up, In: how he leaves a balcony rail (m/s)
+    underWait: .6, under: 3.2,      // his head meets something on the way up a wall: he pushes off with this (m/s)
+    
     stand: .5, slant: .035, still: 5.7, roof: 1.2, slow: 1.8, slowV: 20,      // pushing against it from standing: after how long he slides along it or goes up, least slant for sliding, how high from standing, how deep the roof must be, and how fast he slides: slow with a small slant
     reach: .42,        // distance to a wall that still counts as touching
     from: 4.6,         // least speed along the wall
@@ -178,8 +180,9 @@ export const T = {
     fast: 13,          // rising faster than this he does not take hold: a launch beside a wall carries him up along it
   },
 
-  ledge: { hopFrom: 5, hopFall: -11, hopLow: .5,      // the same out of a jump or a fall: at least this fast, and not falling faster than this (m/s)
-    skimT: .24, skimFree: .3, skimUp: 1.15, skimFrom: 8.5, skimTop: 24, skimSteep: -.75,      // gliding towards an edge that is up to skimUp (m) above his feet: so many seconds ahead he lifts himself over it, at least this fast, and keeps at most skimTop. skimFree: behind a parapet the way must be clear for so many seconds
+  ledge: { feet: .45,      // hanging, his feet would be this close to a floor (m): too low to hang from
+    hopFrom: 5, hopFall: -11, hopLow: .5,      // the same out of a jump or a fall: at least this fast, and not falling faster than this (m/s)
+    skimT: .28, skimFree: .3, skimUp: 1.5, skimFrom: 8.5, skimTop: 24, skimSteep: -.75,      // gliding towards an edge that is up to skimUp (m) above his feet: so many seconds ahead he lifts himself over it, at least this fast, and keeps at most skimTop. skimFree: behind a parapet the way must be clear for so many seconds
     rush: 3,      // what he hangs from drives faster than this (m/s): what it passes does not shove him along the edge
     small: 4, smallK: 2.2, smallV: 3.4,      // a moving floor shorter than this (m) with nothing behind it: speed he comes up with per metre of floor, and at least
     reach: 2.62, low: .42, mantle: 1.5, grabV: 14, climb: .36, swift: .30, quick: .24, out: 5.2, keep: 14, shimmy: 3.0, jumpUp: 10.2, auto: .08, toward: .5, leave: .22, off: 8, offUp: 5 },       // toward: how squarely the stick must point at a wall before he takes hold of its edge. leave: held this long sideways at the end of a ledge or away from the wall, he springs off (off and up, m/s). out: speed after a climb with the stick held, keep: most speed a quick step up hands back
@@ -202,7 +205,7 @@ export const T = {
 
   wing: { level: .06, steep: .52, from: .12, to: .80, ease: 5 },   // how far the ribs turn leading edge up (radians) in a level and in a steep glide, and the descent angles between
   air: { fade: .12 },                               // how fast he forgets the speed of the tram he jumped from, per second
-  edge: { walk: 7, fly: 16, v: 13, vAir: 42, turn: 12, wind: 12 },     // the end of the district: metres he can stray out on foot and in the air, most outward speed at the line on foot and in the air (it sinks to nothing over those metres), how early a glide starts to turn back, over how many metres that turn grows to its full strength
+  edge: { ease: 40, walk: 7, fly: 16, v: 13, vAir: 42, turn: 12, wind: 12 },     // the end of the district: metres he can stray out on foot and in the air, most outward speed at the line on foot and in the air (it sinks to nothing over those metres), how early a glide starts to turn back, over how many metres that turn grows to its full strength
   recover: { every: .35, below: -26, time: .62, cost: 8,   // safe places are remembered this often
     room: .5,          // ... and only where there is floor this far out on every side: not on a wall top, not on the rim
     again: 10,         // a second fall within this many seconds: he goes to the nearest wide floor instead, and pays no Lumen

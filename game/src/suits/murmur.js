@@ -91,7 +91,7 @@ export default async X => {
     dress, draw(vp) { if (!swarm || H.hidden || W.state === 'title' && !H.body) return; for (let i = 0; i < N; i++) pose(i); swarm.draw(vp, .8+.5*(H.seams ?? 1)); },
     wear: { glide: false, wings: false, noise: .9, seen: 1, frail: 1.2, light: LIGHT, gait: {
       // the hand beats time, hardly to be seen
-      idle(r, t, c, also) { const s = Math.sin(t*1.9), g = c.guard; also('hips', 0, -.10, .02); also('chest', -.03, .06, 0); also('head', .04+.02*s, .10*Math.sin(t*.4), 0); r.arm('R', -.55-.35*g+.06*s, .12, .1, 1.35-.25*g); r.rot('handR', -.35+.16*s, .1*s, 0); r.arm('L', .06, .14, .1, .22); r.fins(0); },
+      idle(r, t, c, also) { const s = Math.sin(t*1.9), g = c.guard ?? 0; also('hips', 0, -.10, .02); also('chest', -.03, .06, 0); also('head', .04+.02*s, .10*Math.sin(t*.4), 0); r.arm('R', -.55-.35*g+.06*s, .12, .1, 1.35-.25*g); r.rot('handR', -.35+.16*s, .1*s, 0); r.arm('L', .06, .14, .1, .22); r.fins(0); },
       walk(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', -.02, 0, 0); also('chest', -.03, .04*s, 0); r.arm('L', .02+.20*s, .12, .05, .20); r.arm('R', -.36-.10*s, .12, .1, 1.05); r.fins(0); },
       // he does not hurry, he leans back a little, as if somebody pushed him along. Somebody does
       run(r, t, c, also) { const s = Math.sin(c.phase*TAU); also('hips', -.06, .03*s, 0); also('spine', -.02, 0, 0); also('chest', -.05, -.08*s, 0); also('head', .04, 0, 0); r.arm('L', .30+.32*s, .34, .1, .35); r.arm('R', .30-.32*s, .34, .1, .35); r.fins(0); },

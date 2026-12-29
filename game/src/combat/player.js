@@ -53,10 +53,10 @@ export function createPlayer(W, C) {
 
   C.nearest = (H, r) => { let best = null; for (const a of W.actors) if (a.team === 'choir' && !a.dead && aware(a) && Math.abs(a.p[1]-H.p[1]) < 4) { const d = flat(a.p, H.p); if (d < r) { r = d; best = a; } } return best; };
 
-  // someone who has no idea: from behind, from above, or lifted from a perch in the dark
+  // someone who has no idea: from behind, from above, or lifted from a perch in the dark. Never a boss, blind or not: their scene could not go on
   C.quiet = H => {
     if (H.act && !H.act.free) return null; let best = null, how = null, cost = 1e9; const far = H.suit?.above ?? 1;
-    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.foe || a.act?.react && a.act.name !== 'dazzled' || aware(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = len(dx, dz), up = H.p[1]-a.p[1]; let w = null;
+    for (const a of W.actors) { if (a.team !== 'choir' || a.dead || a.foe || a.boss || a.act?.react && a.act.name !== 'dazzled' || aware(a)) continue; const dx = a.p[0]-H.p[0], dz = a.p[2]-H.p[2], d = len(dx, dz), up = H.p[1]-a.p[1]; let w = null;
       if (Math.abs(up) < 1 && d < 2.3 && H.grounded) { if (Math.abs(wrap(Math.atan2(-dx, -dz)-a.yaw)) > 1.75) w = 'hush_back'; }
       else if (up > 2.4 && up < 15*far && d < 2+up*.45 && d < 5.5*far) w = (H.state === 'perch' || (H.crouch && H.grounded)) && up < 10*far && W.city.lightAt(H.p) < .4 ? 'hush_hoist' : 'hush_drop';
       if (w && d+up*.1 < cost && sees(H, a)) { cost = d+up*.1; best = a; how = w; } }
@@ -91,11 +91,11 @@ export function createPlayer(W, C) {
   // a suit may bring its own move for a role: H.suit.set = { palm: 'its_palm', ... }
   // and before the suit the style he fights in has its say, see styles.js
   const suited = (H, m, t) => {
-    if (!m.style) { const Y = C.style, r = roleOf(m); Y.fresh(); const s = chain.odd && Y.off[r] || Y.of[r]; if (s) m = s; else { const n = !m.like && H.suit?.set?.[m.name], q = n && MOVES[n]; if (q) { q.name ??= n; q.clip ??= n; q.like ??= m.name; m = q; } } }
+    if (!m.style) { const Y = C.style, r = roleOf(m); Y.fresh(); const s = Y.second[r] && Y.off[r] || Y.of[r]; if (s) m = s; else { const n = !m.like && H.suit?.set?.[m.name], q = n && MOVES[n]; if (q) { q.name ??= n; q.clip ??= n; q.like ??= m.name; m = q; } } }
     return m.big && t && (t.foe || bigOf(t)) ? MOVES[m.big] ?? m : m; };
   // begin a move on the hero
   const begin = (H, m, target, o) => {
-    m = suited(H, m, target); const act = new Act(); act.move = m; act.role = roleOf(m); act.name = m.name; act.clip = m.clip; act.mirror = !!m.mirror !== (chain.odd && m.style !== undefined && m.kind !== 'guard' && C.style.now.swap === true); act.wind = act.left = m.windup; act.target = target; act.dx = Math.sin(H.yaw); act.dz = Math.cos(H.yaw); if (o) Object.assign(act, o);
+    m = suited(H, m, target); const act = new Act(); act.move = m; act.role = roleOf(m); act.name = m.name; act.clip = m.clip; if (C.style.off[act.role]) C.style.second[act.role] = !C.style.second[act.role]; act.mirror = !!m.mirror !== (chain.odd && m.style !== undefined && m.kind !== 'guard' && C.style.now.swap === true); act.wind = act.left = m.windup; act.target = target; act.dx = Math.sin(H.yaw); act.dz = Math.cos(H.yaw); if (o) Object.assign(act, o);
     if (target) { const x = target.p[0]-H.p[0], z = target.p[2]-H.p[2], l = len(x, z); if (l > .05) { act.dx = x/l; act.dz = z/l; } } H.act = act; H.state = 'attack'; C.pose.start(H, act, Math.min(.09, Math.max(.05, m.windup*.5))); return act;
   };
   C.start = (name, target, o) => { const H = W.hero; if (!H || H.hp <= 0 || !MOVES[name] || (H.act && !H.act.free)) return false; const m = MOVES[name]; m.name ??= name; m.clip ??= name; begin(H, m, target, o); return true; };
