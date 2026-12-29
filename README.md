@@ -430,9 +430,8 @@ The game is playable and still in development. A steady 60 fps on an M1 MacBook 
 
 Coming next, and not in the game yet:
 
-- Eight more suits, which makes twenty.
-- More fighting styles.
-- More gadgets, among them a laser.
+- Gangs with their own ways of fighting.
+- Pictures of the eight newest suits on this page.
 
 ## The office next door
 
