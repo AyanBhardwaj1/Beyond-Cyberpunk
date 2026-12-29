@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/anim/banner.svg" alt="Beyond: Cyberpunk. The rooftops of Lantern Ward at night, in the rain, with neon signs. An open city at night. Light is your fuel, and darkness is your cover." width="100%"></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/banner.svg"><img src="docs/anim/banner.svg" alt="Beyond: Cyberpunk. The rooftops of Lantern Ward at night, in the rain, with neon signs. An open city at night. Light is your fuel, and darkness is your cover." width="100%"></picture></p>
 
 **Beyond: Cyberpunk** is an original third-person open-city action game that runs in a browser tab. No download, no game engine, no plugins: the renderer, animation, physics, enemies and music are all written from scratch in plain JavaScript and WebGL2.
 
@@ -24,44 +24,75 @@ Everything runs on one resource, **Lumen**.
 
 | | |
 |---|---|
-| **Movement** | Run, climb, wall-run, launch, swing on a tether, glide and dive between towers. There is also a flying skiff, the Lark. |
+| **Movement** | Run, climb, wall-run and swing on a line of light, and then one of four ways to get around: a cape, wings, your own feet, or thrusters that simply fly. There is also a flying skiff, the Lark. |
 | **Combat** | Strikes, bursts, throws, parries and finishers. The Choir, a gang that shares one nervous system, attacks in rhythm, so you fight on the beat. |
-| **Fighting styles** | Chosen apart from the suit: boxing, Muay Thai and wrestling, or the street style the game began with. Each has its own stance, blows and finishers. |
+| **Fighting styles** | [Six](#combat-on-the-beat), chosen apart from the suit: street, boxing, Muay Thai, karate, Wing Chun and wrestling. Each has its own stance, blows and finishers. |
 | **Enemies** | The Choir's blades, brutes and lanterns, and five machines that were all built to help somebody: the Warden, the Mule, the Needle, the Cradle and the Conductor. 26 more kinds of enemy are being built and are not in the game yet. |
-| **Tools** | Lure, snare, listener, kite, prism, overdrive, and a **blaster** in the plates of his forearm: tap for quick bolts, hold for one heavy shot that breaks a guard. The tools run on Lumen, overdrive is earned by clean play. Four of them sit on the keys `1` to `4`, and you choose which. |
+| **Gadgets** | [Eleven](#eleven-gadgets), from quick bolts of light to a laser on the forearm and three darts that find their own way. They run on Lumen. |
 | **Free roam** | Walk the city at any hour and in any weather. Let the clock stand still, or let a whole day pass in 24 minutes. A radar shows robberies, getaways, hostages, gang fights, duels and boss hunts nearby, sixteen kinds of event in all. |
 | **Loadout** | One page for suit, fighting style and gadgets. Reid stands beside it and wears or does what you are looking at. Press `L` on the title, in the pause menu or while you walk. |
-| **Suits** | [Twelve](#the-twelve-suits), all open from the start. Each has its own way of moving, its own blows and its own power. Up to eight sit on the quick pick on `H`. |
+| **Suits** | [Twenty](#the-twenty-suits), all open from the start. Each has its own way of moving, its own blows and its own power. Up to eight sit on the quick pick on `H`. |
 
-### The twelve suits
+### The twenty suits
 
 <img src="docs/images/suits.webp" alt="Twelve pictures from the running game, one for each suit: Mantle, Ashen, Tideline, Blackline, Longwatch, Quickstep, Rime, Ironwake, Nightglass, Plumbline, Murmur and First Night" width="100%">
 
-> **Build 19: all twenty suits are in.** New are Curfew and Overcast (wings), Eavesdrop, Portcullis and Stormcoat (cape and line), Soot (line and feet), and Pilot Light and Kiln, which fly on thrusters alone. Wing Chun and Karate join the fighting styles. The table and pictures below still show the first twelve suits.
+<p align="center"><em>Twelve of the twenty. Pictures from the running game.</em></p>
 
-A suit is a style, never an upgrade. Three get around by cape and line, one has wings, and eight trust the line and their own feet.
+A suit is a style, never an upgrade. Six get around by cape and line, three have wings, nine trust the line and their own feet, and two fly on thrusters.
 
-| Suit | How he gets around | His own power | His blaster |
+| Suit | How he gets around | His own power | His gadgets |
 |---|---|---|---|
 | **Cape and line** | | | |
-| **Mantle**<br><em>Falls like a door. Hits like one too.</em> | The steepest dive and the most speed out of it, climbs walls by hand | Bulwark: the cape closes round him, takes everything and gives it back at once | As it is |
-| **Ashen**<br><em>Nobody hears him land.</em> | Fast and silent on foot, hangs on walls, a short glide on his coat tails | Ember pins: they stick, they ring to draw a guard, they burst to dazzle him | Quiet bolts |
-| **Tideline**<br><em>Never touches the ground if there is a wall.</em> | Longest swings, a second jump off every wall, vaults that gain speed | Undertow: the line sweeps a circle and pulls everybody in it off their feet | As it is |
+| **Mantle**<br><em>Falls like a door. Hits like one too.</em> | The steepest dive and the most speed out of it, climbs walls by hand | Bulwark: the cape closes round him, takes everything and gives it back at once | As they are |
+| **Ashen**<br><em>Nobody hears him land.</em> | Fast and silent on foot, hangs on walls, a short glide on his coat tails | Ember pins: they stick, they ring to draw a guard, they burst to dazzle him | Blaster: quiet bolts |
+| **Eavesdrop**<br><em>He knew before you said it.</em> | A quick line, tight turns on a split cape, almost silent landings | Listen: he hears all through walls, and who has not seen him falls at once | Blaster: quiet bolts |
+| **Portcullis**<br><em>Nobody gets past. Everybody gets home.</em> | A steep, heavy cape, and a dash on the ground that runs people over | Gate: a wall of light stops the Choir and their shots, then falls on them | Launcher: threads |
+| **Tideline**<br><em>Never touches the ground if there is a wall.</em> | Longest swings, a second jump off every wall, vaults that gain speed | Undertow: the line sweeps a circle and pulls everybody in it off their feet | As they are |
+| **Stormcoat**<br><em>Bad weather, on purpose.</em> | Glides on his coat; rising air and rain carry him further than anybody | Plants a rod where he looks and calls the lightning down on it | Launcher: bright heads |
 | **Wings** | | | |
-| **Blackline**<br><em>What is left when the lamps go out.</em> | Height from nothing: launches, glides, climbs on twelve blades of light | Fan: all twelve blades shoot out round him and come back | As it is |
+| **Blackline**<br><em>What is left when the lamps go out.</em> | Height from nothing: launches, glides, climbs on twelve blades of light | Fan: all twelve blades shoot out round him and come back | Laser: full circle |
+| **Curfew**<br><em>When he comes, the street goes dark.</em> | Two stiff wings that sink slowly and climb on beats of light | Lights out: every lamp near him dies, and in the dark nobody finds him | Launcher: bright heads |
+| **Overcast**<br><em>You will remember the weather, not him.</em> | Long narrow wings: far and fast, and they climb on beats of light | Whiteout: a cloud comes down. All in it are blind, and he still sees them | Blaster: cold bolts |
 | **Line and feet** | | | |
-| **Longwatch**<br><em>One look, five answers.</em> | A line from perch to perch, up to 120 m away | Marks five and resolves them in one breath | Quiet bolts |
-| **Quickstep**<br><em>Stopping is the only mistake.</em> | On wheels: rides rails, kerbs, parapets and the tram beam | Never-ending line: speed builds flow, flow builds speed | Scatter |
-| **Rime**<br><em>The rain does what he says.</em> | Skates on ice he makes himself, even across the canal | Freezes the rain over a square | Cold bolts |
-| **Ironwake**<br><em>Built to lift trams off people.</em> | Hold jump and let go: a leap that shakes the street where he lands | Ram: tears cover loose and carries it before him | Slow heavy bolts |
-| **Nightglass**<br><em>Never where you hit.</em> | Short dashes, cheap and close together; each leaves his image standing | Three standing reflections that fight one blow each | Scatter |
-| **Plumbline**<br><em>Down is a matter of opinion.</em> | A wall is a floor to him: up it and along it, for as long as he likes | Turns the down of a small room | Slow heavy bolts |
-| **Murmur**<br><em>He is never alone.</em> | Hold jump in the air and the swarm carries him, slowly and far | The swarm takes a shape: hand, wall, wave | Scatter |
-| **First Night**<br><em>Overalls, a rope and no plan. How it began.</em> | Runs, climbs and jumps; his rope is short and costs no light | Whatever lies around breaks better in his hands | As it is |
+| **Longwatch**<br><em>One look, five answers.</em> | A line from perch to perch, up to 120 m away | Marks five and resolves them in one breath | Blaster: quiet bolts |
+| **Quickstep**<br><em>Stopping is the only mistake.</em> | On wheels: rides rails, kerbs, parapets and the tram beam | Never-ending line: speed builds flow, flow builds speed | Blaster: scatter |
+| **Rime**<br><em>The rain does what he says.</em> | Skates on ice he makes himself, even across the canal | Freezes the rain over a square | Blaster: cold bolts |
+| **Ironwake**<br><em>Built to lift trams off people.</em> | Hold jump and let go: a leap that shakes the street where he lands | Ram: tears cover loose and carries it before him | Blaster: slow heavy bolts |
+| **Nightglass**<br><em>Never where you hit.</em> | Short dashes, cheap and close together; each leaves his image standing | Three standing reflections that fight one blow each | Blaster: scatter |
+| **Plumbline**<br><em>Down is a matter of opinion.</em> | A wall is a floor to him: up it and along it, for as long as he likes | Turns the down of a small room | Blaster: slow heavy bolts |
+| **Murmur**<br><em>He is never alone.</em> | Hold jump in the air and the swarm carries him, slowly and far | The swarm takes a shape: hand, wall, wave | Blaster: scatter |
+| **First Night**<br><em>Overalls, a rope and no plan. How it began.</em> | Runs, climbs and jumps; his rope is short and costs no light | Whatever lies around breaks better in his hands | As they are |
+| **Soot**<br><em>Something was here a moment ago.</em> | Every dash leaves a cloud, and a dash at a cloud is a step through it | Nobody home: fills a block with smoke, and only he sees in it | Blaster: quiet bolts |
+| **Thrusters** | | | |
+| **Pilot Light**<br><em>Always on. Never still.</em> | Flies wherever he looks, turns on a coin | Overburn: three seconds straight through everything in the way | Blaster: scatter |
+| **Kiln**<br><em>Heavy things can fly. Ask him.</em> | Flies under full armour, lands hard and slides | Open door: both forearms open and one ray comes out, swept wherever he looks | Laser: full circle |
 
-**Slow heavy bolts:** Half as fast, but every bolt throws them back. **Quiet bolts:** Nobody hears them. Whoever has not noticed you falls asleep. **Scatter:** Five short bolts in a fan. Strong up close, nothing beyond nine metres. **Cold bolts:** Whoever is hit stands stiff for a moment. The charged shot freezes for three seconds.
+Some suits load a gadget with something else:
 
-Twenty suits is the goal. Six more are being built now: Curfew, Pilot Light, Eavesdrop, Portcullis, Overcast and Kiln. Stormcoat and Soot are planned after them.
+- **Blaster.** *Quiet bolts:* Nobody hears them. People who have not noticed you fall asleep, all but the biggest. *Cold bolts:* Whoever is hit stands stiff for a moment, after a charged shot for three seconds. The biggest half as long, machines never. *Scatter:* Five short bolts in a fan. Strong up close, nothing beyond nine metres. *Slow heavy bolts:* Less than half as many bolts, but each one pushes them back.
+- **Launcher.** *Threads:* The darts pull threads behind them and tie people up for two and a half seconds. *Bright heads:* They burst into light. Whoever stands close by sees nothing for two seconds.
+- **Laser.** *Full circle:* The line runs once all the way round you and hits everybody within nine metres.
+
+### Eleven gadgets
+
+Four of them sit on the keys `1` to `4`, and you choose which on the Loadout page. The others follow on `5` to `9`, `0` and `-`. In the story you earn the lure, the snare, the listener, the kite and the prism one night at a time. In free roam you have all of them.
+
+| Gadget | What it does | Lumen |
+|---|---|---|
+| **Blaster** | Quick bolts of light from the plates of his forearm. Hold for one heavy shot that breaks a guard | 4 |
+| **Laser** | One line of light, swept chest high over everybody in front of him, up to 13 m. Hold, and it stays on and follows your eyes for up to 1.3 seconds, which costs more light. It goes through people, not through walls | 12 |
+| **Launcher** | Three darts from the wrist leave in a fan and find whoever you look at. Hold the key and look at somebody else while they fly, and they change their minds with you | 14 |
+| **Lure** | A walking light in your shape. They go for it instead of you | 14 |
+| **Snare** | A cable of light. Trips a runner, hoists a sleeper, carries you | 12 |
+| **Kite** | A palm-sized flyer. Scouts, carries the lure, jams a lantern | 10 |
+| **Prism** | A held pane that bends their light and sends it back | 4 |
+| **Fade** | Light bends round you for 8 seconds. Rain and haste betray you | 28 |
+| **Shards** | Discs of hard light that bounce. Hold to mark up to three | 9 |
+| **Side burst** | A burst from the belt: jump again, sprint on walls, slam | 9 |
+| **Listener** | A bead on a wall. Hear and see a room from afar | 8 |
+
+**Overdrive** is not paid with light. Clean play earns it: a parry, a takedown without a fight, a long chain of lamps. Then hold `G` and press `X`: for up to twelve seconds dashes are free, and whoever he dashes past is swept aside.
 
 ### Nine missions
 
@@ -101,14 +132,14 @@ Then open <http://localhost:8000>. Gamepads work too.
 | Key | Action | Key | Action |
 |---|---|---|---|
 | `W` `A` `S` `D` | Move | `J` or left click | Strike |
-| `Space` | Jump, hold to launch or glide | `K` or right click | Burst of light |
+| `Space` | Jump. Hold to launch, to glide or, with thrusters, to take off | `K` or right click | Burst of light |
 | `Shift` | Dash | `L` or `F` | Parry |
 | `Q` | Tether | `R` | Drain light |
 | `C` | Crouch | `V` | Sense |
 | `H` | Change suit | `Z` | Suit power |
 | `Tab` | Map | `B` | Call the skiff |
 | `E` | Use. In a long flow: the finisher for a whole group | `L` | Loadout: suit, fighting style and gadgets |
-| `Esc` | Pause | `1` to `4` | Gadgets: hold to aim, let go to use |
+| `Esc` | Pause | `1` to `4` | Your four gadgets: hold to aim, let go to use |
 
 `L` opens the Loadout from the title and the pause menu. While you walk it does so too, as long as you strike with the mouse. If you fight on keys alone, or somebody is attacking you, it stays the parry.
 
@@ -130,7 +161,7 @@ Contents: [one picture](#one-picture-from-key-to-screen) · [the city](#drawing-
 
 ### One picture, from key to screen
 
-<img src="docs/anim/frame.svg" alt="Animated diagram: the nine stops of one picture, from the simulation step through city, people, light, reflections, history and bloom to the final grade, and what each one adds to a street" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/frame.svg"><img src="docs/anim/frame.svg" alt="Animated diagram: the nine stops of one picture, from the simulation step through city, people, light, reflections, history and bloom to the final grade, and what each one adds to a street" width="100%"></picture>
 
 The game always moves in steps of 1/60 s, up to four of them for one picture. Each step runs in a fixed order: input, city, people, enemies, hero, combat, story, effects, light, camera, sound. Then one picture is drawn. A fixed step means that a jump is the same height on every machine, and that a test can play the game without a screen and get the same game.
 
@@ -165,7 +196,7 @@ Large parts such as the skiff, the story or the crowd are loaded one by one. One
 
 ### Drawing a city
 
-<img src="docs/anim/cells.svg" alt="Animated diagram: a map of the ward from above. From the street most cells in view are hidden by houses and are not drawn. From above the roofs all of them are" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/cells.svg"><img src="docs/anim/cells.svg" alt="Animated diagram: a map of the ward from above. From the street most cells in view are hidden by houses and are not drawn. From above the roofs all of them are" width="100%"></picture>
 
 The ward is stored as instances: a wall here, a window there, one of 85 kit pieces turned and coloured. It takes two forms in memory.
 
@@ -196,7 +227,7 @@ Near cells are drawn in rings of 45, 85, 150 and 260 m, near ones first, so the 
 
 ### A room behind every window
 
-<img src="docs/anim/window.svg" alt="Animated diagram: as you walk past a window, the flat picture of a room behind it moves a little against the frame" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/window.svg"><img src="docs/anim/window.svg" alt="Animated diagram: as you walk past a window, the flat picture of a room behind it moves a little against the frame" width="100%"></picture>
 
 64 rooms are painted once into one texture while the game loads. A window picks one. The picture sits a little behind the glass, so it has to shift as you walk by, and that is one line in the shader ([`smooth.js`](game/src/city/smooth.js)):
 
@@ -208,7 +239,7 @@ vec2 t = .5 + (uv-.5)*.90 - clamp(vec2(dot(V,T), dot(V,B)) / max(nv,.2), -1.2, 1
 
 ### Light that can be taken away
 
-<img src="docs/anim/drain.svg" alt="Animated diagram: Lumen fills up while the lamps of a block go out one after another, the windows follow, guards switch on torches and see less far" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/drain.svg"><img src="docs/anim/drain.svg" alt="Animated diagram: Lumen fills up while the lamps of a block go out one after another, the windows follow, guards switch on torches and see less far" width="100%"></picture>
 
 Soft light in games is often baked, and baked light cannot be switched off. Here it can.
 
@@ -237,15 +268,15 @@ The ward is baked as a night. In free roam the day is laid over it. Switched off
 
 ### A picture that finds its own size
 
-<img src="docs/anim/pace.svg" alt="Animated diagram: when pictures take too long, the size drops at once to what fits, and it climbs back one step after ten calm seconds" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/pace.svg"><img src="docs/anim/pace.svg" alt="Animated diagram: when pictures take too long, the size drops at once to what fits, and it climbs back one step at a time after calm seconds" width="100%"></picture>
 
 There is a ladder of picture sizes, from .35 to 1.2 million pixels, each with a tier of effects. All of them are built behind the loading screen, so a change costs nothing in play ([`pace.js`](game/src/engine/pace.js)).
 
-- Too slow for about .4 s: straight to the size that fits, by the measured ratio.
-- Ten calm seconds: one step up. A step that fails is not tried again for a minute, then two, then four, up to ten.
+- Four clearly late pictures in a row, or too slow on average for about .4 s: straight to the size that fits, by the measured ratio.
+- Twenty calm seconds, ten on the lowest step: one step up. A step that fails is not tried again for a minute, then two, then four, up to ten.
 - If a smaller picture does not help, pixels were not the problem, and the sharpness is given back.
 
-Smaller pictures stay calm because of the history. The camera moves by less than a pixel each time, in a pattern of eight, and [`post.js`](game/src/engine/post.js) keeps 93 % of what it already knew about a point. What it knew is pulled into the range of colours around that pixel today, so a lamp that has gone out does not leave a ghost.
+Smaller pictures stay calm because of the history. The camera moves by less than a pixel each time, in a pattern of eight, and [`post.js`](game/src/engine/post.js) keeps 93 % of what it already knew about a point. When the city is drawn smaller than the window, the pattern has sixteen places and the picture is gathered at the full size: after sixteen pictures every pixel has had a sample of its own, and what stands still is sharp again. What it knew is pulled into the range of colours around that pixel today, so a lamp that has gone out does not leave a ghost.
 
 <details>
 <summary><b>Deeper:</b> texture reads for each pixel, by tier</summary>
@@ -264,7 +295,19 @@ The city's own surfaces went the same way. Five baked light maps became two shee
 
 ### Movement
 
-<img src="docs/anim/flight.svg" alt="Animated diagram: a figure launches from a street, glides, dives, skims three lamps, swings on a tether and lands on a roof, while a chart shows height and speed trading places" width="100%">
+Every suit runs, climbs, swings on the line and dashes. What it does about height is one of four things, and [`list.js`](game/src/suits/list.js) says which with one word:
+
+| | Cape and line | Wings | Line and feet | Thrusters |
+|---|---|---|---|---|
+| **Up from the street** | The line pulls him to an edge up to 78 m away, at up to 42 m/s, and throws him up past it at 19 m/s, 22 with jump held | Launch: hold jump for .46 to 1.15 s, leave the street at 17 to 30 m/s | The same launch, lower: 21 to 24 m/s at most | Hold jump for .22 s and he takes off |
+| **In the air** | The cape opens by itself at the top. Dive, pull up, throw the line again | Glides, and a beat of light gives 6.8 m/s upwards | Swings, falls, catches the next wall | Goes anywhere, stops anywhere |
+| **What it costs** | The line to an edge is free | 12 to 26 Lumen a launch, 9 a beat | 12 to 26 Lumen a launch, less for Ironwake and First Night | .35 Lumen a second to hover, .85 to 1.8 in flight |
+
+Everybody can hold the line and swing on it. A tap pulls a suit without a cape to an edge as well, but only from 52 m, at 34 m/s and for 5 Lumen.
+
+The numbers are the common ones from [`tune.js`](game/src/hero/tune.js). A suit is a short list of factors on top of them. Tideline is the exception among the capes: he has nothing to glide on. He lives on a swing line of 54 m, where the other five have 30 to 36 m.
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/flight.svg"><img src="docs/anim/flight.svg" alt="Animated diagram: a figure launches from a street, glides, dives, skims three lamps, swings on a tether and lands on a roof, while a chart shows height and speed trading places" width="100%"></picture>
 
 Gliding obeys one law: **lift acts across the direction of travel**. It can bend a path, and it can never add energy. After each step the speed is not guessed but settled, from how far the body really moved up or down and what drag took ([`flight.js`](game/src/hero/flight.js)):
 
@@ -277,27 +320,37 @@ export const settle = (F, V, dy, dt, thrust = 0) => {
 };
 ```
 
-So a dive is a loan, and pulling up pays it back. New energy has a price in light:
+So a dive is a loan, and pulling up pays it back. New energy has a price in light: a launch, a beat, or a lamp that you pass within 3.1 m at 9 m/s or more. That one gives 7 Lumen and a push, and 14 % more for each lamp in a row. Below about 12 m/s Blackline stalls, Mantle already at 13, and the nose drops by itself until there is air to carry him again. The path in the drawing was computed with the game's own flight code and Blackline's numbers.
 
-| Move | Blackline | Mantle | Tideline | Lumen |
-|---|---|---|---|---|
-| Launch | Hold for .46 to 1.15 s, leave the street at 17 to 30 m/s | the same | the same | 12 to 26 |
-| Beat of light | 6.8 m/s upwards | no | no | 9 |
-| Skim | Pass a lamp within 3.1 m at 9 m/s or more | the same | the same | gives 7, and 14 % more for each one in a row |
-| Tether | 36 m of line | 30 m | 54 m | 4 a throw, Tideline 2 |
-| Reel in | Trades speed for height. Only the winch costs | the same | the same | 1.6 a metre, Mantle 1.4, Tideline .8 |
-| Let go | 2.4 m/s on top if you are on the way up | the same | the same | none |
-| Dash, safe for .22 s | 25 m/s for .15 s | 22 m/s for .17 s | 26 m/s for .15 s | 9, Tideline 7 |
+#### Thrusters
 
-All suits share one set of numbers in [`tune.js`](game/src/hero/tune.js). A suit is a short list of factors on top of it, and Blackline has none: he flies on the numbers as they are. The nine suits that are not in the table leap lower, at 21 to 24 m/s at most.
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/thrust.svg"><img src="docs/anim/thrust.svg" alt="Animated diagram: Pilot Light and Kiln get the same key presses. Both take off, hang in the air, fly, boost, brake and land. Pilot Light stops within about 12 metres, Kiln needs about 41. A chart shows their speed over time" width="100%"></picture>
 
-Below about 12 m/s Blackline stalls, Mantle already at 13, and the nose drops by itself until there is air to carry him again. Tideline does not glide at all. The path in the drawing was computed with the game's own flight code and Mantle's numbers.
+Pilot Light and Kiln do not glide. Four nozzles, two at the shoulder blades and two at the hips, carry them wherever you look, and their hands stay free ([`thrust.js`](game/src/hero/thrust.js)). Fly past a lamp slowly and it fills the rig. With an empty rig there is no boost, but nobody falls out of the sky.
+
+| | Pilot Light | Kiln |
+|---|---|---|
+| Straight up | 13 m/s | 22 m/s |
+| Forward, after a while | 34 m/s | 33 m/s |
+| Boost, on `Shift` | 48 m/s | 60 m/s |
+| Turning in flight | 4.4 radians a second | 2.1 |
+| How far the boost still carries him when you let go | about 12 m | about 41 m |
+
+- **The nozzles lean before the body does.** They point against the force he needs next, not against the speed he has. So you see a turn coming a moment before he makes it.
+- **Walls push back softly.** For each metre that is left he may have 3.4 m/s towards the wall, and what is taken there he keeps along it. So he brushes past a corner instead of sticking to it.
+- **`A` or `D` twice** is a barrel roll, and for .34 s nothing touches him.
+- **`C` near a floor** lands him feet first: into a run if you hold a direction, over the shoulder out of a boost, otherwise into a slide of two to three metres with one hand trailing.
+- **A boost into somebody** is a full blow. Into a row of them each one gets less.
+
+The drawing is no sketch. A script pressed the same keys for both suits in the simulator, and this is where they went.
+
+#### Climbing
 
 Climbing works with probes. Rays look for the wall in front, its top edge, and room to stand above it. A ledge can be caught 2.62 m up. The hands then get a place on that edge, and the body follows them.
 
 ### Animation
 
-<img src="docs/anim/inertia.svg" alt="Animated diagram: a knee angle over time. A cross-fade mixes two clips and wobbles, the game's way plays the new clip at once and lets only the difference die away" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/inertia.svg"><img src="docs/anim/inertia.svg" alt="Animated diagram: a knee angle over time. A cross-fade mixes two clips and wobbles, the game's way plays the new clip at once and lets only the difference die away" width="100%"></picture>
 
 The usual way to change from one clip to another is to play both and fade. Feet slide and knees go soft, because the average of two good poses is often a bad one. [`joints.js`](game/src/motion/joints.js) never mixes. The new clip plays at once. What is kept is the *difference* to the pose on screen, and the speed every joint had, and both die away on a critically damped spring:
 
@@ -311,15 +364,17 @@ for (let c = r; c < r+3; c++) {
 
 Most changes take .075 to .24 s, a hit .045 s. Strides follow the distance covered, not the clock. A foot that touches the ground and moves slower than 1.6 m/s carries weight, so it is nailed there. It is lifted and set down again once the clip wants it more than .17 m away.
 
+Weight comes on top, on small springs of its own. When he lands, half of his falling speed runs on into the legs. On the line he hangs from one hand: where it pulls hardest he draws knees and belly together, on the way out he gets long again, and when he lets go he stays stretched for .3 s before he gathers himself ([`swing.js`](game/src/motion/swing.js)).
+
 ### People near and far
 
-<img src="docs/anim/levels.svg" alt="Animated diagram: the same enemy with 11,900, 5,600, 2,400 and 600 triangles. How tall he is in the picture decides which one is drawn" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/levels.svg"><img src="docs/anim/levels.svg" alt="Animated diagram: the same enemy with 11,900, 5,600, 2,400 and 600 triangles. How tall he is in the picture decides which one is drawn" width="100%"></picture>
 
 What counts is not how far away somebody is, but how tall in the picture. The coarser meshes are only new index lists over the same points, so there is nothing to bake again. [`lod.mjs`](game/tools/lod.mjs) finds them by collapsing one edge after another, the one that changes the surface least first. The drawing shows a real enemy from the game at its four levels.
 
 ### Combat on the beat
 
-<img src="docs/anim/beat.svg" alt="Animated diagram: three attacks on a shared pulse. Each warning is stretched until the blow lands on a beat, with the windows for striking and parrying" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/beat.svg"><img src="docs/anim/beat.svg" alt="Animated diagram: three attacks on a shared pulse. Each warning is stretched until the blow lands on a beat, with the windows for striking and parrying" width="100%"></picture>
 
 The Choir shares one pulse. An attack is a row of data with a shortest warning, and [`choir.js`](game/src/combat/choir.js) stretches that warning until the blow lands on a beat:
 
@@ -343,11 +398,13 @@ A fighting style is one file: a stance, a chain of light blows, the heavy one, t
 | **Street** | Open hands, turns and trips | A little of everything, and throwing one into another | Nothing it does is the best of its kind |
 | **Boxing** | Hands high, feet light | Short, clean punches that come faster than they can answer | No kicks and no throws, so a crowd has to be worked one by one |
 | **Muay Thai** | Elbows, knees and shins from close up | The hardest light blows. Whoever is hit stays stunned | Short reach: he has to stand right in front of them |
+| **Karate** | A long low stance, one fist in front and one at the hip. Few blows, every one of them whole | Long reach and hard single blows. One of them can end it | Slower than the others: whoever misses stands there |
+| **Wing Chun** | Upright and very near, always up the middle. One hand holds their arm, the other one is already there | The most blows in a second, and the best answer to a parry. Made for one or two of them | One blow alone does little, and the heavy ones hardly feel it |
 | **Wrestling** | Low, wide, hands open. He gets hold of somebody, and then they go where he wants | The hardest single blows, and one of them thrown takes the next one along | Slow hands, and while he holds somebody the others can hit him |
 
 ### One nerve for the whole gang
 
-<img src="docs/anim/nerve.svg" alt="Animated diagram: one enemy sees you, a wave runs through the streets at 26 metres a second, each of the others turns when it arrives, and their pulse rises" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/nerve.svg"><img src="docs/anim/nerve.svg" alt="Animated diagram: one enemy sees you, a wave runs through the streets at 26 metres a second, each of the others turns when it arrives, and their pulse rises" width="100%"></picture>
 
 There is no alarm that everybody hears at once. A feeling starts at a body, waits .1 s and then spreads at 26 m/s, up to 46 m far ([`nerve.js`](game/src/ai/nerve.js)). You can see it run down a street. Seven kinds travel: seen, heard, hurt, down, parried, calm, and a head count. The Choir counts itself every 28 beats, and somebody who does not answer is missed.
 
@@ -364,7 +421,7 @@ How far they see depends on the light that falls on you. In full light it is 43 
 
 ### Sound from nothing
 
-There is not a single audio file in the game. [`bank.js`](game/src/sound/bank.js) computes 118 sounds, 19 of them loops, from noise and sine waves while the game loads: 201 seconds in all, worked out away from the main thread. A footstep on a wet street is a falling tone, two short bursts of filtered noise, a thin hiss for the film of water and nine single drops.
+There is not a single audio file in the game. [`bank.js`](game/src/sound/bank.js) computes 132 sounds, 19 of them loops, from noise and sine waves while the game loads: 208 seconds in all, worked out away from the main thread. A footstep on a wet street is a falling tone, two short bursts of filtered noise, a thin hiss for the film of water and nine single drops.
 
 [`music.js`](game/src/sound/music.js) is a band with rules instead of a recording. One clock and one chord are shared by seven layers, for the street, for height, for speed, for hiding, for a fight, and they come and go with what you do. One theme belongs to Reid, "the fall and the catch": down a fourth, down another fourth, and it hangs. The second time it is thrown up past where it began. The sounds are tuned to the same chord, and the warning before a blow resolves into it when the blow lands.
 
@@ -389,11 +446,11 @@ node test/unit.mjs           # collision and maths against brute force
 node test/sim.mjs story      # the missions, played by a script
 ```
 
-72 scenarios stand ready in [`test/scenarios`](game/test/scenarios). Garbage has limits as well: one test plays a fight, a run, a flight and a ride, and fails when a picture throws away more memory than [`limits.json`](game/test/limits.json) allows. The limits only ever go down. What a simulator cannot see, such as looks, sound and real WebGL, goes through a browser script that draws and saves pictures.
+78 scenarios stand ready in [`test/scenarios`](game/test/scenarios). Garbage has limits as well: one test plays a fight, a run, a flight and a ride, and fails when a picture throws away more memory than [`limits.json`](game/test/limits.json) allows. The limits only ever go down. What a simulator cannot see, such as looks, sound and real WebGL, goes through a browser script that draws and saves pictures.
 
 ### Speed, before and after
 
-<img src="docs/anim/speed.svg" alt="Animated bar chart: build 15 at 100 percent, build 16 at about half, build 17 between 20 and 28 percent of the drawing time, in software drawing on our build machine, not measured on a Mac" width="100%">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/anim/still/speed.svg"><img src="docs/anim/speed.svg" alt="Animated bar chart: build 15 at 100 percent, build 16 at about half, build 17 between 20 and 28 percent of the drawing time, in software drawing on our build machine, not measured on a Mac" width="100%"></picture>
 
 Build 17 brought the same street and the same fight, seen from the same camera, down to **between 20 and 28 percent of the drawing time of build 15**. Build 18 costs the same. That is software drawing on our build machine, which is busy with other work, so a range is the honest answer. It is not measured on a Mac, and it says nothing about pictures a second.
 
@@ -428,10 +485,7 @@ It has a price. Houses more than about 40 m away have lost their window frames a
 
 The game is playable and still in development. A steady 60 fps on an M1 MacBook Air is the goal, and speed comes before everything else.
 
-Coming next, and not in the game yet:
-
-- Gangs with their own ways of fighting.
-- Pictures of the eight newest suits on this page.
+Coming next, and not in the game yet: gangs with their own ways of fighting.
 
 ## The office next door
 
